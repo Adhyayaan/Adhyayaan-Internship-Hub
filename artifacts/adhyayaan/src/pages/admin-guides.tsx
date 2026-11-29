@@ -35,6 +35,26 @@ function InlineNotice({ notice }: { notice: Notice }) {
   return <p role={isError ? 'alert' : 'status'} className={`flex items-start gap-2 rounded-lg px-3 py-2.5 text-sm ${isError ? 'bg-destructive/10 text-destructive' : 'bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]'}`}><span className="mt-0.5">{isError ? <AlertCircle className="h-4 w-4" /> : <Check className="h-4 w-4" />}</span>{notice.text}</p>;
 }
 
+function groupByLearner<T extends { learnerId: string; learnerName: string; learnerEmail: string; courseTitle: string }>(enrollments: T[]) {
+  const groups = new Map<string, { learnerId: string; learnerName: string; learnerEmail: string; enrollments: T[] }>();
+  for (const enrollment of enrollments) {
+    const group = groups.get(enrollment.learnerId) ?? {
+      learnerId: enrollment.learnerId,
+      learnerName: enrollment.learnerName,
+      learnerEmail: enrollment.learnerEmail,
+      enrollments: [],
+    };
+    group.enrollments.push(enrollment);
+    groups.set(enrollment.learnerId, group);
+  }
+  return [...groups.values()]
+    .map((group) => ({
+      ...group,
+      enrollments: [...group.enrollments].sort((left, right) => left.courseTitle.localeCompare(right.courseTitle)),
+    }))
+    .sort((left, right) => left.learnerName.localeCompare(right.learnerName));
+}
+
 export function AdminGuidesPanel() {
   const queryClient = useQueryClient();
   const guidesQuery = useListAdminGuides({ query: { queryKey: getListAdminGuidesQueryKey() } });
@@ -102,6 +122,7 @@ export function AdminGuidesPanel() {
 
   const pool = guidesQuery.data;
   const courses = coursesQuery.data ?? [];
+  const unassignedGroups = groupByLearner(pool?.unassignedEnrollments ?? []);
   return <section id="guide-pool" className="space-y-6 scroll-mt-20" aria-labelledby="admin-guides-heading">
     <header className="flex flex-col gap-2 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
       <div><p className="font-mono text-[10px] uppercase tracking-[.18em] text-accent">People & pathways</p><h2 id="admin-guides-heading" className="font-display mt-1 text-2xl font-black text-primary sm:text-3xl">Guide directory</h2><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Set course coverage, control assignment availability and match eligible guides to unassigned enrolments.</p></div>
@@ -183,21 +204,48 @@ export function AdminGuidesPanel() {
           </section>}
 
     <section className="space-y-3" aria-labelledby="unassigned-heading">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between"><div className="flex items-center gap-2"><ClipboardCheck className="h-5 w-5 text-accent" /><h3 id="unassigned-heading" className="text-lg font-black text-primary">Enrolments awaiting a guide</h3></div><p className="text-xs text-muted-foreground">Only guides marked available with matching course coverage can be assigned.</p></div>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2"><ClipboardCheck className="h-5 w-5 text-accent" /><h3 id="unassigned-heading" className="text-lg font-black text-primary">Enrolments awaiting a guide</h3></div>
+          {pool && <p className="mt-1 text-sm text-muted-foreground">{unassignedGroups.length} {unassignedGroups.length === 1 ? 'student' : 'students'} · {pool.unassignedEnrollments.length} pending {pool.unassignedEnrollments.length === 1 ? 'enrolment' : 'enrolments'}</p>}
+        </div>
+        <p className="text-xs text-muted-foreground">Only available guides with matching course coverage can be assigned.</p>
+      </div>
       {guidesQuery.isLoading ? <SkeletonBlock className="h-28" /> : guidesQuery.isError || !pool ? null : pool.unassignedEnrollments.length === 0
         ? <EmptyPanel title="No unassigned enrolments" icon={<ClipboardCheck className="h-6 w-6" />}><p>New enrolments that need a guide will appear here.</p></EmptyPanel>
-        : <div className="space-y-3">{pool.unassignedEnrollments.map((enrollment) => {
-          const eligible = pool.guides.filter((guide) => guide.availableForAssignments && guide.supportedCourseIds.includes(enrollment.courseId));
-          return <article key={enrollment.id} className="ink-card p-4 sm:p-5" data-testid={`card-unassigned-enrollment-${enrollment.id}`}>
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <div className="min-w-0"><p className="font-mono text-[10px] uppercase tracking-[.16em] text-accent">{enrollment.hours}-hour pathway · {enrollment.status.replace(/_/g, ' ')}</p><h4 className="mt-1 font-display text-lg font-bold text-primary">{enrollment.courseTitle}</h4><p className="mt-1 text-sm">{enrollment.learnerName} <span className="break-all text-muted-foreground">· {enrollment.learnerEmail}</span></p></div>
-              <div className="flex w-full flex-col gap-2 md:w-auto md:min-w-56">{eligible.length === 0 ? <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">No available guide covers this course yet.</p> : <>
-                <p className="text-xs text-muted-foreground">Eligible: {eligible.map((guide) => guide.name).join(', ')}</p>
-                <Button disabled={!!assigningEnrollmentId} onClick={() => assignGuide(enrollment.id)} className="min-h-11 justify-center gap-2" data-testid={`button-assign-${enrollment.id}`}>{assigningEnrollmentId === enrollment.id ? 'Assigning…' : 'Assign an eligible guide'}</Button>
-              </>}</div>
-            </div>
-          </article>;
-        })}</div>}
+        : <div className="space-y-4">{unassignedGroups.map((group) => (
+          <article key={group.learnerId} className="ink-card overflow-hidden" data-testid={`card-unassigned-learner-${group.learnerId}`}>
+            <header className="flex flex-col gap-3 border-b border-border bg-secondary/30 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]"><CircleUserRound className="h-5 w-5" /></span>
+                <div className="min-w-0">
+                  <h4 className="font-display font-bold text-primary">{group.learnerName}</h4>
+                  <p className="break-all text-sm text-muted-foreground">{group.learnerEmail}</p>
+                </div>
+              </div>
+              <span className="w-fit rounded-full bg-background px-3 py-1.5 text-xs font-semibold text-primary">{group.enrollments.length} pending {group.enrollments.length === 1 ? 'course' : 'courses'}</span>
+            </header>
+            <ul className="divide-y divide-border">
+              {group.enrollments.map((enrollment) => {
+                const eligible = pool.guides.filter((guide) => guide.availableForAssignments && guide.supportedCourseIds.includes(enrollment.courseId));
+                return <li key={enrollment.id} className="grid min-w-0 gap-3 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(240px,0.8fr)] lg:items-center" data-testid={`card-unassigned-enrollment-${enrollment.id}`}>
+                  <div className="min-w-0">
+                    <p className="font-mono text-[10px] uppercase tracking-[.16em] text-accent">{enrollment.hours}-hour pathway · {enrollment.status.replace(/_/g, ' ')}</p>
+                    <h5 className="mt-1 font-semibold text-primary">{enrollment.courseTitle}</h5>
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-2">
+                    {eligible.length === 0
+                      ? <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">No available guide covers this course yet.</p>
+                      : <>
+                        <p className="text-xs text-muted-foreground">Eligible guides: {eligible.map((guide) => guide.name).join(', ')}</p>
+                        <Button disabled={!!assigningEnrollmentId} onClick={() => assignGuide(enrollment.id)} className="min-h-11 w-full justify-center gap-2 sm:w-auto" data-testid={`button-assign-${enrollment.id}`}>{assigningEnrollmentId === enrollment.id ? 'Assigning…' : 'Assign an eligible guide'}</Button>
+                      </>}
+                  </div>
+                </li>;
+              })}
+            </ul>
+          </article>
+        ))}</div>}
     </section>
   </section>;
 }
