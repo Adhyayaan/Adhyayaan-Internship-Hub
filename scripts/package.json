@@ -6,6 +6,7 @@
   "scripts": {
     "hello": "tsx ./src/hello.ts",
     "generate:study-books": "tsx ../artifacts/api-server/src/scripts/generate-study-books.ts",
+    "watch:study-books": "exec tail -n 20 -F ../generated-artifacts/study-book-generation.log",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {

@@ -1,3 +1,4 @@
+import { appendFileSync, mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,6 +17,20 @@ import {
   type StudyBookPresentation,
 } from "@workspace/db";
 import { communityBook } from "../lib/study-content";
+
+const generationLogPath = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../../../generated-artifacts/study-book-generation.log",
+);
+mkdirSync(path.dirname(generationLogPath), { recursive: true });
+
+const COURSE_GENERATION_CONCURRENCY = 3;
+
+function logProgress(message: string, level = "INFO") {
+  const line = `${new Date().toISOString()} [${level}] ${message}`;
+  console.log(line);
+  appendFileSync(generationLogPath, `${line}\n`, "utf8");
+}
 
 type CourseModule = {
   id: string;
@@ -274,7 +289,7 @@ function normalizeLocale(raw: unknown, course: Course, languageCode: string, sou
       const originalTypes = new Set<string>(sanitized.map((block) => block.type));
       const blocks = completeTextbookBlocks(sanitized, course, source, languageCode);
       const addedTypes = requiredTextbookBlockTypes.filter((type) => !originalTypes.has(type));
-      if (addedTypes.length) console.warn(`${course.id}/${source.id}/${id}: added course-specific fallback blocks for ${addedTypes.join(", ")}.`);
+      if (addedTypes.length) logProgress(`${course.id}/${source.id}/${id}: added course-specific fallback blocks for ${addedTypes.join(", ")}.`, "WARN");
       if (blocks.length < 4) throw new Error(`Not enough valid teaching blocks for ${source.id}/${languageCode}.`);
       const availableTypes = new Set<string>(blocks.map((block) => block.type));
       const missingTypes = requiredTextbookBlockTypes.filter((type) => !availableTypes.has(type));
@@ -496,7 +511,7 @@ async function generateJson(prompt: string, name: string) {
     } catch (error) {
       lastError = error;
       if (attempt === 3) break;
-      console.warn(`${name}: request attempt ${attempt}/3 failed (${error instanceof Error ? error.message : String(error)}); retrying.`);
+      logProgress(`${name}: request attempt ${attempt}/3 failed (${error instanceof Error ? error.message : String(error)}); retrying.`, "WARN");
       await new Promise((resolve) => setTimeout(resolve, Math.min(attempt * 5000, 15000)));
     }
   }
@@ -590,7 +605,7 @@ async function generateLocaleInChunks(course: Course, languageCode: string, engl
   let header: Pick<StudyBookLocaleContent, "title" | "introduction" | "editorialNote"> | undefined;
 
   for (const [index, sourceModules] of chunks.entries()) {
-    console.log(`${course.id} ${languageCode}: generating modules ${index * chunkSize + 1}-${index * chunkSize + sourceModules.length} of ${course.modules.length}.`);
+    logProgress(`${course.id} ${languageCode}: generating modules ${index * chunkSize + 1}-${index * chunkSize + sourceModules.length} of ${course.modules.length}.`);
     const englishChunk = english ? {
       ...english,
       modules: english.modules.slice(index * chunkSize, index * chunkSize + sourceModules.length),
@@ -598,13 +613,32 @@ async function generateLocaleInChunks(course: Course, languageCode: string, engl
     const prompt = englishChunk
       ? translationPrompt(course, languageCode, englishChunk, index === 0)
       : newBookPrompt(course, languageCode, sourceModules);
-    const raw = await generateJson(prompt, `${course.id} ${languageCode} book chunk ${index + 1}/${chunks.length}`);
-    const normalized = normalizeLocale(raw, course, languageCode, sourceModules);
+    const chunkName = `${course.id} ${languageCode} book chunk ${index + 1}/${chunks.length}`;
+    let normalized: StudyBookLocaleContent | undefined;
+    let validationError: string | undefined;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const attemptPrompt = validationError
+        ? `${prompt}\n\nCORRECTION: The previous response failed validation: ${validationError}. Return exactly ${sourceModules.length} module object(s), with the requested IDs and order. Do not add, omit, or merge modules. Return only the corrected JSON object.`
+        : prompt;
+      const raw = await generateJson(attemptPrompt, chunkName);
+      try {
+        normalized = normalizeLocale(raw, course, languageCode, sourceModules);
+        break;
+      } catch (error) {
+        validationError = error instanceof Error ? error.message : String(error);
+        if (attempt === 3) {
+          throw new Error(`${chunkName}: response failed structural validation after 3 attempts (${validationError})`);
+        }
+        logProgress(`${chunkName}: output validation attempt ${attempt}/3 failed (${validationError}); retrying the chunk.`, "WARN");
+        await new Promise((resolve) => setTimeout(resolve, attempt * 3000));
+      }
+    }
+    if (!normalized) throw new Error(`${chunkName}: no valid module content was produced.`);
     if (index === 0) {
       header = { title: normalized.title, introduction: normalized.introduction, editorialNote: normalized.editorialNote };
     }
     modules.push(...normalized.modules);
-    console.log(`${course.id} ${languageCode}: saved chunk ${index + 1}/${chunks.length} in memory.`);
+    logProgress(`${course.id} ${languageCode}: saved chunk ${index + 1}/${chunks.length} in memory.`);
   }
   if (!header || modules.length !== course.modules.length) throw new Error(`${course.id}/${languageCode}: generated book is incomplete.`);
   return { ...header, modules } satisfies StudyBookLocaleContent;
@@ -709,8 +743,8 @@ async function generateCommunityTranslations(course: Course, english: StudyBookL
       objectives: parsed.objectives,
       lessons,
     } satisfies StudyBookModuleContent;
-  }, { concurrency: 2, retries: 3, minTimeout: 2000, maxTimeout: 30000, onProgress: (done, total) => {
-    console.log(`Community Survey ${languageCode} chapters: ${done}/${total}`);
+  }, { concurrency: 1, retries: 3, minTimeout: 2000, maxTimeout: 30000, onProgress: (done, total) => {
+    logProgress(`Community Survey ${languageCode} chapters: ${done}/${total}`);
   } });
   return {
     title: asString(translatedHeader.title, english.title),
@@ -730,7 +764,7 @@ async function processCourse(course: Course) {
       if (await localeExists(edition.id, languageCode) && edition.status !== "draft") continue;
       const translated = await generateCommunityTranslations(course, english, languageCode);
       await saveLocale(edition.id, languageCode, translated);
-      console.log(`Saved Community Survey ${languageCode} edition.`);
+      logProgress(`Saved Community Survey ${languageCode} edition.`);
     }
   } else {
     let english: StudyBookLocaleContent | undefined;
@@ -771,20 +805,21 @@ async function main() {
   if (raw.length !== 30 || raw.some((course) => !course.modules.length)) {
     throw new Error("Expected the 30 course plans and their module outlines before generating books.");
   }
-  console.log("Generating database-backed English, Hindi and Bengali course books for 30 courses.");
-  console.log("Course content remains an educational draft and requires academic and safety review.");
+  logProgress("Generating database-backed English, Hindi and Bengali course books for 30 courses.");
+  logProgress(`Course-level parallelism: ${COURSE_GENERATION_CONCURRENCY} courses at a time.`);
+  logProgress("Course content remains an educational draft and requires academic and safety review.");
   await batchProcess(raw, processCourse, {
-    concurrency: 2,
+    concurrency: COURSE_GENERATION_CONCURRENCY,
     retries: 2,
     minTimeout: 2000,
     maxTimeout: 30000,
-    onProgress: (done, total) => console.log(`Published course book ${done}/${total}.`),
+    onProgress: (done, total) => logProgress(`Published course book ${done}/${total}.`),
   });
-  console.log("All course books are stored and published in the development database.");
+  logProgress("All course books are stored and published in the development database.");
 }
 
 main().catch((error) => {
-  console.error("Study book generation stopped:", error);
+  logProgress(`Study book generation stopped: ${error instanceof Error ? error.stack ?? error.message : String(error)}`, "ERROR");
   process.exitCode = 1;
 }).finally(async () => {
   await db.$client.end();
