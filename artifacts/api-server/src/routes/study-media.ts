@@ -70,4 +70,5 @@ router.get("/study-media/01/:file", limit, protectGeneratedVideo, async (req, re
     res.set("Cache-Control", "no-store").status(503).json({ error: "The narrated lesson could not be prepared. Its full transcript remains available in the lesson." });
   }
 });
+
 export default router;

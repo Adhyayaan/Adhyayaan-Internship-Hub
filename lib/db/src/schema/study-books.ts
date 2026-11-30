@@ -1,6 +1,7 @@
 import { createInsertSchema } from "drizzle-zod";
 import { index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import { z } from "zod";
 import { learners } from "./learning";
 
 export type StudyBookBlock =
@@ -55,6 +56,46 @@ export type StudyBookPresentation = {
     display: "editorial" | "technical" | "friendly";
   };
 };
+
+const stepSchema = z.object({ title: z.string().min(1), body: z.string().min(1) }).strict();
+const animatedStepSchema = z.object({ title: z.string().min(1), description: z.string().min(1) }).strict();
+export const studyBookBlockSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("paragraph"), heading: z.string().optional(), body: z.string().min(1) }).strict(),
+  z.object({ type: z.literal("callout"), tone: z.enum(["note", "safety", "ethics", "source"]), heading: z.string().min(1), body: z.string().min(1) }).strict(),
+  z.object({ type: z.literal("list"), heading: z.string().optional(), items: z.array(z.string().min(1)).min(1).max(20) }).strict(),
+  z.object({ type: z.literal("steps"), heading: z.string().optional(), steps: z.array(stepSchema).min(1).max(12) }).strict(),
+  z.object({ type: z.literal("table"), heading: z.string().optional(), columns: z.array(z.string().min(1)).min(1).max(8), rows: z.array(z.array(z.string()).min(1).max(8)).min(1).max(40) }).strict(),
+  z.object({ type: z.literal("worked_example"), heading: z.string().min(1), context: z.string().min(1), steps: z.array(stepSchema).max(8), takeaway: z.string().min(1) }).strict(),
+  z.object({ type: z.literal("activity"), heading: z.string().min(1), prompt: z.string().min(1), deliverable: z.string().optional(), minutes: z.number().int().min(1).max(600).optional() }).strict(),
+  z.object({ type: z.literal("visual"), visualKind: z.enum(["flow", "comparison", "map", "chart", "process"]), heading: z.string().min(1), description: z.string().min(1), altText: z.string().min(1), labels: z.array(z.string().min(1)).min(1).max(8), imageUrl: z.string().regex(/^\/api\/[A-Za-z0-9/_?=&%-]+$/).optional(), caption: z.string().optional() }).strict(),
+  z.object({ type: z.literal("animation"), heading: z.string().min(1), reducedMotionSummary: z.string().min(1), steps: z.array(animatedStepSchema).min(1).max(12) }).strict(),
+  z.object({ type: z.literal("video"), heading: z.string().min(1), transcript: z.string().min(1), durationMinutes: z.number().min(0).max(30), videoUrl: z.string().regex(/^\/api\/[A-Za-z0-9/_?=&%-]+$/).optional(), captionsUrl: z.string().regex(/^\/api\/[A-Za-z0-9/_?=&%-]+$/).optional() }).strict(),
+  z.object({ type: z.literal("reflection"), heading: z.string().min(1), prompt: z.string().min(1) }).strict(),
+  z.object({ type: z.literal("code"), language: z.string().min(1), code: z.string().min(1), explanation: z.string() }).strict(),
+]);
+export const studyBookLessonContentSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  minutes: z.number().int().min(1),
+  blocks: z.array(studyBookBlockSchema).min(1),
+  questions: z.object({ understand: z.string().min(1), apply: z.string().min(1), analyze: z.string().min(1) }).strict(),
+}).strict();
+export const studyBookModuleContentSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  extended: z.boolean(),
+  hours60: z.number().min(0),
+  hours120: z.number().min(0),
+  objectives: z.array(z.string().min(1)).min(1),
+  lessons: z.array(studyBookLessonContentSchema).min(1),
+}).strict();
+export const studyBookModulesContentSchema = z.array(studyBookModuleContentSchema).min(1);
+export const studyBookLocaleContentSchema = z.object({
+  title: z.string().min(1),
+  introduction: z.string().min(1),
+  editorialNote: z.string().min(1),
+  modules: studyBookModulesContentSchema,
+}).strict();
 
 export const studyBookEditions = pgTable("learning_study_book_editions", {
   id: text("id").primaryKey(),

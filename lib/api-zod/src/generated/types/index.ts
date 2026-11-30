@@ -150,7 +150,6 @@ export * from './studyProgressInput';
 export * from './studySection';
 export * from './studyTeaching';
 export * from './studyTeachingInput';
-export * from './studyTeachingInputLanguage';
 export * from './studyTeachingInputLevel';
 export * from './studyTeachingLevel';
 export * from './studyTeachingNextLevel';

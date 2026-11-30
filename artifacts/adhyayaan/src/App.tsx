@@ -25,6 +25,7 @@ import { AdminGuidesPanel } from '@/pages/admin-guides';
 import { GuideDashboardPage, GuideLearningReportPage } from '@/pages/guide';
 import GuideLogbookPage from '@/pages/guide-logbook';
 import GuideProjectsPage from '@/pages/guide-projects';
+import GuideCurriculumPage from '@/pages/guide-curriculum';
 import SuperadminPage from '@/pages/superadmin';
 import ChangePasswordPage from '@/pages/change-password';
 import { MentorshipListPage } from '@/pages/mentorship';
@@ -88,6 +89,8 @@ function Router() {
           <Route path="/guide/support" component={GuideSupportPage} />
           <Route path="/guide/logbook" component={GuideLogbookPage} />
           <Route path="/guide/projects" component={GuideProjectsPage} />
+          <Route path="/guide/curriculum/:courseId" component={GuideCurriculumPage} />
+          <Route path="/guide/curriculum" component={GuideCurriculumPage} />
           <Route path="/support-groups" component={SupportGroupsPage} />
           <Route path="/support-groups/:groupId" component={SupportGroupPage} />
           <Route path="/projects" component={Projects} />

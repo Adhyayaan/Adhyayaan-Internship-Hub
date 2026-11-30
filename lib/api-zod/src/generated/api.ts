@@ -2136,13 +2136,14 @@ export const teachStudyBodyModuleIdMax = 80;
 export const teachStudyBodyAnswerMin = 15;
 export const teachStudyBodyAnswerMax = 4000;
 
+export const teachStudyBodyLanguageRegExp = new RegExp('^[a-zA-Z]{2,3}(-[a-zA-Z0-9]+)*$');
 
 
 export const TeachStudyBody = zod.object({
   "moduleId": zod.string().max(teachStudyBodyModuleIdMax),
   "level": zod.enum(['understand', 'apply', 'analyze']),
   "answer": zod.string().min(teachStudyBodyAnswerMin).max(teachStudyBodyAnswerMax),
-  "language": zod.enum(['en', 'bn'])
+  "language": zod.string().regex(teachStudyBodyLanguageRegExp)
 })
 
 export const TeachStudyResponse = zod.object({
@@ -2244,6 +2245,8 @@ export const GetCourseStudyBookResponse = zod.object({
   "description": zod.string().optional(),
   "altText": zod.string().optional(),
   "labels": zod.array(zod.string()).optional(),
+  "imageUrl": zod.string().optional(),
+  "caption": zod.string().optional(),
   "reducedMotionSummary": zod.string().optional(),
   "transcript": zod.string().optional(),
   "durationMinutes": zod.number().min(getCourseStudyBookResponseModulesItemLessonsItemBlocksItemDurationMinutesMin).optional(),
@@ -2370,6 +2373,8 @@ export const GetCourseStudyBookLocaleResponse = zod.object({
   "description": zod.string().optional(),
   "altText": zod.string().optional(),
   "labels": zod.array(zod.string()).optional(),
+  "imageUrl": zod.string().optional(),
+  "caption": zod.string().optional(),
   "reducedMotionSummary": zod.string().optional(),
   "transcript": zod.string().optional(),
   "durationMinutes": zod.number().min(getCourseStudyBookLocaleResponseModulesItemLessonsItemBlocksItemDurationMinutesMin).optional(),
@@ -2533,6 +2538,8 @@ export const GetGuideStudyBookResponse = zod.object({
   "description": zod.string().optional(),
   "altText": zod.string().optional(),
   "labels": zod.array(zod.string()).optional(),
+  "imageUrl": zod.string().optional(),
+  "caption": zod.string().optional(),
   "reducedMotionSummary": zod.string().optional(),
   "transcript": zod.string().optional(),
   "durationMinutes": zod.number().min(getGuideStudyBookResponseSharedModulesItemLessonsItemBlocksItemDurationMinutesMin).optional(),
@@ -2624,6 +2631,8 @@ export const GetGuideStudyBookResponse = zod.object({
   "description": zod.string().optional(),
   "altText": zod.string().optional(),
   "labels": zod.array(zod.string()).optional(),
+  "imageUrl": zod.string().optional(),
+  "caption": zod.string().optional(),
   "reducedMotionSummary": zod.string().optional(),
   "transcript": zod.string().optional(),
   "durationMinutes": zod.number().min(getGuideStudyBookResponseWorkingCopyOneModulesItemLessonsItemBlocksItemDurationMinutesMin).optional(),
@@ -2776,6 +2785,8 @@ export const GetGuideStudyBookLocaleResponse = zod.object({
   "description": zod.string().optional(),
   "altText": zod.string().optional(),
   "labels": zod.array(zod.string()).optional(),
+  "imageUrl": zod.string().optional(),
+  "caption": zod.string().optional(),
   "reducedMotionSummary": zod.string().optional(),
   "transcript": zod.string().optional(),
   "durationMinutes": zod.number().min(getGuideStudyBookLocaleResponseSharedModulesItemLessonsItemBlocksItemDurationMinutesMin).optional(),
@@ -2867,6 +2878,8 @@ export const GetGuideStudyBookLocaleResponse = zod.object({
   "description": zod.string().optional(),
   "altText": zod.string().optional(),
   "labels": zod.array(zod.string()).optional(),
+  "imageUrl": zod.string().optional(),
+  "caption": zod.string().optional(),
   "reducedMotionSummary": zod.string().optional(),
   "transcript": zod.string().optional(),
   "durationMinutes": zod.number().min(getGuideStudyBookLocaleResponseWorkingCopyOneModulesItemLessonsItemBlocksItemDurationMinutesMin).optional(),
@@ -2991,6 +3004,8 @@ export const CreateGuideStudyBookDraftResponse = zod.object({
   "description": zod.string().optional(),
   "altText": zod.string().optional(),
   "labels": zod.array(zod.string()).optional(),
+  "imageUrl": zod.string().optional(),
+  "caption": zod.string().optional(),
   "reducedMotionSummary": zod.string().optional(),
   "transcript": zod.string().optional(),
   "durationMinutes": zod.number().min(createGuideStudyBookDraftResponseModulesItemLessonsItemBlocksItemDurationMinutesMin).optional(),
@@ -3104,6 +3119,8 @@ export const UpdateGuideStudyBookDraftBody = zod.object({
   "description": zod.string().optional(),
   "altText": zod.string().optional(),
   "labels": zod.array(zod.string()).optional(),
+  "imageUrl": zod.string().optional(),
+  "caption": zod.string().optional(),
   "reducedMotionSummary": zod.string().optional(),
   "transcript": zod.string().optional(),
   "durationMinutes": zod.number().min(updateGuideStudyBookDraftBodyModulesItemLessonsItemBlocksItemDurationMinutesMin).optional(),
@@ -3216,6 +3233,8 @@ export const UpdateGuideStudyBookDraftResponse = zod.object({
   "description": zod.string().optional(),
   "altText": zod.string().optional(),
   "labels": zod.array(zod.string()).optional(),
+  "imageUrl": zod.string().optional(),
+  "caption": zod.string().optional(),
   "reducedMotionSummary": zod.string().optional(),
   "transcript": zod.string().optional(),
   "durationMinutes": zod.number().min(updateGuideStudyBookDraftResponseModulesItemLessonsItemBlocksItemDurationMinutesMin).optional(),
@@ -3338,6 +3357,8 @@ export const PublishGuideStudyBookDraftResponse = zod.object({
   "description": zod.string().optional(),
   "altText": zod.string().optional(),
   "labels": zod.array(zod.string()).optional(),
+  "imageUrl": zod.string().optional(),
+  "caption": zod.string().optional(),
   "reducedMotionSummary": zod.string().optional(),
   "transcript": zod.string().optional(),
   "durationMinutes": zod.number().min(publishGuideStudyBookDraftResponseModulesItemLessonsItemBlocksItemDurationMinutesMin).optional(),

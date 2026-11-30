@@ -29,6 +29,8 @@ export interface StudyBookBlock {
   description?: string;
   altText?: string;
   labels?: string[];
+  imageUrl?: string;
+  caption?: string;
   reducedMotionSummary?: string;
   transcript?: string;
   /** @minimum 0 */

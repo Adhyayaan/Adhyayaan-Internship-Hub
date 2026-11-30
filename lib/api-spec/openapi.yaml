@@ -2344,7 +2344,7 @@ components:
         moduleId: { type: string, maxLength: 80 }
         level: { type: string, enum: [understand, apply, analyze] }
         answer: { type: string, minLength: 15, maxLength: 4000 }
-        language: { type: string, enum: [en, bn] }
+        language: { type: string, pattern: "^[a-zA-Z]{2,3}(-[a-zA-Z0-9]+)*$" }
     StudyTeaching:
       type: object
       required: [id, moduleId, level, answer, feedback, verdict, nextLevel, nextPrompt, revisit, createdAt]

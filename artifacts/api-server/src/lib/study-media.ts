@@ -5,10 +5,16 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { textToSpeech } from "@workspace/integrations-openai-ai-server/audio";
-import { findStudyModule } from "./study-content";
 
 const exec = promisify(execFile);
-type Chapter = NonNullable<ReturnType<typeof findStudyModule>>;
+export type StudyMediaChapter = {
+  id: string;
+  title: string;
+  imageAlt: string;
+  steps: { heading: string; body: string }[];
+  transcript: string;
+  questions: { understand: string; apply: string; analyze: string };
+};
 const xml = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
 function wrap(s: string, max = 42) {
   const lines: string[] = [];
@@ -21,7 +27,7 @@ function wrap(s: string, max = 42) {
 function svgText(s: string, x: number, y: number, size: number, color: string, max: number) {
   return `<text x="${x}" y="${y}" fill="${color}" font-size="${size}" font-family="sans-serif">${wrap(s, max).map((l, i) => `<tspan x="${x}" dy="${i ? size * 1.4 : 0}">${xml(l)}</tspan>`).join("")}</text>`;
 }
-export function chapterDiagram(chapter: Chapter) {
+export function chapterDiagram(chapter: StudyMediaChapter) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="680" viewBox="0 0 1000 680" role="img"><title>${xml(chapter.title)}</title><desc>${xml(chapter.imageAlt)}</desc><rect width="1000" height="680" rx="28" fill="#f7f0e4"/><circle cx="940" cy="45" r="95" fill="#f0c659" opacity=".35"/><text x="46" y="48" font-family="sans-serif" font-size="14" fill="#c34827" letter-spacing="3">ADHYAAYAAN / FIELD GUIDE</text>${svgText(chapter.title,46,96,29,"#20264d",52)}${chapter.steps.map((step, i) => {
     const x = i % 2 === 0 ? 46 : 523, y = i < 2 ? 183 : 405;
     return `<rect x="${x}" y="${y}" width="431" height="194" rx="18" fill="${i % 2 === 0 ? "#173f42" : "#22284f"}"/><circle cx="${x + 36}" cy="${y + 36}" r="17" fill="#f0c659"/><text x="${x + 31}" y="${y + 42}" fill="#22284f" font-size="17" font-family="sans-serif">${i + 1}</text>${svgText(step.heading,x+66,y+43,23,"#fcf7ed",25)}${svgText(step.body,x+26,y+89,19,"#f5eee0",35)}`;
@@ -33,7 +39,7 @@ export function chapterDiagram(chapter: Chapter) {
 const videos = new Map<string, Promise<string>>();
 let renderQueue = Promise.resolve();
 const mentorAvatar = path.resolve(process.cwd(), "assets", "mentor-avatar.png");
-async function renderVideo(chapter: Chapter, visualChapter: Chapter): Promise<string> {
+async function renderVideo(chapter: StudyMediaChapter, visualChapter: StudyMediaChapter): Promise<string> {
   const script = chapter.transcript;
   const version = createHash("sha256").update(JSON.stringify(chapter.steps) + chapter.title + script + visualChapter.title + ":mentor-video-v4").digest("hex").slice(0, 16);
   const dir = path.join(tmpdir(), "adhyayaan-study-videos");
@@ -88,8 +94,8 @@ async function renderVideo(chapter: Chapter, visualChapter: Chapter): Promise<st
     await rm(work, { recursive: true, force: true });
   }
 }
-export async function chapterVideo(chapter: Chapter, visualChapter: Chapter = chapter) {
-  const cacheKey = `${chapter.id}:${chapter.title}:${visualChapter.title}`;
+export async function chapterVideo(chapter: StudyMediaChapter, visualChapter: StudyMediaChapter = chapter) {
+  const cacheKey = createHash("sha256").update(JSON.stringify([chapter, visualChapter])).digest("hex");
   let job = videos.get(cacheKey);
   if (!job) {
     job = renderQueue.then(() => renderVideo(chapter, visualChapter));

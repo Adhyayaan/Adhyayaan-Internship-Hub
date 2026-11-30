@@ -9,6 +9,8 @@ import {
   studyBookLocales,
   studyProgress,
   studyTeaching,
+  studyBookModulesContentSchema,
+  type StudyBookModuleContent,
 } from "@workspace/db";
 import {
   CreateGuideStudyBookDraftParams,
@@ -75,6 +77,17 @@ async function buildBookResponse(edition: NonNullable<Awaited<ReturnType<typeof 
     db.select().from(studyTeaching).where(and(eq(studyTeaching.userId, userId), eq(studyTeaching.courseId, edition.courseId)))
       .orderBy(desc(studyTeaching.createdAt)).limit(100),
   ]) : [[], []];
+  const modules = locale.modules.map((module) => ({
+    ...module,
+    lessons: module.lessons.map((lesson) => ({
+      ...lesson,
+      blocks: lesson.blocks.map((block) => {
+        if (block.type !== "video" || (edition.courseId === "01" && block.videoUrl?.startsWith("/api/study-media/01/"))) return block;
+        const { videoUrl: _unused, ...scriptOnly } = block;
+        return scriptOnly;
+      }),
+    })),
+  }));
 
   return {
     courseId: edition.courseId,
@@ -87,7 +100,7 @@ async function buildBookResponse(edition: NonNullable<Awaited<ReturnType<typeof 
     introduction: locale.introduction,
     editorialNote: locale.editorialNote,
     presentation: edition.presentation,
-    modules: locale.modules,
+    modules,
     progress: progress.map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() })),
     teaching: teaching.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })),
   };
@@ -133,7 +146,7 @@ async function editorResponse(guideId: string, courseId: string, languageCode: s
   };
 }
 
-function moduleStructureMatches(baseModules: CourseStudyBook["modules"], updatedModules: CourseStudyBook["modules"]) {
+function moduleStructureMatches(baseModules: StudyBookModuleContent[], updatedModules: StudyBookModuleContent[]) {
   if (baseModules.length !== updatedModules.length) return false;
   return baseModules.every((base, moduleIndex) => {
     const updated = updatedModules[moduleIndex];
@@ -152,6 +165,17 @@ async function handleStudentBook(courseId: string, languageCode: string, userId:
   const edition = await selectedStudentEdition(courseId, userId);
   if (!edition) return null;
   return buildBookResponse(edition, languageCode, userId);
+}
+
+export async function getStudyBookModuleForLearner(courseId: string, userId: string | undefined, languageCode: string, moduleId?: string) {
+  if (!findCourse(courseId) || !languageCodePattern.test(languageCode)) return null;
+  const edition = await selectedStudentEdition(courseId, userId);
+  if (!edition) return null;
+  const [locale] = await db.select().from(studyBookLocales)
+    .where(and(eq(studyBookLocales.editionId, edition.id), eq(studyBookLocales.languageCode, languageCode))).limit(1);
+  if (!locale) return null;
+  const module = moduleId ? locale.modules.find((item) => item.id === moduleId) : undefined;
+  return { edition, locale, module, course: findCourse(courseId)! };
 }
 
 router.get("/study-books/:courseId", async (req, res): Promise<void> => {
@@ -292,18 +316,20 @@ router.patch("/guide/study-books/:courseId/draft", requireGuide, async (req, res
   const [baseLocale] = await db.select().from(studyBookLocales)
     .where(and(eq(studyBookLocales.editionId, shared.id), eq(studyBookLocales.languageCode, input.data.languageCode))).limit(1);
   if (!baseLocale) { res.status(400).json({ error: "Guides can edit existing language editions only." }); return; }
-  if (!moduleStructureMatches(baseLocale.modules as CourseStudyBook["modules"], input.data.modules)) {
+  const updatedModules = studyBookModulesContentSchema.safeParse(input.data.modules);
+  if (!updatedModules.success) { res.status(400).json({ error: "The lesson blocks do not match the supported course-book format." }); return; }
+  if (!moduleStructureMatches(baseLocale.modules, updatedModules.data)) {
     res.status(400).json({ error: "Keep module IDs, lesson IDs, timing, and order unchanged so learner progress remains valid." }); return;
   }
   const [updatedLocale] = await db.insert(studyBookLocales).values({
     editionId: draft.id, languageCode: input.data.languageCode, title: input.data.title,
     introduction: input.data.introduction, editorialNote: input.data.editorialNote,
-    modules: input.data.modules, updatedAt: new Date(),
+    modules: updatedModules.data, updatedAt: new Date(),
   }).onConflictDoUpdate({
     target: [studyBookLocales.editionId, studyBookLocales.languageCode],
     set: {
       title: input.data.title, introduction: input.data.introduction,
-      editorialNote: input.data.editorialNote, modules: input.data.modules, updatedAt: new Date(),
+      editorialNote: input.data.editorialNote, modules: updatedModules.data, updatedAt: new Date(),
     },
   }).returning();
   await db.update(studyBookEditions).set({ presentation: input.data.presentation, updatedAt: new Date() })

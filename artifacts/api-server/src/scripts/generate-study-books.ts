@@ -139,7 +139,7 @@ function asString(value: unknown, fallback = "") {
   return typeof value === "string" && value.trim() ? value.trim() : fallback;
 }
 
-function sanitizeBlocks(input: unknown, courseId: string, moduleId: string, languageCode: string): StudyBookBlock[] {
+function sanitizeBlocks(input: unknown): StudyBookBlock[] {
   if (!Array.isArray(input)) return [];
   const result: StudyBookBlock[] = [];
   for (const candidate of input) {
@@ -244,21 +244,18 @@ function sanitizeBlocks(input: unknown, courseId: string, moduleId: string, lang
   }
   // Do not accept arbitrary media URLs produced by a model. The API supplies our own
   // same-origin video route when it serves a book.
-  return result.map((block) => {
-    if (block.type === "video") return { ...block, videoUrl: `/api/study-media/${courseId}/${moduleId}.mp4?language=${encodeURIComponent(languageCode)}` };
-    return block;
-  });
+  return result;
 }
 
-function normalizeLocale(raw: unknown, course: Course, languageCode: string): StudyBookLocaleContent {
+function normalizeLocale(raw: unknown, course: Course, languageCode: string, sourceModules: CourseModule[]): StudyBookLocaleContent {
   const parsed = localeSchema.parse(raw) as GeneratedLocale;
-  if (parsed.modules.length !== course.modules.length) throw new Error(`Expected ${course.modules.length} modules for ${course.id}/${languageCode}.`);
-  const modules: StudyBookModuleContent[] = course.modules.map((source, index) => {
+  if (parsed.modules.length !== sourceModules.length) throw new Error(`Expected ${sourceModules.length} modules for ${course.id}/${languageCode} chunk.`);
+  const modules: StudyBookModuleContent[] = sourceModules.map((source, index) => {
     const generated = parsed.modules[index]!;
     if (generated.id && generated.id !== source.id) throw new Error(`Module order changed in ${course.id}/${languageCode}.`);
     const lessons = generated.lessons.map((lesson, lessonIndex) => {
       const id = lesson.id || `${source.id}-l${lessonIndex + 1}`;
-      const blocks = sanitizeBlocks(lesson.blocks, course.id, source.id, languageCode);
+      const blocks = sanitizeBlocks(lesson.blocks);
       if (blocks.length < 4) throw new Error(`Not enough valid teaching blocks for ${source.id}/${languageCode}.`);
       return {
         id,
@@ -271,7 +268,7 @@ function normalizeLocale(raw: unknown, course: Course, languageCode: string): St
     return {
       id: source.id,
       title: generated.title,
-      extended: source.type.toLowerCase().includes("extended") || (source.hours60 <= 0 && source.hours120 > 0),
+      extended: source.type.toLowerCase().includes("extended"),
       hours60: source.hours60,
       hours120: source.hours120,
       objectives: generated.objectives,
@@ -400,7 +397,7 @@ function outlineFor(course: Course) {
   }));
 }
 
-function newBookPrompt(course: Course, languageCode: string) {
+function newBookPrompt(course: Course, languageCode: string, sourceModules: CourseModule[]) {
   const lang = supportedLanguages.find((item) => item.code === languageCode)?.label ?? languageCode;
   return `Write the full digital textbook for this distinct internship course in ${lang}.
 COURSE: ${course.title} (ID ${course.id})
@@ -409,11 +406,11 @@ DESCRIPTION: ${course.description}
 DISCIPLINES: ${course.disciplines.join(", ")}
 FINAL PRACTICAL DELIVERABLE: ${course.deliverable}
 WORK MODE: ${course.mode}
-MODULE PLAN: ${JSON.stringify(outlineFor(course))}
+MODULE PLAN FOR THIS REQUEST: ${JSON.stringify(outlineFor({ ...course, modules: sourceModules }))}
 VISUAL ASSET PLAN: ${JSON.stringify(course.visualAssets ?? [])}
 ANIMATED VIDEO PLAN: ${JSON.stringify(course.videoPlans ?? [])}
 
-Make the book specific to this discipline. Do not reuse generic examples from a different course. Connect every chapter to its module title and final deliverable. Each module is one chapter with one lesson (about 30–60 minutes of guided study plus practice). Keep module IDs, order, titles, and 60/120-hour allocations exactly aligned to the supplied plan; mark modules with zero 60-hour allocation as extended. Include one lesson per module, with id "<module id>-l1".
+Make the book specific to this discipline. Do not reuse generic examples from a different course. Connect every chapter to its module title and final deliverable. Each module is one chapter with one lesson (about 30–60 minutes of guided study plus practice). Write only the modules in this request, in their supplied order. Keep module IDs, order, titles, and 60/120-hour allocations exactly aligned to this chunk. Set extended=true only when the source module type explicitly says "Extended"; do not infer this from zero hours because imported plans sometimes store estimates in only one pathway column. Include one lesson per module, with id "<module id>-l1".
 
 Output JSON with exactly this top-level shape:
 {"title":"...","introduction":"...","editorialNote":"...","modules":[{"id":"...","title":"...","objectives":["...","...","..."],"lessons":[{"id":"...","title":"...","minutes":45,"blocks":[...],"questions":{"understand":"...","apply":"...","analyze":"..."}}]}]}
@@ -530,7 +527,7 @@ async function generateCommunityTranslations(course: Course, english: StudyBookL
       id: module.lessons[index]!.id,
       title: lesson.title,
       minutes: module.lessons[index]!.minutes,
-      blocks: sanitizeBlocks(lesson.blocks, course.id, module.id, languageCode),
+      blocks: sanitizeBlocks(lesson.blocks),
       questions: lesson.questions,
     }));
     if (lessons.some((lesson) => lesson.blocks.length < 4)) throw new Error(`Invalid lesson blocks in ${module.id}/${languageCode}.`);

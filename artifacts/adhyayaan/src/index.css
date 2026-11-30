@@ -538,3 +538,16 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;op
 @keyframes messageIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 .support-scroll{scrollbar-color:hsl(var(--border)) transparent;scrollbar-width:thin}
 @media(prefers-reduced-motion:reduce){.support-enter,.support-message{animation:none}}
+
+/* Each course book carries its own authored presentation tokens. */
+.study-book{background-color:var(--book-background);color:var(--book-ink);padding:clamp(.25rem,1.2vw,1rem)}
+.study-book .study-surface{background-color:var(--book-surface);color:var(--book-ink)}
+.study-book .study-heading{color:var(--book-ink)}
+.study-book .study-accent{color:var(--book-accent)}
+.study-book[data-display-style="technical"] .study-heading{letter-spacing:-.035em}
+.study-book[data-display-style="friendly"] .study-heading{letter-spacing:-.01em}
+.study-cover[data-cover-style="technical"]{border-radius:.75rem}
+.study-cover[data-cover-style="editorial"]{border-radius:1.7rem}
+.study-book [data-navigation-style="compact"] ol{margin-top:.75rem}
+.study-book [data-navigation-style="chapter-index"] ol{border-left:1px solid hsl(var(--border));padding-left:.65rem}
+@media(max-width:767px){.study-book{padding:0}.study-cover[data-cover-style="editorial"]{border-radius:1.15rem}}

@@ -1215,6 +1215,8 @@ export interface StudyBookBlock {
   description?: string;
   altText?: string;
   labels?: string[];
+  imageUrl?: string;
+  caption?: string;
   reducedMotionSummary?: string;
   transcript?: string;
   /** @minimum 0 */
@@ -1503,14 +1505,6 @@ export const StudyTeachingInputLevel = {
   analyze: 'analyze',
 } as const;
 
-export type StudyTeachingInputLanguage = typeof StudyTeachingInputLanguage[keyof typeof StudyTeachingInputLanguage];
-
-
-export const StudyTeachingInputLanguage = {
-  en: 'en',
-  bn: 'bn',
-} as const;
-
 export interface StudyTeachingInput {
   /** @maxLength 80 */
   moduleId: string;
@@ -1520,7 +1514,8 @@ export interface StudyTeachingInput {
      * @maxLength 4000
      */
   answer: string;
-  language: StudyTeachingInputLanguage;
+  /** @pattern ^[a-zA-Z]{2,3}(-[a-zA-Z0-9]+)*$ */
+  language: string;
 }
 
 export interface StudyBook {

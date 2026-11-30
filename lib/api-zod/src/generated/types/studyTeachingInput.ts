@@ -5,7 +5,6 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
-import type { StudyTeachingInputLanguage } from './studyTeachingInputLanguage';
 import type { StudyTeachingInputLevel } from './studyTeachingInputLevel';
 
 export interface StudyTeachingInput {
@@ -17,5 +16,6 @@ export interface StudyTeachingInput {
      * @maxLength 4000
      */
   answer: string;
-  language: StudyTeachingInputLanguage;
+  /** @pattern ^[a-zA-Z]{2,3}(-[a-zA-Z0-9]+)*$ */
+  language: string;
 }
