@@ -79,11 +79,31 @@ for index, path in enumerate(sorted(p for p in archive.namelist() if p.endswith(
             "hours120": number(row.get("E")),
             "content": f"Planning blueprint: {row['B']}. Document your practical work, evidence and reflections for supervisor discussion. Detailed lesson material and assessment handouts are in development. Use the AI tutor for guided explanations; it does not replace a qualified supervisor.",
         })
+    visual_assets = [
+        {
+            "title": row.get("B", ""),
+            "kind": row.get("C", ""),
+            "productionRoute": row.get("D", ""),
+        }
+        for row in rows(workbook, "xl/worksheets/sheet5.xml", strings)
+        if row.get("A", "").isdigit() and row.get("B")
+    ] if "xl/worksheets/sheet5.xml" in workbook.namelist() else []
+    video_plans = [
+        {
+            "topic": row.get("B", ""),
+            "length": row.get("C", ""),
+            "scriptPlan": row.get("D", ""),
+            "renderingTool": row.get("E", ""),
+        }
+        for row in rows(workbook, "xl/worksheets/sheet6.xml", strings)
+        if row.get("A", "").isdigit() and row.get("B")
+    ] if "xl/worksheets/sheet6.xml" in workbook.namelist() else []
     courses.append({
         "id": f"{index+1:02d}", "title": title, "category": category,
         "description": f"Build practical skills through {title.lower()}. Complete guided work and an evidence-based portfolio mapped to {disciplines.split(';')[0]} and related disciplines.",
         "hours": hours, "price": 500 if hours == 60 else 1000, "mode": mode,
         "disciplines": disciplines.split(";"), "modules": modules, "deliverable": deliverable,
+        "visualAssets": visual_assets, "videoPlans": video_plans,
         "draft": True, "extendedDraft": True,
     })
 output = ROOT / "artifacts/api-server/src/data/courses.json"

@@ -1151,6 +1151,267 @@ export interface MentorshipUploadResponse {
   expiresAt: string;
 }
 
+export type StudyBookBlockType = typeof StudyBookBlockType[keyof typeof StudyBookBlockType];
+
+
+export const StudyBookBlockType = {
+  paragraph: 'paragraph',
+  callout: 'callout',
+  list: 'list',
+  steps: 'steps',
+  table: 'table',
+  worked_example: 'worked_example',
+  activity: 'activity',
+  visual: 'visual',
+  animation: 'animation',
+  video: 'video',
+  reflection: 'reflection',
+  code: 'code',
+} as const;
+
+export type StudyBookBlockTone = typeof StudyBookBlockTone[keyof typeof StudyBookBlockTone];
+
+
+export const StudyBookBlockTone = {
+  note: 'note',
+  safety: 'safety',
+  ethics: 'ethics',
+  source: 'source',
+} as const;
+
+export type StudyBookBlockStepsItem = {
+  title?: string;
+  body?: string;
+  description?: string;
+};
+
+export type StudyBookBlockVisualKind = typeof StudyBookBlockVisualKind[keyof typeof StudyBookBlockVisualKind];
+
+
+export const StudyBookBlockVisualKind = {
+  flow: 'flow',
+  comparison: 'comparison',
+  map: 'map',
+  chart: 'chart',
+  process: 'process',
+} as const;
+
+export interface StudyBookBlock {
+  type: StudyBookBlockType;
+  heading?: string;
+  body?: string;
+  tone?: StudyBookBlockTone;
+  items?: string[];
+  steps?: StudyBookBlockStepsItem[];
+  columns?: string[];
+  rows?: string[][];
+  context?: string;
+  takeaway?: string;
+  prompt?: string;
+  deliverable?: string;
+  /** @minimum 1 */
+  minutes?: number;
+  visualKind?: StudyBookBlockVisualKind;
+  description?: string;
+  altText?: string;
+  labels?: string[];
+  reducedMotionSummary?: string;
+  transcript?: string;
+  /** @minimum 0 */
+  durationMinutes?: number;
+  videoUrl?: string;
+  captionsUrl?: string;
+  language?: string;
+  code?: string;
+  explanation?: string;
+}
+
+export interface StudyBookQuestions {
+  understand: string;
+  apply: string;
+  analyze: string;
+}
+
+export interface CourseStudyBookLesson {
+  id: string;
+  title: string;
+  /** @minimum 1 */
+  minutes: number;
+  blocks: StudyBookBlock[];
+  questions: StudyBookQuestions;
+}
+
+export interface CourseStudyBookModule {
+  id: string;
+  title: string;
+  extended: boolean;
+  /** @minimum 0 */
+  hours60: number;
+  /** @minimum 0 */
+  hours120: number;
+  objectives: string[];
+  lessons: CourseStudyBookLesson[];
+}
+
+export type StudyBookThemeDisplay = typeof StudyBookThemeDisplay[keyof typeof StudyBookThemeDisplay];
+
+
+export const StudyBookThemeDisplay = {
+  editorial: 'editorial',
+  technical: 'technical',
+  friendly: 'friendly',
+} as const;
+
+export interface StudyBookTheme {
+  /** @pattern ^#[0-9a-fA-F]{6}$ */
+  background: string;
+  /** @pattern ^#[0-9a-fA-F]{6}$ */
+  surface: string;
+  /** @pattern ^#[0-9a-fA-F]{6}$ */
+  ink: string;
+  /** @pattern ^#[0-9a-fA-F]{6}$ */
+  accent: string;
+  /** @pattern ^#[0-9a-fA-F]{6}$ */
+  secondary: string;
+  display: StudyBookThemeDisplay;
+}
+
+export interface StudyBookPresentation {
+  /**
+     * @minLength 2
+     * @maxLength 60
+     */
+  layoutId: string;
+  /**
+     * @minLength 2
+     * @maxLength 60
+     */
+  coverStyle: string;
+  /**
+     * @minLength 2
+     * @maxLength 60
+     */
+  navigationStyle: string;
+  theme: StudyBookTheme;
+}
+
+export type CourseStudyBookScope = typeof CourseStudyBookScope[keyof typeof CourseStudyBookScope];
+
+
+export const CourseStudyBookScope = {
+  shared: 'shared',
+  guide: 'guide',
+} as const;
+
+export interface StudyProgress {
+  lessonId: string;
+  read: boolean;
+  bookmarked: boolean;
+  updatedAt: string;
+}
+
+export type StudyTeachingLevel = typeof StudyTeachingLevel[keyof typeof StudyTeachingLevel];
+
+
+export const StudyTeachingLevel = {
+  understand: 'understand',
+  apply: 'apply',
+  analyze: 'analyze',
+} as const;
+
+export type StudyTeachingVerdict = typeof StudyTeachingVerdict[keyof typeof StudyTeachingVerdict];
+
+
+export const StudyTeachingVerdict = {
+  revisit: 'revisit',
+  developing: 'developing',
+  secure: 'secure',
+} as const;
+
+export type StudyTeachingNextLevel = typeof StudyTeachingNextLevel[keyof typeof StudyTeachingNextLevel];
+
+
+export const StudyTeachingNextLevel = {
+  understand: 'understand',
+  apply: 'apply',
+  analyze: 'analyze',
+} as const;
+
+export interface StudyTeaching {
+  id: string;
+  moduleId: string;
+  level: StudyTeachingLevel;
+  answer: string;
+  feedback: string;
+  verdict: StudyTeachingVerdict;
+  nextLevel: StudyTeachingNextLevel;
+  nextPrompt: string;
+  revisit: string;
+  createdAt: string;
+}
+
+export interface CourseStudyBook {
+  courseId: string;
+  /** @minimum 1 */
+  version: number;
+  scope: CourseStudyBookScope;
+  guideCurated: boolean;
+  languageCode: string;
+  availableLanguages: string[];
+  title: string;
+  introduction: string;
+  editorialNote: string;
+  presentation: StudyBookPresentation;
+  modules: CourseStudyBookModule[];
+  progress: StudyProgress[];
+  teaching: StudyTeaching[];
+}
+
+export interface GuideStudyBookSummary {
+  courseId: string;
+  courseTitle: string;
+  /** @minimum 0 */
+  learnerCount: number;
+  /** @minimum 1 */
+  sharedVersion: number;
+  hasDraft: boolean;
+  /** @nullable */
+  guideVersion: number | null;
+  languageCodes: string[];
+}
+
+export interface GuideStudyBookEditor {
+  shared: CourseStudyBook;
+  workingCopy: CourseStudyBook | null;
+  availableLanguages: string[];
+}
+
+export interface StudyBookDraftUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 24
+     */
+  languageCode: string;
+  /**
+     * @minLength 1
+     * @maxLength 240
+     */
+  title: string;
+  /**
+     * @minLength 1
+     * @maxLength 12000
+     */
+  introduction: string;
+  /**
+     * @minLength 1
+     * @maxLength 4000
+     */
+  editorialNote: string;
+  /** @minItems 1 */
+  modules: CourseStudyBookModule[];
+  presentation: StudyBookPresentation;
+}
+
 export interface StudySection {
   heading: string;
   body: string;
@@ -1223,13 +1484,6 @@ export interface StudyModule {
   sourceUrls: string[];
 }
 
-export interface StudyProgress {
-  lessonId: string;
-  read: boolean;
-  bookmarked: boolean;
-  updatedAt: string;
-}
-
 export interface StudyProgressInput {
   /**
      * @minLength 1
@@ -1267,46 +1521,6 @@ export interface StudyTeachingInput {
      */
   answer: string;
   language: StudyTeachingInputLanguage;
-}
-
-export type StudyTeachingLevel = typeof StudyTeachingLevel[keyof typeof StudyTeachingLevel];
-
-
-export const StudyTeachingLevel = {
-  understand: 'understand',
-  apply: 'apply',
-  analyze: 'analyze',
-} as const;
-
-export type StudyTeachingVerdict = typeof StudyTeachingVerdict[keyof typeof StudyTeachingVerdict];
-
-
-export const StudyTeachingVerdict = {
-  revisit: 'revisit',
-  developing: 'developing',
-  secure: 'secure',
-} as const;
-
-export type StudyTeachingNextLevel = typeof StudyTeachingNextLevel[keyof typeof StudyTeachingNextLevel];
-
-
-export const StudyTeachingNextLevel = {
-  understand: 'understand',
-  apply: 'apply',
-  analyze: 'analyze',
-} as const;
-
-export interface StudyTeaching {
-  id: string;
-  moduleId: string;
-  level: StudyTeachingLevel;
-  answer: string;
-  feedback: string;
-  verdict: StudyTeachingVerdict;
-  nextLevel: StudyTeachingNextLevel;
-  nextPrompt: string;
-  revisit: string;
-  createdAt: string;
 }
 
 export interface StudyBook {

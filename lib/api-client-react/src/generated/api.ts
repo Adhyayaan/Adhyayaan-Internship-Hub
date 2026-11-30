@@ -42,6 +42,7 @@ import type {
   ChatReactionInput,
   ChatReactionUpdateResponse,
   Course,
+  CourseStudyBook,
   Dashboard,
   Enrollment,
   EnrollmentInput,
@@ -52,6 +53,8 @@ import type {
   GuideProjectAssignment,
   GuideProjectSubmission,
   GuideProjectsDashboard,
+  GuideStudyBookEditor,
+  GuideStudyBookSummary,
   GuideSupportReview,
   HealthStatus,
   InitialPasswordChangeInput,
@@ -82,6 +85,7 @@ import type {
   StudentProjectAssignment,
   StudentProjectSubmission,
   StudyBook,
+  StudyBookDraftUpdate,
   StudyProgress,
   StudyProgressInput,
   StudyTeaching,
@@ -4588,6 +4592,716 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getTeachStudyMutationOptions(options), queryClient);
+    }
+
+export const getGetCourseStudyBookUrl = (courseId: string,) => {
+
+
+
+
+  return `/api/study-books/${courseId}`
+}
+
+export const getCourseStudyBook = async (courseId: string, options?: Parameters<typeof customFetch>[1]): Promise<CourseStudyBook> => {
+
+  return customFetch<CourseStudyBook>(getGetCourseStudyBookUrl(courseId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCourseStudyBookQueryKey = (courseId: string,) => {
+    return [
+    `/api/study-books/${courseId}`
+    ] as const;
+    }
+
+
+export const getGetCourseStudyBookQueryOptions = <TData = Awaited<ReturnType<typeof getCourseStudyBook>>, TError = ErrorType<void>>(courseId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCourseStudyBook>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCourseStudyBookQueryKey(courseId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCourseStudyBook>>> = ({ signal }) => getCourseStudyBook(courseId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: courseId !== null && courseId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCourseStudyBook>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCourseStudyBookQueryResult = NonNullable<Awaited<ReturnType<typeof getCourseStudyBook>>>
+export type GetCourseStudyBookQueryError = ErrorType<void>
+
+
+export function useGetCourseStudyBook<TData = Awaited<ReturnType<typeof getCourseStudyBook>>, TError = ErrorType<void>>(
+ courseId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCourseStudyBook>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCourseStudyBook>>,
+          TError,
+          Awaited<ReturnType<typeof getCourseStudyBook>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCourseStudyBook<TData = Awaited<ReturnType<typeof getCourseStudyBook>>, TError = ErrorType<void>>(
+ courseId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCourseStudyBook>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCourseStudyBook>>,
+          TError,
+          Awaited<ReturnType<typeof getCourseStudyBook>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCourseStudyBook<TData = Awaited<ReturnType<typeof getCourseStudyBook>>, TError = ErrorType<void>>(
+ courseId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCourseStudyBook>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetCourseStudyBook<TData = Awaited<ReturnType<typeof getCourseStudyBook>>, TError = ErrorType<void>>(
+ courseId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCourseStudyBook>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCourseStudyBookQueryOptions(courseId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetCourseStudyBookLocaleUrl = (courseId: string,
+    language: string,) => {
+
+
+
+
+  return `/api/study-books/${courseId}/locales/${language}`
+}
+
+export const getCourseStudyBookLocale = async (courseId: string,
+    language: string, options?: Parameters<typeof customFetch>[1]): Promise<CourseStudyBook> => {
+
+  return customFetch<CourseStudyBook>(getGetCourseStudyBookLocaleUrl(courseId,language),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCourseStudyBookLocaleQueryKey = (courseId: string,
+    language: string,) => {
+    return [
+    `/api/study-books/${courseId}/locales/${language}`
+    ] as const;
+    }
+
+
+export const getGetCourseStudyBookLocaleQueryOptions = <TData = Awaited<ReturnType<typeof getCourseStudyBookLocale>>, TError = ErrorType<void>>(courseId: string,
+    language: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCourseStudyBookLocale>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCourseStudyBookLocaleQueryKey(courseId,language);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCourseStudyBookLocale>>> = ({ signal }) => getCourseStudyBookLocale(courseId,language, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: courseId !== null && courseId !== undefined && language !== null && language !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCourseStudyBookLocale>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCourseStudyBookLocaleQueryResult = NonNullable<Awaited<ReturnType<typeof getCourseStudyBookLocale>>>
+export type GetCourseStudyBookLocaleQueryError = ErrorType<void>
+
+
+export function useGetCourseStudyBookLocale<TData = Awaited<ReturnType<typeof getCourseStudyBookLocale>>, TError = ErrorType<void>>(
+ courseId: string,
+    language: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCourseStudyBookLocale>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCourseStudyBookLocale>>,
+          TError,
+          Awaited<ReturnType<typeof getCourseStudyBookLocale>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCourseStudyBookLocale<TData = Awaited<ReturnType<typeof getCourseStudyBookLocale>>, TError = ErrorType<void>>(
+ courseId: string,
+    language: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCourseStudyBookLocale>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCourseStudyBookLocale>>,
+          TError,
+          Awaited<ReturnType<typeof getCourseStudyBookLocale>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCourseStudyBookLocale<TData = Awaited<ReturnType<typeof getCourseStudyBookLocale>>, TError = ErrorType<void>>(
+ courseId: string,
+    language: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCourseStudyBookLocale>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetCourseStudyBookLocale<TData = Awaited<ReturnType<typeof getCourseStudyBookLocale>>, TError = ErrorType<void>>(
+ courseId: string,
+    language: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCourseStudyBookLocale>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCourseStudyBookLocaleQueryOptions(courseId,language,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListGuideStudyBooksUrl = () => {
+
+
+
+
+  return `/api/guide/study-books`
+}
+
+export const listGuideStudyBooks = async ( options?: Parameters<typeof customFetch>[1]): Promise<GuideStudyBookSummary[]> => {
+
+  return customFetch<GuideStudyBookSummary[]>(getListGuideStudyBooksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListGuideStudyBooksQueryKey = () => {
+    return [
+    `/api/guide/study-books`
+    ] as const;
+    }
+
+
+export const getListGuideStudyBooksQueryOptions = <TData = Awaited<ReturnType<typeof listGuideStudyBooks>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideStudyBooks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListGuideStudyBooksQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listGuideStudyBooks>>> = ({ signal }) => listGuideStudyBooks({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listGuideStudyBooks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListGuideStudyBooksQueryResult = NonNullable<Awaited<ReturnType<typeof listGuideStudyBooks>>>
+export type ListGuideStudyBooksQueryError = ErrorType<unknown>
+
+
+export function useListGuideStudyBooks<TData = Awaited<ReturnType<typeof listGuideStudyBooks>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideStudyBooks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listGuideStudyBooks>>,
+          TError,
+          Awaited<ReturnType<typeof listGuideStudyBooks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListGuideStudyBooks<TData = Awaited<ReturnType<typeof listGuideStudyBooks>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideStudyBooks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listGuideStudyBooks>>,
+          TError,
+          Awaited<ReturnType<typeof listGuideStudyBooks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListGuideStudyBooks<TData = Awaited<ReturnType<typeof listGuideStudyBooks>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideStudyBooks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListGuideStudyBooks<TData = Awaited<ReturnType<typeof listGuideStudyBooks>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideStudyBooks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListGuideStudyBooksQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetGuideStudyBookUrl = (courseId: string,) => {
+
+
+
+
+  return `/api/guide/study-books/${courseId}`
+}
+
+export const getGuideStudyBook = async (courseId: string, options?: Parameters<typeof customFetch>[1]): Promise<GuideStudyBookEditor> => {
+
+  return customFetch<GuideStudyBookEditor>(getGetGuideStudyBookUrl(courseId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGuideStudyBookQueryKey = (courseId: string,) => {
+    return [
+    `/api/guide/study-books/${courseId}`
+    ] as const;
+    }
+
+
+export const getGetGuideStudyBookQueryOptions = <TData = Awaited<ReturnType<typeof getGuideStudyBook>>, TError = ErrorType<void>>(courseId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuideStudyBook>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGuideStudyBookQueryKey(courseId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGuideStudyBook>>> = ({ signal }) => getGuideStudyBook(courseId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: courseId !== null && courseId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGuideStudyBook>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetGuideStudyBookQueryResult = NonNullable<Awaited<ReturnType<typeof getGuideStudyBook>>>
+export type GetGuideStudyBookQueryError = ErrorType<void>
+
+
+export function useGetGuideStudyBook<TData = Awaited<ReturnType<typeof getGuideStudyBook>>, TError = ErrorType<void>>(
+ courseId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuideStudyBook>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGuideStudyBook>>,
+          TError,
+          Awaited<ReturnType<typeof getGuideStudyBook>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetGuideStudyBook<TData = Awaited<ReturnType<typeof getGuideStudyBook>>, TError = ErrorType<void>>(
+ courseId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuideStudyBook>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGuideStudyBook>>,
+          TError,
+          Awaited<ReturnType<typeof getGuideStudyBook>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetGuideStudyBook<TData = Awaited<ReturnType<typeof getGuideStudyBook>>, TError = ErrorType<void>>(
+ courseId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuideStudyBook>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetGuideStudyBook<TData = Awaited<ReturnType<typeof getGuideStudyBook>>, TError = ErrorType<void>>(
+ courseId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuideStudyBook>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetGuideStudyBookQueryOptions(courseId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetGuideStudyBookLocaleUrl = (courseId: string,
+    language: string,) => {
+
+
+
+
+  return `/api/guide/study-books/${courseId}/locales/${language}`
+}
+
+export const getGuideStudyBookLocale = async (courseId: string,
+    language: string, options?: Parameters<typeof customFetch>[1]): Promise<GuideStudyBookEditor> => {
+
+  return customFetch<GuideStudyBookEditor>(getGetGuideStudyBookLocaleUrl(courseId,language),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGuideStudyBookLocaleQueryKey = (courseId: string,
+    language: string,) => {
+    return [
+    `/api/guide/study-books/${courseId}/locales/${language}`
+    ] as const;
+    }
+
+
+export const getGetGuideStudyBookLocaleQueryOptions = <TData = Awaited<ReturnType<typeof getGuideStudyBookLocale>>, TError = ErrorType<void>>(courseId: string,
+    language: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuideStudyBookLocale>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGuideStudyBookLocaleQueryKey(courseId,language);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGuideStudyBookLocale>>> = ({ signal }) => getGuideStudyBookLocale(courseId,language, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: courseId !== null && courseId !== undefined && language !== null && language !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGuideStudyBookLocale>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetGuideStudyBookLocaleQueryResult = NonNullable<Awaited<ReturnType<typeof getGuideStudyBookLocale>>>
+export type GetGuideStudyBookLocaleQueryError = ErrorType<void>
+
+
+export function useGetGuideStudyBookLocale<TData = Awaited<ReturnType<typeof getGuideStudyBookLocale>>, TError = ErrorType<void>>(
+ courseId: string,
+    language: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuideStudyBookLocale>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGuideStudyBookLocale>>,
+          TError,
+          Awaited<ReturnType<typeof getGuideStudyBookLocale>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetGuideStudyBookLocale<TData = Awaited<ReturnType<typeof getGuideStudyBookLocale>>, TError = ErrorType<void>>(
+ courseId: string,
+    language: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuideStudyBookLocale>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGuideStudyBookLocale>>,
+          TError,
+          Awaited<ReturnType<typeof getGuideStudyBookLocale>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetGuideStudyBookLocale<TData = Awaited<ReturnType<typeof getGuideStudyBookLocale>>, TError = ErrorType<void>>(
+ courseId: string,
+    language: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuideStudyBookLocale>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetGuideStudyBookLocale<TData = Awaited<ReturnType<typeof getGuideStudyBookLocale>>, TError = ErrorType<void>>(
+ courseId: string,
+    language: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuideStudyBookLocale>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetGuideStudyBookLocaleQueryOptions(courseId,language,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateGuideStudyBookDraftUrl = (courseId: string,) => {
+
+
+
+
+  return `/api/guide/study-books/${courseId}/draft`
+}
+
+export const createGuideStudyBookDraft = async (courseId: string, options?: Parameters<typeof customFetch>[1]): Promise<CourseStudyBook> => {
+
+  return customFetch<CourseStudyBook>(getCreateGuideStudyBookDraftUrl(courseId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreateGuideStudyBookDraftMutationKey = () => ['createGuideStudyBookDraft'] as const;
+
+export const getCreateGuideStudyBookDraftMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGuideStudyBookDraft>>, TError,CreateGuideStudyBookDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createGuideStudyBookDraft>>, TError,CreateGuideStudyBookDraftMutationVariables, TContext> => {
+
+const mutationKey = getCreateGuideStudyBookDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createGuideStudyBookDraft>>, CreateGuideStudyBookDraftMutationVariables> = (props) => {
+          const {courseId} = props ?? {};
+
+          return  createGuideStudyBookDraft(courseId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateGuideStudyBookDraftMutationResult = NonNullable<Awaited<ReturnType<typeof createGuideStudyBookDraft>>>
+
+    export type CreateGuideStudyBookDraftMutationError = ErrorType<void>
+    export type CreateGuideStudyBookDraftMutationVariables = {courseId: string}
+
+    export const useCreateGuideStudyBookDraft = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGuideStudyBookDraft>>, TError,CreateGuideStudyBookDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createGuideStudyBookDraft>>,
+        TError,
+        CreateGuideStudyBookDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateGuideStudyBookDraftMutationOptions(options), queryClient);
+    }
+
+export const getUpdateGuideStudyBookDraftUrl = (courseId: string,) => {
+
+
+
+
+  return `/api/guide/study-books/${courseId}/draft`
+}
+
+export const updateGuideStudyBookDraft = async (courseId: string,
+    studyBookDraftUpdate: StudyBookDraftUpdate, options?: Parameters<typeof customFetch>[1]): Promise<CourseStudyBook> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CourseStudyBook>(getUpdateGuideStudyBookDraftUrl(courseId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(studyBookDraftUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateGuideStudyBookDraftMutationKey = () => ['updateGuideStudyBookDraft'] as const;
+
+export const getUpdateGuideStudyBookDraftMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGuideStudyBookDraft>>, TError,UpdateGuideStudyBookDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateGuideStudyBookDraft>>, TError,UpdateGuideStudyBookDraftMutationVariables, TContext> => {
+
+const mutationKey = getUpdateGuideStudyBookDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateGuideStudyBookDraft>>, UpdateGuideStudyBookDraftMutationVariables> = (props) => {
+          const {courseId,data} = props ?? {};
+
+          return  updateGuideStudyBookDraft(courseId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateGuideStudyBookDraftMutationResult = NonNullable<Awaited<ReturnType<typeof updateGuideStudyBookDraft>>>
+    export type UpdateGuideStudyBookDraftMutationBody = BodyType<StudyBookDraftUpdate>
+    export type UpdateGuideStudyBookDraftMutationError = ErrorType<void>
+    export type UpdateGuideStudyBookDraftMutationVariables = {courseId: string;data: BodyType<StudyBookDraftUpdate>}
+
+    export const useUpdateGuideStudyBookDraft = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGuideStudyBookDraft>>, TError,UpdateGuideStudyBookDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateGuideStudyBookDraft>>,
+        TError,
+        UpdateGuideStudyBookDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateGuideStudyBookDraftMutationOptions(options), queryClient);
+    }
+
+export const getPublishGuideStudyBookDraftUrl = (courseId: string,) => {
+
+
+
+
+  return `/api/guide/study-books/${courseId}/publish`
+}
+
+export const publishGuideStudyBookDraft = async (courseId: string, options?: Parameters<typeof customFetch>[1]): Promise<CourseStudyBook> => {
+
+  return customFetch<CourseStudyBook>(getPublishGuideStudyBookDraftUrl(courseId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getPublishGuideStudyBookDraftMutationKey = () => ['publishGuideStudyBookDraft'] as const;
+
+export const getPublishGuideStudyBookDraftMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishGuideStudyBookDraft>>, TError,PublishGuideStudyBookDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof publishGuideStudyBookDraft>>, TError,PublishGuideStudyBookDraftMutationVariables, TContext> => {
+
+const mutationKey = getPublishGuideStudyBookDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof publishGuideStudyBookDraft>>, PublishGuideStudyBookDraftMutationVariables> = (props) => {
+          const {courseId} = props ?? {};
+
+          return  publishGuideStudyBookDraft(courseId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PublishGuideStudyBookDraftMutationResult = NonNullable<Awaited<ReturnType<typeof publishGuideStudyBookDraft>>>
+
+    export type PublishGuideStudyBookDraftMutationError = ErrorType<void>
+    export type PublishGuideStudyBookDraftMutationVariables = {courseId: string}
+
+    export const usePublishGuideStudyBookDraft = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishGuideStudyBookDraft>>, TError,PublishGuideStudyBookDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof publishGuideStudyBookDraft>>,
+        TError,
+        PublishGuideStudyBookDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPublishGuideStudyBookDraftMutationOptions(options), queryClient);
     }
 
 export const getHealthCheckUrl = () => {
