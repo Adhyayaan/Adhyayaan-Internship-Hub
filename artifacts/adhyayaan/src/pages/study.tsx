@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BookOpen, Check, ChevronDown, Circle, Clock3, Languages, ListTree, LoaderCircle, LockKeyhole, Send } from 'lucide-react';
@@ -49,7 +49,7 @@ function BookCover({ book, language, setLanguage, user, enrollment, guideCurated
   const availableLanguages = Array.from(new Set(['en', ...book.availableLanguages]));
   const theme = book.presentation.theme;
   return (
-    <main className="study-book mx-auto max-w-6xl min-w-0 rounded-2xl" style={themeVars(book)} data-layout-id={book.presentation.layoutId} data-display-style={theme.display}>
+    <main className="study-book mx-auto max-w-6xl min-w-0 rounded-2xl" style={themeVars(book)} data-layout-id={book.presentation.layoutId} data-navigation-style={book.presentation.navigationStyle} data-display-style={theme.display}>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <Link href={`/courses/${book.courseId}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-primary" data-testid="link-back-course"><ArrowLeft className="h-4 w-4" /> Internship overview</Link>
         <LanguageSelect languages={availableLanguages} language={language} onChange={setLanguage} />
@@ -63,7 +63,7 @@ function BookCover({ book, language, setLanguage, user, enrollment, guideCurated
           <p className="mt-5 max-w-2xl text-base leading-relaxed text-white/85 sm:text-lg">{book.introduction}</p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             {resume && <Button asChild size="lg" className="min-h-12 bg-white font-bold text-primary hover:bg-white/90" data-testid="button-open-study-book"><Link href={`/study/${book.courseId}/${resume.lesson.id}`}>{latest ? 'Resume your reading' : 'Open the first lesson'}<ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
-            <span className="text-sm text-white/80">{book.modules.length} chapters <span aria-hidden>·</span> {items.length} lessons <span aria-hidden>·</span> {items.reduce((sum, item) => sum + item.lesson.minutes, 0)} min</span>
+            <span className="text-sm text-white/80">{book.modules.length} chapters <span aria-hidden>·</span> {items.length} guided lessons</span>
           </div>
           {guideCurated && <p className="mt-5 inline-flex items-center gap-2 rounded-lg border border-white/25 bg-white/10 px-3 py-2 text-sm"><LockKeyhole className="h-4 w-4" /> Guide-curated edition · shown to learners assigned to this guide</p>}
         </div>
@@ -85,7 +85,7 @@ function BookCover({ book, language, setLanguage, user, enrollment, guideCurated
           <section key={module.id} className="min-w-0" aria-labelledby={`chapter-${module.id}`}>
             <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
               <div><p className="text-xs font-bold uppercase tracking-[.16em] text-accent">Chapter {String(moduleIndex + 1).padStart(2, '0')} {module.extended ? '· Extended track' : '· Core track'}</p><h2 id={`chapter-${module.id}`} className="mt-1 font-display text-2xl font-bold text-primary">{module.title}</h2></div>
-              <p className="text-sm text-muted-foreground">60h: {formatHours(module.hours60)} · 120h: {formatHours(module.hours120)}</p>
+              <ModuleTimeEstimate module={module} enrollment={enrollment} />
             </div>
             <ChapterPacing module={module} progress={progress} enrollment={enrollment} />
             {module.objectives.length > 0 && <ul className="my-4 grid gap-2 sm:grid-cols-2">{module.objectives.map((objective, index) => <li key={objective} className="flex gap-2 text-sm leading-relaxed"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--ledger))]" />{objective}</li>)}</ul>}
@@ -114,6 +114,14 @@ function ChapterPacing({ module, progress, enrollment }: { module: CourseStudyBo
     <div><p className="text-xs font-bold uppercase tracking-wider text-[hsl(var(--ledger))]">Target</p><p className="mt-1 text-sm leading-relaxed">{schedule ? `Week ${schedule.startWeek}${schedule.startWeek !== schedule.endWeek ? `–${schedule.endWeek}` : ''} · by ${formatIndiaDate(schedule.endDate, true)} · ${formatHours(schedule.estimatedHours)} planned hours` : enrollment ? `This chapter is not scheduled in your ${enrollment.hours}-hour path.` : 'Join a 60- or 120-hour path to set your chapter target.'}</p></div>
     <div><p className="text-xs font-bold uppercase tracking-wider text-accent">Achieved</p><p className="mt-1 text-sm leading-relaxed">{done === module.lessons.length && done > 0 ? `Chapter read · ${percent}%` : `${done} of ${module.lessons.length} lessons read · ${percent}%`}</p><div className="mt-2"><Meter value={percent} tone="accent" /></div></div>
   </div>;
+}
+
+function ModuleTimeEstimate({ module, enrollment }: { module: CourseStudyBookModule; enrollment?: Enrollment }) {
+  const schedule = enrollment?.pacing.moduleSchedule.find((item) => item.moduleId === module.id);
+  if (!enrollment) return <p className="text-sm text-muted-foreground">Chapter target is set by your 60- or 120-hour pathway.</p>;
+  const pathwayHours = enrollment.hours === 60 ? module.hours60 : module.hours120;
+  const hours = schedule?.estimatedHours ?? pathwayHours;
+  return <p className="text-sm font-semibold text-muted-foreground">{enrollment.hours}-hour path · {formatHours(hours)} planned hours</p>;
 }
 
 function LessonReader({ book, lessonId, language, setLanguage, userId, enrollment }: { book: CourseStudyBook; lessonId: string; language: string; setLanguage: (value: string) => void; userId: string | null; enrollment?: Enrollment }) {
@@ -157,7 +165,7 @@ function LessonReader({ book, lessonId, language, setLanguage, userId, enrollmen
     },
     onError: (error) => toast({ title: 'Could not save your study progress', description: errMsg(error), variant: 'destructive' }),
   });
-  return <main className="study-book mx-auto grid max-w-7xl min-w-0 gap-7 rounded-2xl lg:grid-cols-[270px_minmax(0,1fr)]" style={themeVars(book)} data-layout-id={book.presentation.layoutId} data-display-style={book.presentation.theme.display}>
+  return <main className="study-book mx-auto grid max-w-7xl min-w-0 gap-7 rounded-2xl lg:grid-cols-[270px_minmax(0,1fr)]" style={themeVars(book)} data-layout-id={book.presentation.layoutId} data-navigation-style={book.presentation.navigationStyle} data-display-style={book.presentation.theme.display}>
     <aside className="hidden lg:block"><div className="sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto pr-2"><Contents book={book} lessons={lessons} current={lesson.id} progress={progress} enrollment={enrollment} /></div></aside>
     <div className="min-w-0">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -199,14 +207,41 @@ function Contents({ book, lessons, current, progress, enrollment, onPick }: { bo
 
 function ContentBlock({ block, index }: { block: StudyBookBlock; index: number }) {
   const heading = block.heading && <h2 className="font-display text-2xl font-bold leading-tight text-primary">{block.heading}</h2>;
-  if (block.type === 'callout' || block.type === 'reflection') return <aside className="rounded-xl border-l-4 border-accent bg-secondary/70 px-5 py-4 not-prose"><p className="text-xs font-bold uppercase tracking-wider text-accent">{block.type === 'reflection' ? 'Reflect' : block.tone ?? 'Keep in mind'}</p>{heading}<p className="mt-2 text-base leading-relaxed">{block.body ?? block.prompt}</p></aside>;
-  if (block.type === 'list' || block.type === 'steps') return <section className="space-y-3">{heading}{block.body && <p>{block.body}</p>}<ol className="space-y-2 pl-5">{(block.items ?? block.steps?.map((step) => `${step.title ? `${step.title}: ` : ''}${step.body ?? step.description ?? ''}`) ?? []).map((item, i) => <li key={`${index}-${i}`} className="pl-1">{item}</li>)}</ol></section>;
-  if (block.type === 'table') return <section className="not-prose min-w-0 overflow-x-auto rounded-xl border bg-card p-4">{heading}<table className="mt-3 w-full min-w-[28rem] text-left text-sm"><thead><tr>{(block.columns ?? []).map((column) => <th key={column} className="border-b px-3 py-2 font-bold text-primary">{column}</th>)}</tr></thead><tbody>{(block.rows ?? []).map((row, ri) => <tr key={ri}>{row.map((cell, ci) => <td key={ci} className="border-b px-3 py-2 align-top">{cell}</td>)}</tr>)}</tbody></table></section>;
-  if (block.type === 'worked_example' || block.type === 'activity') return <section className="not-prose rounded-xl border bg-[hsl(var(--ledger-soft)/.5)] p-5"><p className="text-xs font-bold uppercase tracking-wider text-[hsl(var(--ledger))]">{block.type === 'activity' ? 'Put it into practice' : 'Worked example'}{block.minutes ? ` · ${block.minutes} min` : ''}</p>{heading}<p className="mt-2 leading-relaxed">{block.body ?? block.context ?? block.prompt}</p>{block.takeaway && <p className="mt-3 border-t pt-3 text-sm font-semibold">{block.takeaway}</p>}{block.deliverable && <p className="mt-2 text-sm">Your output: {block.deliverable}</p>}</section>;
-  if (block.type === 'code') return <section className="not-prose rounded-xl bg-primary p-5 text-primary-foreground">{heading}<pre className="mt-3 overflow-x-auto rounded-lg bg-black/15 p-4 text-sm"><code>{block.code}</code></pre>{block.explanation && <p className="mt-3 text-sm leading-relaxed">{block.explanation}</p>}</section>;
-  if (block.type === 'visual' || block.type === 'animation') return <figure className="not-prose rounded-xl border bg-card p-4">{heading}{block.imageUrl && <img src={block.imageUrl} alt={block.altText ?? block.description ?? ''} className="mt-3 max-h-[28rem] w-full rounded-lg object-contain" loading="lazy" />}<figcaption className="mt-2 text-sm text-muted-foreground">{block.caption ?? block.description ?? block.reducedMotionSummary}</figcaption>{block.labels && <p className="mt-2 text-sm">{block.labels.join(' · ')}</p>}</figure>;
-  if (block.type === 'video') return <section className="not-prose rounded-xl border bg-card p-4">{heading}{block.videoUrl && <video className="mt-3 aspect-video w-full rounded-lg bg-primary" controls preload="metadata" src={block.videoUrl}><track kind="captions" src={block.captionsUrl ?? ''} srcLang={block.language ?? 'en'} label="Captions" /></video>}{block.transcript && <details className="mt-3"><summary className="cursor-pointer font-semibold text-primary">Read transcript</summary><p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{block.transcript}</p></details>}</section>;
-  return <section className="space-y-3">{heading}{block.body && block.body.split(/\n{2,}/).map((paragraph, i) => <p key={i}>{paragraph}</p>)}{block.prompt && <p>{block.prompt}</p>}</section>;
+  if (block.type === 'callout' || block.type === 'reflection') return <aside data-content-type={block.type} className="study-content-block rounded-xl border-l-4 border-accent bg-secondary/70 px-5 py-4 not-prose"><p className="text-xs font-bold uppercase tracking-wider text-accent">{block.type === 'reflection' ? 'Reflect' : block.tone ?? 'Keep in mind'}</p>{heading}<p className="mt-2 text-base leading-relaxed">{block.body ?? block.prompt}</p></aside>;
+  if (block.type === 'list' || block.type === 'steps') return <section data-content-type={block.type} className="study-content-block space-y-3">{heading}{block.body && <p>{block.body}</p>}<ol className="space-y-2 pl-5">{(block.items ?? block.steps?.map((step) => `${step.title ? `${step.title}: ` : ''}${step.body ?? step.description ?? ''}`) ?? []).map((item, i) => <li key={`${index}-${i}`} className="pl-1">{item}</li>)}</ol></section>;
+  if (block.type === 'table') return <section data-content-type="table" className="study-content-block not-prose min-w-0 overflow-x-auto rounded-xl border bg-card p-4">{heading}<table className="mt-3 w-full min-w-[28rem] text-left text-sm"><thead><tr>{(block.columns ?? []).map((column) => <th key={column} className="border-b px-3 py-2 font-bold text-primary">{column}</th>)}</tr></thead><tbody>{(block.rows ?? []).map((row, ri) => <tr key={ri}>{row.map((cell, ci) => <td key={ci} className="border-b px-3 py-2 align-top">{cell}</td>)}</tr>)}</tbody></table></section>;
+  if (block.type === 'worked_example' || block.type === 'activity') return <section data-content-type={block.type} className="study-content-block not-prose rounded-xl border bg-[hsl(var(--ledger-soft)/.5)] p-5"><p className="text-xs font-bold uppercase tracking-wider text-[hsl(var(--ledger))]">{block.type === 'activity' ? 'Put it into practice' : 'Worked example'}{block.minutes ? ` · ${block.minutes} min` : ''}</p>{heading}<p className="mt-2 leading-relaxed">{block.body ?? block.context ?? block.prompt}</p>{block.takeaway && <p className="mt-3 border-t pt-3 text-sm font-semibold">{block.takeaway}</p>}{block.deliverable && <p className="mt-2 text-sm">Your output: {block.deliverable}</p>}</section>;
+  if (block.type === 'code') return <section data-content-type="code" className="study-content-block not-prose rounded-xl bg-primary p-5 text-primary-foreground">{heading}<pre className="mt-3 overflow-x-auto rounded-lg bg-black/15 p-4 text-sm"><code>{block.code}</code></pre>{block.explanation && <p className="mt-3 text-sm leading-relaxed">{block.explanation}</p>}</section>;
+  if (block.type === 'visual') return <figure data-content-type="visual" className={`study-content-block study-visual study-visual--${block.visualKind} not-prose rounded-xl border bg-card p-4`}>
+    {heading}{block.imageUrl && <img src={block.imageUrl} alt={block.altText ?? block.description ?? ''} className="mt-3 max-h-[28rem] w-full rounded-lg object-contain" loading="lazy" />}
+    <figcaption className="mt-2 text-sm text-muted-foreground">{block.caption ?? block.description ?? block.altText}</figcaption>
+    {block.labels && <ol className="study-diagram mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label={block.altText}>{block.labels.map((label, itemIndex) => <li key={`${index}-label-${itemIndex}`} className="study-diagram-node flex min-h-14 items-center gap-3 rounded-lg border bg-background px-3 py-2 text-sm font-semibold"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-primary">{String(itemIndex + 1).padStart(2, '0')}</span><span>{label}</span></li>)}</ol>}
+  </figure>;
+  if (block.type === 'animation') return <AnimatedExplainer block={block} heading={heading} index={index} />;
+  if (block.type === 'video') return <section data-content-type="video" className="study-content-block not-prose rounded-xl border bg-card p-4">{heading}{block.videoUrl && <video className="mt-3 aspect-video w-full rounded-lg bg-primary" controls preload="metadata" src={block.videoUrl}>{block.captionsUrl && <track kind="captions" src={block.captionsUrl} srcLang={block.language ?? 'en'} label="Captions" />}</video>}<p className="mt-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">{block.videoUrl ? 'Teacher video · transcript available' : `Teacher script · ${block.durationMinutes} minutes`}</p>{block.transcript && <details className="mt-2"><summary className="min-h-11 cursor-pointer py-2 font-semibold text-primary">Read the lesson script</summary><p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{block.transcript}</p></details>}</section>;
+  return <section data-content-type="paragraph" className="study-content-block space-y-3">{heading}{block.body && block.body.split(/\n{2,}/).map((paragraph, i) => <p key={i}>{paragraph}</p>)}{block.prompt && <p>{block.prompt}</p>}</section>;
+}
+
+function AnimatedExplainer({ block, heading, index }: { block: StudyBookBlock; heading: ReactNode; index: number }) {
+  const [activeStep, setActiveStep] = useState(0);
+  const steps = block.steps ?? [];
+  useEffect(() => setActiveStep(0), [block.heading, steps.length]);
+  const current = steps[activeStep];
+  return <section data-content-type="animation" className="study-content-block study-animation not-prose rounded-xl border bg-card p-4 sm:p-5">
+    {heading}
+    {current ? <div className="study-animation-step mt-4 min-h-28 rounded-xl bg-secondary/65 p-4" aria-live="polite" aria-atomic="true" key={`${index}-${activeStep}`}>
+      <p className="text-xs font-bold uppercase tracking-wider text-accent">Step {activeStep + 1} of {steps.length}</p>
+      <h3 className="mt-1 font-display text-xl font-bold text-primary">{current.title}</h3>
+      <p className="mt-2 leading-relaxed">{current.description}</p>
+    </div> : <p className="mt-3 text-sm">{block.reducedMotionSummary}</p>}
+    {steps.length > 0 && <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Animation steps">
+        {steps.map((step, stepIndex) => <button key={`${step.title}-${stepIndex}`} type="button" className={`min-h-11 min-w-11 rounded-lg border px-3 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${activeStep === stepIndex ? 'bg-primary text-primary-foreground' : 'bg-background text-primary'}`} aria-label={`Show step ${stepIndex + 1}: ${step.title}`} aria-pressed={activeStep === stepIndex} onClick={() => setActiveStep(stepIndex)}>{stepIndex + 1}</button>)}
+      </div>
+      <div className="flex gap-2"><Button type="button" variant="outline" className="min-h-11" disabled={activeStep === 0} onClick={() => setActiveStep((step) => Math.max(0, step - 1))}>Previous</Button><Button type="button" variant="outline" className="min-h-11" disabled={activeStep >= steps.length - 1} onClick={() => setActiveStep((step) => Math.min(steps.length - 1, step + 1))}>Next</Button></div>
+    </div>}
+    {block.reducedMotionSummary && <p className="mt-4 border-t pt-3 text-xs leading-relaxed text-muted-foreground">Summary: {block.reducedMotionSummary}</p>}
+  </section>;
 }
 
 function TeachBack({ courseId, module, questions, language, userId }: { courseId: string; module: CourseStudyBookModule; questions: CourseStudyBookLesson['questions']; language: string; userId: string | null }) {
@@ -227,8 +262,8 @@ function TeachBack({ courseId, module, questions, language, userId }: { courseId
   };
   const stages = [{ id: 'understand' as const, label: 'Explain' }, { id: 'apply' as const, label: 'Apply' }, { id: 'analyze' as const, label: 'Analyze' }];
   return <section aria-labelledby="teach-back-heading" data-testid="teach-panel"><p className="text-xs font-bold uppercase tracking-[.16em] text-accent">Practice · reflect · explain</p><h2 id="teach-back-heading" className="mt-1 font-display text-2xl font-bold text-primary">Show what you understood</h2><div className="mt-4 grid grid-cols-3 rounded-lg bg-secondary p-1" role="group" aria-label="Reasoning stage">{stages.map((stage) => <button key={stage.id} type="button" aria-pressed={level === stage.id} onClick={() => setLevel(stage.id)} className={`min-h-11 rounded-md px-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${level === stage.id ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground'}`}>{stage.label}</button>)}</div><p className="mt-4 text-lg font-semibold leading-relaxed text-primary">{prompt}</p>
-    {userId ? <><label htmlFor="teach-answer" className="mt-4 block text-sm font-semibold">Your reasoning</label><textarea id="teach-answer" value={answer} onChange={(event) => setAnswer(event.target.value)} rows={5} maxLength={4000} className="mt-2 w-full resize-y rounded-xl border bg-card p-3 text-base leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" placeholder="Explain in your own words…" /><div className="mt-2 flex flex-wrap items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{answer.trim().length}/4000 · At least 15 characters</span><Button type="button" onClick={submit} disabled={answer.trim().length < 15 || teach.isPending} className="min-h-11"><Send className="mr-2 h-4 w-4" />{teach.isPending ? 'Sending…' : 'Send to my guide'}</Button></div></> : <p className="mt-4 text-sm text-muted-foreground"><Link href={authHref('login', useHere())} className="font-semibold text-accent underline">Sign in</Link> to receive feedback on your reasoning.</p>}
-    {feedback && <div className="mt-5 rounded-xl border bg-secondary/60 p-4" aria-live="polite"><p className="text-xs font-bold uppercase tracking-wider text-[hsl(var(--ledger))]">Guide feedback · {verdict}</p><p className="mt-2 whitespace-pre-line leading-relaxed">{feedback}</p></div>}
+    {userId ? <><label htmlFor="teach-answer" className="mt-4 block text-sm font-semibold">Your reasoning</label><textarea id="teach-answer" value={answer} onChange={(event) => setAnswer(event.target.value)} rows={5} maxLength={4000} className="mt-2 w-full resize-y rounded-xl border bg-card p-3 text-base leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" placeholder="Explain in your own words…" /><div className="mt-2 flex flex-wrap items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{answer.trim().length}/4000 · At least 15 characters</span><Button type="button" onClick={submit} disabled={answer.trim().length < 15 || teach.isPending} className="min-h-11"><Send className="mr-2 h-4 w-4" />{teach.isPending ? 'Asking Adhya…' : 'Ask Adhya to review'}</Button></div></> : <p className="mt-4 text-sm text-muted-foreground"><Link href={authHref('login', useHere())} className="font-semibold text-accent underline">Sign in</Link> to receive feedback on your reasoning.</p>}
+    {feedback && <div className="mt-5 rounded-xl border bg-secondary/60 p-4" aria-live="polite"><p className="text-xs font-bold uppercase tracking-wider text-[hsl(var(--ledger))]">Adhya’s coaching · {verdict}</p><p className="mt-2 whitespace-pre-line leading-relaxed">{feedback}</p></div>}
   </section>;
 }
 

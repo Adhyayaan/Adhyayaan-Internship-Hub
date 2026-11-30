@@ -42,7 +42,7 @@ type GeneratedLesson = {
   title: string;
   minutes: number;
   blocks: StudyBookBlock[];
-  questions: { understand: string; apply: string; analyze: string };
+  questions?: Partial<{ understand: string; apply: string; analyze: string }>;
 };
 type GeneratedModule = {
   id?: string;
@@ -69,12 +69,12 @@ const localeSchema = z.object({
       id: z.string().optional(),
       title: z.string().min(2),
       minutes: z.number().int().min(5).max(240),
-      blocks: z.array(z.record(z.string(), z.unknown())).min(4),
+      blocks: z.array(z.unknown()).max(20),
       questions: z.object({
         understand: z.string().min(8),
         apply: z.string().min(8),
         analyze: z.string().min(8),
-      }),
+      }).partial().optional(),
     })).min(1).max(4),
   })).min(1),
 });
@@ -83,6 +83,7 @@ const allowedBlockTypes = new Set([
   "paragraph", "callout", "list", "steps", "table", "worked_example",
   "activity", "visual", "animation", "video", "reflection", "code",
 ]);
+const requiredTextbookBlockTypes = ["paragraph", "worked_example", "activity", "visual", "animation", "video", "reflection"] as const;
 const supportedLanguages = [
   { code: "en", label: "English" },
   { code: "hi", label: "Hindi" },
@@ -139,16 +140,30 @@ function asString(value: unknown, fallback = "") {
   return typeof value === "string" && value.trim() ? value.trim() : fallback;
 }
 
+function reviewNote(languageCode: string) {
+  if (languageCode === "hi") return "यह AI-सहायित अध्ययन सामग्री है। इसे आधिकारिक पाठ्यक्रम या मूल्यांकन निर्देश न मानें। सुरक्षा, स्थानीय नियम और अपने प्रोजेक्ट की अपेक्षाओं की पुष्टि अपने गाइड से करें।";
+  if (languageCode === "bn") return "এটি AI-সহায়তায় তৈরি পড়ার উপকরণ। একে প্রতিষ্ঠানের চূড়ান্ত পাঠ্যক্রম বা মূল্যায়নের নিয়ম বলে ধরে নেবেন না। নিরাপত্তা, স্থানীয় নিয়ম এবং প্রজেক্টের শর্ত গাইডের সঙ্গে মিলিয়ে নিন।";
+  return "AI-assisted learning draft. Do not treat this as an institution-approved syllabus or assessment rule. Confirm safety, local requirements, and project expectations with your guide.";
+}
+
 function sanitizeBlocks(input: unknown): StudyBookBlock[] {
   if (!Array.isArray(input)) return [];
   const result: StudyBookBlock[] = [];
+  const aliases: Record<string, StudyBookBlock["type"]> = {
+    text: "paragraph", explanation: "paragraph", prose: "paragraph",
+    example: "worked_example", practice: "activity", exercise: "activity",
+    reflection_prompt: "reflection", diagram: "visual", image: "visual",
+    video_script: "video",
+  };
   for (const candidate of input) {
     if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) continue;
     const block = candidate as Record<string, unknown>;
-    if (typeof block.type !== "string" || !allowedBlockTypes.has(block.type)) continue;
-    const heading = asString(block.heading);
-    const body = asString(block.body);
-    switch (block.type) {
+    if (typeof block.type !== "string") continue;
+    const type = aliases[block.type] ?? block.type;
+    if (!allowedBlockTypes.has(type)) continue;
+    const heading = asString(block.heading, asString(block.title));
+    const body = asString(block.body, asString(block.content, asString(block.text)));
+    switch (type) {
       case "paragraph":
         if (body) result.push({ type: "paragraph", ...(heading ? { heading } : {}), body });
         break;
@@ -176,7 +191,7 @@ function sanitizeBlocks(input: unknown): StudyBookBlock[] {
           return title && text ? [{ title, body: text }] : [];
         }).slice(0, 12);
         if (heading && steps.length) {
-          if (block.type === "steps") result.push({ type: "steps", heading, steps });
+          if (type === "steps") result.push({ type: "steps", heading, steps });
           else result.push({
             type: "animation", heading, steps: steps.map(({ title, body }) => ({ title, description: body })),
             reducedMotionSummary: asString(block.reducedMotionSummary, steps.map((step) => step.title).join(" → ")),
@@ -205,8 +220,8 @@ function sanitizeBlocks(input: unknown): StudyBookBlock[] {
         break;
       }
       case "activity":
-        if (heading && asString(block.prompt, body)) result.push({
-          type: "activity", heading, prompt: asString(block.prompt, body),
+        if (heading && asString(block.prompt, asString(block.instructions, body))) result.push({
+          type: "activity", heading, prompt: asString(block.prompt, asString(block.instructions, body)),
           ...(asString(block.deliverable) ? { deliverable: asString(block.deliverable) } : {}),
           ...(typeof block.minutes === "number" ? { minutes: Math.max(1, Math.min(600, Math.round(block.minutes))) } : {}),
         });
@@ -232,7 +247,7 @@ function sanitizeBlocks(input: unknown): StudyBookBlock[] {
         });
         break;
       case "reflection":
-        if (heading && asString(block.prompt, body)) result.push({ type: "reflection", heading, prompt: asString(block.prompt, body) });
+        if (heading && asString(block.prompt, asString(block.question, body))) result.push({ type: "reflection", heading, prompt: asString(block.prompt, asString(block.question, body)) });
         break;
       case "code":
         if (asString(block.code)) result.push({
@@ -255,14 +270,25 @@ function normalizeLocale(raw: unknown, course: Course, languageCode: string, sou
     if (generated.id && generated.id !== source.id) throw new Error(`Module order changed in ${course.id}/${languageCode}.`);
     const lessons = generated.lessons.map((lesson, lessonIndex) => {
       const id = lesson.id || `${source.id}-l${lessonIndex + 1}`;
-      const blocks = sanitizeBlocks(lesson.blocks);
+      const sanitized = sanitizeBlocks(lesson.blocks);
+      const originalTypes = new Set<string>(sanitized.map((block) => block.type));
+      const blocks = completeTextbookBlocks(sanitized, course, source, languageCode);
+      const addedTypes = requiredTextbookBlockTypes.filter((type) => !originalTypes.has(type));
+      if (addedTypes.length) console.warn(`${course.id}/${source.id}/${id}: added course-specific fallback blocks for ${addedTypes.join(", ")}.`);
       if (blocks.length < 4) throw new Error(`Not enough valid teaching blocks for ${source.id}/${languageCode}.`);
+      const availableTypes = new Set<string>(blocks.map((block) => block.type));
+      const missingTypes = requiredTextbookBlockTypes.filter((type) => !availableTypes.has(type));
+      if (missingTypes.length) throw new Error(`${source.id}/${languageCode}: missing teaching blocks ${missingTypes.join(", ")}.`);
       return {
         id,
         title: lesson.title,
         minutes: lesson.minutes,
         blocks,
-        questions: lesson.questions,
+        questions: {
+          understand: asString(lesson.questions?.understand, fallbackQuestion(course, source, languageCode, "understand")),
+          apply: asString(lesson.questions?.apply, fallbackQuestion(course, source, languageCode, "apply")),
+          analyze: asString(lesson.questions?.analyze, fallbackQuestion(course, source, languageCode, "analyze")),
+        },
       };
     });
     return {
@@ -278,9 +304,118 @@ function normalizeLocale(raw: unknown, course: Course, languageCode: string, sou
   return {
     title: parsed.title,
     introduction: parsed.introduction,
-    editorialNote: parsed.editorialNote,
+    editorialNote: `${parsed.editorialNote}\n\n${reviewNote(languageCode)}`,
     modules,
   };
+}
+
+function fallbackQuestion(course: Course, module: CourseModule, languageCode: string, level: "understand" | "apply" | "analyze") {
+  const prompt = {
+    en: {
+      understand: `Explain how ${module.title} supports the ${course.title} internship deliverable, ${course.deliverable}.`,
+      apply: `How would you use ${module.title} in a practical step of this internship? Describe your method and the evidence you would create.`,
+      analyze: `What limitation, risk, or alternative should you consider when using ${module.title} for ${course.deliverable}, and why?`,
+    },
+    hi: {
+      understand: `अपने शब्दों में समझाइए कि ${module.title}, ${course.deliverable} तैयार करने में कैसे मदद करता है।`,
+      apply: `इस इंटर्नशिप के किसी व्यावहारिक चरण में ${module.title} का उपयोग कैसे करेंगे? अपना तरीका और उससे मिलने वाला प्रमाण बताइए।`,
+      analyze: `${course.deliverable} के लिए ${module.title} का उपयोग करते समय किस सीमा, जोखिम या दूसरे तरीके पर विचार करना चाहिए, और क्यों?`,
+    },
+    bn: {
+      understand: `নিজের ভাষায় ব্যাখ্যা করুন, ${module.title} কীভাবে ${course.deliverable} তৈরি করতে সাহায্য করে।`,
+      apply: `ইন্টার্নশিপের একটি বাস্তব ধাপে ${module.title} কীভাবে কাজে লাগাবেন? পদ্ধতি আর কী প্রমাণ তৈরি হবে, তা বলুন।`,
+      analyze: `${course.deliverable} তৈরি করতে ${module.title} ব্যবহার করলে কোন সীমাবদ্ধতা, ঝুঁকি বা বিকল্পের কথা ভাববেন, এবং কেন?`,
+    },
+  };
+  return (prompt[languageCode as keyof typeof prompt] ?? prompt.en)[level];
+}
+
+function completeTextbookBlocks(blocks: StudyBookBlock[], course: Course, module: CourseModule, languageCode: string): StudyBookBlock[] {
+  const result = [...blocks];
+  const has = (type: StudyBookBlock["type"]) => result.some((block) => block.type === type);
+  const title = module.title;
+  const common = {
+    en: {
+      concept: "Concept guide",
+      conceptText: `This chapter develops your understanding of ${title}. Connect the ideas to the task you will complete during the internship. Use the objectives as a checklist: explain the method, apply it to a realistic situation, and keep a clear record of the evidence you create. Separate what you observed from what you infer. If the evidence is incomplete, state what is missing instead of guessing.`,
+      example: "Worked example",
+      activity: "Practice task",
+      activityText: `Create a small, clearly labelled example of ${title}. Use the method from this chapter, record the steps you take, and note one source of uncertainty. Explain how this work supports the course deliverable.`,
+      diagram: "Chapter map",
+      animation: "Process walkthrough",
+      video: "Teacher script",
+      videoText: `Hi, I'm Adhya. In this lesson, we will work through ${title}. Start by naming the task. Use the chapter objectives to choose a method. Apply it to a small example, and keep the evidence that supports your decision. Before you finish, check what the method cannot show. If you need more information, plan a safe next step with your guide. Pause and think: ${fallbackQuestion(course, module, "en", "understand")}`,
+      reflect: "Pause and reflect",
+    },
+    hi: {
+      concept: "मुख्य विचार",
+      conceptText: `इस अध्याय में ${title} को समझें और इसे इंटर्नशिप के काम से जोड़ें। उद्देश्यों को एक जाँच-सूची की तरह लें: तरीका समझाएँ, उसे एक वास्तविक स्थिति में आज़माएँ और अपने काम का साफ़ रिकॉर्ड रखें। आपने जो देखा है और उससे जो निष्कर्ष निकाला है, उन्हें अलग रखें। अगर प्रमाण पूरा नहीं है, तो अनुमान लगाने के बजाय बताइए कि कौन-सी जानकारी अभी नहीं है।`,
+      example: "उदाहरण के साथ समझें",
+      activity: "अभ्यास का काम",
+      activityText: `${title} का एक छोटा, साफ़ लेबल वाला उदाहरण बनाएँ। इस अध्याय का तरीका अपनाएँ, अपने कदम लिखें और अनिश्चितता का एक कारण बताएँ। समझाएँ कि यह काम पाठ्यक्रम के अंतिम प्रोजेक्ट में कैसे मदद करेगा।`,
+      diagram: "अध्याय का नक्शा",
+      animation: "कदम-दर-कदम प्रक्रिया",
+      video: "शिक्षक की स्क्रिप्ट",
+      videoText: `नमस्ते, मैं अध्या हूँ। इस पाठ में हम ${title} पर काम करेंगे। पहले काम को साफ़ शब्दों में बताएँ। फिर अध्याय के उद्देश्यों से सही तरीका चुनें। एक छोटे उदाहरण पर उसे आज़माएँ और अपने निर्णय का प्रमाण रखें। अंत में देखें कि यह तरीका क्या नहीं बता सकता। अगर और जानकारी चाहिए, तो अपने गाइड के साथ एक सुरक्षित अगला कदम तय करें। सोचकर बताइए: ${fallbackQuestion(course, module, "hi", "understand")}`,
+      reflect: "सोचकर देखें",
+    },
+    bn: {
+      concept: "মূল ধারণা",
+      conceptText: `এই অধ্যায়ে ${title} বুঝে সেটাকে ইন্টার্নশিপের কাজের সঙ্গে মিলিয়ে দেখুন। লক্ষ্যগুলোকে একটা চেকলিস্ট হিসেবে নিন: পদ্ধতিটা বুঝিয়ে বলুন, বাস্তবসম্মত উদাহরণে ব্যবহার করুন, আর কাজের প্রমাণ গুছিয়ে রাখুন। কী দেখেছেন আর কী সিদ্ধান্তে পৌঁছেছেন, দুটো আলাদা করে লিখুন। প্রমাণ অসম্পূর্ণ হলে আন্দাজ না করে কোন তথ্যটা নেই, সেটা বলুন।`,
+      example: "উদাহরণ দিয়ে দেখি",
+      activity: "নিজে করে দেখুন",
+      activityText: `${title} নিয়ে ছোট একটি নমুনা তৈরি করুন, আর প্রতিটি অংশে স্পষ্ট লেবেল দিন। এই অধ্যায়ের পদ্ধতি ব্যবহার করে কাজের ধাপগুলো লিখুন এবং অনিশ্চয়তার একটি কারণ উল্লেখ করুন। কোর্সের চূড়ান্ত কাজের সঙ্গে এই নমুনার সম্পর্কও বুঝিয়ে বলুন।`,
+      diagram: "অধ্যায়ের মানচিত্র",
+      animation: "ধাপে ধাপে প্রক্রিয়া",
+      video: "শিক্ষকের স্ক্রিপ্ট",
+      videoText: `নমস্কার, আমি অধ্যা। এই পাঠে আমরা ${title} নিয়ে কাজ করব। প্রথমে কাজটা কী, সেটা পরিষ্কার করে বলুন। তারপর অধ্যায়ের লক্ষ্য দেখে পদ্ধতি বেছে নিন। ছোট একটি উদাহরণে পদ্ধতিটা কাজে লাগান এবং আপনার সিদ্ধান্তের প্রমাণ রেখে দিন। শেষে ভাবুন, এই পদ্ধতিতে কী জানা যাবে না। আরও তথ্য দরকার হলে গাইডের সঙ্গে নিরাপদ পরের পদক্ষেপ ঠিক করুন। একটু ভেবে বলুন: ${fallbackQuestion(course, module, "bn", "understand")}`,
+      reflect: "একটু ভেবে দেখুন",
+    },
+  }[languageCode as "en" | "hi" | "bn"] ?? {
+    concept: "Concept guide",
+    conceptText: `This chapter develops your understanding of ${title}. Connect the ideas to your internship task. Keep a clear record of the evidence you create and state what information is missing instead of guessing.`,
+    example: "Worked example",
+    activity: "Practice task",
+    activityText: `Create a small example of ${title}, record your method, and note one source of uncertainty.`,
+    diagram: "Chapter map",
+    animation: "Process walkthrough",
+    video: "Teacher script",
+    videoText: `Hi, I'm Adhya. Let's work through ${title}. Use the objectives to choose a method, apply it to a small example, and check the limits of your evidence.`,
+    reflect: "Pause and reflect",
+  };
+  if (!has("paragraph")) result.unshift({ type: "paragraph", heading: common.concept, body: common.conceptText });
+  if (!has("worked_example")) result.push({
+    type: "worked_example", heading: common.example,
+    context: `Use a fictional ${course.category.toLowerCase()} situation to practise ${title}. Do not use real personal or sensitive information.`,
+    steps: [{ title: "Set the task", body: `State the question you need to answer about ${title}.` }, { title: "Check the evidence", body: "Use a small, fictional or approved example and record what supports your conclusion." }],
+    takeaway: "State one limitation and what evidence you would need next.",
+  });
+  if (!has("activity")) result.push({
+    type: "activity", heading: common.activity, prompt: common.activityText,
+    deliverable: `A short, labelled ${title} practice artefact with a note about its limits.`, minutes: 30,
+  });
+  if (!has("visual")) result.push({
+    type: "visual", visualKind: "process", heading: common.diagram,
+    description: `A course-specific overview of ${title}, from the task to evidence and review.`,
+    altText: `Process map for ${title}`,
+    labels: [title, "Choose a method", "Create evidence", "Review limits"],
+  });
+  if (!has("animation")) result.push({
+    type: "animation", heading: common.animation,
+    reducedMotionSummary: `Name the task, apply a method, keep evidence, and review its limits.`,
+    steps: [
+      { title: "Name the task", description: `State what you need to learn or produce about ${title}.` },
+      { title: "Choose a method", description: "Select a safe method that fits the question." },
+      { title: "Record evidence", description: "Keep a clear note of what you observed or created." },
+      { title: "Review limits", description: "Name what the evidence cannot show yet." },
+    ],
+  });
+  if (!has("video")) result.push({ type: "video", heading: common.video, transcript: common.videoText, durationMinutes: 2 });
+  if (!has("reflection")) result.push({
+    type: "reflection", heading: common.reflect,
+    prompt: fallbackQuestion(course, module, languageCode, "analyze"),
+  });
+  return result;
 }
 
 function existingCommunityEnglish(course: Course): StudyBookLocaleContent {
@@ -301,6 +436,7 @@ function existingCommunityEnglish(course: Course): StudyBookLocaleContent {
           takeaway: "Explain why each step fits the question and note what more evidence would be needed.",
         });
         if (lesson.activity) blocks.push({ type: "activity", heading: "Try it", prompt: lesson.activity, minutes: 20 });
+        blocks.push({ type: "reflection", heading: "Pause and reflect", prompt: module.questions.analyze });
         if (lessonIndex === 0) {
           blocks.unshift({
             type: "visual", visualKind: "process", heading: module.title,
@@ -333,7 +469,7 @@ function existingCommunityEnglish(course: Course): StudyBookLocaleContent {
   return {
     title: source.title,
     introduction: source.introduction,
-    editorialNote: source.editorialNote,
+    editorialNote: `${source.editorialNote}\n\n${reviewNote("en")}`,
     modules,
   };
 }
@@ -350,13 +486,18 @@ async function generateJson(prompt: string, name: string) {
           { role: "system", content: "Return valid JSON only. Do not use markdown fences. Do not invent accreditation, field data, institutional approval, legal advice, diagnoses, or guarantees. Follow the output shape exactly." },
           { role: "user", content: prompt },
         ],
-      }, { timeout: 120_000 });
+      }, { timeout: 180_000 });
       const content = response.choices[0]?.message.content;
-      if (!content) throw new Error(`${name}: empty model response`);
+      if (!content) {
+        const choice = response.choices[0];
+        throw new Error(`${name}: empty model response (finish=${choice?.finish_reason ?? "none"}, refusal=${Boolean(choice?.message.refusal)}, completionTokens=${response.usage?.completion_tokens ?? "unknown"})`);
+      }
       return JSON.parse(content) as unknown;
     } catch (error) {
       lastError = error;
       if (attempt === 3) break;
+      console.warn(`${name}: request attempt ${attempt}/3 failed (${error instanceof Error ? error.message : String(error)}); retrying.`);
+      await new Promise((resolve) => setTimeout(resolve, Math.min(attempt * 5000, 15000)));
     }
   }
   throw new Error(`${name}: could not produce valid course content (${String(lastError)})`);
@@ -430,15 +571,43 @@ LANGUAGE STYLE: ${languageInstructions(languageCode)}
 Keep the book useful, specific, and academically cautious.`;
 }
 
-function translationPrompt(course: Course, languageCode: string, english: StudyBookLocaleContent) {
+function translationPrompt(course: Course, languageCode: string, english: StudyBookLocaleContent, firstChunk: boolean) {
   const lang = supportedLanguages.find((item) => item.code === languageCode)?.label ?? languageCode;
-  return `Create a complete ${lang} edition of this course textbook. Translate and localize every heading, paragraph, example, activity, diagram label, animation step, video transcript, reflection, objective, and cognitive question. Keep IDs, module order, lesson order, block types, hours, minutes, and the number of objectives/questions unchanged. Preserve correct technical meaning, but do not translate technical terms literally when students normally use an English term.
+  return `Translate and localize this chunk of the ${course.title} textbook into ${lang}. Translate every heading, paragraph, example, activity, diagram label, animation step, video transcript, reflection, objective, and cognitive question. Keep IDs, module order, lesson order, block types, hours, minutes, and the number of objectives/questions unchanged. Preserve correct technical meaning, but do not translate technical terms literally when students normally use an English term.
 
 For Bengali, use original-sounding Indian Bengali from West Bengal, not Bangladeshi Bengali and not a literal translation. For Hindi, use natural Indian classroom Hindi. Keep the same safety, privacy, ethics, and academic-review limits as the source. Preserve fictional examples as fictional.
 
 Return only this JSON object: {"title":"...","introduction":"...","editorialNote":"...","modules":[{"id":"...","title":"...","objectives":["..."],"lessons":[{"id":"...","title":"...","minutes":45,"blocks":[{"type":"..."}],"questions":{"understand":"...","apply":"...","analyze":"..."}}]}]}
 
-Course: ${course.title}. Course-specific source book: ${JSON.stringify(english)}`;
+Course: ${course.title}. ${firstChunk ? "Localize the book title, introduction, and editorial note for this edition." : "Repeat the same localized book title, introduction, and editorial note as the other chunks."} Course-specific source chunk: ${JSON.stringify(english)}`;
+}
+
+async function generateLocaleInChunks(course: Course, languageCode: string, english?: StudyBookLocaleContent) {
+  const chunkSize = 2;
+  const chunks = Array.from({ length: Math.ceil(course.modules.length / chunkSize) }, (_, index) =>
+    course.modules.slice(index * chunkSize, (index + 1) * chunkSize));
+  const modules: StudyBookModuleContent[] = [];
+  let header: Pick<StudyBookLocaleContent, "title" | "introduction" | "editorialNote"> | undefined;
+
+  for (const [index, sourceModules] of chunks.entries()) {
+    console.log(`${course.id} ${languageCode}: generating modules ${index * chunkSize + 1}-${index * chunkSize + sourceModules.length} of ${course.modules.length}.`);
+    const englishChunk = english ? {
+      ...english,
+      modules: english.modules.slice(index * chunkSize, index * chunkSize + sourceModules.length),
+    } : undefined;
+    const prompt = englishChunk
+      ? translationPrompt(course, languageCode, englishChunk, index === 0)
+      : newBookPrompt(course, languageCode, sourceModules);
+    const raw = await generateJson(prompt, `${course.id} ${languageCode} book chunk ${index + 1}/${chunks.length}`);
+    const normalized = normalizeLocale(raw, course, languageCode, sourceModules);
+    if (index === 0) {
+      header = { title: normalized.title, introduction: normalized.introduction, editorialNote: normalized.editorialNote };
+    }
+    modules.push(...normalized.modules);
+    console.log(`${course.id} ${languageCode}: saved chunk ${index + 1}/${chunks.length} in memory.`);
+  }
+  if (!header || modules.length !== course.modules.length) throw new Error(`${course.id}/${languageCode}: generated book is incomplete.`);
+  return { ...header, modules } satisfies StudyBookLocaleContent;
 }
 
 function communityModuleTranslationPrompt(languageCode: string, sourceModule: StudyBookModuleContent) {
@@ -540,7 +709,7 @@ async function generateCommunityTranslations(course: Course, english: StudyBookL
       objectives: parsed.objectives,
       lessons,
     } satisfies StudyBookModuleContent;
-  }, { concurrency: 2, retries: 5, minTimeout: 2000, maxTimeout: 30000, onProgress: (done, total) => {
+  }, { concurrency: 2, retries: 3, minTimeout: 2000, maxTimeout: 30000, onProgress: (done, total) => {
     console.log(`Community Survey ${languageCode} chapters: ${done}/${total}`);
   } });
   return {
@@ -556,9 +725,9 @@ async function processCourse(course: Course) {
   const edition = await ensureSharedDraft(course, presentation);
   if (course.id === "01") {
     const english = await buildCommunityEnglish(course);
-    if (!await localeExists(edition.id, "en")) await saveLocale(edition.id, "en", english);
+    if (!await localeExists(edition.id, "en") || edition.status === "draft") await saveLocale(edition.id, "en", english);
     for (const languageCode of ["hi", "bn"]) {
-      if (await localeExists(edition.id, languageCode)) continue;
+      if (await localeExists(edition.id, languageCode) && edition.status !== "draft") continue;
       const translated = await generateCommunityTranslations(course, english, languageCode);
       await saveLocale(edition.id, languageCode, translated);
       console.log(`Saved Community Survey ${languageCode} edition.`);
@@ -569,14 +738,12 @@ async function processCourse(course: Course) {
       .where(and(eq(studyBookLocales.editionId, edition.id), eq(studyBookLocales.languageCode, "en"))).limit(1);
     english = existingEnglish[0] ?? undefined;
     if (!english) {
-      const raw = await generateJson(newBookPrompt(course, "en"), `${course.id} English book`);
-      english = normalizeLocale(raw, course, "en");
+      english = await generateLocaleInChunks(course, "en");
       await saveLocale(edition.id, "en", english);
     }
     for (const languageCode of ["hi", "bn"]) {
       if (await localeExists(edition.id, languageCode)) continue;
-      const raw = await generateJson(translationPrompt(course, languageCode, english), `${course.id} ${languageCode} book`);
-      const localized = normalizeLocale(raw, course, languageCode);
+      const localized = await generateLocaleInChunks(course, languageCode, english);
       if (localized.modules.some((module, index) => module.lessons.length !== english!.modules[index]!.lessons.length)) {
         throw new Error(`${course.id}/${languageCode}: translation changed lesson counts.`);
       }
@@ -608,10 +775,10 @@ async function main() {
   console.log("Course content remains an educational draft and requires academic and safety review.");
   await batchProcess(raw, processCourse, {
     concurrency: 2,
-    retries: 5,
+    retries: 2,
     minTimeout: 2000,
     maxTimeout: 30000,
-    onProgress: (done, total, courseId) => console.log(`Published book: ${String(courseId)} (${done}/${total}).`),
+    onProgress: (done, total) => console.log(`Published course book ${done}/${total}.`),
   });
   console.log("All course books are stored and published in the development database.");
 }

@@ -42,6 +42,16 @@ const supportedLayouts = new Set([
 ]);
 const languageCodePattern = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]+)*$/;
 
+function reviewNotice(languageCode: string) {
+  if (languageCode === "hi") return "यह AI-सहायित अध्ययन सामग्री है। इसे आधिकारिक पाठ्यक्रम या मूल्यांकन निर्देश न मानें। सुरक्षा, स्थानीय नियम और अपने प्रोजेक्ट की अपेक्षाओं की पुष्टि अपने गाइड से करें।";
+  if (languageCode === "bn") return "এটি AI-সহায়তায় তৈরি পড়ার উপকরণ। একে প্রতিষ্ঠানের চূড়ান্ত পাঠ্যক্রম বা মূল্যায়নের নিয়ম বলে ধরে নেবেন না। নিরাপত্তা, স্থানীয় নিয়ম এবং প্রজেক্টের শর্ত গাইডের সঙ্গে মিলিয়ে নিন।";
+  return "AI-assisted learning draft. Do not treat this as an institution-approved syllabus or assessment rule. Confirm safety, local requirements, and project expectations with your guide.";
+}
+
+function cleanBookTitle(title: string) {
+  return title.replace(/\s*\(ID\s+\d+\)\s*$/i, "").trim();
+}
+
 async function latestSharedEdition(courseId: string) {
   const [edition] = await db.select().from(studyBookEditions)
     .where(and(eq(studyBookEditions.courseId, courseId), isNull(studyBookEditions.guideId), eq(studyBookEditions.status, "published")))
@@ -82,12 +92,14 @@ async function buildBookResponse(edition: NonNullable<Awaited<ReturnType<typeof 
     lessons: module.lessons.map((lesson) => ({
       ...lesson,
       blocks: lesson.blocks.map((block) => {
-        if (block.type !== "video" || (edition.courseId === "01" && block.videoUrl?.startsWith("/api/study-media/01/"))) return block;
+        if (block.type !== "video" || !block.videoUrl || (!block.videoUrl.startsWith("/api/study-media/books/") && (block.videoUrl.startsWith("/api/") || block.videoUrl.startsWith("https://")))) return block;
         const { videoUrl: _unused, ...scriptOnly } = block;
         return scriptOnly;
       }),
     })),
   }));
+  const review = reviewNotice(languageCode);
+  const editorialNote = locale.editorialNote.includes(review) ? locale.editorialNote : `${locale.editorialNote}\n\n${review}`;
 
   return {
     courseId: edition.courseId,
@@ -96,9 +108,9 @@ async function buildBookResponse(edition: NonNullable<Awaited<ReturnType<typeof 
     guideCurated: !!edition.guideId,
     languageCode: locale.languageCode,
     availableLanguages: languages.map((row) => row.languageCode),
-    title: locale.title,
+    title: cleanBookTitle(locale.title),
     introduction: locale.introduction,
-    editorialNote: locale.editorialNote,
+    editorialNote,
     presentation: edition.presentation,
     modules,
     progress: progress.map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() })),

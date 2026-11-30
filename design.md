@@ -98,6 +98,12 @@ Design for phones first, then expand the layout for larger screens.
 
 - Give the study book a clear reading hierarchy: module, lesson, objective, explanation, example, activity, and check for understanding.
 - Make **Open study book** or the equivalent primary learning action visually prominent when it is the learner’s next step.
+- Store course-book content, language editions, presentation settings, and guide-edited editions in the database. Do not treat generated files as the content source of truth.
+- Give each course its own subject-led presentation profile. Use the course’s database-backed layout, navigation, cover, and theme settings; do not force every discipline into one identical visual treatment.
+- Render typed learning blocks according to their teaching purpose: examples, practice, diagrams, interactive process steps, reflection, and any available lesson video. Keep a transcript for every scripted lesson.
+- Support extensible language codes. Keep English simple, Hindi natural for Indian learners, and Bengali native to West Bengal rather than literal translation.
+- Keep a guide’s unpublished edits private. A published guide edition may be shown only to learners assigned to that guide in that course; all other learners use the shared edition.
+- Do not enable on-demand AI video generation for course books unless the project owner approves its additional AI-credit use. Until then, use the authored script, transcript, and interactive animation.
 - Keep enrolled internships visually distinct from courses available to explore. Practice should show only enrolled courses.
 - Integrate AI teaching into the learner’s current lesson, practice, project, or reflection. Preserve context when opening help; do not make the student repeat the question or navigate to a disconnected AI area.
 - AI feedback should be grounded in the current lesson and help learners reason. It must not fabricate fieldwork, award internship hours, or imply official evaluation.

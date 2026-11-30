@@ -548,6 +548,25 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;op
 .study-book[data-display-style="friendly"] .study-heading{letter-spacing:-.01em}
 .study-cover[data-cover-style="technical"]{border-radius:.75rem}
 .study-cover[data-cover-style="editorial"]{border-radius:1.7rem}
+.study-book[data-navigation-style="field-notebook"] .study-cover{border-radius:1rem 2rem 1rem 2rem}
+.study-book[data-navigation-style="data-workbench"] .study-cover{border-radius:.75rem;border-bottom:5px solid var(--book-accent)}
+.study-book[data-navigation-style="lab-manual"] .study-cover{border-radius:.75rem}
+.study-book[data-navigation-style="map-atlas"] .study-cover{border-radius:2rem 1rem}
+.study-book[data-navigation-style="business-ledger"] .study-cover{border-radius:.75rem;border-left:6px solid var(--book-secondary)}
+.study-book[data-navigation-style="research-ledger"] .reader-paper{border-left:3px solid var(--book-secondary)}
+.study-book[data-navigation-style="editorial-studio"] .reader-paper{border-top:3px solid var(--book-accent)}
+.study-book[data-navigation-style="data-workbench"] [data-content-type="table"],
+.study-book[data-navigation-style="data-workbench"] [data-content-type="code"]{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--book-accent) 28%,transparent)}
+.study-book[data-navigation-style="lab-manual"] [data-content-type="steps"]{border-left:3px solid var(--book-secondary);padding-left:1rem}
+.study-book[data-navigation-style="campaign-board"] [data-content-type="activity"]{border-top:3px solid var(--book-accent);background:color-mix(in srgb,var(--book-accent) 8%,var(--book-surface))}
+.study-book[data-navigation-style="map-atlas"] [data-content-type="visual"]{border-style:dashed;border-color:var(--book-secondary)}
+.study-book[data-navigation-style="business-ledger"] [data-content-type="worked_example"]{border-left:4px solid var(--book-secondary)}
+.study-book[data-navigation-style="design-workshop"] [data-content-type="visual"]{box-shadow:0 6px 20px color-mix(in srgb,var(--book-accent) 10%,transparent)}
+.study-book[data-navigation-style="learning-studio"] .study-animation-step{border-left:3px solid var(--book-accent)}
 .study-book [data-navigation-style="compact"] ol{margin-top:.75rem}
 .study-book [data-navigation-style="chapter-index"] ol{border-left:1px solid hsl(var(--border));padding-left:.65rem}
+.study-diagram-node{border-color:color-mix(in srgb,var(--book-secondary) 35%,hsl(var(--border)))}
+.study-animation-step{animation:studyStepIn .24s ease-out both}
+@keyframes studyStepIn{from{opacity:.45;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media(max-width:767px){.study-book{padding:0}.study-cover[data-cover-style="editorial"]{border-radius:1.15rem}}
+@media(prefers-reduced-motion:reduce){.study-animation-step{animation:none}}

@@ -59,6 +59,10 @@ export type StudyBookPresentation = {
 
 const stepSchema = z.object({ title: z.string().min(1), body: z.string().min(1) }).strict();
 const animatedStepSchema = z.object({ title: z.string().min(1), description: z.string().min(1) }).strict();
+const studyMediaUrlSchema = z.string().max(2048).refine(
+  (value) => /^\/api\/[A-Za-z0-9/_?=&%-]+$/.test(value) || /^https:\/\/[^\s]+$/i.test(value),
+  "Use an HTTPS media URL or a same-site API path.",
+);
 export const studyBookBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("paragraph"), heading: z.string().optional(), body: z.string().min(1) }).strict(),
   z.object({ type: z.literal("callout"), tone: z.enum(["note", "safety", "ethics", "source"]), heading: z.string().min(1), body: z.string().min(1) }).strict(),
@@ -67,9 +71,9 @@ export const studyBookBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("table"), heading: z.string().optional(), columns: z.array(z.string().min(1)).min(1).max(8), rows: z.array(z.array(z.string()).min(1).max(8)).min(1).max(40) }).strict(),
   z.object({ type: z.literal("worked_example"), heading: z.string().min(1), context: z.string().min(1), steps: z.array(stepSchema).max(8), takeaway: z.string().min(1) }).strict(),
   z.object({ type: z.literal("activity"), heading: z.string().min(1), prompt: z.string().min(1), deliverable: z.string().optional(), minutes: z.number().int().min(1).max(600).optional() }).strict(),
-  z.object({ type: z.literal("visual"), visualKind: z.enum(["flow", "comparison", "map", "chart", "process"]), heading: z.string().min(1), description: z.string().min(1), altText: z.string().min(1), labels: z.array(z.string().min(1)).min(1).max(8), imageUrl: z.string().regex(/^\/api\/[A-Za-z0-9/_?=&%-]+$/).optional(), caption: z.string().optional() }).strict(),
+  z.object({ type: z.literal("visual"), visualKind: z.enum(["flow", "comparison", "map", "chart", "process"]), heading: z.string().min(1), description: z.string().min(1), altText: z.string().min(1), labels: z.array(z.string().min(1)).min(1).max(8), imageUrl: studyMediaUrlSchema.optional(), caption: z.string().optional() }).strict(),
   z.object({ type: z.literal("animation"), heading: z.string().min(1), reducedMotionSummary: z.string().min(1), steps: z.array(animatedStepSchema).min(1).max(12) }).strict(),
-  z.object({ type: z.literal("video"), heading: z.string().min(1), transcript: z.string().min(1), durationMinutes: z.number().min(0).max(30), videoUrl: z.string().regex(/^\/api\/[A-Za-z0-9/_?=&%-]+$/).optional(), captionsUrl: z.string().regex(/^\/api\/[A-Za-z0-9/_?=&%-]+$/).optional() }).strict(),
+  z.object({ type: z.literal("video"), heading: z.string().min(1), transcript: z.string().min(1), durationMinutes: z.number().min(0).max(30), videoUrl: studyMediaUrlSchema.optional(), captionsUrl: studyMediaUrlSchema.optional() }).strict(),
   z.object({ type: z.literal("reflection"), heading: z.string().min(1), prompt: z.string().min(1) }).strict(),
   z.object({ type: z.literal("code"), language: z.string().min(1), code: z.string().min(1), explanation: z.string() }).strict(),
 ]);
