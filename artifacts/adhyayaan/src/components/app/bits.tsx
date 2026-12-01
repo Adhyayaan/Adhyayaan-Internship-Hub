@@ -8,13 +8,13 @@ import { useHere } from '@/lib/use-here';
 
 export function PageHeader({ kicker, title, sub, children }: { kicker: string; title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
   return (
-    <header className="rise mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-      <div className="max-w-2xl">
+    <header className="rise mb-8 flex min-w-0 flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div className="min-w-0 max-w-2xl">
         <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.2em] text-accent">{kicker}</p>
-        <h1 className="font-display text-4xl font-semibold leading-[1.05] text-primary md:text-5xl">{title}</h1>
-        {sub && <p className="mt-3 text-base text-muted-foreground">{sub}</p>}
+        <h1 className="font-display text-[clamp(2rem,8vw,3rem)] font-semibold leading-[1.05] text-primary md:text-5xl">{title}</h1>
+        {sub && <p className="mt-3 max-w-prose text-base leading-relaxed text-muted-foreground">{sub}</p>}
       </div>
-      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+      {children && <div className="flex min-w-0 flex-wrap gap-2">{children}</div>}
     </header>
   );
 }
@@ -48,7 +48,7 @@ export function CardSkeletons({ n = 3, h = 'h-40' }: { n?: number; h?: string })
 
 export function Empty({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
   return (
-    <div className="ink-card relative overflow-hidden p-10 text-center">
+    <div className="ink-card relative overflow-hidden p-5 text-center sm:p-10">
       <div className="alpona-dots absolute inset-0 opacity-40" />
       <div className="relative mx-auto max-w-md">
         <Ring />
@@ -77,7 +77,7 @@ export function Ring({ size = 56 }: { size?: number }) {
 export function SignInWall({ what }: { what: string }) {
   const here = useHere();
   return (
-    <div className="ink-card relative overflow-hidden p-10">
+    <div className="ink-card relative overflow-hidden p-5 sm:p-10">
       <div className="alpona-dots absolute inset-0 opacity-40" />
       <div className="relative mx-auto max-w-lg text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground">

@@ -291,8 +291,8 @@ export function GuideDashboardPage() {
                     <div><h3 className="font-bold text-primary">Course pace comparison</h3><p className="mt-1 text-xs text-muted-foreground">Average completion compared with expected pace</p></div>
                     <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold text-primary" aria-label="Chart legend"><span className="inline-flex items-center gap-2"><i aria-hidden="true" className="h-3 w-3 rounded-sm bg-[hsl(var(--ledger))]" />Completed</span><span className="inline-flex items-center gap-2"><i aria-hidden="true" className="h-3 w-3 rounded-sm bg-accent" />Expected</span></div>
                   </div>
-                  {courseAnalyses.length ? <div className="mt-4 max-h-[520px] overflow-y-auto overscroll-contain" role="region" aria-label="Course completion comparison chart">
-                    <div className="w-full" style={{ height: chartHeight }} role="img" aria-label={`Average completion compared with expected pace: ${courseAnalyses.map((course) => `${course.title}, ${course.completion}% complete, ${course.expected}% expected`).join('; ')}`}>
+                  {courseAnalyses.length ? <div className="guide-chart-scroll mt-4 max-h-[520px] overflow-y-auto overscroll-contain" role="region" aria-label="Course completion comparison chart">
+                    <div className="guide-chart-canvas w-full" style={{ height: chartHeight }} role="img" aria-label={`Average completion compared with expected pace: ${courseAnalyses.map((course) => `${course.title}, ${course.completion}% complete, ${course.expected}% expected`).join('; ')}`}>
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={courseAnalyses.map((course) => ({ title: course.title, label: course.title.length > 20 ? `${course.title.slice(0, 19).trim()}…` : course.title, completed: course.completion, expected: course.expected }))} layout="vertical" margin={{ top: 8, right: 30, left: 4, bottom: 8 }} barCategoryGap={17}>
                           <CartesianGrid horizontal={false} stroke="hsl(var(--border))" />

@@ -484,7 +484,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;op
 .adhya-launcher:hover{transform:translateY(-2px)}
 @keyframes adhya-arrive{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @keyframes adhya-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
-@media(max-width:767px){
+@media(max-width:1279px){
   .adhya-dock,.adhya-launcher{right:.65rem;bottom:calc(4.6rem + env(safe-area-inset-bottom))}
   .adhya-dock{width:auto;max-width:calc(100vw - 1.3rem)}
   .adhya-dock-open{position:fixed;inset:auto .5rem calc(4.5rem + env(safe-area-inset-bottom));width:auto;max-width:none}
@@ -521,10 +521,10 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;op
 }
 @media(max-width:767px){
   .ink-card,.reader-paper{min-width:0}
-  .prose-ai,.reader-prose,article,section{overflow-wrap:anywhere}
+  .prose-ai,.reader-prose,article,section{overflow-wrap:break-word}
   video{max-width:100%}
 }
-@media(max-height:520px) and (max-width:767px){
+@media(max-height:520px) and (max-width:1279px){
   .adhya-dock-open{inset:auto .5rem calc(3.8rem + env(safe-area-inset-bottom))}
   .adhya-panel{max-height:calc(100dvh - 4.5rem - env(safe-area-inset-bottom))}
   .adhya-panel > div:nth-of-type(2){max-height:none}
@@ -577,3 +577,92 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;op
 .jobhunt-label{font-size:.8rem;font-weight:700;color:hsl(var(--foreground))}
 .jobhunt-field{margin-top:.4rem}
 .jobhunt-link{color:hsl(var(--primary));text-decoration:underline;text-underline-offset:3px}
+
+/* Responsive layout safeguards shared by the complete application. */
+html, body, #root {
+  width: 100%;
+  min-width: 320px;
+  min-height: 100%;
+}
+body {
+  overflow-wrap: break-word;
+}
+main, article, section, header, footer, aside, form, fieldset {
+  min-width: 0;
+}
+img, video, canvas, svg {
+  max-width: 100%;
+}
+input, select, textarea, button {
+  max-width: 100%;
+}
+textarea, input, select {
+  min-width: 0;
+}
+table {
+  border-collapse: collapse;
+}
+.ink-card, .reader-paper, .jobhunt-panel {
+  min-width: 0;
+}
+
+@media (max-width: 767px) {
+  body, #root {
+    max-width: 100%;
+  }
+  main, article, section, header, footer, aside, form, fieldset,
+  h1, h2, h3, h4, h5, p, li, dd, dt, label, button, a {
+    overflow-wrap: break-word;
+  }
+  .mobile-bottom-nav {
+    padding-bottom: calc(.4rem + env(safe-area-inset-bottom));
+  }
+  .adhya-dock, .adhya-launcher {
+    right: max(.65rem, env(safe-area-inset-right));
+  }
+  .adhya-dock-open {
+    inset-inline: max(.5rem, env(safe-area-inset-left)) max(.5rem, env(safe-area-inset-right));
+  }
+  .reader-paper {
+    border-radius: 1rem;
+  }
+  .study-book [data-content-type="table"] {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .study-book pre {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .guide-chart-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .guide-chart-canvas {
+    min-width: 420px;
+  }
+}
+
+@media (max-width: 1279px) {
+  .guide-editor-footer {
+    bottom: calc(4.7rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 380px) {
+  .reader-prose {
+    font-size: .98rem;
+  }
+  .jobhunt-panel {
+    border-radius: .9rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:focus-within { scroll-behavior: auto; }
+}
