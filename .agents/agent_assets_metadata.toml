@@ -14,3 +14,17 @@ mtime_ms = 1794831202754
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:e525c5bc-97f1-42dd-a635-37656af308c3/a2d16701-2274-4ed7-b56b-dfda79affa5b/919279db-df6e-49b3-9867-a6060a4b3eb7"
 storage_version_token = "1794831609805116"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "VoHYjDeXAAzg49q2OQz8h"
+uri = "file://generated-artifacts/adhyayaan-study-books-export.json"
+type = "unspecified"
+title = "Adhyayaan course books export"
+description = "One-time export of 30 published shared course books with 90 English, Hindi, and Bengali editions. Contains no learner or guide data."
+logical_id = "55c53092-65ab-4c17-9450-c5066c864b47"
+content_hash = "sha256:c04c59b1a828762cd5e20ab858cd750406c4e6e1529dbfa5b384adb10dc2b828"
+size = 12661409
+mtime_ms = 1796093752052
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:e525c5bc-97f1-42dd-a635-37656af308c3/55c53092-65ab-4c17-9450-c5066c864b47/9183cb2e-aeb6-42b6-8e20-52ca331f86f4"
+storage_version_token = "1796093819129603"
+content_type = "application/octet-stream"
