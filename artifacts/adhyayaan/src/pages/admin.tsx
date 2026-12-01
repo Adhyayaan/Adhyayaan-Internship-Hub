@@ -164,14 +164,16 @@ export function AdminDirectoryPage() {
 
 export function AdminLearnerPage() {
   const { id = '' } = useParams<{ id: string }>();
+  const { user } = useAuth();
   useTitle('Learner progress');
   const { ok, gate } = useAdminGate(`/admin/learners/${id}`);
+  const directoryHref = user?.isSuperadmin ? '/superadmin/enrollments' : '/admin';
   const q = useGetAdminLearner(id, { query: { enabled: ok && !!id, queryKey: getGetAdminLearnerQueryKey(id) } });
   if (gate) return gate;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-8">
-      <Link href="/admin" className="inline-flex items-center text-sm font-semibold text-muted-foreground hover:text-primary" data-testid="link-back-directory"><ArrowLeft className="mr-1 h-4 w-4" />Directory</Link>
+      <Link href={directoryHref} className="inline-flex min-h-11 items-center text-sm font-semibold text-muted-foreground hover:text-primary" data-testid="link-back-directory"><ArrowLeft className="mr-1 h-4 w-4" />{user?.isSuperadmin ? 'Student enrolments' : 'Directory'}</Link>
       {q.isLoading ? <PageSkeleton /> : q.isError || !q.data ? (
         <ErrorPanel title="We could not load this learner" message={errMsg(q.error)} onRetry={() => q.refetch()} />
       ) : (() => {

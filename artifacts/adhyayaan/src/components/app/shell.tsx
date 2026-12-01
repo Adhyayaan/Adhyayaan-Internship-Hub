@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { Brain, BookOpen, BookOpenText, Compass, FolderGit2, LayoutGrid, NotebookPen, Sparkles, UserRound, LogIn, MoreHorizontal, ShieldCheck, UsersRound, KeyRound, MessagesSquare, Users } from 'lucide-react';
+import { Brain, BookOpen, BookOpenText, Compass, FolderGit2, GraduationCap, LayoutGrid, NotebookPen, Sparkles, UserRound, LogIn, MoreHorizontal, ShieldCheck, UsersRound, KeyRound, MessagesSquare, Users } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { authHref, useAuth } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
@@ -35,6 +35,8 @@ const ADMIN_NAV = [
 ];
 const SUPERADMIN_NAV = [
   { href: '/superadmin', label: 'Platform overview', icon: KeyRound },
+  { href: '/superadmin/enrollments', label: 'Student enrolments', icon: GraduationCap },
+  { href: '/superadmin/courses', label: 'Course library', icon: BookOpen },
   { href: '/admin', label: 'Admin workspace', icon: ShieldCheck },
   { href: '/profile', label: 'Account', icon: UserRound },
 ];
@@ -66,6 +68,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const active = (h: string) => {
     if (h === '/') return loc === '/';
     if (h === '/guide') return loc === '/guide';
+    if (h === '/superadmin') return loc === '/superadmin';
     return loc === h || loc.startsWith(`${h}/`) || (h === '/explore' && loc.startsWith('/courses'));
   };
   const here = useHere();

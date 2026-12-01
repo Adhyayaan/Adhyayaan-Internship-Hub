@@ -224,9 +224,17 @@ export default function SuperadminPage() {
         <h1 className="font-display mt-2 text-3xl font-black leading-tight text-primary sm:text-4xl" data-testid="text-superadmin-title">Superadmin workspace</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">A platform-wide view of internship progress, account access and the people supporting each pathway.</p>
       </div>
-      <Link href="/admin#guide-pool" className="inline-flex min-h-11 w-fit items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-bold text-primary transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="link-guide-pool">
-        <UserRoundCheck className="h-4 w-4 text-[hsl(var(--ledger))]" /> Guide pool workflow <ArrowRight className="h-4 w-4" />
-      </Link>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline" className="min-h-11 bg-card" data-testid="link-superadmin-enrollments">
+          <Link href="/superadmin/enrollments"><GraduationCap className="mr-2 h-4 w-4 text-[hsl(var(--ledger))]" />Students</Link>
+        </Button>
+        <Button asChild variant="outline" className="min-h-11 bg-card" data-testid="link-superadmin-courses">
+          <Link href="/superadmin/courses"><BookOpenCheck className="mr-2 h-4 w-4 text-accent" />Course library</Link>
+        </Button>
+        <Button asChild variant="outline" className="min-h-11 bg-card" data-testid="link-guide-pool">
+          <Link href="/admin#guide-pool"><UserRoundCheck className="mr-2 h-4 w-4 text-[hsl(var(--ledger))]" />Guide pool workflow<ArrowRight className="ml-2 h-4 w-4" /></Link>
+        </Button>
+      </div>
     </header>
 
     {analytics.isLoading ? <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Loading platform overview" aria-busy="true">{[0, 1, 2, 3].map((i) => <SkeletonBlock key={i} className="h-28" />)}</section>

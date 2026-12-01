@@ -334,6 +334,47 @@ export interface SuperadminAccountDirectory {
   matchCount: number;
 }
 
+export type SuperadminStudentCourseHours = typeof SuperadminStudentCourseHours[keyof typeof SuperadminStudentCourseHours];
+
+
+export const SuperadminStudentCourseHours = {
+  NUMBER_60: 60,
+  NUMBER_120: 120,
+} as const;
+
+export interface SuperadminStudentCourse {
+  enrollmentId: string;
+  courseId: string;
+  courseTitle: string;
+  /** @nullable */
+  guideName: string | null;
+  hours: SuperadminStudentCourseHours;
+  /** @minimum 0 */
+  completedModules: number;
+  /** @minimum 0 */
+  totalModules: number;
+  /** @minimum 0 */
+  loggedHours: number;
+  status: string;
+  createdAt: string;
+}
+
+export interface SuperadminStudentSummary {
+  studentId: string;
+  studentName: string;
+  studentEmail: string;
+  college: string;
+  discipline: string;
+  enrollments: SuperadminStudentCourse[];
+}
+
+export interface SuperadminStudentDirectory {
+  students: SuperadminStudentSummary[];
+  page: number;
+  pageSize: number;
+  matchCount: number;
+}
+
 export type SuperadminRoleUpdateInputRole = typeof SuperadminRoleUpdateInputRole[keyof typeof SuperadminRoleUpdateInputRole];
 
 
@@ -1384,6 +1425,7 @@ export interface GuideStudyBookSummary {
 
 export interface GuideStudyBookEditor {
   shared: CourseStudyBook;
+  learnerEdition: CourseStudyBook;
   workingCopy: CourseStudyBook | null;
   availableLanguages: string[];
 }
@@ -1853,6 +1895,17 @@ export const ListAdminLearnersAssessment = {
   completed: 'completed',
   pending: 'pending',
 } as const;
+
+export type ListSuperadminEnrollmentsParams = {
+/**
+ * @maxLength 120
+ */
+search?: string;
+/**
+ * @minimum 1
+ */
+page?: number;
+};
 
 export type ListSuperadminAccountsParams = {
 /**

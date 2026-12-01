@@ -1,18 +1,20 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
 import { and, count, desc, eq, ilike, inArray, isNotNull, ne, or, sql, sum } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import {
   adminReportAccess, assessmentAttempts, db, enrollments, guideReportAccess, internshipGuides,
   learnerSessions, learners, superadminGuidePasswordAudit, superadminRoleAudit, workLogs,
 } from "@workspace/db";
 import {
   CreateSuperadminGuideBody, CreateSuperadminGuideResponse, GetSuperadminAnalyticsResponse,
+  ListSuperadminEnrollmentsQueryParams, ListSuperadminEnrollmentsResponse,
   ListSuperadminAccountsQueryParams, ListSuperadminAccountsResponse,
   ResetSuperadminGuidePasswordParams, ResetSuperadminGuidePasswordResponse,
   UpdateSuperadminAccountRoleBody, UpdateSuperadminAccountRoleParams, UpdateSuperadminAccountRoleResponse,
 } from "@workspace/api-zod";
 import { hashPassword } from "../lib/auth";
-import { findCourse } from "../lib/catalog";
+import { courses, findCourse } from "../lib/catalog";
 import { lockGuideAssignmentPool } from "../lib/guide-assignment";
 import { requireSuperadmin } from "../lib/auth";
 
@@ -20,6 +22,100 @@ const router: IRouter = Router();
 const pageSize = 25;
 
 router.use("/superadmin", requireSuperadmin);
+
+router.get("/superadmin/enrollments", async (req, res): Promise<void> => {
+  const parsed = ListSuperadminEnrollmentsQueryParams.safeParse(req.query);
+  if (!parsed.success) { res.status(400).json({ error: "Check the search or page number." }); return; }
+  const page = parsed.data.page ?? 1;
+  const pageSize = 25;
+  const term = (parsed.data.search ?? "").trim().replace(/[\\%_]/g, "\\$&");
+  const guideLearners = alias(learners, "assigned_guide");
+  const titleMatches = term
+    ? courses.filter((course) => course.title.toLowerCase().includes(term.toLowerCase())).map((course) => course.id)
+    : [];
+  const searchFilters = [
+    ilike(learners.name, `%${term}%`),
+    ilike(learners.email, `%${term}%`),
+    ilike(guideLearners.name, `%${term}%`),
+    ilike(enrollments.courseId, `%${term}%`),
+    ...(titleMatches.length ? [inArray(enrollments.courseId, titleMatches)] : []),
+  ];
+  const filters = term
+    ? and(eq(learners.role, "student"), or(...searchFilters))
+    : eq(learners.role, "student");
+  const [total, studentsPage] = await Promise.all([
+    db.select({ total: sql<number>`count(distinct ${learners.id})`.mapWith(Number) }).from(enrollments)
+      .innerJoin(learners, eq(learners.id, enrollments.userId))
+      .leftJoin(guideLearners, eq(guideLearners.id, enrollments.guideId))
+      .where(filters),
+    db.selectDistinct({
+      studentId: learners.id,
+      studentName: learners.name,
+      studentEmail: learners.email,
+      college: learners.college,
+      discipline: learners.discipline,
+    }).from(enrollments)
+      .innerJoin(learners, eq(learners.id, enrollments.userId))
+      .leftJoin(guideLearners, eq(guideLearners.id, enrollments.guideId))
+      .where(filters)
+      .orderBy(learners.name, learners.id)
+      .limit(pageSize)
+      .offset((page - 1) * pageSize),
+  ]);
+  const studentIds = studentsPage.map((student) => student.studentId);
+  const rows = studentIds.length
+    ? await db.select({
+      enrollmentId: enrollments.id,
+      studentId: learners.id,
+      courseId: enrollments.courseId,
+      guideName: guideLearners.name,
+      hours: enrollments.hours,
+      completedModules: enrollments.completedModules,
+      status: enrollments.status,
+      createdAt: enrollments.createdAt,
+    }).from(enrollments)
+      .innerJoin(learners, eq(learners.id, enrollments.userId))
+      .leftJoin(guideLearners, eq(guideLearners.id, enrollments.guideId))
+      .where(inArray(enrollments.userId, studentIds))
+      .orderBy(learners.name, desc(enrollments.createdAt))
+    : [];
+  const enrollmentIds = rows.map((row) => row.enrollmentId);
+  const logTotals = enrollmentIds.length
+    ? await db.select({ enrollmentId: workLogs.enrollmentId, total: sum(workLogs.hours) })
+      .from(workLogs).where(inArray(workLogs.enrollmentId, enrollmentIds)).groupBy(workLogs.enrollmentId)
+    : [];
+  const hoursByEnrollment = new Map(logTotals.map((row) => [row.enrollmentId, Number(row.total ?? 0)]));
+  const studentRows = studentsPage.map((student) => ({
+    ...student,
+    enrollments: rows.filter((row) => row.studentId === student.studentId).map((row) => {
+      const course = findCourse(row.courseId);
+      const modules = course?.modules.filter((module) => row.hours === 60
+        ? module.hours60 > 0
+        : module.hours120 > 0 || module.hours60 > 0) ?? [];
+      const completed = Array.isArray(row.completedModules) ? row.completedModules : [];
+      return {
+        enrollmentId: row.enrollmentId,
+        courseId: row.courseId,
+        courseTitle: course?.title ?? `Archived course ${row.courseId}`,
+        guideName: row.guideName,
+        hours: row.hours,
+        completedModules: course
+          ? modules.filter((module) => completed.includes(module.id)).length
+          : completed.length,
+        totalModules: course ? modules.length : completed.length,
+        loggedHours: hoursByEnrollment.get(row.enrollmentId) ?? 0,
+        status: row.status,
+        createdAt: row.createdAt.toISOString(),
+      };
+    }),
+  }));
+  res.json(ListSuperadminEnrollmentsResponse.parse({
+    students: studentRows,
+    page,
+    pageSize,
+    matchCount: total[0]?.total ?? 0,
+  }));
+});
 
 router.get("/superadmin/analytics", async (_req, res): Promise<void> => {
   const [

@@ -202,6 +202,20 @@ paths:
               schema: { $ref: "#/components/schemas/SuperadminAnalytics" }
         "401": { description: Sign in first }
         "403": { description: Superadmin access required }
+  /superadmin/enrollments:
+    get:
+      operationId: listSuperadminEnrollments
+      parameters:
+        - { name: search, in: query, required: false, schema: { type: string, maxLength: 120 } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, default: 1 } }
+      responses:
+        "200":
+          description: Students with their course registrations, assigned guides and progress summaries
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuperadminStudentDirectory" }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
   /superadmin/guides:
     post:
       operationId: createSuperadminGuide
@@ -821,12 +835,13 @@ paths:
       operationId: getCourseStudyBook
       responses:
         "200":
-          description: Localized course book with the guide edition selected for this learner when applicable
+          description: Published course book; learners may receive their assigned guide edition, while Superadmins receive the shared edition
           content:
             application/json:
               schema: { $ref: "#/components/schemas/CourseStudyBook" }
         "404":
           description: Course book or requested language not available
+        "403": { description: Guide and standard Admin access is not allowed }
   /study-books/{courseId}/locales/{language}:
     parameters:
       - { name: courseId, in: path, required: true, schema: { type: string } }
@@ -835,12 +850,13 @@ paths:
       operationId: getCourseStudyBookLocale
       responses:
         "200":
-          description: Course book in the requested language with learner-specific guide edition when applicable
+          description: Course book in the requested language; Superadmins receive the shared published edition
           content:
             application/json:
               schema: { $ref: "#/components/schemas/CourseStudyBook" }
         "404":
           description: Course book or requested language not available
+        "403": { description: Guide and standard Admin access is not allowed }
   /guide/study-books:
     get:
       operationId: listGuideStudyBooks
@@ -859,7 +875,7 @@ paths:
       operationId: getGuideStudyBook
       responses:
         "200":
-          description: Shared edition and this guide's draft or published edition
+          description: Shared, learner-visible and guide-editing editions
           content:
             application/json:
               schema: { $ref: "#/components/schemas/GuideStudyBookEditor" }
@@ -875,7 +891,7 @@ paths:
       operationId: getGuideStudyBookLocale
       responses:
         "200":
-          description: Guide editor view for the requested language
+          description: Learner-visible and guide-editing editions in the requested language
           content:
             application/json:
               schema: { $ref: "#/components/schemas/GuideStudyBookEditor" }
@@ -1565,6 +1581,38 @@ components:
         page: { type: integer }
         pageSize: { type: integer }
         matchCount: { type: integer }
+    SuperadminStudentCourse:
+      type: object
+      required: [enrollmentId, courseId, courseTitle, guideName, hours, completedModules, totalModules, loggedHours, status, createdAt]
+      properties:
+        enrollmentId: { type: string }
+        courseId: { type: string }
+        courseTitle: { type: string }
+        guideName: { type: ["string", "null"] }
+        hours: { type: integer, enum: [60, 120] }
+        completedModules: { type: integer, minimum: 0 }
+        totalModules: { type: integer, minimum: 0 }
+        loggedHours: { type: number, minimum: 0 }
+        status: { type: string }
+        createdAt: { type: string, format: date-time }
+    SuperadminStudentSummary:
+      type: object
+      required: [studentId, studentName, studentEmail, college, discipline, enrollments]
+      properties:
+        studentId: { type: string }
+        studentName: { type: string }
+        studentEmail: { type: string, format: email }
+        college: { type: string }
+        discipline: { type: string }
+        enrollments: { type: array, items: { $ref: "#/components/schemas/SuperadminStudentCourse" } }
+    SuperadminStudentDirectory:
+      type: object
+      required: [students, page, pageSize, matchCount]
+      properties:
+        students: { type: array, items: { $ref: "#/components/schemas/SuperadminStudentSummary" } }
+        page: { type: integer }
+        pageSize: { type: integer }
+        matchCount: { type: integer }
     SuperadminRoleUpdateInput:
       type: object
       required: [role]
@@ -2229,9 +2277,10 @@ components:
         languageCodes: { type: array, items: { type: string } }
     GuideStudyBookEditor:
       type: object
-      required: [shared, workingCopy, availableLanguages]
+      required: [shared, learnerEdition, workingCopy, availableLanguages]
       properties:
         shared: { $ref: "#/components/schemas/CourseStudyBook" }
+        learnerEdition: { $ref: "#/components/schemas/CourseStudyBook" }
         workingCopy: { oneOf: [{ $ref: "#/components/schemas/CourseStudyBook" }, { type: "null" }] }
         availableLanguages: { type: array, items: { type: string } }
     StudyBookDraftUpdate:

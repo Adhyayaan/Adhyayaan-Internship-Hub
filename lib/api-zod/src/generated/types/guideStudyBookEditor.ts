@@ -9,6 +9,7 @@ import type { CourseStudyBook } from './courseStudyBook';
 
 export interface GuideStudyBookEditor {
   shared: CourseStudyBook;
+  learnerEdition: CourseStudyBook;
   workingCopy: CourseStudyBook | null;
   availableLanguages: string[];
 }

@@ -61,6 +61,7 @@ import type {
   LearningReport,
   ListAdminLearnersParams,
   ListSuperadminAccountsParams,
+  ListSuperadminEnrollmentsParams,
   LogInput,
   LoginInput,
   MentorshipMessage,
@@ -98,6 +99,7 @@ import type {
   SuperadminGuidePasswordReset,
   SuperadminGuideProvision,
   SuperadminRoleUpdateInput,
+  SuperadminStudentDirectory,
   SupportGroup,
   SupportGroupCreateInput,
   SupportGroupMembershipInput,
@@ -1255,6 +1257,108 @@ export function useGetSuperadminAnalytics<TData = Awaited<ReturnType<typeof getS
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetSuperadminAnalyticsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListSuperadminEnrollmentsUrl = (params?: ListSuperadminEnrollmentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/superadmin/enrollments?${stringifiedParams}` : `/api/superadmin/enrollments`
+}
+
+export const listSuperadminEnrollments = async (params?: ListSuperadminEnrollmentsParams, options?: Parameters<typeof customFetch>[1]): Promise<SuperadminStudentDirectory> => {
+
+  return customFetch<SuperadminStudentDirectory>(getListSuperadminEnrollmentsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSuperadminEnrollmentsQueryKey = (params?: ListSuperadminEnrollmentsParams,) => {
+    return [
+    `/api/superadmin/enrollments`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListSuperadminEnrollmentsQueryOptions = <TData = Awaited<ReturnType<typeof listSuperadminEnrollments>>, TError = ErrorType<void>>(params?: ListSuperadminEnrollmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSuperadminEnrollments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSuperadminEnrollmentsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSuperadminEnrollments>>> = ({ signal }) => listSuperadminEnrollments(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSuperadminEnrollments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSuperadminEnrollmentsQueryResult = NonNullable<Awaited<ReturnType<typeof listSuperadminEnrollments>>>
+export type ListSuperadminEnrollmentsQueryError = ErrorType<void>
+
+
+export function useListSuperadminEnrollments<TData = Awaited<ReturnType<typeof listSuperadminEnrollments>>, TError = ErrorType<void>>(
+ params: undefined |  ListSuperadminEnrollmentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSuperadminEnrollments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSuperadminEnrollments>>,
+          TError,
+          Awaited<ReturnType<typeof listSuperadminEnrollments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSuperadminEnrollments<TData = Awaited<ReturnType<typeof listSuperadminEnrollments>>, TError = ErrorType<void>>(
+ params?: ListSuperadminEnrollmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSuperadminEnrollments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSuperadminEnrollments>>,
+          TError,
+          Awaited<ReturnType<typeof listSuperadminEnrollments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSuperadminEnrollments<TData = Awaited<ReturnType<typeof listSuperadminEnrollments>>, TError = ErrorType<void>>(
+ params?: ListSuperadminEnrollmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSuperadminEnrollments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListSuperadminEnrollments<TData = Awaited<ReturnType<typeof listSuperadminEnrollments>>, TError = ErrorType<void>>(
+ params?: ListSuperadminEnrollmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSuperadminEnrollments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSuperadminEnrollmentsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

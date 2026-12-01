@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BookOpen, Check, ChevronDown, Circle, Clock3, Languages, ListTree, LoaderCircle, LockKeyhole, Send } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BookOpen, Check, ChevronDown, Circle, Clock3, Languages, ListTree, LockKeyhole, Pencil, Send } from 'lucide-react';
 import { getGetCourseStudyBookLocaleQueryKey, getGetCourseStudyBookQueryKey, getListEnrollmentsQueryKey, useGetCourseStudyBook, useGetCourseStudyBookLocale, useListEnrollments, useSaveStudyProgress, useTeachStudy, type CourseStudyBook, type CourseStudyBookLesson, type CourseStudyBookModule, type Enrollment, type StudyBookBlock, type StudyProgress } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -33,13 +33,30 @@ export default function StudyPage() {
   if (query.isLoading || (language !== 'en' && base.isLoading)) return <ReaderSkeleton />;
   if (query.error) return <ErrorPanel error={query.error} onRetry={() => query.refetch()} />;
   if (!book) return <EmptyBook courseId={courseId} />;
-  const bookScope = book.scope === 'guide';
-  return lessonId
-    ? <LessonReader book={book} lessonId={lessonId} language={language} setLanguage={setLanguage} userId={user?.id ?? null} enrollment={enrollment} />
-    : <BookCover book={book} language={language} setLanguage={setLanguage} user={user} enrollment={enrollment} guideCurated={bookScope || book.guideCurated} />;
+  return <StudyBookReader book={book} lessonId={lessonId} language={language} setLanguage={setLanguage} userId={user?.id ?? null} isSignedIn={!!user} enrollment={enrollment} baseHref={`/study/${courseId}`} backHref={`/courses/${courseId}`} />;
 }
 
-function BookCover({ book, language, setLanguage, user, enrollment, guideCurated }: { book: CourseStudyBook; language: string; setLanguage: (value: string) => void; user: ReturnType<typeof useAuth>['user']; enrollment?: Enrollment; guideCurated: boolean }) {
+type StudyBookReaderProps = {
+  book: CourseStudyBook;
+  lessonId?: string;
+  language: string;
+  setLanguage: (value: string) => void;
+  userId: string | null;
+  isSignedIn: boolean;
+  enrollment?: Enrollment;
+  baseHref: string;
+  backHref: string;
+  editHref?: string;
+  previewMode?: boolean;
+};
+
+export function StudyBookReader({ book, lessonId, language, setLanguage, userId, isSignedIn, enrollment, baseHref, backHref, editHref, previewMode = false }: StudyBookReaderProps) {
+  return lessonId
+    ? <LessonReader book={book} lessonId={lessonId} language={language} setLanguage={setLanguage} userId={userId} enrollment={enrollment} baseHref={baseHref} editHref={editHref} previewMode={previewMode} />
+    : <BookCover book={book} language={language} setLanguage={setLanguage} isSignedIn={isSignedIn} enrollment={enrollment} guideCurated={book.scope === 'guide' || book.guideCurated} baseHref={baseHref} backHref={backHref} editHref={editHref} previewMode={previewMode} />;
+}
+
+function BookCover({ book, language, setLanguage, isSignedIn, enrollment, guideCurated, baseHref, backHref, editHref, previewMode }: { book: CourseStudyBook; language: string; setLanguage: (value: string) => void; isSignedIn: boolean; enrollment?: Enrollment; guideCurated: boolean; baseHref: string; backHref: string; editHref?: string; previewMode: boolean }) {
   const here = useHere();
   const items = useMemo(() => flatten(book), [book]);
   const progress = useMemo(() => new Map<string, StudyProgress>(book.progress.map((entry) => [entry.lessonId, entry])), [book.progress]);
@@ -51,8 +68,11 @@ function BookCover({ book, language, setLanguage, user, enrollment, guideCurated
   return (
     <main className="study-book mx-auto max-w-6xl min-w-0 rounded-2xl" style={themeVars(book)} data-layout-id={book.presentation.layoutId} data-navigation-style={book.presentation.navigationStyle} data-display-style={theme.display}>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Link href={`/courses/${book.courseId}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-primary" data-testid="link-back-course"><ArrowLeft className="h-4 w-4" /> Internship overview</Link>
-        <LanguageSelect languages={availableLanguages} language={language} onChange={setLanguage} />
+        <Link href={backHref} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-primary" data-testid="link-back-course"><ArrowLeft className="h-4 w-4" />{previewMode ? 'All course books' : 'Internship overview'}</Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {editHref && <Button asChild type="button" variant="outline" className="min-h-11" data-testid="button-open-book-editor"><Link href={editHref}><Pencil className="mr-2 h-4 w-4" />Edit book</Link></Button>}
+          <LanguageSelect languages={availableLanguages} language={language} onChange={setLanguage} />
+        </div>
       </div>
       <header className="study-cover relative isolate overflow-hidden rounded-[1.7rem] px-6 py-9 text-white shadow-sm sm:px-10 md:px-14 md:py-14" data-cover-style={book.presentation.coverStyle} style={{ backgroundColor: theme.ink }}>
         <div className="absolute inset-y-0 right-0 hidden w-[34%] border-l border-white/15 md:block" aria-hidden />
@@ -62,7 +82,7 @@ function BookCover({ book, language, setLanguage, user, enrollment, guideCurated
           <h1 className="mt-4 max-w-3xl font-display text-4xl font-black leading-[1.06] tracking-tight sm:text-5xl md:text-6xl" data-testid="text-book-title">{book.title}</h1>
           <p className="mt-5 max-w-2xl text-base leading-relaxed text-white/85 sm:text-lg">{book.introduction}</p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            {resume && <Button asChild size="lg" className="min-h-12 bg-white font-bold text-primary hover:bg-white/90" data-testid="button-open-study-book"><Link href={`/study/${book.courseId}/${resume.lesson.id}`}>{latest ? 'Resume your reading' : 'Open the first lesson'}<ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
+            {resume && <Button asChild size="lg" className="min-h-12 bg-white font-bold text-primary hover:bg-white/90" data-testid="button-open-study-book"><Link href={`${baseHref}/${resume.lesson.id}`}>{latest ? 'Resume your reading' : 'Open the first lesson'}<ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
             <span className="text-sm text-white/80">{book.modules.length} chapters <span aria-hidden>·</span> {items.length} guided lessons</span>
           </div>
           {guideCurated && <p className="mt-5 inline-flex items-center gap-2 rounded-lg border border-white/25 bg-white/10 px-3 py-2 text-sm"><LockKeyhole className="h-4 w-4" /> Guide-curated edition · shown to learners assigned to this guide</p>}
@@ -74,9 +94,8 @@ function BookCover({ book, language, setLanguage, user, enrollment, guideCurated
           <p className="mt-2 leading-relaxed text-foreground/85">{book.editorialNote}</p>
         </aside>
         <div className="study-surface rounded-2xl border p-5" aria-label="Reading progress">
-          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Your reading record</p>
-          <p className="mt-2 font-display text-3xl font-black text-primary">{readCount}<span className="text-lg font-medium text-muted-foreground"> / {items.length}</span></p>
-          <p className="mb-3 text-sm text-muted-foreground">lessons marked read</p><Meter value={items.length ? readCount / items.length * 100 : 0} />
+          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{previewMode ? 'Learner view preview' : 'Your reading record'}</p>
+          {previewMode ? <p className="mt-2 text-sm leading-relaxed text-muted-foreground">This read-only view does not record learner progress, bookmarks or adaptive practice.</p> : <><p className="mt-2 font-display text-3xl font-black text-primary">{readCount}<span className="text-lg font-medium text-muted-foreground"> / {items.length}</span></p><p className="mb-3 text-sm text-muted-foreground">lessons marked read</p><Meter value={items.length ? readCount / items.length * 100 : 0} /></>}
         </div>
       </section>
       <p className="my-5 rounded-xl border-l-4 border-[hsl(var(--ledger))] bg-[hsl(var(--ledger-soft)/.65)] px-4 py-3 text-sm leading-relaxed">Each chapter connects subject knowledge to practice and reflection. Choose a lesson, try the activity, then explain your reasoning in the teach-back.</p>
@@ -91,7 +110,7 @@ function BookCover({ book, language, setLanguage, user, enrollment, guideCurated
             {module.objectives.length > 0 && <ul className="my-4 grid gap-2 sm:grid-cols-2">{module.objectives.map((objective, index) => <li key={objective} className="flex gap-2 text-sm leading-relaxed"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--ledger))]" />{objective}</li>)}</ul>}
             <ol className="divide-y rounded-2xl border bg-card">
               {module.lessons.map((lesson, lessonIndex) => <li key={lesson.id}>
-                <Link href={`/study/${book.courseId}/${lesson.id}`} className="group flex min-h-16 items-center gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`link-lesson-${lesson.id}`}>
+                  <Link href={`${baseHref}/${lesson.id}`} className="group flex min-h-16 items-center gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`link-lesson-${lesson.id}`}>
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary font-mono text-xs font-bold text-primary">{String(lessonIndex + 1).padStart(2, '0')}</span>
                   <span className="min-w-0 flex-1"><span className="block font-semibold text-primary group-hover:text-accent">{lesson.title}</span><span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Clock3 className="h-3 w-3" />{lesson.minutes} min</span></span>
                   {progress.get(lesson.id)?.read ? <Check className="h-4 w-4 shrink-0 text-[hsl(var(--ledger))]" aria-label="Read" /> : <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
@@ -101,7 +120,7 @@ function BookCover({ book, language, setLanguage, user, enrollment, guideCurated
           </section>
         ))}
       </div>
-      {!user && <p className="mt-8 text-sm text-muted-foreground"><Link className="font-bold text-accent underline" href={authHref('login', here)}>Sign in</Link> to save reading marks and bookmarks. Reading is open to everyone.</p>}
+      {!isSignedIn && <p className="mt-8 text-sm text-muted-foreground"><Link className="font-bold text-accent underline" href={authHref('login', here)}>Sign in</Link> to save reading marks and bookmarks. Reading is open to everyone.</p>}
     </main>
   );
 }
@@ -124,7 +143,7 @@ function ModuleTimeEstimate({ module, enrollment }: { module: CourseStudyBookMod
   return <p className="text-sm font-semibold text-muted-foreground">{enrollment.hours}-hour path · {formatHours(hours)} planned hours</p>;
 }
 
-function LessonReader({ book, lessonId, language, setLanguage, userId, enrollment }: { book: CourseStudyBook; lessonId: string; language: string; setLanguage: (value: string) => void; userId: string | null; enrollment?: Enrollment }) {
+function LessonReader({ book, lessonId, language, setLanguage, userId, enrollment, baseHref, editHref, previewMode }: { book: CourseStudyBook; lessonId: string; language: string; setLanguage: (value: string) => void; userId: string | null; enrollment?: Enrollment; baseHref: string; editHref?: string; previewMode: boolean }) {
   const lessons = useMemo(() => flatten(book), [book]);
   const current = lessons.find((item) => item.lesson.id === lessonId);
   const [tocOpen, setTocOpen] = useState(false);
@@ -140,12 +159,12 @@ function LessonReader({ book, lessonId, language, setLanguage, userId, enrollmen
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
       if (target.closest('input,textarea,select,[contenteditable],button') || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key === 'ArrowLeft' && prev) navigate(`/study/${book.courseId}/${prev.lesson.id}`);
-      if (event.key === 'ArrowRight' && next) navigate(`/study/${book.courseId}/${next.lesson.id}`);
+      if (event.key === 'ArrowLeft' && prev) navigate(`${baseHref}/${prev.lesson.id}`);
+      if (event.key === 'ArrowRight' && next) navigate(`${baseHref}/${next.lesson.id}`);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [prev, next, book.courseId, navigate]);
+  }, [prev, next, baseHref, navigate]);
   useEffect(() => {
     if (!userId || !current) return;
     saveProgress.mutate({ courseId: book.courseId, data: { lessonId } }, { onSuccess: () => {
@@ -155,7 +174,7 @@ function LessonReader({ book, lessonId, language, setLanguage, userId, enrollmen
     // Saving position is intentionally one touch per visited lesson.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, lessonId, book.courseId]);
-  if (!current) return <div className="mx-auto max-w-xl py-16 text-center"><BookOpen className="mx-auto h-8 w-8 text-accent" /><h1 className="mt-4 font-display text-3xl font-bold text-primary">Lesson not found</h1><p className="mt-2 text-muted-foreground">This page is not part of the current edition.</p><Button asChild className="mt-5"><Link href={`/study/${book.courseId}`}>View contents</Link></Button></div>;
+  if (!current) return <div className="mx-auto max-w-xl py-16 text-center"><BookOpen className="mx-auto h-8 w-8 text-accent" /><h1 className="mt-4 font-display text-3xl font-bold text-primary">Lesson not found</h1><p className="mt-2 text-muted-foreground">This page is not part of the current edition.</p><Button asChild className="mt-5"><Link href={baseHref}>View contents</Link></Button></div>;
   const { module, lesson, moduleIndex, lessonIndex } = current;
   const marked = progress.get(lesson.id);
   const applySave = (payload: { read?: boolean; bookmarked?: boolean }) => saveProgress.mutate({ courseId: book.courseId, data: { lessonId: lesson.id, ...payload } }, {
@@ -166,12 +185,14 @@ function LessonReader({ book, lessonId, language, setLanguage, userId, enrollmen
     onError: (error) => toast({ title: 'Could not save your study progress', description: errMsg(error), variant: 'destructive' }),
   });
   return <main className="study-book mx-auto grid max-w-7xl min-w-0 gap-7 rounded-2xl lg:grid-cols-[270px_minmax(0,1fr)]" style={themeVars(book)} data-layout-id={book.presentation.layoutId} data-navigation-style={book.presentation.navigationStyle} data-display-style={book.presentation.theme.display}>
-    <aside className="hidden lg:block"><div className="sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto pr-2"><Contents book={book} lessons={lessons} current={lesson.id} progress={progress} enrollment={enrollment} /></div></aside>
+    <aside className="hidden lg:block"><div className="sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto pr-2"><Contents book={book} lessons={lessons} current={lesson.id} progress={progress} enrollment={enrollment} baseHref={baseHref} /></div></aside>
     <div className="min-w-0">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground"><Link href={`/study/${book.courseId}`} className="truncate hover:text-primary">{book.title}</Link><span aria-hidden>/</span><span className="truncate text-primary">Chapter {moduleIndex + 1}</span></nav>
-        <div className="flex flex-wrap items-center gap-2"><LanguageSelect languages={Array.from(new Set(['en', ...book.availableLanguages]))} language={language} onChange={setLanguage} />
-          <Sheet open={tocOpen} onOpenChange={setTocOpen}><SheetTrigger asChild><Button variant="outline" className="min-h-11 lg:hidden"><ListTree className="mr-2 h-4 w-4" />Contents</Button></SheetTrigger><SheetContent side="left" className="w-[90vw] max-w-sm overflow-y-auto"><SheetHeader><SheetTitle>{book.title}</SheetTitle></SheetHeader><div className="mt-5"><Contents book={book} lessons={lessons} current={lesson.id} progress={progress} enrollment={enrollment} onPick={() => setTocOpen(false)} /></div></SheetContent></Sheet>
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground"><Link href={baseHref} className="truncate hover:text-primary">{book.title}</Link><span aria-hidden>/</span><span className="truncate text-primary">Chapter {moduleIndex + 1}</span></nav>
+        <div className="flex flex-wrap items-center gap-2">
+          {editHref && <Button asChild type="button" variant="outline" className="min-h-11" data-testid="button-open-book-editor"><Link href={editHref}><Pencil className="mr-2 h-4 w-4" />Edit book</Link></Button>}
+          <LanguageSelect languages={Array.from(new Set(['en', ...book.availableLanguages]))} language={language} onChange={setLanguage} />
+          <Sheet open={tocOpen} onOpenChange={setTocOpen}><SheetTrigger asChild><Button variant="outline" className="min-h-11 lg:hidden"><ListTree className="mr-2 h-4 w-4" />Contents</Button></SheetTrigger><SheetContent side="left" className="w-[90vw] max-w-sm overflow-y-auto"><SheetHeader><SheetTitle>{book.title}</SheetTitle></SheetHeader><div className="mt-5"><Contents book={book} lessons={lessons} current={lesson.id} progress={progress} enrollment={enrollment} baseHref={baseHref} onPick={() => setTocOpen(false)} /></div></SheetContent></Sheet>
         </div>
       </div>
       <article className="mx-auto max-w-[52rem]" aria-labelledby="lesson-heading">
@@ -180,15 +201,15 @@ function LessonReader({ book, lessonId, language, setLanguage, userId, enrollmen
           <p className="mt-3 text-sm text-muted-foreground">{module.title}</p>
           <h1 id="lesson-heading" className="study-heading mt-1 font-display text-3xl font-black leading-tight sm:text-4xl" data-testid="text-lesson-title">{lesson.title}</h1>
           <div className="mt-5 flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1 text-sm text-muted-foreground"><Clock3 className="h-4 w-4" />{lesson.minutes} min read</span><span className="flex-1" />
-            {userId ? <><Button type="button" variant={marked?.read ? 'default' : 'outline'} className="min-h-11" onClick={() => applySave({ read: !marked?.read })} disabled={saveProgress.isPending} aria-pressed={!!marked?.read} data-testid="button-toggle-read">{marked?.read ? <Check className="mr-2 h-4 w-4" /> : <Circle className="mr-2 h-4 w-4" />}{marked?.read ? 'Read' : 'Mark as read'}</Button><Button type="button" variant="outline" className="min-h-11" onClick={() => applySave({ bookmarked: !marked?.bookmarked })} disabled={saveProgress.isPending} aria-label={marked?.bookmarked ? 'Remove bookmark' : 'Bookmark lesson'} aria-pressed={!!marked?.bookmarked} data-testid="button-toggle-bookmark">{marked?.bookmarked ? <BookmarkCheck className="h-4 w-4 text-accent" /> : <Bookmark className="h-4 w-4" />}</Button></> : <Link href={authHref('login', location)} className="text-sm font-semibold text-accent underline">Sign in to save your reading</Link>}
+            {previewMode ? <span className="text-sm text-muted-foreground">Read-only view · progress is not recorded</span> : userId ? <><Button type="button" variant={marked?.read ? 'default' : 'outline'} className="min-h-11" onClick={() => applySave({ read: !marked?.read })} disabled={saveProgress.isPending} aria-pressed={!!marked?.read} data-testid="button-toggle-read">{marked?.read ? <Check className="mr-2 h-4 w-4" /> : <Circle className="mr-2 h-4 w-4" />}{marked?.read ? 'Read' : 'Mark as read'}</Button><Button type="button" variant="outline" className="min-h-11" onClick={() => applySave({ bookmarked: !marked?.bookmarked })} disabled={saveProgress.isPending} aria-label={marked?.bookmarked ? 'Remove bookmark' : 'Bookmark lesson'} aria-pressed={!!marked?.bookmarked} data-testid="button-toggle-bookmark">{marked?.bookmarked ? <BookmarkCheck className="h-4 w-4 text-accent" /> : <Bookmark className="h-4 w-4" />}</Button></> : <Link href={authHref('login', location)} className="text-sm font-semibold text-accent underline">Sign in to save your reading</Link>}
           </div>
         </header>
         {lessonIndex === 0 && module.objectives.length > 0 && <section className="mt-5 rounded-xl border-l-4 border-[hsl(var(--ledger))] bg-[hsl(var(--ledger-soft)/.65)] p-5"><h2 className="text-sm font-bold text-[hsl(var(--ledger))]">By the end of this chapter, you can</h2><ul className="mt-3 space-y-2">{module.objectives.map((objective) => <li key={objective} className="flex gap-2 text-sm leading-relaxed"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--ledger))]" />{objective}</li>)}</ul></section>}
         <div className="reader-prose mt-7 space-y-7 px-1 sm:px-3">{lesson.blocks.map((block, index) => <ContentBlock key={`${lesson.id}-${index}`} block={block} index={index} />)}</div>
-        <div className="mt-10 rounded-2xl border bg-card p-5 sm:p-7"><TeachBack courseId={book.courseId} module={module} questions={lesson.questions} language={language} userId={userId} /></div>
+        <div className="mt-10 rounded-2xl border bg-card p-5 sm:p-7"><TeachBack courseId={book.courseId} module={module} questions={lesson.questions} language={language} userId={userId} previewMode={previewMode} /></div>
         <nav className="mt-8 grid gap-3 border-t pt-5 sm:grid-cols-2" aria-label="Lesson navigation">
-          {prev ? <Link href={`/study/${book.courseId}/${prev.lesson.id}`} className="ink-card lift min-h-20 p-4" data-testid="link-prev-lesson"><span className="flex items-center gap-1 text-xs text-muted-foreground"><ArrowLeft className="h-3 w-3" />Previous lesson</span><span className="mt-1 block font-semibold text-primary">{prev.lesson.title}</span></Link> : <span />}
-          {next ? <Link href={`/study/${book.courseId}/${next.lesson.id}`} className="ink-card lift min-h-20 p-4 text-right" data-testid="link-next-lesson"><span className="flex items-center justify-end gap-1 text-xs text-muted-foreground">Next lesson<ArrowRight className="h-3 w-3" /></span><span className="mt-1 block font-semibold text-primary">{next.lesson.title}</span></Link> : <Link href={`/study/${book.courseId}`} className="ink-card lift min-h-20 p-4 text-right">Back to contents</Link>}
+          {prev ? <Link href={`${baseHref}/${prev.lesson.id}`} className="ink-card lift min-h-20 p-4" data-testid="link-prev-lesson"><span className="flex items-center gap-1 text-xs text-muted-foreground"><ArrowLeft className="h-3 w-3" />Previous lesson</span><span className="mt-1 block font-semibold text-primary">{prev.lesson.title}</span></Link> : <span />}
+          {next ? <Link href={`${baseHref}/${next.lesson.id}`} className="ink-card lift min-h-20 p-4 text-right" data-testid="link-next-lesson"><span className="flex items-center justify-end gap-1 text-xs text-muted-foreground">Next lesson<ArrowRight className="h-3 w-3" /></span><span className="mt-1 block font-semibold text-primary">{next.lesson.title}</span></Link> : <Link href={baseHref} className="ink-card lift min-h-20 p-4 text-right">Back to contents</Link>}
         </nav>
         <p className="mt-4 text-center text-xs text-muted-foreground">Use the left and right arrow keys to turn pages.</p>
       </article>
@@ -196,12 +217,12 @@ function LessonReader({ book, lessonId, language, setLanguage, userId, enrollmen
   </main>;
 }
 
-function Contents({ book, lessons, current, progress, enrollment, onPick }: { book: CourseStudyBook; lessons: FlatLesson[]; current: string; progress: Map<string, StudyProgress>; enrollment?: Enrollment; onPick?: () => void }) {
+function Contents({ book, lessons, current, progress, enrollment, baseHref, onPick }: { book: CourseStudyBook; lessons: FlatLesson[]; current: string; progress: Map<string, StudyProgress>; enrollment?: Enrollment; baseHref: string; onPick?: () => void }) {
   const count = lessons.filter((item) => progress.get(item.lesson.id)?.read).length;
   return <nav aria-label="Book contents" data-navigation-style={book.presentation.navigationStyle} data-testid="nav-contents">
     <p className="text-xs font-bold uppercase tracking-[.18em] text-accent">Contents</p><p className="mt-1 font-display text-lg font-bold text-primary">{book.title}</p>
     <div className="mt-3"><Meter value={lessons.length ? count / lessons.length * 100 : 0} /></div><p className="mt-1 text-xs text-muted-foreground">{count} of {lessons.length} lessons read</p>
-    <ol className="mt-5 space-y-5">{book.modules.map((module, moduleIndex) => <li key={module.id}><p className="text-sm font-bold text-primary">{String(moduleIndex + 1).padStart(2, '0')} · {module.title}</p><p className="mt-1 text-xs text-muted-foreground">{enrollment?.pacing.moduleSchedule.find((item) => item.moduleId === module.id) ? `Target: week ${enrollment.pacing.moduleSchedule.find((item) => item.moduleId === module.id)?.startWeek}–${enrollment.pacing.moduleSchedule.find((item) => item.moduleId === module.id)?.endWeek}` : 'No chapter target assigned'}</p><ul className="mt-2 space-y-1 border-l pl-2">{module.lessons.map((lesson) => <li key={lesson.id}><Link href={`/study/${book.courseId}/${lesson.id}`} onClick={onPick} aria-current={current === lesson.id ? 'page' : undefined} className={`flex min-h-10 items-start gap-2 rounded-md px-2 py-2 text-sm leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${current === lesson.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-secondary hover:text-primary'}`} data-testid={`link-toc-${lesson.id}`}>{progress.get(lesson.id)?.read ? <Check className="mt-0.5 h-4 w-4 shrink-0" aria-label="Read" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 opacity-40" aria-label="Unread" />}<span>{lesson.title}</span></Link></li>)}</ul></li>)}</ol>
+    <ol className="mt-5 space-y-5">{book.modules.map((module, moduleIndex) => <li key={module.id}><p className="text-sm font-bold text-primary">{String(moduleIndex + 1).padStart(2, '0')} · {module.title}</p><p className="mt-1 text-xs text-muted-foreground">{enrollment?.pacing.moduleSchedule.find((item) => item.moduleId === module.id) ? `Target: week ${enrollment.pacing.moduleSchedule.find((item) => item.moduleId === module.id)?.startWeek}–${enrollment.pacing.moduleSchedule.find((item) => item.moduleId === module.id)?.endWeek}` : 'No chapter target assigned'}</p><ul className="mt-2 space-y-1 border-l pl-2">{module.lessons.map((lesson) => <li key={lesson.id}><Link href={`${baseHref}/${lesson.id}`} onClick={onPick} aria-current={current === lesson.id ? 'page' : undefined} className={`flex min-h-10 items-start gap-2 rounded-md px-2 py-2 text-sm leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${current === lesson.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-secondary hover:text-primary'}`} data-testid={`link-toc-${lesson.id}`}>{progress.get(lesson.id)?.read ? <Check className="mt-0.5 h-4 w-4 shrink-0" aria-label="Read" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 opacity-40" aria-label="Unread" />}<span>{lesson.title}</span></Link></li>)}</ul></li>)}</ol>
   </nav>;
 }
 
@@ -244,7 +265,7 @@ function AnimatedExplainer({ block, heading, index }: { block: StudyBookBlock; h
   </section>;
 }
 
-function TeachBack({ courseId, module, questions, language, userId }: { courseId: string; module: CourseStudyBookModule; questions: CourseStudyBookLesson['questions']; language: string; userId: string | null }) {
+function TeachBack({ courseId, module, questions, language, userId, previewMode }: { courseId: string; module: CourseStudyBookModule; questions: CourseStudyBookLesson['questions']; language: string; userId: string | null; previewMode: boolean }) {
   const [level, setLevel] = useState<'understand' | 'apply' | 'analyze'>('understand');
   const [answer, setAnswer] = useState('');
   const [feedback, setFeedback] = useState('');
@@ -262,7 +283,7 @@ function TeachBack({ courseId, module, questions, language, userId }: { courseId
   };
   const stages = [{ id: 'understand' as const, label: 'Explain' }, { id: 'apply' as const, label: 'Apply' }, { id: 'analyze' as const, label: 'Analyze' }];
   return <section aria-labelledby="teach-back-heading" data-testid="teach-panel"><p className="text-xs font-bold uppercase tracking-[.16em] text-accent">Practice · reflect · explain</p><h2 id="teach-back-heading" className="mt-1 font-display text-2xl font-bold text-primary">Show what you understood</h2><div className="mt-4 grid grid-cols-3 rounded-lg bg-secondary p-1" role="group" aria-label="Reasoning stage">{stages.map((stage) => <button key={stage.id} type="button" aria-pressed={level === stage.id} onClick={() => setLevel(stage.id)} className={`min-h-11 rounded-md px-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${level === stage.id ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground'}`}>{stage.label}</button>)}</div><p className="mt-4 text-lg font-semibold leading-relaxed text-primary">{prompt}</p>
-    {userId ? <><label htmlFor="teach-answer" className="mt-4 block text-sm font-semibold">Your reasoning</label><textarea id="teach-answer" value={answer} onChange={(event) => setAnswer(event.target.value)} rows={5} maxLength={4000} className="mt-2 w-full resize-y rounded-xl border bg-card p-3 text-base leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" placeholder="Explain in your own words…" /><div className="mt-2 flex flex-wrap items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{answer.trim().length}/4000 · At least 15 characters</span><Button type="button" onClick={submit} disabled={answer.trim().length < 15 || teach.isPending} className="min-h-11"><Send className="mr-2 h-4 w-4" />{teach.isPending ? 'Asking Adhya…' : 'Ask Adhya to review'}</Button></div></> : <p className="mt-4 text-sm text-muted-foreground"><Link href={authHref('login', useHere())} className="font-semibold text-accent underline">Sign in</Link> to receive feedback on your reasoning.</p>}
+      {previewMode ? <p className="mt-4 rounded-lg bg-secondary/60 p-3 text-sm leading-relaxed text-muted-foreground">Read-only preview: this adaptive practice does not save or submit a learner attempt.</p> : userId ? <><label htmlFor="teach-answer" className="mt-4 block text-sm font-semibold">Your reasoning</label><textarea id="teach-answer" value={answer} onChange={(event) => setAnswer(event.target.value)} rows={5} maxLength={4000} className="mt-2 w-full resize-y rounded-xl border bg-card p-3 text-base leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" placeholder="Explain in your own words…" /><div className="mt-2 flex flex-wrap items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{answer.trim().length}/4000 · At least 15 characters</span><Button type="button" onClick={submit} disabled={answer.trim().length < 15 || teach.isPending} className="min-h-11"><Send className="mr-2 h-4 w-4" />{teach.isPending ? 'Asking Adhya…' : 'Ask Adhya to review'}</Button></div></> : <p className="mt-4 text-sm text-muted-foreground"><Link href={authHref('login', useHere())} className="font-semibold text-accent underline">Sign in</Link> to receive feedback on your reasoning.</p>}
     {feedback && <div className="mt-5 rounded-xl border bg-secondary/60 p-4" aria-live="polite"><p className="text-xs font-bold uppercase tracking-wider text-[hsl(var(--ledger))]">Adhya’s coaching · {verdict}</p><p className="mt-2 whitespace-pre-line leading-relaxed">{feedback}</p></div>}
   </section>;
 }

@@ -148,11 +148,15 @@ async function editorResponse(guideId: string, courseId: string, languageCode: s
     latestGuideEdition(guideId, courseId, "published"),
   ]);
   if (!sharedBook) return null;
-  const activeEdition = draft ?? ownPublished;
-  const workingCopy = activeEdition ? await buildBookResponse(activeEdition, languageCode) : null;
+  const [workingCopy, learnerEditionCandidate] = await Promise.all([
+    draft ? buildBookResponse(draft, languageCode) : Promise.resolve(null),
+    buildBookResponse(ownPublished ?? shared, languageCode),
+  ]);
+  const learnerEdition = learnerEditionCandidate ?? sharedBook;
   const languages = await localeRows(shared.id);
   return {
     shared: sharedBook,
+    learnerEdition,
     workingCopy,
     availableLanguages: languages.map((row) => row.languageCode),
   };
@@ -193,8 +197,9 @@ export async function getStudyBookModuleForLearner(courseId: string, userId: str
 router.get("/study-books/:courseId", async (req, res): Promise<void> => {
   const params = GetCourseStudyBookParams.safeParse(req.params);
   if (!params.success || !findCourse(params.data.courseId)) { res.status(404).json({ error: "Course book not found." }); return; }
-  if (req.learner && req.learner.role !== "student") { res.status(403).json({ error: "Student access is required." }); return; }
-  const data = await handleStudentBook(params.data.courseId, "en", req.learner?.id);
+  if (req.learner && req.learner.role !== "student" && req.learner.role !== "superadmin") { res.status(403).json({ error: "Student or Superadmin access is required." }); return; }
+  const studentId = req.learner?.role === "student" ? req.learner.id : undefined;
+  const data = await handleStudentBook(params.data.courseId, "en", studentId);
   if (!data) { res.status(404).json({ error: "The English edition is not available yet." }); return; }
   res.set("Cache-Control", "private, no-store");
   res.json(GetCourseStudyBookResponse.parse(data));
@@ -203,8 +208,9 @@ router.get("/study-books/:courseId", async (req, res): Promise<void> => {
 router.get("/study-books/:courseId/locales/:language", async (req, res): Promise<void> => {
   const params = GetCourseStudyBookLocaleParams.safeParse(req.params);
   if (!params.success || !findCourse(params.data.courseId)) { res.status(404).json({ error: "Course book not found." }); return; }
-  if (req.learner && req.learner.role !== "student") { res.status(403).json({ error: "Student access is required." }); return; }
-  const data = await handleStudentBook(params.data.courseId, params.data.language, req.learner?.id);
+  if (req.learner && req.learner.role !== "student" && req.learner.role !== "superadmin") { res.status(403).json({ error: "Student or Superadmin access is required." }); return; }
+  const studentId = req.learner?.role === "student" ? req.learner.id : undefined;
+  const data = await handleStudentBook(params.data.courseId, params.data.language, studentId);
   if (!data) { res.status(404).json({ error: "The requested language is not available for this course." }); return; }
   res.set("Cache-Control", "private, no-store");
   res.json(GetCourseStudyBookLocaleResponse.parse(data));
@@ -280,8 +286,10 @@ router.post("/guide/study-books/:courseId/draft", requireGuide, async (req, res)
     res.status(201).json(CreateGuideStudyBookDraftResponse.parse(current));
     return;
   }
-  const sharedLocales = await localeRows(shared.id);
-  if (!sharedLocales.length) { res.status(409).json({ error: "The shared book has no language editions." }); return; }
+  const published = await latestGuideEdition(guideId, params.data.courseId, "published");
+  const source = published ?? shared;
+  const sourceLocales = await localeRows(source.id);
+  if (!sourceLocales.length) { res.status(409).json({ error: "The current learner edition has no language editions." }); return; }
   const [versionRow] = await db.select({ version: max(studyBookEditions.version) }).from(studyBookEditions)
     .where(and(eq(studyBookEditions.courseId, params.data.courseId), eq(studyBookEditions.guideId, guideId)));
   const version = Number(versionRow?.version ?? 0) + 1;
@@ -290,9 +298,9 @@ router.post("/guide/study-books/:courseId/draft", requireGuide, async (req, res)
     await db.transaction(async (tx) => {
       await tx.insert(studyBookEditions).values({
         id: editionId, courseId: params.data.courseId, guideId, createdBy: guideId,
-        version, status: "draft", presentation: shared.presentation,
+        version, status: "draft", presentation: source.presentation,
       });
-      await tx.insert(studyBookLocales).values(sharedLocales.map((locale) => ({
+      await tx.insert(studyBookLocales).values(sourceLocales.map((locale) => ({
         editionId, languageCode: locale.languageCode, title: locale.title,
         introduction: locale.introduction, editorialNote: locale.editorialNote,
         modules: locale.modules,
@@ -303,7 +311,7 @@ router.post("/guide/study-books/:courseId/draft", requireGuide, async (req, res)
     res.status(409).json({ error: "A draft was created in another session. Refresh and try again." });
     return;
   }
-  const created = await buildBookResponse({ ...shared, id: editionId, guideId, version, status: "draft" }, "en", guideId);
+  const created = await buildBookResponse({ ...source, id: editionId, guideId, version, status: "draft" }, "en");
   if (!created) { res.status(500).json({ error: "The new draft could not be loaded." }); return; }
   res.status(201).json(CreateGuideStudyBookDraftResponse.parse(created));
 });

@@ -27,6 +27,8 @@ import GuideLogbookPage from '@/pages/guide-logbook';
 import GuideProjectsPage from '@/pages/guide-projects';
 import GuideCurriculumPage from '@/pages/guide-curriculum';
 import SuperadminPage from '@/pages/superadmin';
+import SuperadminStudentsPage from '@/pages/superadmin-students';
+import { SuperadminCoursePage, SuperadminCoursesPage } from '@/pages/superadmin-courses';
 import ChangePasswordPage from '@/pages/change-password';
 import { MentorshipListPage } from '@/pages/mentorship';
 import MentorshipThreadPage from '@/pages/mentorship';
@@ -89,6 +91,9 @@ function Router() {
           <Route path="/guide/support" component={GuideSupportPage} />
           <Route path="/guide/logbook" component={GuideLogbookPage} />
           <Route path="/guide/projects" component={GuideProjectsPage} />
+          <Route path="/guide/curriculum/:courseId/read/:lessonId" component={GuideCurriculumPage} />
+          <Route path="/guide/curriculum/:courseId/read" component={GuideCurriculumPage} />
+          <Route path="/guide/curriculum/:courseId/edit" component={GuideCurriculumPage} />
           <Route path="/guide/curriculum/:courseId" component={GuideCurriculumPage} />
           <Route path="/guide/curriculum" component={GuideCurriculumPage} />
           <Route path="/support-groups" component={SupportGroupsPage} />
@@ -101,10 +106,14 @@ function Router() {
           <Route path="/profile" component={Profile} />
           <Route path="/guide/learners/:learnerId/reports/:reportId" component={GuideLearningReportPage} />
           <Route path="/guide" component={GuideDashboardPage} />
-          <Route path="/superadmin" component={SuperadminPage} />
           <Route path="/admin/learners/:id/reports/:reportId" component={AdminLearningReportPage} />
           <Route path="/admin/learners/:id" component={AdminLearnerPage} />
           <Route path="/admin" component={AdminDirectoryPage} />
+          <Route path="/superadmin/courses/:courseId/:lessonId" component={SuperadminCoursePage} />
+          <Route path="/superadmin/courses/:courseId" component={SuperadminCoursePage} />
+          <Route path="/superadmin/courses" component={SuperadminCoursesPage} />
+          <Route path="/superadmin/enrollments" component={SuperadminStudentsPage} />
+          <Route path="/superadmin" component={SuperadminPage} />
           <Route component={NotFound} />
         </Switch>
       </RoutedErrorBoundary>
