@@ -14,4 +14,5 @@ export const ListSuperadminJobhuntNoticesVerificationState = {
   pending: 'pending',
   verified: 'verified',
   rejected: 'rejected',
+  indexed: 'indexed',
 } as const;

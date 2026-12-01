@@ -11,4 +11,5 @@ export type CareerJobVerificationState = typeof CareerJobVerificationState[keyof
 
 export const CareerJobVerificationState = {
   verified: 'verified',
+  indexed: 'indexed',
 } as const;

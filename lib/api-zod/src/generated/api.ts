@@ -680,9 +680,13 @@ export const listSuperadminJobhuntNoticesQueryPageMax = 100000;
 
 export const ListSuperadminJobhuntNoticesQueryParams = zod.object({
   "search": zod.coerce.string().max(listSuperadminJobhuntNoticesQuerySearchMax).optional(),
-  "verificationState": zod.enum(['all', 'pending', 'verified', 'rejected']).default(listSuperadminJobhuntNoticesQueryVerificationStateDefault),
+  "verificationState": zod.enum(['all', 'pending', 'verified', 'rejected', 'indexed']).default(listSuperadminJobhuntNoticesQueryVerificationStateDefault),
   "page": zod.coerce.number().int().min(1).max(listSuperadminJobhuntNoticesQueryPageMax).default(listSuperadminJobhuntNoticesQueryPageDefault)
 })
+
+export const listSuperadminJobhuntNoticesResponseNoticesItemSourceIdMax = 120;
+
+export const listSuperadminJobhuntNoticesResponseNoticesItemSourceFingerprintMax = 64;
 
 export const listSuperadminJobhuntNoticesResponseNoticesItemApplicationFeeMin = 0;
 
@@ -702,6 +706,9 @@ export const listSuperadminJobhuntNoticesResponseNoticesItemPostsItemMaximumAgeM
 export const ListSuperadminJobhuntNoticesResponse = zod.object({
   "notices": zod.array(zod.object({
   "id": zod.string().uuid(),
+  "sourceId": zod.string().max(listSuperadminJobhuntNoticesResponseNoticesItemSourceIdMax).nullable(),
+  "sourceFingerprint": zod.string().max(listSuperadminJobhuntNoticesResponseNoticesItemSourceFingerprintMax).nullable(),
+  "lastSeenAt": zod.coerce.date().nullable(),
   "officialNumber": zod.string().nullable(),
   "title": zod.string(),
   "authority": zod.string(),
@@ -715,8 +722,8 @@ export const ListSuperadminJobhuntNoticesResponse = zod.object({
   "applicationFee": zod.number().min(listSuperadminJobhuntNoticesResponseNoticesItemApplicationFeeMin).nullable(),
   "officialNoticeUrl": zod.string().url().regex(listSuperadminJobhuntNoticesResponseNoticesItemOfficialNoticeUrlRegExp),
   "applicationUrl": zod.string().url().regex(listSuperadminJobhuntNoticesResponseNoticesItemApplicationUrlRegExp).nullable(),
-  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'archived']),
-  "verificationState": zod.enum(['pending', 'verified', 'rejected']),
+  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'archived', 'unknown']),
+  "verificationState": zod.enum(['pending', 'verified', 'rejected', 'indexed']),
   "verificationNote": zod.string(),
   "lastVerifiedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -859,6 +866,10 @@ export const CreateSuperadminJobhuntNoticeBody = zod.object({
 })).min(1).max(createSuperadminJobhuntNoticeBodyPostsMax)
 })
 
+export const createSuperadminJobhuntNoticeResponseSourceIdMax = 120;
+
+export const createSuperadminJobhuntNoticeResponseSourceFingerprintMax = 64;
+
 export const createSuperadminJobhuntNoticeResponseApplicationFeeMin = 0;
 
 export const createSuperadminJobhuntNoticeResponseOfficialNoticeUrlRegExp = new RegExp('^https:/');
@@ -876,6 +887,9 @@ export const createSuperadminJobhuntNoticeResponsePostsItemMaximumAgeMin = 0;
 
 export const CreateSuperadminJobhuntNoticeResponse = zod.object({
   "id": zod.string().uuid(),
+  "sourceId": zod.string().max(createSuperadminJobhuntNoticeResponseSourceIdMax).nullable(),
+  "sourceFingerprint": zod.string().max(createSuperadminJobhuntNoticeResponseSourceFingerprintMax).nullable(),
+  "lastSeenAt": zod.coerce.date().nullable(),
   "officialNumber": zod.string().nullable(),
   "title": zod.string(),
   "authority": zod.string(),
@@ -889,8 +903,8 @@ export const CreateSuperadminJobhuntNoticeResponse = zod.object({
   "applicationFee": zod.number().min(createSuperadminJobhuntNoticeResponseApplicationFeeMin).nullable(),
   "officialNoticeUrl": zod.string().url().regex(createSuperadminJobhuntNoticeResponseOfficialNoticeUrlRegExp),
   "applicationUrl": zod.string().url().regex(createSuperadminJobhuntNoticeResponseApplicationUrlRegExp).nullable(),
-  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'archived']),
-  "verificationState": zod.enum(['pending', 'verified', 'rejected']),
+  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'archived', 'unknown']),
+  "verificationState": zod.enum(['pending', 'verified', 'rejected', 'indexed']),
   "verificationNote": zod.string(),
   "lastVerifiedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1033,6 +1047,10 @@ export const UpdateSuperadminJobhuntNoticeBody = zod.object({
 })).min(1).max(updateSuperadminJobhuntNoticeBodyPostsMax)
 })
 
+export const updateSuperadminJobhuntNoticeResponseSourceIdMax = 120;
+
+export const updateSuperadminJobhuntNoticeResponseSourceFingerprintMax = 64;
+
 export const updateSuperadminJobhuntNoticeResponseApplicationFeeMin = 0;
 
 export const updateSuperadminJobhuntNoticeResponseOfficialNoticeUrlRegExp = new RegExp('^https:/');
@@ -1050,6 +1068,9 @@ export const updateSuperadminJobhuntNoticeResponsePostsItemMaximumAgeMin = 0;
 
 export const UpdateSuperadminJobhuntNoticeResponse = zod.object({
   "id": zod.string().uuid(),
+  "sourceId": zod.string().max(updateSuperadminJobhuntNoticeResponseSourceIdMax).nullable(),
+  "sourceFingerprint": zod.string().max(updateSuperadminJobhuntNoticeResponseSourceFingerprintMax).nullable(),
+  "lastSeenAt": zod.coerce.date().nullable(),
   "officialNumber": zod.string().nullable(),
   "title": zod.string(),
   "authority": zod.string(),
@@ -1063,8 +1084,8 @@ export const UpdateSuperadminJobhuntNoticeResponse = zod.object({
   "applicationFee": zod.number().min(updateSuperadminJobhuntNoticeResponseApplicationFeeMin).nullable(),
   "officialNoticeUrl": zod.string().url().regex(updateSuperadminJobhuntNoticeResponseOfficialNoticeUrlRegExp),
   "applicationUrl": zod.string().url().regex(updateSuperadminJobhuntNoticeResponseApplicationUrlRegExp).nullable(),
-  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'archived']),
-  "verificationState": zod.enum(['pending', 'verified', 'rejected']),
+  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'archived', 'unknown']),
+  "verificationState": zod.enum(['pending', 'verified', 'rejected', 'indexed']),
   "verificationNote": zod.string(),
   "lastVerifiedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1109,6 +1130,10 @@ export const VerifySuperadminJobhuntNoticeBody = zod.object({
   "note": zod.string().max(verifySuperadminJobhuntNoticeBodyNoteMax)
 })
 
+export const verifySuperadminJobhuntNoticeResponseSourceIdMax = 120;
+
+export const verifySuperadminJobhuntNoticeResponseSourceFingerprintMax = 64;
+
 export const verifySuperadminJobhuntNoticeResponseApplicationFeeMin = 0;
 
 export const verifySuperadminJobhuntNoticeResponseOfficialNoticeUrlRegExp = new RegExp('^https:/');
@@ -1126,6 +1151,9 @@ export const verifySuperadminJobhuntNoticeResponsePostsItemMaximumAgeMin = 0;
 
 export const VerifySuperadminJobhuntNoticeResponse = zod.object({
   "id": zod.string().uuid(),
+  "sourceId": zod.string().max(verifySuperadminJobhuntNoticeResponseSourceIdMax).nullable(),
+  "sourceFingerprint": zod.string().max(verifySuperadminJobhuntNoticeResponseSourceFingerprintMax).nullable(),
+  "lastSeenAt": zod.coerce.date().nullable(),
   "officialNumber": zod.string().nullable(),
   "title": zod.string(),
   "authority": zod.string(),
@@ -1139,8 +1167,8 @@ export const VerifySuperadminJobhuntNoticeResponse = zod.object({
   "applicationFee": zod.number().min(verifySuperadminJobhuntNoticeResponseApplicationFeeMin).nullable(),
   "officialNoticeUrl": zod.string().url().regex(verifySuperadminJobhuntNoticeResponseOfficialNoticeUrlRegExp),
   "applicationUrl": zod.string().url().regex(verifySuperadminJobhuntNoticeResponseApplicationUrlRegExp).nullable(),
-  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'archived']),
-  "verificationState": zod.enum(['pending', 'verified', 'rejected']),
+  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'archived', 'unknown']),
+  "verificationState": zod.enum(['pending', 'verified', 'rejected', 'indexed']),
   "verificationNote": zod.string(),
   "lastVerifiedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1169,6 +1197,177 @@ export const VerifySuperadminJobhuntNoticeResponse = zod.object({
   "examId": zod.string().uuid().nullable(),
   "examTitle": zod.string().nullable()
 }))
+})
+
+
+export const listSuperadminJobhuntSourcesResponseSourcesItemIdMax = 120;
+
+export const listSuperadminJobhuntSourcesResponseSourcesItemPollIntervalMinutesMin = 60;
+export const listSuperadminJobhuntSourcesResponseSourcesItemPollIntervalMinutesMax = 1440;
+
+export const listSuperadminJobhuntSourcesResponseSourcesItemLastIndexedCountMin = 0;
+
+export const listSuperadminJobhuntSourcesResponseCoverageItemSourceCountMin = 0;
+
+export const listSuperadminJobhuntSourcesResponseCoverageItemEnabledCountMin = 0;
+
+export const listSuperadminJobhuntSourcesResponseCoverageItemIndexedCountMin = 0;
+
+
+
+export const ListSuperadminJobhuntSourcesResponse = zod.object({
+  "sources": zod.array(zod.object({
+  "id": zod.string().min(1).max(listSuperadminJobhuntSourcesResponseSourcesItemIdMax),
+  "name": zod.string(),
+  "authority": zod.string(),
+  "governmentLevel": zod.enum(['Central', 'State', 'Union Territory']),
+  "state": zod.string().nullable(),
+  "sourceUrl": zod.string().url(),
+  "sourceType": zod.enum(['html', 'rss', 'atom']),
+  "enabled": zod.boolean(),
+  "pollIntervalMinutes": zod.number().int().min(listSuperadminJobhuntSourcesResponseSourcesItemPollIntervalMinutesMin).max(listSuperadminJobhuntSourcesResponseSourcesItemPollIntervalMinutesMax),
+  "nextFetchAt": zod.coerce.date(),
+  "lockedUntil": zod.coerce.date().nullable(),
+  "lastAttemptAt": zod.coerce.date().nullable(),
+  "lastFetchedAt": zod.coerce.date().nullable(),
+  "lastSuccessAt": zod.coerce.date().nullable(),
+  "lastHttpStatus": zod.number().int().nullable(),
+  "lastIndexedCount": zod.number().int().min(listSuperadminJobhuntSourcesResponseSourcesItemLastIndexedCountMin),
+  "lastError": zod.string().nullable(),
+  "createdBy": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "coverage": zod.array(zod.object({
+  "state": zod.string(),
+  "sourceCount": zod.number().int().min(listSuperadminJobhuntSourcesResponseCoverageItemSourceCountMin),
+  "enabledCount": zod.number().int().min(listSuperadminJobhuntSourcesResponseCoverageItemEnabledCountMin),
+  "indexedCount": zod.number().int().min(listSuperadminJobhuntSourcesResponseCoverageItemIndexedCountMin),
+  "latestSuccessAt": zod.coerce.date().nullable()
+}))
+})
+
+
+export const createSuperadminJobhuntSourceBodyNameMin = 2;
+export const createSuperadminJobhuntSourceBodyNameMax = 160;
+
+export const createSuperadminJobhuntSourceBodyAuthorityMin = 2;
+export const createSuperadminJobhuntSourceBodyAuthorityMax = 160;
+
+export const createSuperadminJobhuntSourceBodyStateMax = 80;
+
+export const createSuperadminJobhuntSourceBodySourceUrlRegExp = new RegExp('^https:/');
+export const createSuperadminJobhuntSourceBodyPollIntervalMinutesMin = 60;
+export const createSuperadminJobhuntSourceBodyPollIntervalMinutesMax = 1440;
+
+
+
+export const CreateSuperadminJobhuntSourceBody = zod.object({
+  "name": zod.string().min(createSuperadminJobhuntSourceBodyNameMin).max(createSuperadminJobhuntSourceBodyNameMax),
+  "authority": zod.string().min(createSuperadminJobhuntSourceBodyAuthorityMin).max(createSuperadminJobhuntSourceBodyAuthorityMax),
+  "governmentLevel": zod.enum(['Central', 'State', 'Union Territory']),
+  "state": zod.string().max(createSuperadminJobhuntSourceBodyStateMax).nullable(),
+  "sourceUrl": zod.string().url().regex(createSuperadminJobhuntSourceBodySourceUrlRegExp),
+  "sourceType": zod.enum(['html', 'rss', 'atom']),
+  "pollIntervalMinutes": zod.number().int().min(createSuperadminJobhuntSourceBodyPollIntervalMinutesMin).max(createSuperadminJobhuntSourceBodyPollIntervalMinutesMax)
+})
+
+export const createSuperadminJobhuntSourceResponseIdMax = 120;
+
+export const createSuperadminJobhuntSourceResponsePollIntervalMinutesMin = 60;
+export const createSuperadminJobhuntSourceResponsePollIntervalMinutesMax = 1440;
+
+export const createSuperadminJobhuntSourceResponseLastIndexedCountMin = 0;
+
+
+
+export const CreateSuperadminJobhuntSourceResponse = zod.object({
+  "id": zod.string().min(1).max(createSuperadminJobhuntSourceResponseIdMax),
+  "name": zod.string(),
+  "authority": zod.string(),
+  "governmentLevel": zod.enum(['Central', 'State', 'Union Territory']),
+  "state": zod.string().nullable(),
+  "sourceUrl": zod.string().url(),
+  "sourceType": zod.enum(['html', 'rss', 'atom']),
+  "enabled": zod.boolean(),
+  "pollIntervalMinutes": zod.number().int().min(createSuperadminJobhuntSourceResponsePollIntervalMinutesMin).max(createSuperadminJobhuntSourceResponsePollIntervalMinutesMax),
+  "nextFetchAt": zod.coerce.date(),
+  "lockedUntil": zod.coerce.date().nullable(),
+  "lastAttemptAt": zod.coerce.date().nullable(),
+  "lastFetchedAt": zod.coerce.date().nullable(),
+  "lastSuccessAt": zod.coerce.date().nullable(),
+  "lastHttpStatus": zod.number().int().nullable(),
+  "lastIndexedCount": zod.number().int().min(createSuperadminJobhuntSourceResponseLastIndexedCountMin),
+  "lastError": zod.string().nullable(),
+  "createdBy": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+export const updateSuperadminJobhuntSourcePathIdMax = 120;
+
+
+
+export const UpdateSuperadminJobhuntSourceParams = zod.object({
+  "id": zod.coerce.string().min(1).max(updateSuperadminJobhuntSourcePathIdMax)
+})
+
+export const UpdateSuperadminJobhuntSourceBody = zod.object({
+  "enabled": zod.boolean()
+})
+
+export const updateSuperadminJobhuntSourceResponseIdMax = 120;
+
+export const updateSuperadminJobhuntSourceResponsePollIntervalMinutesMin = 60;
+export const updateSuperadminJobhuntSourceResponsePollIntervalMinutesMax = 1440;
+
+export const updateSuperadminJobhuntSourceResponseLastIndexedCountMin = 0;
+
+
+
+export const UpdateSuperadminJobhuntSourceResponse = zod.object({
+  "id": zod.string().min(1).max(updateSuperadminJobhuntSourceResponseIdMax),
+  "name": zod.string(),
+  "authority": zod.string(),
+  "governmentLevel": zod.enum(['Central', 'State', 'Union Territory']),
+  "state": zod.string().nullable(),
+  "sourceUrl": zod.string().url(),
+  "sourceType": zod.enum(['html', 'rss', 'atom']),
+  "enabled": zod.boolean(),
+  "pollIntervalMinutes": zod.number().int().min(updateSuperadminJobhuntSourceResponsePollIntervalMinutesMin).max(updateSuperadminJobhuntSourceResponsePollIntervalMinutesMax),
+  "nextFetchAt": zod.coerce.date(),
+  "lockedUntil": zod.coerce.date().nullable(),
+  "lastAttemptAt": zod.coerce.date().nullable(),
+  "lastFetchedAt": zod.coerce.date().nullable(),
+  "lastSuccessAt": zod.coerce.date().nullable(),
+  "lastHttpStatus": zod.number().int().nullable(),
+  "lastIndexedCount": zod.number().int().min(updateSuperadminJobhuntSourceResponseLastIndexedCountMin),
+  "lastError": zod.string().nullable(),
+  "createdBy": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+export const refreshSuperadminJobhuntSourcePathIdMax = 120;
+
+
+
+export const RefreshSuperadminJobhuntSourceParams = zod.object({
+  "id": zod.coerce.string().min(1).max(refreshSuperadminJobhuntSourcePathIdMax)
+})
+
+export const refreshSuperadminJobhuntSourceResponseSourceIdMax = 120;
+
+export const refreshSuperadminJobhuntSourceResponseIndexedCountMin = 0;
+
+
+
+export const RefreshSuperadminJobhuntSourceResponse = zod.object({
+  "sourceId": zod.string().min(1).max(refreshSuperadminJobhuntSourceResponseSourceIdMax),
+  "indexedCount": zod.number().int().min(refreshSuperadminJobhuntSourceResponseIndexedCountMin),
+  "error": zod.string().nullable()
 })
 
 
@@ -1549,6 +1748,7 @@ export const listJobhuntJobsQuerySectorMax = 80;
 
 export const listJobhuntJobsQueryStateMax = 80;
 
+export const listJobhuntJobsQueryLifecycleDefault = `all`;
 export const listJobhuntJobsQueryPageDefault = 1;
 
 
@@ -1559,6 +1759,7 @@ export const ListJobhuntJobsQueryParams = zod.object({
   "category": zod.enum(['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10']).optional(),
   "sector": zod.coerce.string().max(listJobhuntJobsQuerySectorMax).optional(),
   "state": zod.coerce.string().max(listJobhuntJobsQueryStateMax).optional(),
+  "lifecycle": zod.enum(['all', 'upcoming', 'open', 'closed', 'exam_announced', 'completed', 'cancelled', 'archived', 'unknown']).default(listJobhuntJobsQueryLifecycleDefault),
   "page": zod.coerce.number().int().min(1).default(listJobhuntJobsQueryPageDefault)
 })
 
@@ -1599,9 +1800,11 @@ export const ListJobhuntJobsResponse = zod.object({
   "applicationFee": zod.number().min(listJobhuntJobsResponseJobsItemApplicationFeeMin).nullable(),
   "officialNoticeUrl": zod.string().url().regex(listJobhuntJobsResponseJobsItemOfficialNoticeUrlRegExp),
   "applicationUrl": zod.string().url().regex(listJobhuntJobsResponseJobsItemApplicationUrlRegExp).nullable(),
-  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'exam_announced', 'completed', 'cancelled', 'archived']),
-  "verificationState": zod.enum(['verified']),
+  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'exam_announced', 'completed', 'cancelled', 'archived', 'unknown']),
+  "verificationState": zod.enum(['verified', 'indexed']),
   "lastVerifiedAt": zod.coerce.date().nullable(),
+  "sourceOrigin": zod.enum(['official_portal', 'superadmin_catalogue']),
+  "sourceLastCheckedAt": zod.coerce.date().nullable(),
   "categories": zod.array(zod.enum(['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10'])),
   "requiredQualificationLevels": zod.array(zod.enum(['below_class10', 'class10', 'class12', 'iti', 'vocational', 'diploma', 'undergraduate', 'engineering', 'postgraduate', 'teaching', 'professional', 'other'])),
   "requiredSubjects": zod.array(zod.string()),
@@ -1677,9 +1880,11 @@ export const GetJobhuntJobResponse = zod.object({
   "applicationFee": zod.number().min(getJobhuntJobResponseApplicationFeeMin).nullable(),
   "officialNoticeUrl": zod.string().url().regex(getJobhuntJobResponseOfficialNoticeUrlRegExp),
   "applicationUrl": zod.string().url().regex(getJobhuntJobResponseApplicationUrlRegExp).nullable(),
-  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'exam_announced', 'completed', 'cancelled', 'archived']),
-  "verificationState": zod.enum(['verified']),
+  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'exam_announced', 'completed', 'cancelled', 'archived', 'unknown']),
+  "verificationState": zod.enum(['verified', 'indexed']),
   "lastVerifiedAt": zod.coerce.date().nullable(),
+  "sourceOrigin": zod.enum(['official_portal', 'superadmin_catalogue']),
+  "sourceLastCheckedAt": zod.coerce.date().nullable(),
   "categories": zod.array(zod.enum(['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10'])),
   "requiredQualificationLevels": zod.array(zod.enum(['below_class10', 'class10', 'class12', 'iti', 'vocational', 'diploma', 'undergraduate', 'engineering', 'postgraduate', 'teaching', 'professional', 'other'])),
   "requiredSubjects": zod.array(zod.string()),
@@ -1749,9 +1954,11 @@ export const ListJobhuntSavedJobsResponse = zod.object({
   "applicationFee": zod.number().min(listJobhuntSavedJobsResponseSavedJobsItemJobApplicationFeeMin).nullable(),
   "officialNoticeUrl": zod.string().url().regex(listJobhuntSavedJobsResponseSavedJobsItemJobOfficialNoticeUrlRegExp),
   "applicationUrl": zod.string().url().regex(listJobhuntSavedJobsResponseSavedJobsItemJobApplicationUrlRegExp).nullable(),
-  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'exam_announced', 'completed', 'cancelled', 'archived']),
-  "verificationState": zod.enum(['verified']),
+  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'exam_announced', 'completed', 'cancelled', 'archived', 'unknown']),
+  "verificationState": zod.enum(['verified', 'indexed']),
   "lastVerifiedAt": zod.coerce.date().nullable(),
+  "sourceOrigin": zod.enum(['official_portal', 'superadmin_catalogue']),
+  "sourceLastCheckedAt": zod.coerce.date().nullable(),
   "categories": zod.array(zod.enum(['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10'])),
   "requiredQualificationLevels": zod.array(zod.enum(['below_class10', 'class10', 'class12', 'iti', 'vocational', 'diploma', 'undergraduate', 'engineering', 'postgraduate', 'teaching', 'professional', 'other'])),
   "requiredSubjects": zod.array(zod.string()),
@@ -1826,9 +2033,11 @@ export const SaveJobhuntJobResponse = zod.object({
   "applicationFee": zod.number().min(saveJobhuntJobResponseJobApplicationFeeMin).nullable(),
   "officialNoticeUrl": zod.string().url().regex(saveJobhuntJobResponseJobOfficialNoticeUrlRegExp),
   "applicationUrl": zod.string().url().regex(saveJobhuntJobResponseJobApplicationUrlRegExp).nullable(),
-  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'exam_announced', 'completed', 'cancelled', 'archived']),
-  "verificationState": zod.enum(['verified']),
+  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'exam_announced', 'completed', 'cancelled', 'archived', 'unknown']),
+  "verificationState": zod.enum(['verified', 'indexed']),
   "lastVerifiedAt": zod.coerce.date().nullable(),
+  "sourceOrigin": zod.enum(['official_portal', 'superadmin_catalogue']),
+  "sourceLastCheckedAt": zod.coerce.date().nullable(),
   "categories": zod.array(zod.enum(['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10'])),
   "requiredQualificationLevels": zod.array(zod.enum(['below_class10', 'class10', 'class12', 'iti', 'vocational', 'diploma', 'undergraduate', 'engineering', 'postgraduate', 'teaching', 'professional', 'other'])),
   "requiredSubjects": zod.array(zod.string()),
@@ -1906,9 +2115,11 @@ export const ListJobhuntApplicationsResponse = zod.object({
   "applicationFee": zod.number().min(listJobhuntApplicationsResponseApplicationsItemJobApplicationFeeMin).nullable(),
   "officialNoticeUrl": zod.string().url().regex(listJobhuntApplicationsResponseApplicationsItemJobOfficialNoticeUrlRegExp),
   "applicationUrl": zod.string().url().regex(listJobhuntApplicationsResponseApplicationsItemJobApplicationUrlRegExp).nullable(),
-  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'exam_announced', 'completed', 'cancelled', 'archived']),
-  "verificationState": zod.enum(['verified']),
+  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'exam_announced', 'completed', 'cancelled', 'archived', 'unknown']),
+  "verificationState": zod.enum(['verified', 'indexed']),
   "lastVerifiedAt": zod.coerce.date().nullable(),
+  "sourceOrigin": zod.enum(['official_portal', 'superadmin_catalogue']),
+  "sourceLastCheckedAt": zod.coerce.date().nullable(),
   "categories": zod.array(zod.enum(['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10'])),
   "requiredQualificationLevels": zod.array(zod.enum(['below_class10', 'class10', 'class12', 'iti', 'vocational', 'diploma', 'undergraduate', 'engineering', 'postgraduate', 'teaching', 'professional', 'other'])),
   "requiredSubjects": zod.array(zod.string()),
@@ -2000,9 +2211,11 @@ export const CreateJobhuntApplicationResponse = zod.object({
   "applicationFee": zod.number().min(createJobhuntApplicationResponseJobApplicationFeeMin).nullable(),
   "officialNoticeUrl": zod.string().url().regex(createJobhuntApplicationResponseJobOfficialNoticeUrlRegExp),
   "applicationUrl": zod.string().url().regex(createJobhuntApplicationResponseJobApplicationUrlRegExp).nullable(),
-  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'exam_announced', 'completed', 'cancelled', 'archived']),
-  "verificationState": zod.enum(['verified']),
+  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'exam_announced', 'completed', 'cancelled', 'archived', 'unknown']),
+  "verificationState": zod.enum(['verified', 'indexed']),
   "lastVerifiedAt": zod.coerce.date().nullable(),
+  "sourceOrigin": zod.enum(['official_portal', 'superadmin_catalogue']),
+  "sourceLastCheckedAt": zod.coerce.date().nullable(),
   "categories": zod.array(zod.enum(['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10'])),
   "requiredQualificationLevels": zod.array(zod.enum(['below_class10', 'class10', 'class12', 'iti', 'vocational', 'diploma', 'undergraduate', 'engineering', 'postgraduate', 'teaching', 'professional', 'other'])),
   "requiredSubjects": zod.array(zod.string()),
@@ -2096,9 +2309,11 @@ export const UpdateJobhuntApplicationResponse = zod.object({
   "applicationFee": zod.number().min(updateJobhuntApplicationResponseJobApplicationFeeMin).nullable(),
   "officialNoticeUrl": zod.string().url().regex(updateJobhuntApplicationResponseJobOfficialNoticeUrlRegExp),
   "applicationUrl": zod.string().url().regex(updateJobhuntApplicationResponseJobApplicationUrlRegExp).nullable(),
-  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'exam_announced', 'completed', 'cancelled', 'archived']),
-  "verificationState": zod.enum(['verified']),
+  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'exam_announced', 'completed', 'cancelled', 'archived', 'unknown']),
+  "verificationState": zod.enum(['verified', 'indexed']),
   "lastVerifiedAt": zod.coerce.date().nullable(),
+  "sourceOrigin": zod.enum(['official_portal', 'superadmin_catalogue']),
+  "sourceLastCheckedAt": zod.coerce.date().nullable(),
   "categories": zod.array(zod.enum(['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10'])),
   "requiredQualificationLevels": zod.array(zod.enum(['below_class10', 'class10', 'class12', 'iti', 'vocational', 'diploma', 'undergraduate', 'engineering', 'postgraduate', 'teaching', 'professional', 'other'])),
   "requiredSubjects": zod.array(zod.string()),

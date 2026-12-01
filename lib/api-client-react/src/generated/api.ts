@@ -73,6 +73,11 @@ import type {
   GuideSupportReview,
   HealthStatus,
   InitialPasswordChangeInput,
+  JobhuntSource,
+  JobhuntSourceDirectory,
+  JobhuntSourceInput,
+  JobhuntSourceRefreshResponse,
+  JobhuntSourceUpdateInput,
   LearningReport,
   ListAdminLearnersParams,
   ListJobhuntExamsParams,
@@ -2078,6 +2083,334 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getVerifySuperadminJobhuntNoticeMutationOptions(options), queryClient);
+    }
+
+export const getListSuperadminJobhuntSourcesUrl = () => {
+
+
+
+
+  return `/api/superadmin/jobhunt/sources`
+}
+
+export const listSuperadminJobhuntSources = async ( options?: Parameters<typeof customFetch>[1]): Promise<JobhuntSourceDirectory> => {
+
+  return customFetch<JobhuntSourceDirectory>(getListSuperadminJobhuntSourcesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSuperadminJobhuntSourcesQueryKey = () => {
+    return [
+    `/api/superadmin/jobhunt/sources`
+    ] as const;
+    }
+
+
+export const getListSuperadminJobhuntSourcesQueryOptions = <TData = Awaited<ReturnType<typeof listSuperadminJobhuntSources>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSuperadminJobhuntSources>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSuperadminJobhuntSourcesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSuperadminJobhuntSources>>> = ({ signal }) => listSuperadminJobhuntSources({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSuperadminJobhuntSources>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSuperadminJobhuntSourcesQueryResult = NonNullable<Awaited<ReturnType<typeof listSuperadminJobhuntSources>>>
+export type ListSuperadminJobhuntSourcesQueryError = ErrorType<void>
+
+
+export function useListSuperadminJobhuntSources<TData = Awaited<ReturnType<typeof listSuperadminJobhuntSources>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSuperadminJobhuntSources>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSuperadminJobhuntSources>>,
+          TError,
+          Awaited<ReturnType<typeof listSuperadminJobhuntSources>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSuperadminJobhuntSources<TData = Awaited<ReturnType<typeof listSuperadminJobhuntSources>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSuperadminJobhuntSources>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSuperadminJobhuntSources>>,
+          TError,
+          Awaited<ReturnType<typeof listSuperadminJobhuntSources>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSuperadminJobhuntSources<TData = Awaited<ReturnType<typeof listSuperadminJobhuntSources>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSuperadminJobhuntSources>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListSuperadminJobhuntSources<TData = Awaited<ReturnType<typeof listSuperadminJobhuntSources>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSuperadminJobhuntSources>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSuperadminJobhuntSourcesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateSuperadminJobhuntSourceUrl = () => {
+
+
+
+
+  return `/api/superadmin/jobhunt/sources`
+}
+
+export const createSuperadminJobhuntSource = async (jobhuntSourceInput: JobhuntSourceInput, options?: Parameters<typeof customFetch>[1]): Promise<JobhuntSource> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<JobhuntSource>(getCreateSuperadminJobhuntSourceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(jobhuntSourceInput)
+  }
+);}
+
+
+
+
+
+export const getCreateSuperadminJobhuntSourceMutationKey = () => ['createSuperadminJobhuntSource'] as const;
+
+export const getCreateSuperadminJobhuntSourceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSuperadminJobhuntSource>>, TError,CreateSuperadminJobhuntSourceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSuperadminJobhuntSource>>, TError,CreateSuperadminJobhuntSourceMutationVariables, TContext> => {
+
+const mutationKey = getCreateSuperadminJobhuntSourceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSuperadminJobhuntSource>>, CreateSuperadminJobhuntSourceMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createSuperadminJobhuntSource(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSuperadminJobhuntSourceMutationResult = NonNullable<Awaited<ReturnType<typeof createSuperadminJobhuntSource>>>
+    export type CreateSuperadminJobhuntSourceMutationBody = BodyType<JobhuntSourceInput>
+    export type CreateSuperadminJobhuntSourceMutationError = ErrorType<void>
+    export type CreateSuperadminJobhuntSourceMutationVariables = {data: BodyType<JobhuntSourceInput>}
+
+    export const useCreateSuperadminJobhuntSource = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSuperadminJobhuntSource>>, TError,CreateSuperadminJobhuntSourceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSuperadminJobhuntSource>>,
+        TError,
+        CreateSuperadminJobhuntSourceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateSuperadminJobhuntSourceMutationOptions(options), queryClient);
+    }
+
+export const getUpdateSuperadminJobhuntSourceUrl = (id: string,) => {
+
+
+
+
+  return `/api/superadmin/jobhunt/sources/${id}`
+}
+
+export const updateSuperadminJobhuntSource = async (id: string,
+    jobhuntSourceUpdateInput: JobhuntSourceUpdateInput, options?: Parameters<typeof customFetch>[1]): Promise<JobhuntSource> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<JobhuntSource>(getUpdateSuperadminJobhuntSourceUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(jobhuntSourceUpdateInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateSuperadminJobhuntSourceMutationKey = () => ['updateSuperadminJobhuntSource'] as const;
+
+export const getUpdateSuperadminJobhuntSourceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSuperadminJobhuntSource>>, TError,UpdateSuperadminJobhuntSourceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSuperadminJobhuntSource>>, TError,UpdateSuperadminJobhuntSourceMutationVariables, TContext> => {
+
+const mutationKey = getUpdateSuperadminJobhuntSourceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSuperadminJobhuntSource>>, UpdateSuperadminJobhuntSourceMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateSuperadminJobhuntSource(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSuperadminJobhuntSourceMutationResult = NonNullable<Awaited<ReturnType<typeof updateSuperadminJobhuntSource>>>
+    export type UpdateSuperadminJobhuntSourceMutationBody = BodyType<JobhuntSourceUpdateInput>
+    export type UpdateSuperadminJobhuntSourceMutationError = ErrorType<void>
+    export type UpdateSuperadminJobhuntSourceMutationVariables = {id: string;data: BodyType<JobhuntSourceUpdateInput>}
+
+    export const useUpdateSuperadminJobhuntSource = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSuperadminJobhuntSource>>, TError,UpdateSuperadminJobhuntSourceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateSuperadminJobhuntSource>>,
+        TError,
+        UpdateSuperadminJobhuntSourceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateSuperadminJobhuntSourceMutationOptions(options), queryClient);
+    }
+
+export const getRefreshSuperadminJobhuntSourceUrl = (id: string,) => {
+
+
+
+
+  return `/api/superadmin/jobhunt/sources/${id}/refresh`
+}
+
+export const refreshSuperadminJobhuntSource = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<JobhuntSourceRefreshResponse> => {
+
+  return customFetch<JobhuntSourceRefreshResponse>(getRefreshSuperadminJobhuntSourceUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRefreshSuperadminJobhuntSourceMutationKey = () => ['refreshSuperadminJobhuntSource'] as const;
+
+export const getRefreshSuperadminJobhuntSourceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshSuperadminJobhuntSource>>, TError,RefreshSuperadminJobhuntSourceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshSuperadminJobhuntSource>>, TError,RefreshSuperadminJobhuntSourceMutationVariables, TContext> => {
+
+const mutationKey = getRefreshSuperadminJobhuntSourceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshSuperadminJobhuntSource>>, RefreshSuperadminJobhuntSourceMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  refreshSuperadminJobhuntSource(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshSuperadminJobhuntSourceMutationResult = NonNullable<Awaited<ReturnType<typeof refreshSuperadminJobhuntSource>>>
+
+    export type RefreshSuperadminJobhuntSourceMutationError = ErrorType<void>
+    export type RefreshSuperadminJobhuntSourceMutationVariables = {id: string}
+
+    export const useRefreshSuperadminJobhuntSource = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshSuperadminJobhuntSource>>, TError,RefreshSuperadminJobhuntSourceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof refreshSuperadminJobhuntSource>>,
+        TError,
+        RefreshSuperadminJobhuntSourceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRefreshSuperadminJobhuntSourceMutationOptions(options), queryClient);
     }
 
 export const getGetJobhuntProfileUrl = () => {

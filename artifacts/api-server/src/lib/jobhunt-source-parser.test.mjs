@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  extractNoticeDates,
+  isOfficialPortalUrl,
+  parseHtmlRecruitmentPage,
+  parseRecruitmentFeed,
+} from "./jobhunt-source-parser.ts";
+
+test("accepts HTTPS Indian government portal URLs and rejects other hosts", () => {
+  assert.equal(isOfficialPortalUrl("https://ssc.gov.in/notices")?.hostname, "ssc.gov.in");
+  assert.equal(isOfficialPortalUrl("https://recruitment.example.com/"), null);
+  assert.equal(isOfficialPortalUrl("http://ssc.gov.in/"), null);
+  assert.equal(isOfficialPortalUrl("https://ssc.gov.in.evil.example/"), null);
+});
+
+test("extracts official recruitment links and labeled application dates", () => {
+  const html = `
+    <html><body>
+      <a href="/candidate-corner/advertisement">Recruitment Notifications</a>
+      <table><tr>
+        <td>Advertisement No. 07/2026</td>
+        <td><a href="/files/recruitment-assistant-2026.pdf">Recruitment for Assistant Engineer posts</a></td>
+        <td>Application opens on 01/04/2026. Last date to apply: 05/05/2026.</td>
+      </tr></table>
+    </body></html>`;
+  const parsed = parseHtmlRecruitmentPage(html, "https://ssc.gov.in/");
+  assert.equal(parsed.sectionUrls[0], "https://ssc.gov.in/candidate-corner/advertisement");
+  assert.equal(parsed.notices.length, 1);
+  assert.equal(parsed.notices[0]?.title, "Recruitment for Assistant Engineer posts");
+  assert.equal(parsed.notices[0]?.openDate, "2026-04-01");
+  assert.equal(parsed.notices[0]?.closeDate, "2026-05-05");
+});
+
+test("does not index exam resources and generic portal menus as vacancies", () => {
+  const html = `<html><body>
+    <a href="/advertisements">Advertisements</a>
+    <a href="/recruitment/applicants">Applicants' List</a>
+    <a href="/recruitment/question-paper">Recruitment Representation on Question Papers</a>
+    <a href="/recruitment/advertisement-04-2026">Advertisement 04/2026: Recruitment of field assistants</a>
+  </body></html>`;
+  const parsed = parseHtmlRecruitmentPage(html, "https://upsc.gov.in/");
+  assert.equal(parsed.sectionUrls[0], "https://upsc.gov.in/advertisements");
+  assert.equal(parsed.notices.length, 1);
+  assert.match(parsed.notices[0]?.title ?? "", /field assistants/i);
+});
+
+test("maps notice windows to upcoming, open, closed, or unknown", () => {
+  assert.equal(extractNoticeDates("Application opening date: 15/06/2026. Last date: 30/06/2026.", new Date("2026-06-01T00:00:00Z")).lifecycle, "upcoming");
+  assert.equal(extractNoticeDates("Opening date: 01/06/2026. Last date to apply: 30/06/2026.", new Date("2026-06-10T00:00:00Z")).lifecycle, "open");
+  assert.equal(extractNoticeDates("Last date to apply: 30/05/2026.", new Date("2026-06-10T00:00:00Z")).lifecycle, "closed");
+  assert.equal(extractNoticeDates("Recruitment notice released.", new Date("2026-06-10T00:00:00Z")).lifecycle, "unknown");
+});
+
+test("reads Atom feeds only when item links stay on official government hosts", () => {
+  const feed = `<?xml version="1.0"?><feed><entry>
+    <title>Recruitment notification for clerks</title>
+    <link rel="alternate" href="https://psc.gov.in/recruitment/clerks"/>
+    <summary>Last date to apply: 20/08/2026</summary>
+  </entry><entry>
+    <title>Recruitment on an external site</title>
+    <link href="https://example.com/job"/>
+  </entry></feed>`;
+  const notices = parseRecruitmentFeed(feed, "https://psc.gov.in/feed.xml");
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0]?.url, "https://psc.gov.in/recruitment/clerks");
+  assert.equal(notices[0]?.closeDate, "2026-08-20");
+});

@@ -14,4 +14,5 @@ export const SuperadminJobNoticeLifecycle = {
   open: 'open',
   closed: 'closed',
   archived: 'archived',
+  unknown: 'unknown',
 } as const;

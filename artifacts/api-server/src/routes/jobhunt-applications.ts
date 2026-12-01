@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import {
   careerApplicationStatusHistory,
   careerApplications,
@@ -56,7 +56,7 @@ router.get("/jobhunt/applications", async (req, res): Promise<void> => {
       .innerJoin(jobhuntPosts, eq(jobhuntPosts.id, careerApplications.jobId))
       .innerJoin(jobhuntNotices, eq(jobhuntNotices.id, jobhuntPosts.noticeId))
       .leftJoin(jobhuntExams, eq(jobhuntExams.id, jobhuntPosts.examId))
-      .where(and(eq(careerApplications.userId, userId), eq(jobhuntNotices.verificationState, "verified")))
+      .where(and(eq(careerApplications.userId, userId), inArray(jobhuntNotices.verificationState, ["verified", "indexed"])))
       .orderBy(desc(careerApplications.updatedAt)),
     getJobhuntCandidate(userId),
     db.select({ jobId: savedCareerJobs.jobId }).from(savedCareerJobs).where(eq(savedCareerJobs.userId, userId)),

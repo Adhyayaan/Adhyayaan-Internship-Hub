@@ -22,7 +22,7 @@ type EligibilityReason = {
   sourceExcerpt: string | null;
 };
 
-const disclaimer = "This is a guide based on your saved profile and the verified notice. The recruiting authority makes the final decision. Check the official notice before you apply.";
+const disclaimer = "This is a basic guide based on your saved profile and an official-source listing. The recruiting authority makes the final decision. Check the full official notice before you apply.";
 const normalize = (value: string) => value.trim().toLocaleLowerCase("en-IN");
 
 function ageOn(dateOfBirth: string, cutoff: string): number | null {

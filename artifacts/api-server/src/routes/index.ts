@@ -18,6 +18,7 @@ import jobhuntJobsRouter from "./jobhunt-jobs";
 import jobhuntApplicationsRouter from "./jobhunt-applications";
 import jobhuntExamsRouter from "./jobhunt-exams";
 import superadminJobhuntRouter from "./superadmin-jobhunt";
+import superadminJobhuntSourcesRouter from "./superadmin-jobhunt-sources";
 import { checkAssessment, requireTemporaryPasswordChangeComplete } from "../lib/auth";
 
 const router: IRouter = Router();
@@ -29,6 +30,7 @@ router.use(assessmentRouter);
 router.use(adminRouter);
 router.use(superadminRouter);
 router.use(superadminJobhuntRouter);
+router.use(superadminJobhuntSourcesRouter);
 router.use(guideRouter);
 router.use(mentorshipRouter);
 router.use(supportGroupsRouter);

@@ -66,9 +66,9 @@ export async function listVerifiedJobRecords(input: {
   state?: string;
   category?: string;
   activeOnly?: boolean;
-  lifecycle?: "open" | "upcoming";
+  lifecycle?: "upcoming" | "open" | "closed" | "exam_announced" | "completed" | "cancelled" | "archived" | "unknown";
 }) {
-  const clauses = [eq(jobhuntNotices.verificationState, "verified")];
+  const clauses = [inArray(jobhuntNotices.verificationState, ["verified", "indexed"])];
   if (input.activeOnly) {
     const today = todayInIndia();
     clauses.push(input.lifecycle
@@ -112,7 +112,7 @@ export async function getVerifiedJobRecord(jobId: string): Promise<JoinedJob | n
   }).from(jobhuntPosts)
     .innerJoin(jobhuntNotices, eq(jobhuntNotices.id, jobhuntPosts.noticeId))
     .leftJoin(jobhuntExams, eq(jobhuntExams.id, jobhuntPosts.examId))
-    .where(and(eq(jobhuntPosts.id, jobId), eq(jobhuntNotices.verificationState, "verified")))
+    .where(and(eq(jobhuntPosts.id, jobId), inArray(jobhuntNotices.verificationState, ["verified", "indexed"])))
     .limit(1);
   return row ?? null;
 }
@@ -148,8 +148,10 @@ export function careerJobView(
     officialNoticeUrl: notice.officialNoticeUrl,
     applicationUrl: notice.applicationUrl,
     lifecycle: notice.lifecycle,
-    verificationState: "verified" as const,
+    verificationState: notice.verificationState === "indexed" ? "indexed" as const : "verified" as const,
     lastVerifiedAt: notice.lastVerifiedAt?.toISOString() ?? null,
+    sourceOrigin: notice.sourceId ? "official_portal" as const : "superadmin_catalogue" as const,
+    sourceLastCheckedAt: notice.lastSeenAt?.toISOString() ?? notice.lastVerifiedAt?.toISOString() ?? null,
     categories,
     requiredQualificationLevels,
     requiredSubjects: arrayOfStrings(post.requiredSubjects),

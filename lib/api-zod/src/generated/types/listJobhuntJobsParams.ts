@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { ListJobhuntJobsCategory } from './listJobhuntJobsCategory';
+import type { ListJobhuntJobsLifecycle } from './listJobhuntJobsLifecycle';
 import type { ListJobhuntJobsView } from './listJobhuntJobsView';
 
 export type ListJobhuntJobsParams = {
@@ -23,6 +24,7 @@ sector?: string;
  * @maxLength 80
  */
 state?: string;
+lifecycle?: ListJobhuntJobsLifecycle;
 /**
  * @minimum 1
  */

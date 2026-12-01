@@ -85,10 +85,39 @@ export const jobhuntExams = pgTable("jobhunt_examinations", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const jobhuntSources = pgTable("jobhunt_sources", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  authority: text("authority").notNull(),
+  governmentLevel: text("government_level").notNull(),
+  state: text("state"),
+  sourceUrl: text("source_url").notNull().unique(),
+  sourceType: text("source_type", { enum: ["html", "rss", "atom"] }).notNull().default("html"),
+  enabled: boolean("enabled").notNull().default(true),
+  pollIntervalMinutes: integer("poll_interval_minutes").notNull().default(360),
+  nextFetchAt: timestamp("next_fetch_at", { withTimezone: true }).notNull().defaultNow(),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
+  lastFetchedAt: timestamp("last_fetched_at", { withTimezone: true }),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+  lastHttpStatus: integer("last_http_status"),
+  lastIndexedCount: integer("last_indexed_count").notNull().default(0),
+  lastError: text("last_error"),
+  createdBy: text("created_by").references(() => learners.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("jobhunt_sources_due").on(table.enabled, table.nextFetchAt),
+  index("jobhunt_sources_state").on(table.state, table.enabled),
+]);
+
 export const jobhuntNotices = pgTable("jobhunt_notices", {
   id: text("id").primaryKey(),
   createdBy: text("created_by").references(() => learners.id, { onDelete: "set null" }),
   reviewedBy: text("reviewed_by").references(() => learners.id, { onDelete: "set null" }),
+  sourceId: text("source_id").references(() => jobhuntSources.id, { onDelete: "set null" }),
+  sourceFingerprint: text("source_fingerprint"),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   officialNumber: text("official_number"),
   title: text("title").notNull(),
   authority: text("authority").notNull(),
@@ -102,8 +131,8 @@ export const jobhuntNotices = pgTable("jobhunt_notices", {
   applicationFee: doublePrecision("application_fee"),
   officialNoticeUrl: text("official_notice_url").notNull(),
   applicationUrl: text("application_url"),
-  lifecycle: text("lifecycle", { enum: ["upcoming", "open", "closed", "exam_announced", "completed", "cancelled", "archived"] }).notNull().default("upcoming"),
-  verificationState: text("verification_state", { enum: ["pending", "verified", "rejected"] }).notNull().default("pending"),
+  lifecycle: text("lifecycle", { enum: ["upcoming", "open", "closed", "exam_announced", "completed", "cancelled", "archived", "unknown"] }).notNull().default("unknown"),
+  verificationState: text("verification_state", { enum: ["pending", "verified", "rejected", "indexed"] }).notNull().default("pending"),
   verificationNote: text("verification_note").notNull().default(""),
   lastVerifiedAt: timestamp("last_verified_at", { withTimezone: true }),
   version: text("version").notNull().default("1"),
@@ -111,6 +140,8 @@ export const jobhuntNotices = pgTable("jobhunt_notices", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   index("jobhunt_notices_public_listing").on(table.verificationState, table.lifecycle, table.closeDate),
+  index("jobhunt_notices_source").on(table.sourceId, table.lastSeenAt),
+  uniqueIndex("jobhunt_notices_source_fingerprint").on(table.sourceId, table.sourceFingerprint),
   uniqueIndex("jobhunt_notices_official_number").on(table.authority, table.officialNumber),
 ]);
 
@@ -181,6 +212,7 @@ export const insertCareerProfileSchema = createInsertSchema(careerProfiles);
 export const insertCareerQualificationSchema = createInsertSchema(careerQualifications);
 export const insertCareerPreferencesSchema = createInsertSchema(careerPreferences);
 export const insertJobhuntExamSchema = createInsertSchema(jobhuntExams);
+export const insertJobhuntSourceSchema = createInsertSchema(jobhuntSources);
 export const insertJobhuntNoticeSchema = createInsertSchema(jobhuntNotices);
 export const insertJobhuntPostSchema = createInsertSchema(jobhuntPosts);
 export const insertCareerApplicationSchema = createInsertSchema(careerApplications);
@@ -189,6 +221,7 @@ export type CareerProfile = typeof careerProfiles.$inferSelect;
 export type CareerQualification = typeof careerQualifications.$inferSelect;
 export type CareerPreferences = typeof careerPreferences.$inferSelect;
 export type JobhuntExam = typeof jobhuntExams.$inferSelect;
+export type JobhuntSource = typeof jobhuntSources.$inferSelect;
 export type JobhuntNotice = typeof jobhuntNotices.$inferSelect;
 export type JobhuntPost = typeof jobhuntPosts.$inferSelect;
 export type CareerApplication = typeof careerApplications.$inferSelect;

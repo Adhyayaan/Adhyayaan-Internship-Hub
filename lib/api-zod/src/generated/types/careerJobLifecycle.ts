@@ -17,4 +17,5 @@ export const CareerJobLifecycle = {
   completed: 'completed',
   cancelled: 'cancelled',
   archived: 'archived',
+  unknown: 'unknown',
 } as const;

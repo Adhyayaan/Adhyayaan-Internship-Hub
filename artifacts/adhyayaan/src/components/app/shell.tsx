@@ -39,6 +39,7 @@ const SUPERADMIN_NAV = [
   { href: '/superadmin/enrollments', label: 'Student enrolments', icon: GraduationCap },
   { href: '/superadmin/courses', label: 'Course library', icon: BookOpen },
   { href: '/superadmin/jobhunt', label: 'JobHunt catalogue', icon: BriefcaseBusiness },
+  { href: '/superadmin/jobhunt/sources', label: 'JobHunt sources', icon: ShieldCheck },
   { href: '/admin', label: 'Admin workspace', icon: ShieldCheck },
   { href: '/profile', label: 'Account', icon: UserRound },
 ];
@@ -71,6 +72,7 @@ export function Shell({ children }: { children: ReactNode }) {
     if (h === '/') return loc === '/';
     if (h === '/guide') return loc === '/guide';
     if (h === '/superadmin') return loc === '/superadmin';
+    if (h === '/superadmin/jobhunt') return loc === h;
     return loc === h || loc.startsWith(`${h}/`) || (h === '/explore' && loc.startsWith('/courses'));
   };
   const here = useHere();

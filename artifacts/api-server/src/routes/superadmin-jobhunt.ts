@@ -272,6 +272,9 @@ router.patch("/superadmin/jobhunt/notices/:id", async (req, res): Promise<void> 
     await db.transaction(async (tx) => {
       await tx.update(jobhuntNotices).set({
         ...values,
+        sourceId: null,
+        sourceFingerprint: null,
+        lastSeenAt: null,
         verificationState: "pending",
         verificationNote: "Notice content changed. Review the official source again before publishing.",
         lastVerifiedAt: null,

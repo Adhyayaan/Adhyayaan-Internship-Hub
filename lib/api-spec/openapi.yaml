@@ -290,7 +290,7 @@ paths:
       operationId: listSuperadminJobhuntNotices
       parameters:
         - { name: search, in: query, schema: { type: string, maxLength: 120 } }
-        - { name: verificationState, in: query, schema: { type: string, enum: [all, pending, verified, rejected], default: all } }
+        - { name: verificationState, in: query, schema: { type: string, enum: [all, pending, verified, rejected, indexed], default: all } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100000, default: 1 } }
       responses:
         "200":
@@ -358,6 +358,67 @@ paths:
         "401": { description: Sign in first }
         "403": { description: Superadmin access required }
         "404": { description: Notice not found }
+  /superadmin/jobhunt/sources:
+    get:
+      operationId: listSuperadminJobhuntSources
+      responses:
+        "200":
+          description: Official recruitment source registry and state coverage
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobhuntSourceDirectory" }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
+    post:
+      operationId: createSuperadminJobhuntSource
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/JobhuntSourceInput" }
+      responses:
+        "201":
+          description: Added an official portal to the indexer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobhuntSource" }
+        "400": { description: Source URL must be a supported official HTTPS portal }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
+        "409": { description: This official portal is already registered }
+  /superadmin/jobhunt/sources/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 120 } }
+    patch:
+      operationId: updateSuperadminJobhuntSource
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/JobhuntSourceUpdateInput" }
+      responses:
+        "200":
+          description: Updated source availability
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobhuntSource" }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
+        "404": { description: Source not found }
+  /superadmin/jobhunt/sources/{id}/refresh:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 120 } }
+    post:
+      operationId: refreshSuperadminJobhuntSource
+      responses:
+        "200":
+          description: Refreshed an official source and indexed its current notices
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobhuntSourceRefreshResponse" }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
+        "404": { description: Source not found }
   /jobhunt/profile:
     get:
       operationId: getJobhuntProfile
@@ -455,6 +516,7 @@ paths:
         - { name: category, in: query, schema: { type: string, enum: [C01, C02, C03, C04, C05, C06, C07, C08, C09, C10] } }
         - { name: sector, in: query, schema: { type: string, maxLength: 80 } }
         - { name: state, in: query, schema: { type: string, maxLength: 80 } }
+        - { name: lifecycle, in: query, schema: { type: string, enum: [all, upcoming, open, closed, exam_announced, completed, cancelled, archived, unknown], default: all } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
       responses:
         "200":
@@ -3117,9 +3179,12 @@ components:
         posts: { type: array, minItems: 1, maxItems: 100, items: { $ref: "#/components/schemas/CareerJobPostInput" } }
     SuperadminJobNotice:
       type: object
-      required: [id, officialNumber, title, authority, department, governmentLevel, state, sector, publishedAt, openDate, closeDate, applicationFee, officialNoticeUrl, applicationUrl, lifecycle, verificationState, verificationNote, lastVerifiedAt, createdAt, updatedAt, createdBy, reviewedBy, posts]
+      required: [id, sourceId, sourceFingerprint, lastSeenAt, officialNumber, title, authority, department, governmentLevel, state, sector, publishedAt, openDate, closeDate, applicationFee, officialNoticeUrl, applicationUrl, lifecycle, verificationState, verificationNote, lastVerifiedAt, createdAt, updatedAt, createdBy, reviewedBy, posts]
       properties:
         id: { type: string, format: uuid }
+        sourceId: { type: ["string", "null"], maxLength: 120 }
+        sourceFingerprint: { type: ["string", "null"], maxLength: 64 }
+        lastSeenAt: { type: ["string", "null"], format: date-time }
         officialNumber: { type: ["string", "null"] }
         title: { type: string }
         authority: { type: string }
@@ -3133,8 +3198,8 @@ components:
         applicationFee: { type: ["number", "null"], minimum: 0 }
         officialNoticeUrl: { type: string, format: uri, pattern: "^https://" }
         applicationUrl: { type: ["string", "null"], format: uri, pattern: "^https://" }
-        lifecycle: { type: string, enum: [upcoming, open, closed, archived] }
-        verificationState: { type: string, enum: [pending, verified, rejected] }
+        lifecycle: { type: string, enum: [upcoming, open, closed, archived, unknown] }
+        verificationState: { type: string, enum: [pending, verified, rejected, indexed] }
         verificationNote: { type: string }
         lastVerifiedAt: { type: ["string", "null"], format: date-time }
         createdAt: { type: string, format: date-time }
@@ -3157,9 +3222,73 @@ components:
       properties:
         verificationState: { type: string, enum: [verified, rejected] }
         note: { type: string, maxLength: 500 }
+    JobhuntSourceInput:
+      type: object
+      additionalProperties: false
+      required: [name, authority, governmentLevel, state, sourceUrl, sourceType, pollIntervalMinutes]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 160 }
+        authority: { type: string, minLength: 2, maxLength: 160 }
+        governmentLevel: { type: string, enum: [Central, State, Union Territory] }
+        state: { type: ["string", "null"], maxLength: 80 }
+        sourceUrl: { type: string, format: uri, pattern: "^https://" }
+        sourceType: { type: string, enum: [html, rss, atom] }
+        pollIntervalMinutes: { type: integer, minimum: 60, maximum: 1440 }
+    JobhuntSourceUpdateInput:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    JobhuntSource:
+      type: object
+      required: [id, name, authority, governmentLevel, state, sourceUrl, sourceType, enabled, pollIntervalMinutes, nextFetchAt, lockedUntil, lastAttemptAt, lastFetchedAt, lastSuccessAt, lastHttpStatus, lastIndexedCount, lastError, createdBy, createdAt, updatedAt]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 120 }
+        name: { type: string }
+        authority: { type: string }
+        governmentLevel: { type: string, enum: [Central, State, Union Territory] }
+        state: { type: ["string", "null"] }
+        sourceUrl: { type: string, format: uri }
+        sourceType: { type: string, enum: [html, rss, atom] }
+        enabled: { type: boolean }
+        pollIntervalMinutes: { type: integer, minimum: 60, maximum: 1440 }
+        nextFetchAt: { type: string, format: date-time }
+        lockedUntil: { type: ["string", "null"], format: date-time }
+        lastAttemptAt: { type: ["string", "null"], format: date-time }
+        lastFetchedAt: { type: ["string", "null"], format: date-time }
+        lastSuccessAt: { type: ["string", "null"], format: date-time }
+        lastHttpStatus: { type: ["integer", "null"] }
+        lastIndexedCount: { type: integer, minimum: 0 }
+        lastError: { type: ["string", "null"] }
+        createdBy: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    JobhuntStateCoverage:
+      type: object
+      required: [state, sourceCount, enabledCount, indexedCount, latestSuccessAt]
+      properties:
+        state: { type: string }
+        sourceCount: { type: integer, minimum: 0 }
+        enabledCount: { type: integer, minimum: 0 }
+        indexedCount: { type: integer, minimum: 0 }
+        latestSuccessAt: { type: ["string", "null"], format: date-time }
+    JobhuntSourceDirectory:
+      type: object
+      required: [sources, coverage]
+      properties:
+        sources: { type: array, items: { $ref: "#/components/schemas/JobhuntSource" } }
+        coverage: { type: array, items: { $ref: "#/components/schemas/JobhuntStateCoverage" } }
+    JobhuntSourceRefreshResponse:
+      type: object
+      required: [sourceId, indexedCount, error]
+      properties:
+        sourceId: { type: string, minLength: 1, maxLength: 120 }
+        indexedCount: { type: integer, minimum: 0 }
+        error: { type: ["string", "null"] }
     CareerJob:
       type: object
-      required: [id, noticeId, title, authority, department, governmentLevel, state, sector, postCode, vacancies, employmentType, payRange, locations, publishedAt, openDate, closeDate, applicationFee, officialNoticeUrl, applicationUrl, lifecycle, verificationState, lastVerifiedAt, categories, requiredQualificationLevels, requiredSubjects, qualificationSummary, minimumPercentage, allowsPursuing, minimumAge, maximumAge, ageCutoffDate, selectionStages, description, examId, examTitle, eligibility, saved, applicationStatus]
+      required: [id, noticeId, title, authority, department, governmentLevel, state, sector, postCode, vacancies, employmentType, payRange, locations, publishedAt, openDate, closeDate, applicationFee, officialNoticeUrl, applicationUrl, lifecycle, verificationState, lastVerifiedAt, sourceOrigin, sourceLastCheckedAt, categories, requiredQualificationLevels, requiredSubjects, qualificationSummary, minimumPercentage, allowsPursuing, minimumAge, maximumAge, ageCutoffDate, selectionStages, description, examId, examTitle, eligibility, saved, applicationStatus]
       properties:
         id: { type: string, format: uuid }
         noticeId: { type: string, format: uuid }
@@ -3180,9 +3309,11 @@ components:
         applicationFee: { type: ["number", "null"], minimum: 0 }
         officialNoticeUrl: { type: string, format: uri, pattern: "^https://" }
         applicationUrl: { type: ["string", "null"], format: uri, pattern: "^https://" }
-        lifecycle: { type: string, enum: [upcoming, open, closed, exam_announced, completed, cancelled, archived] }
-        verificationState: { type: string, enum: [verified] }
+        lifecycle: { type: string, enum: [upcoming, open, closed, exam_announced, completed, cancelled, archived, unknown] }
+        verificationState: { type: string, enum: [verified, indexed] }
         lastVerifiedAt: { type: ["string", "null"], format: date-time }
+        sourceOrigin: { type: string, enum: [official_portal, superadmin_catalogue] }
+        sourceLastCheckedAt: { type: ["string", "null"], format: date-time }
         categories: { type: array, items: { $ref: "#/components/schemas/CareerCategoryCode" } }
         requiredQualificationLevels: { type: array, items: { $ref: "#/components/schemas/CareerQualificationLevel" } }
         requiredSubjects: { type: array, items: { type: string } }

@@ -2324,6 +2324,7 @@ export const SuperadminJobNoticeLifecycle = {
   open: 'open',
   closed: 'closed',
   archived: 'archived',
+  unknown: 'unknown',
 } as const;
 
 export type SuperadminJobNoticeVerificationState = typeof SuperadminJobNoticeVerificationState[keyof typeof SuperadminJobNoticeVerificationState];
@@ -2333,10 +2334,23 @@ export const SuperadminJobNoticeVerificationState = {
   pending: 'pending',
   verified: 'verified',
   rejected: 'rejected',
+  indexed: 'indexed',
 } as const;
 
 export interface SuperadminJobNotice {
   id: string;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  sourceId: string | null;
+  /**
+     * @maxLength 64
+     * @nullable
+     */
+  sourceFingerprint: string | null;
+  /** @nullable */
+  lastSeenAt: string | null;
   /** @nullable */
   officialNumber: string | null;
   title: string;
@@ -2400,6 +2414,142 @@ export interface SuperadminJobNoticeVerificationInput {
   note: string;
 }
 
+export type JobhuntSourceInputGovernmentLevel = typeof JobhuntSourceInputGovernmentLevel[keyof typeof JobhuntSourceInputGovernmentLevel];
+
+
+export const JobhuntSourceInputGovernmentLevel = {
+  Central: 'Central',
+  State: 'State',
+  Union_Territory: 'Union Territory',
+} as const;
+
+export type JobhuntSourceInputSourceType = typeof JobhuntSourceInputSourceType[keyof typeof JobhuntSourceInputSourceType];
+
+
+export const JobhuntSourceInputSourceType = {
+  html: 'html',
+  rss: 'rss',
+  atom: 'atom',
+} as const;
+
+export interface JobhuntSourceInput {
+  /**
+     * @minLength 2
+     * @maxLength 160
+     */
+  name: string;
+  /**
+     * @minLength 2
+     * @maxLength 160
+     */
+  authority: string;
+  governmentLevel: JobhuntSourceInputGovernmentLevel;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  state: string | null;
+  /** @pattern ^https:// */
+  sourceUrl: string;
+  sourceType: JobhuntSourceInputSourceType;
+  /**
+     * @minimum 60
+     * @maximum 1440
+     */
+  pollIntervalMinutes: number;
+}
+
+export interface JobhuntSourceUpdateInput {
+  enabled: boolean;
+}
+
+export type JobhuntSourceGovernmentLevel = typeof JobhuntSourceGovernmentLevel[keyof typeof JobhuntSourceGovernmentLevel];
+
+
+export const JobhuntSourceGovernmentLevel = {
+  Central: 'Central',
+  State: 'State',
+  Union_Territory: 'Union Territory',
+} as const;
+
+export type JobhuntSourceSourceType = typeof JobhuntSourceSourceType[keyof typeof JobhuntSourceSourceType];
+
+
+export const JobhuntSourceSourceType = {
+  html: 'html',
+  rss: 'rss',
+  atom: 'atom',
+} as const;
+
+export interface JobhuntSource {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  id: string;
+  name: string;
+  authority: string;
+  governmentLevel: JobhuntSourceGovernmentLevel;
+  /** @nullable */
+  state: string | null;
+  sourceUrl: string;
+  sourceType: JobhuntSourceSourceType;
+  enabled: boolean;
+  /**
+     * @minimum 60
+     * @maximum 1440
+     */
+  pollIntervalMinutes: number;
+  nextFetchAt: string;
+  /** @nullable */
+  lockedUntil: string | null;
+  /** @nullable */
+  lastAttemptAt: string | null;
+  /** @nullable */
+  lastFetchedAt: string | null;
+  /** @nullable */
+  lastSuccessAt: string | null;
+  /** @nullable */
+  lastHttpStatus: number | null;
+  /** @minimum 0 */
+  lastIndexedCount: number;
+  /** @nullable */
+  lastError: string | null;
+  /** @nullable */
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface JobhuntStateCoverage {
+  state: string;
+  /** @minimum 0 */
+  sourceCount: number;
+  /** @minimum 0 */
+  enabledCount: number;
+  /** @minimum 0 */
+  indexedCount: number;
+  /** @nullable */
+  latestSuccessAt: string | null;
+}
+
+export interface JobhuntSourceDirectory {
+  sources: JobhuntSource[];
+  coverage: JobhuntStateCoverage[];
+}
+
+export interface JobhuntSourceRefreshResponse {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  sourceId: string;
+  /** @minimum 0 */
+  indexedCount: number;
+  /** @nullable */
+  error: string | null;
+}
+
 export type CareerJobLifecycle = typeof CareerJobLifecycle[keyof typeof CareerJobLifecycle];
 
 
@@ -2411,6 +2561,7 @@ export const CareerJobLifecycle = {
   completed: 'completed',
   cancelled: 'cancelled',
   archived: 'archived',
+  unknown: 'unknown',
 } as const;
 
 export type CareerJobVerificationState = typeof CareerJobVerificationState[keyof typeof CareerJobVerificationState];
@@ -2418,6 +2569,15 @@ export type CareerJobVerificationState = typeof CareerJobVerificationState[keyof
 
 export const CareerJobVerificationState = {
   verified: 'verified',
+  indexed: 'indexed',
+} as const;
+
+export type CareerJobSourceOrigin = typeof CareerJobSourceOrigin[keyof typeof CareerJobSourceOrigin];
+
+
+export const CareerJobSourceOrigin = {
+  official_portal: 'official_portal',
+  superadmin_catalogue: 'superadmin_catalogue',
 } as const;
 
 /**
@@ -2484,6 +2644,9 @@ export interface CareerJob {
   verificationState: CareerJobVerificationState;
   /** @nullable */
   lastVerifiedAt: string | null;
+  sourceOrigin: CareerJobSourceOrigin;
+  /** @nullable */
+  sourceLastCheckedAt: string | null;
   categories: CareerCategoryCode[];
   requiredQualificationLevels: CareerQualificationLevel[];
   requiredSubjects: string[];
@@ -2862,6 +3025,7 @@ export const ListSuperadminJobhuntNoticesVerificationState = {
   pending: 'pending',
   verified: 'verified',
   rejected: 'rejected',
+  indexed: 'indexed',
 } as const;
 
 export type ListJobhuntJobsParams = {
@@ -2879,6 +3043,7 @@ sector?: string;
  * @maxLength 80
  */
 state?: string;
+lifecycle?: ListJobhuntJobsLifecycle;
 /**
  * @minimum 1
  */
@@ -2911,6 +3076,21 @@ export const ListJobhuntJobsCategory = {
   C08: 'C08',
   C09: 'C09',
   C10: 'C10',
+} as const;
+
+export type ListJobhuntJobsLifecycle = typeof ListJobhuntJobsLifecycle[keyof typeof ListJobhuntJobsLifecycle];
+
+
+export const ListJobhuntJobsLifecycle = {
+  all: 'all',
+  upcoming: 'upcoming',
+  open: 'open',
+  closed: 'closed',
+  exam_announced: 'exam_announced',
+  completed: 'completed',
+  cancelled: 'cancelled',
+  archived: 'archived',
+  unknown: 'unknown',
 } as const;
 
 export type ListJobhuntExamsParams = {

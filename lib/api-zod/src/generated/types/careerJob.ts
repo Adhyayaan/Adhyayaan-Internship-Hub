@@ -8,6 +8,7 @@
 import type { CareerCategoryCode } from './careerCategoryCode';
 import type { CareerJobApplicationStatus } from './careerJobApplicationStatus';
 import type { CareerJobLifecycle } from './careerJobLifecycle';
+import type { CareerJobSourceOrigin } from './careerJobSourceOrigin';
 import type { CareerJobVerificationState } from './careerJobVerificationState';
 import type { CareerQualificationLevel } from './careerQualificationLevel';
 import type { EligibilityResult } from './eligibilityResult';
@@ -56,6 +57,9 @@ export interface CareerJob {
   verificationState: CareerJobVerificationState;
   /** @nullable */
   lastVerifiedAt: Date | null;
+  sourceOrigin: CareerJobSourceOrigin;
+  /** @nullable */
+  sourceLastCheckedAt: Date | null;
   categories: CareerCategoryCode[];
   requiredQualificationLevels: CareerQualificationLevel[];
   requiredSubjects: string[];

@@ -75,7 +75,7 @@ function toInput(value: SuperadminJobNotice): SuperadminJobNoticeInput {
     officialNumber: value.officialNumber, title: value.title, authority: value.authority, department: value.department,
     governmentLevel: value.governmentLevel, state: value.state, sector: value.sector, publishedAt: dateValue(value.publishedAt),
     openDate: dateValue(value.openDate), closeDate: dateValue(value.closeDate), applicationFee: value.applicationFee,
-    officialNoticeUrl: value.officialNoticeUrl, applicationUrl: value.applicationUrl, lifecycle: value.lifecycle,
+    officialNoticeUrl: value.officialNoticeUrl, applicationUrl: value.applicationUrl, lifecycle: value.lifecycle === 'unknown' ? 'upcoming' : value.lifecycle,
     posts: value.posts.map((post) => ({
       id: post.id, title: post.title, postCode: post.postCode, vacancies: post.vacancies, employmentType: post.employmentType,
       payRange: post.payRange, locations: post.locations, categories: post.categories, requiredQualificationLevels: post.requiredQualificationLevels,

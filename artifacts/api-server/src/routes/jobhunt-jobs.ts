@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import {
   careerApplications,
   db,
@@ -54,9 +54,13 @@ function recommendationOrder(a: ReturnType<typeof careerJobView>, b: ReturnType<
 router.get("/jobhunt/jobs", async (req, res): Promise<void> => {
   const query = ListJobhuntJobsQueryParams.safeParse(req.query);
   if (!query.success) { res.status(400).json({ error: "Check the search filters and try again." }); return; }
-  const { search, view, category, sector, state, page } = query.data;
-  const activeOnly = view !== "eligible" && view !== "potential";
-  const lifecycle = view === "upcoming" ? "upcoming" : (view === "eligible" || view === "potential") ? "open" : undefined;
+  const { search, view, category, sector, state, lifecycle: requestedLifecycle, page } = query.data;
+  const lifecycle = requestedLifecycle && requestedLifecycle !== "all"
+    ? requestedLifecycle
+    : view === "upcoming" ? "upcoming" : (view === "eligible" || view === "potential") ? "open" : undefined;
+  const activeOnly = requestedLifecycle === "all"
+    ? view !== "all" && view !== "eligible" && view !== "potential"
+    : !requestedLifecycle && view !== "all" && view !== "eligible" && view !== "potential";
   const [candidate, rows, savedRows, applicationRows, catalogueRows] = await Promise.all([
     getJobhuntCandidate(req.learner!.id),
     listVerifiedJobRecords({ search, sector, state, category, activeOnly, lifecycle }),
@@ -76,6 +80,9 @@ router.get("/jobhunt/jobs", async (req, res): Promise<void> => {
     || job.eligibility.status === "manual_verification_required");
   if (view === "future") jobs = jobs.filter((job) => job.eligibility.status === "future_eligibility");
   if (view === "upcoming") jobs = jobs.filter((job) => job.lifecycle === "upcoming");
+  if (requestedLifecycle && requestedLifecycle !== "all") {
+    jobs = jobs.filter((job) => job.lifecycle === requestedLifecycle);
+  }
   if (view === "recommended") {
     jobs = jobs.filter((job) => job.eligibility.status !== "not_eligible");
     jobs.sort((a, b) => recommendationOrder(a, b, candidate.preferences, candidate.categories));
@@ -119,7 +126,7 @@ router.get("/jobhunt/saved-jobs", async (req, res): Promise<void> => {
       .innerJoin(jobhuntPosts, eq(jobhuntPosts.id, savedCareerJobs.jobId))
       .innerJoin(jobhuntNotices, eq(jobhuntNotices.id, jobhuntPosts.noticeId))
       .leftJoin(jobhuntExams, eq(jobhuntExams.id, jobhuntPosts.examId))
-      .where(and(eq(savedCareerJobs.userId, req.learner!.id), eq(jobhuntNotices.verificationState, "verified")))
+      .where(and(eq(savedCareerJobs.userId, req.learner!.id), inArray(jobhuntNotices.verificationState, ["verified", "indexed"])))
       .orderBy(desc(savedCareerJobs.savedAt)),
     getJobhuntCandidate(req.learner!.id),
     db.select({ jobId: careerApplications.jobId, status: careerApplications.status })

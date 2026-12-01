@@ -11,6 +11,18 @@ import type { SuperadminJobPost } from './superadminJobPost';
 
 export interface SuperadminJobNotice {
   id: string;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  sourceId: string | null;
+  /**
+     * @maxLength 64
+     * @nullable
+     */
+  sourceFingerprint: string | null;
+  /** @nullable */
+  lastSeenAt: Date | null;
   /** @nullable */
   officialNumber: string | null;
   title: string;
