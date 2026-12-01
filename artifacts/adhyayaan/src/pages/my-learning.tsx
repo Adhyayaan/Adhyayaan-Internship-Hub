@@ -47,8 +47,7 @@ function Pathway({ e }: { e: Enrollment }) {
               </p>
             ) : <p className="text-muted-foreground">A guide has not been assigned yet. The programme team can match one when available.</p>}
           </div>
-          {e.course.id === '01' && (
-            <div className="mt-5 rounded-2xl border border-[hsl(var(--ledger))]/25 bg-[hsl(var(--ledger-soft))] p-4 sm:flex sm:items-center sm:justify-between sm:gap-5" data-testid={`card-study-action-${e.id}`}>
+          <div className="mt-5 rounded-2xl border border-[hsl(var(--ledger))]/25 bg-[hsl(var(--ledger-soft))] p-4 sm:flex sm:items-center sm:justify-between sm:gap-5" data-testid={`card-study-action-${e.id}`}>
               <div className="flex min-w-0 items-center gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--ledger))] text-white"><BookOpenText className="h-5 w-5" /></span>
                 <div className="min-w-0">
@@ -57,9 +56,8 @@ function Pathway({ e }: { e: Enrollment }) {
                   <p className="text-xs text-muted-foreground">Reading is your personal study record, separate from internship hours.</p>
                 </div>
               </div>
-              <Button asChild className="mt-3 w-full shrink-0 bg-[hsl(var(--ledger))] hover:bg-[hsl(var(--ledger))]/90 sm:mt-0 sm:w-auto" data-testid={`button-study-primary-${e.id}`}><Link href="/study/01">Open study book <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
-            </div>
-          )}
+              <Button asChild className="mt-3 w-full shrink-0 bg-[hsl(var(--ledger))] hover:bg-[hsl(var(--ledger))]/90 sm:mt-0 sm:w-auto" data-testid={`button-study-primary-${e.id}`}><Link href={`/study/${e.course.id}`}>Open study book <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
+          </div>
         </div>
         <div className="space-y-3">
           <div><div className="mb-1 flex justify-between text-xs"><span>Module progress</span><span className="font-mono">{p.modulePct}% · {p.done}/{p.mods.length}</span></div><Meter value={p.modulePct} /></div>

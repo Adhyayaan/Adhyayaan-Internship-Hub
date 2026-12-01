@@ -122,8 +122,8 @@ export default function CoursePage() {
             {existing ? (
               <div className="mt-5 space-y-2">
                 <Button asChild className="h-12 w-full bg-accent text-base hover:bg-accent/90" data-testid="button-go-learning">
-                  <Link href={c.id === '01' ? '/study/01' : `/my-learning#pathway-${c.id}`}>
-                    <Check className="mr-2 h-4 w-4" /> {c.id === '01' ? 'Start / continue study book' : 'Continue enrolled pathway'}
+                  <Link href={`/study/${c.id}`}>
+                    <Check className="mr-2 h-4 w-4" /> Start / continue study book
                   </Link>
                 </Button>
                 <p className="text-center text-xs text-muted-foreground">Enrolled · {existing.hours}-hour pathway</p>
@@ -135,13 +135,11 @@ export default function CoursePage() {
               </Button>
             )}
           </div>
-          {c.id === '01' && (
-            <Link href="/study/01" className="ink-card lift mt-4 block overflow-hidden border-[hsl(var(--ledger))]/40 p-5" data-testid="link-course-study">
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[hsl(var(--ledger))]">Interactive study book · open to all</p>
-              <p className="mt-1 font-display text-lg font-semibold text-primary">Read the textbook with a teacher</p>
-              <p className="mt-1 text-sm text-muted-foreground">16 chapters with step-throughs, Adhya-led spoken lessons and teach-back feedback. Reading is separate from internship hours.</p>
-            </Link>
-          )}
+          <Link href={`/study/${c.id}`} className="ink-card lift mt-4 block overflow-hidden border-[hsl(var(--ledger))]/40 p-5" data-testid="link-course-study">
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[hsl(var(--ledger))]">Course study book · open to all</p>
+            <p className="mt-1 font-display text-lg font-semibold text-primary">Read the textbook with a teacher</p>
+            <p className="mt-1 text-sm text-muted-foreground">Explore structured chapters, course-specific activities, and Adhya-led teaching. Reading is separate from internship hours.</p>
+          </Link>
           <Link href={`/practice?course=${c.id}`} className="ink-card lift mt-4 block p-5" data-testid="link-course-practice">
             <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-accent">Cognitive &amp; adaptive learning</p>
             <p className="mt-1 font-display text-lg font-semibold text-primary">Test yourself on this internship</p>

@@ -136,11 +136,9 @@ export default function Dashboard() {
                             </p>
                           )}
                         </div>
-                        {e.course.id === '01' && (
-                          <Link href="/study/01" className="mr-4 mt-4 inline-flex items-center gap-1 text-sm font-medium text-[hsl(var(--ledger))] hover:text-accent" data-testid={`link-study-${e.id}`}>
-                            Next: read the study book <ArrowRight className="h-4 w-4" />
-                          </Link>
-                        )}
+                        <Link href={`/study/${e.course.id}`} className="mr-4 mt-4 inline-flex items-center gap-1 text-sm font-medium text-[hsl(var(--ledger))] hover:text-accent" data-testid={`link-study-${e.id}`}>
+                          Next: read the study book <ArrowRight className="h-4 w-4" />
+                        </Link>
                         {!d.preview && (
                           <Link href="/my-learning" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary hover:text-accent" data-testid={`link-continue-${e.id}`}>
                             Continue <ArrowRight className="h-4 w-4" />
