@@ -130,8 +130,8 @@ export default function SuperadminJobHuntPage() {
   }, [searchDraft]);
   useEffect(() => { setSelectedNoticeIds([]); }, [search, filter, page]);
   const closeForm = () => { setEditing(null); setIsCreating(false); setError(''); form.reset(emptyNotice); };
-  const startCreate = () => { setEditing(null); setIsCreating(true); setError(''); form.reset(emptyNotice); };
-  const startEdit = (notice: SuperadminJobNotice) => { setEditing(notice); setIsCreating(false); setError(''); form.reset(toInput(notice)); };
+  const startCreate = () => { setSelectedNoticeIds([]); setEditing(null); setIsCreating(true); setError(''); form.reset(emptyNotice); };
+  const startEdit = (notice: SuperadminJobNotice) => { setSelectedNoticeIds([]); setEditing(notice); setIsCreating(false); setError(''); form.reset(toInput(notice)); };
   const refreshCatalogue = async () => Promise.all([
     qc.invalidateQueries({ queryKey: getListSuperadminJobhuntNoticesQueryKey() }),
     qc.invalidateQueries({ queryKey: getListJobhuntJobsQueryKey() }),
@@ -179,6 +179,7 @@ export default function SuperadminJobHuntPage() {
     setError(''); setMessage('');
     try {
       await verifyNotice.mutateAsync({ id: notice.id, data: { verificationState: state, note } });
+      setSelectedNoticeIds((current) => current.filter((id) => id !== notice.id));
       await refreshCatalogue();
       setMessage(state === 'verified' ? 'Notice published to the student JobHunt catalogue.' : 'Notice rejected. It remains hidden from students.');
       setRejecting(null); setReviewNote('');
@@ -186,6 +187,7 @@ export default function SuperadminJobHuntPage() {
   };
   const refreshList = async () => {
     setError('');
+    setSelectedNoticeIds([]);
     try {
       await Promise.all([directory.refetch(), sourcesDirectory.refetch()]);
       setMessage('Catalogue list refreshed from indexed records.');
@@ -199,6 +201,7 @@ export default function SuperadminJobHuntPage() {
     }
     setError('');
     setMessage('');
+    setSelectedNoticeIds([]);
     setIsSearchingSources(true);
     setSourceProgress({ completed: 0, total: enabledSources.length });
     let indexedTotal = 0;
@@ -275,7 +278,7 @@ export default function SuperadminJobHuntPage() {
   };
   return <main className="mx-auto min-w-0 max-w-6xl space-y-6 p-1 sm:p-2" data-testid="page-superadmin-jobhunt">
     <header className="rise flex min-w-0 flex-col gap-4 border-b border-border pb-5 lg:flex-row lg:items-end lg:justify-between">
-      <div className="min-w-0"><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-accent"><span className="h-px w-6 bg-accent" />Official catalogue</p><h1 className="mt-2 font-display text-3xl font-black leading-tight text-primary sm:text-4xl" data-testid="text-jobhunt-title">JobHunt notices</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Students can view clearly labeled discoveries from approved portals and reviewed notices. Only reviewed records are marked as published.</p></div>
+      <div className="min-w-0"><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-accent"><span className="h-px w-6 bg-accent" />Official catalogue</p><h1 className="mt-2 font-display text-3xl font-black leading-tight text-primary sm:text-4xl" data-testid="text-jobhunt-title">JobHunt notices</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Students can view clearly labeled discoveries from approved portals and reviewed notices. Only reviewed records are marked as published. Search official portals checks enabled sources; Refresh list reloads records already found.</p></div>
       {!isCreating && !editing && <div className="flex w-full flex-col gap-2 lg:mb-1 lg:w-auto lg:flex-row lg:flex-wrap">
         <Button type="button" variant="outline" onClick={() => void searchOfficialPortals()} disabled={isSearchingSources || sourcesDirectory.isLoading || !sourcesDirectory.data?.sources.some((source) => source.enabled)} className="min-h-11 w-full lg:w-auto" data-testid="button-search-jobhunt-portals">
           {isSearchingSources ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
@@ -337,7 +340,7 @@ export default function SuperadminJobHuntPage() {
               </div>
                {notice.verificationState === 'pending' && <div className="mt-4 border-t border-border pt-3">{rejecting === notice.id ? <div className="space-y-2"><label className="block text-sm font-semibold text-primary" htmlFor={`reject-note-${notice.id}`}>Reason for rejection</label><textarea id={`reject-note-${notice.id}`} value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} maxLength={500} className={areaClass} placeholder="State what is inaccurate or missing from the source-backed notice." data-testid={`input-rejection-reason-${notice.id}`} /><div className="flex flex-wrap gap-2"><Button type="button" variant="destructive" disabled={verifyNotice.isPending || reviewNote.trim().length < 10} onClick={() => verify(notice, 'rejected')} className="min-h-10" data-testid={`button-confirm-reject-${notice.id}`}>Confirm rejection</Button><Button type="button" variant="outline" onClick={() => { setRejecting(null); setReviewNote(''); }} className="min-h-10" data-testid={`button-cancel-reject-${notice.id}`}>Cancel</Button></div></div> : <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-muted-foreground">Review the linked official source and all post details before publishing.</p><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={verifyNotice.isPending} onClick={() => { setRejecting(notice.id); setReviewNote(''); }} className="min-h-10" data-testid={`button-reject-notice-${notice.id}`}>Reject</Button><Button type="button" disabled={verifyNotice.isPending} onClick={() => verify(notice, 'verified')} className="min-h-10" data-testid={`button-publish-notice-${notice.id}`}><ShieldCheck className="mr-2 h-4 w-4" />Publish after review</Button></div></div>}</div>}
               {notice.verificationState === 'rejected' && notice.verificationNote && <p className="mt-3 rounded-lg bg-destructive/5 px-3 py-2 text-sm text-destructive"><strong>Rejection reason:</strong> {notice.verificationNote}</p>}
-             </article>)}</div>}
+             </article>)}</div></div>}
        {data && data.matchCount > 0 && <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-muted-foreground" data-testid="text-jobhunt-pagination">Showing page {data.page} of {totalPages} · {data.matchCount} {data.matchCount === 1 ? 'notice' : 'notices'}</p><div className="grid grid-cols-2 gap-2 sm:flex"><Button type="button" variant="outline" disabled={page <= 1 || directory.isFetching} onClick={() => setPage((current) => Math.max(1, current - 1))} className="min-h-11" data-testid="button-jobhunt-previous">Previous</Button><Button type="button" variant="outline" disabled={page >= totalPages || directory.isFetching} onClick={() => setPage((current) => Math.min(totalPages, current + 1))} className="min-h-11" data-testid="button-jobhunt-next">Next</Button></div></div>}
     </section>}
     {editing && <div className="text-sm"><Button type="button" variant="ghost" onClick={closeForm} className="min-h-10 px-0 text-muted-foreground" data-testid="button-back-to-jobhunt-list"><ArrowLeft className="mr-2 h-4 w-4" />Back to catalogue</Button></div>}
