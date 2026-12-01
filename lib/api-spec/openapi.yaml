@@ -3222,6 +3222,7 @@ components:
       properties:
         verificationState: { type: string, enum: [verified, rejected] }
         note: { type: string, maxLength: 500 }
+        confirmAutoIndexed: { type: boolean, default: false, description: Confirm that the official source and extracted notice details were reviewed before publishing an auto-indexed notice. }
     JobhuntSourceInput:
       type: object
       additionalProperties: false

@@ -1123,11 +1123,12 @@ export const VerifySuperadminJobhuntNoticeParams = zod.object({
 
 export const verifySuperadminJobhuntNoticeBodyNoteMax = 500;
 
-
+export const verifySuperadminJobhuntNoticeBodyConfirmAutoIndexedDefault = false;
 
 export const VerifySuperadminJobhuntNoticeBody = zod.object({
   "verificationState": zod.enum(['verified', 'rejected']),
-  "note": zod.string().max(verifySuperadminJobhuntNoticeBodyNoteMax)
+  "note": zod.string().max(verifySuperadminJobhuntNoticeBodyNoteMax),
+  "confirmAutoIndexed": zod.boolean().default(verifySuperadminJobhuntNoticeBodyConfirmAutoIndexedDefault).describe('Confirm that the official source and extracted notice details were reviewed before publishing an auto-indexed notice.')
 })
 
 export const verifySuperadminJobhuntNoticeResponseSourceIdMax = 120;

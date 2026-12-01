@@ -304,13 +304,21 @@ router.patch("/superadmin/jobhunt/notices/:id/verification", async (req, res): P
   if (!params.success) { res.status(404).json({ error: "Notice not found." }); return; }
   const parsed = VerifySuperadminJobhuntNoticeBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: validationMessage(parsed.error) }); return; }
-  const { verificationState, note } = parsed.data;
+  const { verificationState, note, confirmAutoIndexed } = parsed.data;
+  if (confirmAutoIndexed && verificationState !== "verified") {
+    res.status(400).json({ error: "Auto-indexed review confirmation only applies when publishing a notice." });
+    return;
+  }
   if (verificationState === "rejected" && note.trim().length < 10) {
     res.status(400).json({ error: "Add a short reason before rejecting this notice." });
     return;
   }
   const notice = await getNotice(params.data.id);
   if (!notice) { res.status(404).json({ error: "Notice not found." }); return; }
+  if (verificationState === "verified" && notice.verificationState === "indexed" && !confirmAutoIndexed) {
+    res.status(400).json({ error: "Confirm that the official source and extracted notice details were reviewed before publishing this auto-indexed notice." });
+    return;
+  }
   if (verificationState === "verified" && notice.posts.length === 0) {
     res.status(400).json({ error: "Add at least one posting before verifying this notice." });
     return;

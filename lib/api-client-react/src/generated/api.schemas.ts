@@ -2419,6 +2419,8 @@ export interface SuperadminJobNoticeVerificationInput {
   verificationState: SuperadminJobNoticeVerificationInputVerificationState;
   /** @maxLength 500 */
   note: string;
+  /** Confirm that the official source and extracted notice details were reviewed before publishing an auto-indexed notice. */
+  confirmAutoIndexed?: boolean;
 }
 
 export type JobhuntSourceInputGovernmentLevel = typeof JobhuntSourceInputGovernmentLevel[keyof typeof JobhuntSourceInputGovernmentLevel];
