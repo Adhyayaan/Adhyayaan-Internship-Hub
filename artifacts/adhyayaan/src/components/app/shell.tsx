@@ -38,6 +38,7 @@ const SUPERADMIN_NAV = [
   { href: '/superadmin', label: 'Platform overview', icon: KeyRound },
   { href: '/superadmin/enrollments', label: 'Student enrolments', icon: GraduationCap },
   { href: '/superadmin/courses', label: 'Course library', icon: BookOpen },
+  { href: '/superadmin/jobhunt', label: 'JobHunt catalogue', icon: BriefcaseBusiness },
   { href: '/admin', label: 'Admin workspace', icon: ShieldCheck },
   { href: '/profile', label: 'Account', icon: UserRound },
 ];

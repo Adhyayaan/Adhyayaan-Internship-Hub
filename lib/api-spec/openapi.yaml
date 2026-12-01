@@ -285,6 +285,79 @@ paths:
         "403": { description: Superadmin access required }
         "404": { description: Account not found }
         "409": { description: Self changes or removal of the last superadmin are not allowed }
+  /superadmin/jobhunt/notices:
+    get:
+      operationId: listSuperadminJobhuntNotices
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 120 } }
+        - { name: verificationState, in: query, schema: { type: string, enum: [all, pending, verified, rejected], default: all } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100000, default: 1 } }
+      responses:
+        "200":
+          description: Paginated official job notices for Superadmin review
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuperadminJobNoticeDirectory" }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
+    post:
+      operationId: createSuperadminJobhuntNotice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SuperadminJobNoticeInput" }
+      responses:
+        "201":
+          description: Created an unpublished notice draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuperadminJobNotice" }
+        "400": { description: Invalid notice data }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
+        "409": { description: Official notice number already exists for this authority }
+  /superadmin/jobhunt/notices/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateSuperadminJobhuntNotice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SuperadminJobNoticeInput" }
+      responses:
+        "200":
+          description: Updated an unpublished notice draft; it must be reviewed again
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuperadminJobNotice" }
+        "400": { description: Invalid notice data }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
+        "404": { description: Notice not found }
+        "409": { description: Official notice number already exists for this authority }
+  /superadmin/jobhunt/notices/{id}/verification:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: verifySuperadminJobhuntNotice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SuperadminJobNoticeVerificationInput" }
+      responses:
+        "200":
+          description: Changed notice verification status; verified notices appear to students
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuperadminJobNotice" }
+        "400": { description: Invalid verification transition }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
+        "404": { description: Notice not found }
   /jobhunt/profile:
     get:
       operationId: getJobhuntProfile
@@ -2974,6 +3047,116 @@ components:
         reasons: { type: array, items: { $ref: "#/components/schemas/EligibilityReason" } }
         evaluatedAt: { type: string, format: date-time }
         disclaimer: { type: string }
+    CareerJobPostInput:
+      type: object
+      additionalProperties: false
+      required: [title, postCode, vacancies, employmentType, payRange, locations, categories, requiredQualificationLevels, requiredSubjects, qualificationSummary, minimumPercentage, allowsPursuing, minimumAge, maximumAge, ageCutoffDate, selectionStages, description, examId]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, minLength: 2, maxLength: 160 }
+        postCode: { type: ["string", "null"], maxLength: 80 }
+        vacancies: { type: ["integer", "null"], minimum: 0, maximum: 1000000 }
+        employmentType: { type: string, minLength: 2, maxLength: 80 }
+        payRange: { type: ["string", "null"], maxLength: 160 }
+        locations: { type: array, maxItems: 100, items: { type: string, maxLength: 100 } }
+        categories: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/CareerCategoryCode" } }
+        requiredQualificationLevels: { type: array, maxItems: 12, items: { $ref: "#/components/schemas/CareerQualificationLevel" } }
+        requiredSubjects: { type: array, maxItems: 100, items: { type: string, maxLength: 100 } }
+        qualificationSummary: { type: string, maxLength: 500 }
+        minimumPercentage: { type: ["number", "null"], minimum: 0, maximum: 100 }
+        allowsPursuing: { type: boolean }
+        minimumAge: { type: ["integer", "null"], minimum: 0, maximum: 120 }
+        maximumAge: { type: ["integer", "null"], minimum: 0, maximum: 120 }
+        ageCutoffDate: { type: ["string", "null"], format: date }
+        selectionStages: { type: array, maxItems: 30, items: { type: string, maxLength: 120 } }
+        description: { type: string, maxLength: 4000 }
+        examId: { type: ["string", "null"], format: uuid }
+    SuperadminJobPost:
+      type: object
+      required: [id, title, postCode, vacancies, employmentType, payRange, locations, categories, requiredQualificationLevels, requiredSubjects, qualificationSummary, minimumPercentage, allowsPursuing, minimumAge, maximumAge, ageCutoffDate, selectionStages, description, examId, examTitle]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        postCode: { type: ["string", "null"] }
+        vacancies: { type: ["integer", "null"], minimum: 0 }
+        employmentType: { type: string }
+        payRange: { type: ["string", "null"] }
+        locations: { type: array, items: { type: string } }
+        categories: { type: array, items: { $ref: "#/components/schemas/CareerCategoryCode" } }
+        requiredQualificationLevels: { type: array, items: { $ref: "#/components/schemas/CareerQualificationLevel" } }
+        requiredSubjects: { type: array, items: { type: string } }
+        qualificationSummary: { type: string }
+        minimumPercentage: { type: ["number", "null"], minimum: 0, maximum: 100 }
+        allowsPursuing: { type: boolean }
+        minimumAge: { type: ["integer", "null"], minimum: 0 }
+        maximumAge: { type: ["integer", "null"], minimum: 0 }
+        ageCutoffDate: { type: ["string", "null"], format: date }
+        selectionStages: { type: array, items: { type: string } }
+        description: { type: string }
+        examId: { type: ["string", "null"], format: uuid }
+        examTitle: { type: ["string", "null"] }
+    SuperadminJobNoticeInput:
+      type: object
+      additionalProperties: false
+      required: [officialNumber, title, authority, department, governmentLevel, state, sector, publishedAt, openDate, closeDate, applicationFee, officialNoticeUrl, applicationUrl, lifecycle, posts]
+      properties:
+        officialNumber: { type: ["string", "null"], maxLength: 120 }
+        title: { type: string, minLength: 3, maxLength: 200 }
+        authority: { type: string, minLength: 2, maxLength: 160 }
+        department: { type: ["string", "null"], maxLength: 160 }
+        governmentLevel: { type: string, minLength: 2, maxLength: 80 }
+        state: { type: ["string", "null"], maxLength: 80 }
+        sector: { type: string, minLength: 2, maxLength: 100 }
+        publishedAt: { type: ["string", "null"], format: date }
+        openDate: { type: ["string", "null"], format: date }
+        closeDate: { type: ["string", "null"], format: date }
+        applicationFee: { type: ["number", "null"], minimum: 0, maximum: 100000 }
+        officialNoticeUrl: { type: string, format: uri, pattern: "^https://" }
+        applicationUrl: { type: ["string", "null"], format: uri, pattern: "^https://" }
+        lifecycle: { type: string, enum: [upcoming, open, closed, archived] }
+        posts: { type: array, minItems: 1, maxItems: 100, items: { $ref: "#/components/schemas/CareerJobPostInput" } }
+    SuperadminJobNotice:
+      type: object
+      required: [id, officialNumber, title, authority, department, governmentLevel, state, sector, publishedAt, openDate, closeDate, applicationFee, officialNoticeUrl, applicationUrl, lifecycle, verificationState, verificationNote, lastVerifiedAt, createdAt, updatedAt, createdBy, reviewedBy, posts]
+      properties:
+        id: { type: string, format: uuid }
+        officialNumber: { type: ["string", "null"] }
+        title: { type: string }
+        authority: { type: string }
+        department: { type: ["string", "null"] }
+        governmentLevel: { type: string }
+        state: { type: ["string", "null"] }
+        sector: { type: string }
+        publishedAt: { type: ["string", "null"], format: date }
+        openDate: { type: ["string", "null"], format: date }
+        closeDate: { type: ["string", "null"], format: date }
+        applicationFee: { type: ["number", "null"], minimum: 0 }
+        officialNoticeUrl: { type: string, format: uri, pattern: "^https://" }
+        applicationUrl: { type: ["string", "null"], format: uri, pattern: "^https://" }
+        lifecycle: { type: string, enum: [upcoming, open, closed, archived] }
+        verificationState: { type: string, enum: [pending, verified, rejected] }
+        verificationNote: { type: string }
+        lastVerifiedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        createdBy: { type: ["string", "null"] }
+        reviewedBy: { type: ["string", "null"] }
+        posts: { type: array, items: { $ref: "#/components/schemas/SuperadminJobPost" } }
+    SuperadminJobNoticeDirectory:
+      type: object
+      required: [notices, page, pageSize, matchCount]
+      properties:
+        notices: { type: array, items: { $ref: "#/components/schemas/SuperadminJobNotice" } }
+        page: { type: integer }
+        pageSize: { type: integer }
+        matchCount: { type: integer }
+    SuperadminJobNoticeVerificationInput:
+      type: object
+      additionalProperties: false
+      required: [verificationState, note]
+      properties:
+        verificationState: { type: string, enum: [verified, rejected] }
+        note: { type: string, maxLength: 500 }
     CareerJob:
       type: object
       required: [id, noticeId, title, authority, department, governmentLevel, state, sector, postCode, vacancies, employmentType, payRange, locations, publishedAt, openDate, closeDate, applicationFee, officialNoticeUrl, applicationUrl, lifecycle, verificationState, lastVerifiedAt, categories, requiredQualificationLevels, requiredSubjects, qualificationSummary, minimumPercentage, allowsPursuing, minimumAge, maximumAge, ageCutoffDate, selectionStages, description, examId, examTitle, eligibility, saved, applicationStatus]

@@ -7,4 +7,4 @@ Job eligibility must use deterministic comparisons against structured rules take
 
 **Why:** The JobHunt specification requires explainable notice-based checks and does not allow unsupported equivalence or selection predictions.
 
-**How to apply:** Use these rules when changing job matching, recommendations, catalogue imports, or eligibility language. Keep personal recommendations separate from the recruiting authority's final decision.
+**How to apply:** Superadmins curate notices in the database. New or edited notices remain hidden until reviewed and verified. Use these rules when changing job matching, recommendations, catalogue imports, or eligibility language. Keep personal recommendations separate from the recruiting authority's final decision.

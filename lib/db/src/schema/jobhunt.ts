@@ -87,6 +87,8 @@ export const jobhuntExams = pgTable("jobhunt_examinations", {
 
 export const jobhuntNotices = pgTable("jobhunt_notices", {
   id: text("id").primaryKey(),
+  createdBy: text("created_by").references(() => learners.id, { onDelete: "set null" }),
+  reviewedBy: text("reviewed_by").references(() => learners.id, { onDelete: "set null" }),
   officialNumber: text("official_number"),
   title: text("title").notNull(),
   authority: text("authority").notNull(),
@@ -102,6 +104,7 @@ export const jobhuntNotices = pgTable("jobhunt_notices", {
   applicationUrl: text("application_url"),
   lifecycle: text("lifecycle", { enum: ["upcoming", "open", "closed", "exam_announced", "completed", "cancelled", "archived"] }).notNull().default("upcoming"),
   verificationState: text("verification_state", { enum: ["pending", "verified", "rejected"] }).notNull().default("pending"),
+  verificationNote: text("verification_note").notNull().default(""),
   lastVerifiedAt: timestamp("last_verified_at", { withTimezone: true }),
   version: text("version").notNull().default("1"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

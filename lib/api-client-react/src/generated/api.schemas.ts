@@ -2122,6 +2122,284 @@ export interface EligibilityResult {
   disclaimer: string;
 }
 
+export interface CareerJobPostInput {
+  id?: string;
+  /**
+     * @minLength 2
+     * @maxLength 160
+     */
+  title: string;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  postCode: string | null;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     * @nullable
+     */
+  vacancies: number | null;
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  employmentType: string;
+  /**
+     * @maxLength 160
+     * @nullable
+     */
+  payRange: string | null;
+  /**
+     * @maxItems 100
+     * @items.maxLength 100
+     */
+  locations: string[];
+  /** @maxItems 10 */
+  categories: CareerCategoryCode[];
+  /** @maxItems 12 */
+  requiredQualificationLevels: CareerQualificationLevel[];
+  /**
+     * @maxItems 100
+     * @items.maxLength 100
+     */
+  requiredSubjects: string[];
+  /** @maxLength 500 */
+  qualificationSummary: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     * @nullable
+     */
+  minimumPercentage: number | null;
+  allowsPursuing: boolean;
+  /**
+     * @minimum 0
+     * @maximum 120
+     * @nullable
+     */
+  minimumAge: number | null;
+  /**
+     * @minimum 0
+     * @maximum 120
+     * @nullable
+     */
+  maximumAge: number | null;
+  /** @nullable */
+  ageCutoffDate: string | null;
+  /**
+     * @maxItems 30
+     * @items.maxLength 120
+     */
+  selectionStages: string[];
+  /** @maxLength 4000 */
+  description: string;
+  /** @nullable */
+  examId: string | null;
+}
+
+export interface SuperadminJobPost {
+  id: string;
+  title: string;
+  /** @nullable */
+  postCode: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  vacancies: number | null;
+  employmentType: string;
+  /** @nullable */
+  payRange: string | null;
+  locations: string[];
+  categories: CareerCategoryCode[];
+  requiredQualificationLevels: CareerQualificationLevel[];
+  requiredSubjects: string[];
+  qualificationSummary: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     * @nullable
+     */
+  minimumPercentage: number | null;
+  allowsPursuing: boolean;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  minimumAge: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  maximumAge: number | null;
+  /** @nullable */
+  ageCutoffDate: string | null;
+  selectionStages: string[];
+  description: string;
+  /** @nullable */
+  examId: string | null;
+  /** @nullable */
+  examTitle: string | null;
+}
+
+export type SuperadminJobNoticeInputLifecycle = typeof SuperadminJobNoticeInputLifecycle[keyof typeof SuperadminJobNoticeInputLifecycle];
+
+
+export const SuperadminJobNoticeInputLifecycle = {
+  upcoming: 'upcoming',
+  open: 'open',
+  closed: 'closed',
+  archived: 'archived',
+} as const;
+
+export interface SuperadminJobNoticeInput {
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  officialNumber: string | null;
+  /**
+     * @minLength 3
+     * @maxLength 200
+     */
+  title: string;
+  /**
+     * @minLength 2
+     * @maxLength 160
+     */
+  authority: string;
+  /**
+     * @maxLength 160
+     * @nullable
+     */
+  department: string | null;
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  governmentLevel: string;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  state: string | null;
+  /**
+     * @minLength 2
+     * @maxLength 100
+     */
+  sector: string;
+  /** @nullable */
+  publishedAt: string | null;
+  /** @nullable */
+  openDate: string | null;
+  /** @nullable */
+  closeDate: string | null;
+  /**
+     * @minimum 0
+     * @maximum 100000
+     * @nullable
+     */
+  applicationFee: number | null;
+  /** @pattern ^https:// */
+  officialNoticeUrl: string;
+  /**
+     * @nullable
+     * @pattern ^https://
+     */
+  applicationUrl: string | null;
+  lifecycle: SuperadminJobNoticeInputLifecycle;
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  posts: CareerJobPostInput[];
+}
+
+export type SuperadminJobNoticeLifecycle = typeof SuperadminJobNoticeLifecycle[keyof typeof SuperadminJobNoticeLifecycle];
+
+
+export const SuperadminJobNoticeLifecycle = {
+  upcoming: 'upcoming',
+  open: 'open',
+  closed: 'closed',
+  archived: 'archived',
+} as const;
+
+export type SuperadminJobNoticeVerificationState = typeof SuperadminJobNoticeVerificationState[keyof typeof SuperadminJobNoticeVerificationState];
+
+
+export const SuperadminJobNoticeVerificationState = {
+  pending: 'pending',
+  verified: 'verified',
+  rejected: 'rejected',
+} as const;
+
+export interface SuperadminJobNotice {
+  id: string;
+  /** @nullable */
+  officialNumber: string | null;
+  title: string;
+  authority: string;
+  /** @nullable */
+  department: string | null;
+  governmentLevel: string;
+  /** @nullable */
+  state: string | null;
+  sector: string;
+  /** @nullable */
+  publishedAt: string | null;
+  /** @nullable */
+  openDate: string | null;
+  /** @nullable */
+  closeDate: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  applicationFee: number | null;
+  /** @pattern ^https:// */
+  officialNoticeUrl: string;
+  /**
+     * @nullable
+     * @pattern ^https://
+     */
+  applicationUrl: string | null;
+  lifecycle: SuperadminJobNoticeLifecycle;
+  verificationState: SuperadminJobNoticeVerificationState;
+  verificationNote: string;
+  /** @nullable */
+  lastVerifiedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** @nullable */
+  createdBy: string | null;
+  /** @nullable */
+  reviewedBy: string | null;
+  posts: SuperadminJobPost[];
+}
+
+export interface SuperadminJobNoticeDirectory {
+  notices: SuperadminJobNotice[];
+  page: number;
+  pageSize: number;
+  matchCount: number;
+}
+
+export type SuperadminJobNoticeVerificationInputVerificationState = typeof SuperadminJobNoticeVerificationInputVerificationState[keyof typeof SuperadminJobNoticeVerificationInputVerificationState];
+
+
+export const SuperadminJobNoticeVerificationInputVerificationState = {
+  verified: 'verified',
+  rejected: 'rejected',
+} as const;
+
+export interface SuperadminJobNoticeVerificationInput {
+  verificationState: SuperadminJobNoticeVerificationInputVerificationState;
+  /** @maxLength 500 */
+  note: string;
+}
+
 export type CareerJobLifecycle = typeof CareerJobLifecycle[keyof typeof CareerJobLifecycle];
 
 
@@ -2561,6 +2839,29 @@ export const ListSuperadminAccountsRole = {
   admin: 'admin',
   guide: 'guide',
   superadmin: 'superadmin',
+} as const;
+
+export type ListSuperadminJobhuntNoticesParams = {
+/**
+ * @maxLength 120
+ */
+search?: string;
+verificationState?: ListSuperadminJobhuntNoticesVerificationState;
+/**
+ * @minimum 1
+ * @maximum 100000
+ */
+page?: number;
+};
+
+export type ListSuperadminJobhuntNoticesVerificationState = typeof ListSuperadminJobhuntNoticesVerificationState[keyof typeof ListSuperadminJobhuntNoticesVerificationState];
+
+
+export const ListSuperadminJobhuntNoticesVerificationState = {
+  all: 'all',
+  pending: 'pending',
+  verified: 'verified',
+  rejected: 'rejected',
 } as const;
 
 export type ListJobhuntJobsParams = {

@@ -27,6 +27,7 @@ import GuideLogbookPage from '@/pages/guide-logbook';
 import GuideProjectsPage from '@/pages/guide-projects';
 import GuideCurriculumPage from '@/pages/guide-curriculum';
 import SuperadminPage from '@/pages/superadmin';
+import SuperadminJobHuntPage from '@/pages/superadmin-jobhunt';
 import SuperadminStudentsPage from '@/pages/superadmin-students';
 import { SuperadminCoursePage, SuperadminCoursesPage } from '@/pages/superadmin-courses';
 import ChangePasswordPage from '@/pages/change-password';
@@ -125,6 +126,7 @@ function Router() {
           <Route path="/superadmin/courses/:courseId" component={SuperadminCoursePage} />
           <Route path="/superadmin/courses" component={SuperadminCoursesPage} />
           <Route path="/superadmin/enrollments" component={SuperadminStudentsPage} />
+          <Route path="/superadmin/jobhunt" component={SuperadminJobHuntPage} />
           <Route path="/superadmin" component={SuperadminPage} />
           <Route component={NotFound} />
         </Switch>

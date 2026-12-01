@@ -670,6 +670,508 @@ export const UpdateSuperadminAccountRoleResponse = zod.object({
 })
 
 
+export const listSuperadminJobhuntNoticesQuerySearchMax = 120;
+
+export const listSuperadminJobhuntNoticesQueryVerificationStateDefault = `all`;
+export const listSuperadminJobhuntNoticesQueryPageDefault = 1;
+export const listSuperadminJobhuntNoticesQueryPageMax = 100000;
+
+
+
+export const ListSuperadminJobhuntNoticesQueryParams = zod.object({
+  "search": zod.coerce.string().max(listSuperadminJobhuntNoticesQuerySearchMax).optional(),
+  "verificationState": zod.enum(['all', 'pending', 'verified', 'rejected']).default(listSuperadminJobhuntNoticesQueryVerificationStateDefault),
+  "page": zod.coerce.number().int().min(1).max(listSuperadminJobhuntNoticesQueryPageMax).default(listSuperadminJobhuntNoticesQueryPageDefault)
+})
+
+export const listSuperadminJobhuntNoticesResponseNoticesItemApplicationFeeMin = 0;
+
+export const listSuperadminJobhuntNoticesResponseNoticesItemOfficialNoticeUrlRegExp = new RegExp('^https:/');
+export const listSuperadminJobhuntNoticesResponseNoticesItemApplicationUrlRegExp = new RegExp('^https:/');
+export const listSuperadminJobhuntNoticesResponseNoticesItemPostsItemVacanciesMin = 0;
+
+export const listSuperadminJobhuntNoticesResponseNoticesItemPostsItemMinimumPercentageMin = 0;
+export const listSuperadminJobhuntNoticesResponseNoticesItemPostsItemMinimumPercentageMax = 100;
+
+export const listSuperadminJobhuntNoticesResponseNoticesItemPostsItemMinimumAgeMin = 0;
+
+export const listSuperadminJobhuntNoticesResponseNoticesItemPostsItemMaximumAgeMin = 0;
+
+
+
+export const ListSuperadminJobhuntNoticesResponse = zod.object({
+  "notices": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "officialNumber": zod.string().nullable(),
+  "title": zod.string(),
+  "authority": zod.string(),
+  "department": zod.string().nullable(),
+  "governmentLevel": zod.string(),
+  "state": zod.string().nullable(),
+  "sector": zod.string(),
+  "publishedAt": zod.coerce.date().nullable(),
+  "openDate": zod.coerce.date().nullable(),
+  "closeDate": zod.coerce.date().nullable(),
+  "applicationFee": zod.number().min(listSuperadminJobhuntNoticesResponseNoticesItemApplicationFeeMin).nullable(),
+  "officialNoticeUrl": zod.string().url().regex(listSuperadminJobhuntNoticesResponseNoticesItemOfficialNoticeUrlRegExp),
+  "applicationUrl": zod.string().url().regex(listSuperadminJobhuntNoticesResponseNoticesItemApplicationUrlRegExp).nullable(),
+  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'archived']),
+  "verificationState": zod.enum(['pending', 'verified', 'rejected']),
+  "verificationNote": zod.string(),
+  "lastVerifiedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "reviewedBy": zod.string().nullable(),
+  "posts": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "postCode": zod.string().nullable(),
+  "vacancies": zod.number().int().min(listSuperadminJobhuntNoticesResponseNoticesItemPostsItemVacanciesMin).nullable(),
+  "employmentType": zod.string(),
+  "payRange": zod.string().nullable(),
+  "locations": zod.array(zod.string()),
+  "categories": zod.array(zod.enum(['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10'])),
+  "requiredQualificationLevels": zod.array(zod.enum(['below_class10', 'class10', 'class12', 'iti', 'vocational', 'diploma', 'undergraduate', 'engineering', 'postgraduate', 'teaching', 'professional', 'other'])),
+  "requiredSubjects": zod.array(zod.string()),
+  "qualificationSummary": zod.string(),
+  "minimumPercentage": zod.number().min(listSuperadminJobhuntNoticesResponseNoticesItemPostsItemMinimumPercentageMin).max(listSuperadminJobhuntNoticesResponseNoticesItemPostsItemMinimumPercentageMax).nullable(),
+  "allowsPursuing": zod.boolean(),
+  "minimumAge": zod.number().int().min(listSuperadminJobhuntNoticesResponseNoticesItemPostsItemMinimumAgeMin).nullable(),
+  "maximumAge": zod.number().int().min(listSuperadminJobhuntNoticesResponseNoticesItemPostsItemMaximumAgeMin).nullable(),
+  "ageCutoffDate": zod.coerce.date().nullable(),
+  "selectionStages": zod.array(zod.string()),
+  "description": zod.string(),
+  "examId": zod.string().uuid().nullable(),
+  "examTitle": zod.string().nullable()
+}))
+})),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "matchCount": zod.number().int()
+})
+
+
+export const createSuperadminJobhuntNoticeBodyOfficialNumberMax = 120;
+
+export const createSuperadminJobhuntNoticeBodyTitleMin = 3;
+export const createSuperadminJobhuntNoticeBodyTitleMax = 200;
+
+export const createSuperadminJobhuntNoticeBodyAuthorityMin = 2;
+export const createSuperadminJobhuntNoticeBodyAuthorityMax = 160;
+
+export const createSuperadminJobhuntNoticeBodyDepartmentMax = 160;
+
+export const createSuperadminJobhuntNoticeBodyGovernmentLevelMin = 2;
+export const createSuperadminJobhuntNoticeBodyGovernmentLevelMax = 80;
+
+export const createSuperadminJobhuntNoticeBodyStateMax = 80;
+
+export const createSuperadminJobhuntNoticeBodySectorMin = 2;
+export const createSuperadminJobhuntNoticeBodySectorMax = 100;
+
+export const createSuperadminJobhuntNoticeBodyApplicationFeeMin = 0;
+export const createSuperadminJobhuntNoticeBodyApplicationFeeMax = 100000;
+
+export const createSuperadminJobhuntNoticeBodyOfficialNoticeUrlRegExp = new RegExp('^https:/');
+export const createSuperadminJobhuntNoticeBodyApplicationUrlRegExp = new RegExp('^https:/');
+export const createSuperadminJobhuntNoticeBodyPostsItemTitleMin = 2;
+export const createSuperadminJobhuntNoticeBodyPostsItemTitleMax = 160;
+
+export const createSuperadminJobhuntNoticeBodyPostsItemPostCodeMax = 80;
+
+export const createSuperadminJobhuntNoticeBodyPostsItemVacanciesMin = 0;
+export const createSuperadminJobhuntNoticeBodyPostsItemVacanciesMax = 1000000;
+
+export const createSuperadminJobhuntNoticeBodyPostsItemEmploymentTypeMin = 2;
+export const createSuperadminJobhuntNoticeBodyPostsItemEmploymentTypeMax = 80;
+
+export const createSuperadminJobhuntNoticeBodyPostsItemPayRangeMax = 160;
+
+export const createSuperadminJobhuntNoticeBodyPostsItemLocationsItemMax = 100;
+
+export const createSuperadminJobhuntNoticeBodyPostsItemLocationsMax = 100;
+
+export const createSuperadminJobhuntNoticeBodyPostsItemCategoriesMax = 10;
+
+export const createSuperadminJobhuntNoticeBodyPostsItemRequiredQualificationLevelsMax = 12;
+
+export const createSuperadminJobhuntNoticeBodyPostsItemRequiredSubjectsItemMax = 100;
+
+export const createSuperadminJobhuntNoticeBodyPostsItemRequiredSubjectsMax = 100;
+
+export const createSuperadminJobhuntNoticeBodyPostsItemQualificationSummaryMax = 500;
+
+export const createSuperadminJobhuntNoticeBodyPostsItemMinimumPercentageMin = 0;
+export const createSuperadminJobhuntNoticeBodyPostsItemMinimumPercentageMax = 100;
+
+export const createSuperadminJobhuntNoticeBodyPostsItemMinimumAgeMin = 0;
+export const createSuperadminJobhuntNoticeBodyPostsItemMinimumAgeMax = 120;
+
+export const createSuperadminJobhuntNoticeBodyPostsItemMaximumAgeMin = 0;
+export const createSuperadminJobhuntNoticeBodyPostsItemMaximumAgeMax = 120;
+
+export const createSuperadminJobhuntNoticeBodyPostsItemSelectionStagesItemMax = 120;
+
+export const createSuperadminJobhuntNoticeBodyPostsItemSelectionStagesMax = 30;
+
+export const createSuperadminJobhuntNoticeBodyPostsItemDescriptionMax = 4000;
+
+export const createSuperadminJobhuntNoticeBodyPostsMax = 100;
+
+
+
+export const CreateSuperadminJobhuntNoticeBody = zod.object({
+  "officialNumber": zod.string().max(createSuperadminJobhuntNoticeBodyOfficialNumberMax).nullable(),
+  "title": zod.string().min(createSuperadminJobhuntNoticeBodyTitleMin).max(createSuperadminJobhuntNoticeBodyTitleMax),
+  "authority": zod.string().min(createSuperadminJobhuntNoticeBodyAuthorityMin).max(createSuperadminJobhuntNoticeBodyAuthorityMax),
+  "department": zod.string().max(createSuperadminJobhuntNoticeBodyDepartmentMax).nullable(),
+  "governmentLevel": zod.string().min(createSuperadminJobhuntNoticeBodyGovernmentLevelMin).max(createSuperadminJobhuntNoticeBodyGovernmentLevelMax),
+  "state": zod.string().max(createSuperadminJobhuntNoticeBodyStateMax).nullable(),
+  "sector": zod.string().min(createSuperadminJobhuntNoticeBodySectorMin).max(createSuperadminJobhuntNoticeBodySectorMax),
+  "publishedAt": zod.coerce.date().nullable(),
+  "openDate": zod.coerce.date().nullable(),
+  "closeDate": zod.coerce.date().nullable(),
+  "applicationFee": zod.number().min(createSuperadminJobhuntNoticeBodyApplicationFeeMin).max(createSuperadminJobhuntNoticeBodyApplicationFeeMax).nullable(),
+  "officialNoticeUrl": zod.string().url().regex(createSuperadminJobhuntNoticeBodyOfficialNoticeUrlRegExp),
+  "applicationUrl": zod.string().url().regex(createSuperadminJobhuntNoticeBodyApplicationUrlRegExp).nullable(),
+  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'archived']),
+  "posts": zod.array(zod.object({
+  "id": zod.string().uuid().optional(),
+  "title": zod.string().min(createSuperadminJobhuntNoticeBodyPostsItemTitleMin).max(createSuperadminJobhuntNoticeBodyPostsItemTitleMax),
+  "postCode": zod.string().max(createSuperadminJobhuntNoticeBodyPostsItemPostCodeMax).nullable(),
+  "vacancies": zod.number().int().min(createSuperadminJobhuntNoticeBodyPostsItemVacanciesMin).max(createSuperadminJobhuntNoticeBodyPostsItemVacanciesMax).nullable(),
+  "employmentType": zod.string().min(createSuperadminJobhuntNoticeBodyPostsItemEmploymentTypeMin).max(createSuperadminJobhuntNoticeBodyPostsItemEmploymentTypeMax),
+  "payRange": zod.string().max(createSuperadminJobhuntNoticeBodyPostsItemPayRangeMax).nullable(),
+  "locations": zod.array(zod.string().max(createSuperadminJobhuntNoticeBodyPostsItemLocationsItemMax)).max(createSuperadminJobhuntNoticeBodyPostsItemLocationsMax),
+  "categories": zod.array(zod.enum(['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10'])).max(createSuperadminJobhuntNoticeBodyPostsItemCategoriesMax),
+  "requiredQualificationLevels": zod.array(zod.enum(['below_class10', 'class10', 'class12', 'iti', 'vocational', 'diploma', 'undergraduate', 'engineering', 'postgraduate', 'teaching', 'professional', 'other'])).max(createSuperadminJobhuntNoticeBodyPostsItemRequiredQualificationLevelsMax),
+  "requiredSubjects": zod.array(zod.string().max(createSuperadminJobhuntNoticeBodyPostsItemRequiredSubjectsItemMax)).max(createSuperadminJobhuntNoticeBodyPostsItemRequiredSubjectsMax),
+  "qualificationSummary": zod.string().max(createSuperadminJobhuntNoticeBodyPostsItemQualificationSummaryMax),
+  "minimumPercentage": zod.number().min(createSuperadminJobhuntNoticeBodyPostsItemMinimumPercentageMin).max(createSuperadminJobhuntNoticeBodyPostsItemMinimumPercentageMax).nullable(),
+  "allowsPursuing": zod.boolean(),
+  "minimumAge": zod.number().int().min(createSuperadminJobhuntNoticeBodyPostsItemMinimumAgeMin).max(createSuperadminJobhuntNoticeBodyPostsItemMinimumAgeMax).nullable(),
+  "maximumAge": zod.number().int().min(createSuperadminJobhuntNoticeBodyPostsItemMaximumAgeMin).max(createSuperadminJobhuntNoticeBodyPostsItemMaximumAgeMax).nullable(),
+  "ageCutoffDate": zod.coerce.date().nullable(),
+  "selectionStages": zod.array(zod.string().max(createSuperadminJobhuntNoticeBodyPostsItemSelectionStagesItemMax)).max(createSuperadminJobhuntNoticeBodyPostsItemSelectionStagesMax),
+  "description": zod.string().max(createSuperadminJobhuntNoticeBodyPostsItemDescriptionMax),
+  "examId": zod.string().uuid().nullable()
+})).min(1).max(createSuperadminJobhuntNoticeBodyPostsMax)
+})
+
+export const createSuperadminJobhuntNoticeResponseApplicationFeeMin = 0;
+
+export const createSuperadminJobhuntNoticeResponseOfficialNoticeUrlRegExp = new RegExp('^https:/');
+export const createSuperadminJobhuntNoticeResponseApplicationUrlRegExp = new RegExp('^https:/');
+export const createSuperadminJobhuntNoticeResponsePostsItemVacanciesMin = 0;
+
+export const createSuperadminJobhuntNoticeResponsePostsItemMinimumPercentageMin = 0;
+export const createSuperadminJobhuntNoticeResponsePostsItemMinimumPercentageMax = 100;
+
+export const createSuperadminJobhuntNoticeResponsePostsItemMinimumAgeMin = 0;
+
+export const createSuperadminJobhuntNoticeResponsePostsItemMaximumAgeMin = 0;
+
+
+
+export const CreateSuperadminJobhuntNoticeResponse = zod.object({
+  "id": zod.string().uuid(),
+  "officialNumber": zod.string().nullable(),
+  "title": zod.string(),
+  "authority": zod.string(),
+  "department": zod.string().nullable(),
+  "governmentLevel": zod.string(),
+  "state": zod.string().nullable(),
+  "sector": zod.string(),
+  "publishedAt": zod.coerce.date().nullable(),
+  "openDate": zod.coerce.date().nullable(),
+  "closeDate": zod.coerce.date().nullable(),
+  "applicationFee": zod.number().min(createSuperadminJobhuntNoticeResponseApplicationFeeMin).nullable(),
+  "officialNoticeUrl": zod.string().url().regex(createSuperadminJobhuntNoticeResponseOfficialNoticeUrlRegExp),
+  "applicationUrl": zod.string().url().regex(createSuperadminJobhuntNoticeResponseApplicationUrlRegExp).nullable(),
+  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'archived']),
+  "verificationState": zod.enum(['pending', 'verified', 'rejected']),
+  "verificationNote": zod.string(),
+  "lastVerifiedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "reviewedBy": zod.string().nullable(),
+  "posts": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "postCode": zod.string().nullable(),
+  "vacancies": zod.number().int().min(createSuperadminJobhuntNoticeResponsePostsItemVacanciesMin).nullable(),
+  "employmentType": zod.string(),
+  "payRange": zod.string().nullable(),
+  "locations": zod.array(zod.string()),
+  "categories": zod.array(zod.enum(['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10'])),
+  "requiredQualificationLevels": zod.array(zod.enum(['below_class10', 'class10', 'class12', 'iti', 'vocational', 'diploma', 'undergraduate', 'engineering', 'postgraduate', 'teaching', 'professional', 'other'])),
+  "requiredSubjects": zod.array(zod.string()),
+  "qualificationSummary": zod.string(),
+  "minimumPercentage": zod.number().min(createSuperadminJobhuntNoticeResponsePostsItemMinimumPercentageMin).max(createSuperadminJobhuntNoticeResponsePostsItemMinimumPercentageMax).nullable(),
+  "allowsPursuing": zod.boolean(),
+  "minimumAge": zod.number().int().min(createSuperadminJobhuntNoticeResponsePostsItemMinimumAgeMin).nullable(),
+  "maximumAge": zod.number().int().min(createSuperadminJobhuntNoticeResponsePostsItemMaximumAgeMin).nullable(),
+  "ageCutoffDate": zod.coerce.date().nullable(),
+  "selectionStages": zod.array(zod.string()),
+  "description": zod.string(),
+  "examId": zod.string().uuid().nullable(),
+  "examTitle": zod.string().nullable()
+}))
+})
+
+
+export const UpdateSuperadminJobhuntNoticeParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateSuperadminJobhuntNoticeBodyOfficialNumberMax = 120;
+
+export const updateSuperadminJobhuntNoticeBodyTitleMin = 3;
+export const updateSuperadminJobhuntNoticeBodyTitleMax = 200;
+
+export const updateSuperadminJobhuntNoticeBodyAuthorityMin = 2;
+export const updateSuperadminJobhuntNoticeBodyAuthorityMax = 160;
+
+export const updateSuperadminJobhuntNoticeBodyDepartmentMax = 160;
+
+export const updateSuperadminJobhuntNoticeBodyGovernmentLevelMin = 2;
+export const updateSuperadminJobhuntNoticeBodyGovernmentLevelMax = 80;
+
+export const updateSuperadminJobhuntNoticeBodyStateMax = 80;
+
+export const updateSuperadminJobhuntNoticeBodySectorMin = 2;
+export const updateSuperadminJobhuntNoticeBodySectorMax = 100;
+
+export const updateSuperadminJobhuntNoticeBodyApplicationFeeMin = 0;
+export const updateSuperadminJobhuntNoticeBodyApplicationFeeMax = 100000;
+
+export const updateSuperadminJobhuntNoticeBodyOfficialNoticeUrlRegExp = new RegExp('^https:/');
+export const updateSuperadminJobhuntNoticeBodyApplicationUrlRegExp = new RegExp('^https:/');
+export const updateSuperadminJobhuntNoticeBodyPostsItemTitleMin = 2;
+export const updateSuperadminJobhuntNoticeBodyPostsItemTitleMax = 160;
+
+export const updateSuperadminJobhuntNoticeBodyPostsItemPostCodeMax = 80;
+
+export const updateSuperadminJobhuntNoticeBodyPostsItemVacanciesMin = 0;
+export const updateSuperadminJobhuntNoticeBodyPostsItemVacanciesMax = 1000000;
+
+export const updateSuperadminJobhuntNoticeBodyPostsItemEmploymentTypeMin = 2;
+export const updateSuperadminJobhuntNoticeBodyPostsItemEmploymentTypeMax = 80;
+
+export const updateSuperadminJobhuntNoticeBodyPostsItemPayRangeMax = 160;
+
+export const updateSuperadminJobhuntNoticeBodyPostsItemLocationsItemMax = 100;
+
+export const updateSuperadminJobhuntNoticeBodyPostsItemLocationsMax = 100;
+
+export const updateSuperadminJobhuntNoticeBodyPostsItemCategoriesMax = 10;
+
+export const updateSuperadminJobhuntNoticeBodyPostsItemRequiredQualificationLevelsMax = 12;
+
+export const updateSuperadminJobhuntNoticeBodyPostsItemRequiredSubjectsItemMax = 100;
+
+export const updateSuperadminJobhuntNoticeBodyPostsItemRequiredSubjectsMax = 100;
+
+export const updateSuperadminJobhuntNoticeBodyPostsItemQualificationSummaryMax = 500;
+
+export const updateSuperadminJobhuntNoticeBodyPostsItemMinimumPercentageMin = 0;
+export const updateSuperadminJobhuntNoticeBodyPostsItemMinimumPercentageMax = 100;
+
+export const updateSuperadminJobhuntNoticeBodyPostsItemMinimumAgeMin = 0;
+export const updateSuperadminJobhuntNoticeBodyPostsItemMinimumAgeMax = 120;
+
+export const updateSuperadminJobhuntNoticeBodyPostsItemMaximumAgeMin = 0;
+export const updateSuperadminJobhuntNoticeBodyPostsItemMaximumAgeMax = 120;
+
+export const updateSuperadminJobhuntNoticeBodyPostsItemSelectionStagesItemMax = 120;
+
+export const updateSuperadminJobhuntNoticeBodyPostsItemSelectionStagesMax = 30;
+
+export const updateSuperadminJobhuntNoticeBodyPostsItemDescriptionMax = 4000;
+
+export const updateSuperadminJobhuntNoticeBodyPostsMax = 100;
+
+
+
+export const UpdateSuperadminJobhuntNoticeBody = zod.object({
+  "officialNumber": zod.string().max(updateSuperadminJobhuntNoticeBodyOfficialNumberMax).nullable(),
+  "title": zod.string().min(updateSuperadminJobhuntNoticeBodyTitleMin).max(updateSuperadminJobhuntNoticeBodyTitleMax),
+  "authority": zod.string().min(updateSuperadminJobhuntNoticeBodyAuthorityMin).max(updateSuperadminJobhuntNoticeBodyAuthorityMax),
+  "department": zod.string().max(updateSuperadminJobhuntNoticeBodyDepartmentMax).nullable(),
+  "governmentLevel": zod.string().min(updateSuperadminJobhuntNoticeBodyGovernmentLevelMin).max(updateSuperadminJobhuntNoticeBodyGovernmentLevelMax),
+  "state": zod.string().max(updateSuperadminJobhuntNoticeBodyStateMax).nullable(),
+  "sector": zod.string().min(updateSuperadminJobhuntNoticeBodySectorMin).max(updateSuperadminJobhuntNoticeBodySectorMax),
+  "publishedAt": zod.coerce.date().nullable(),
+  "openDate": zod.coerce.date().nullable(),
+  "closeDate": zod.coerce.date().nullable(),
+  "applicationFee": zod.number().min(updateSuperadminJobhuntNoticeBodyApplicationFeeMin).max(updateSuperadminJobhuntNoticeBodyApplicationFeeMax).nullable(),
+  "officialNoticeUrl": zod.string().url().regex(updateSuperadminJobhuntNoticeBodyOfficialNoticeUrlRegExp),
+  "applicationUrl": zod.string().url().regex(updateSuperadminJobhuntNoticeBodyApplicationUrlRegExp).nullable(),
+  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'archived']),
+  "posts": zod.array(zod.object({
+  "id": zod.string().uuid().optional(),
+  "title": zod.string().min(updateSuperadminJobhuntNoticeBodyPostsItemTitleMin).max(updateSuperadminJobhuntNoticeBodyPostsItemTitleMax),
+  "postCode": zod.string().max(updateSuperadminJobhuntNoticeBodyPostsItemPostCodeMax).nullable(),
+  "vacancies": zod.number().int().min(updateSuperadminJobhuntNoticeBodyPostsItemVacanciesMin).max(updateSuperadminJobhuntNoticeBodyPostsItemVacanciesMax).nullable(),
+  "employmentType": zod.string().min(updateSuperadminJobhuntNoticeBodyPostsItemEmploymentTypeMin).max(updateSuperadminJobhuntNoticeBodyPostsItemEmploymentTypeMax),
+  "payRange": zod.string().max(updateSuperadminJobhuntNoticeBodyPostsItemPayRangeMax).nullable(),
+  "locations": zod.array(zod.string().max(updateSuperadminJobhuntNoticeBodyPostsItemLocationsItemMax)).max(updateSuperadminJobhuntNoticeBodyPostsItemLocationsMax),
+  "categories": zod.array(zod.enum(['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10'])).max(updateSuperadminJobhuntNoticeBodyPostsItemCategoriesMax),
+  "requiredQualificationLevels": zod.array(zod.enum(['below_class10', 'class10', 'class12', 'iti', 'vocational', 'diploma', 'undergraduate', 'engineering', 'postgraduate', 'teaching', 'professional', 'other'])).max(updateSuperadminJobhuntNoticeBodyPostsItemRequiredQualificationLevelsMax),
+  "requiredSubjects": zod.array(zod.string().max(updateSuperadminJobhuntNoticeBodyPostsItemRequiredSubjectsItemMax)).max(updateSuperadminJobhuntNoticeBodyPostsItemRequiredSubjectsMax),
+  "qualificationSummary": zod.string().max(updateSuperadminJobhuntNoticeBodyPostsItemQualificationSummaryMax),
+  "minimumPercentage": zod.number().min(updateSuperadminJobhuntNoticeBodyPostsItemMinimumPercentageMin).max(updateSuperadminJobhuntNoticeBodyPostsItemMinimumPercentageMax).nullable(),
+  "allowsPursuing": zod.boolean(),
+  "minimumAge": zod.number().int().min(updateSuperadminJobhuntNoticeBodyPostsItemMinimumAgeMin).max(updateSuperadminJobhuntNoticeBodyPostsItemMinimumAgeMax).nullable(),
+  "maximumAge": zod.number().int().min(updateSuperadminJobhuntNoticeBodyPostsItemMaximumAgeMin).max(updateSuperadminJobhuntNoticeBodyPostsItemMaximumAgeMax).nullable(),
+  "ageCutoffDate": zod.coerce.date().nullable(),
+  "selectionStages": zod.array(zod.string().max(updateSuperadminJobhuntNoticeBodyPostsItemSelectionStagesItemMax)).max(updateSuperadminJobhuntNoticeBodyPostsItemSelectionStagesMax),
+  "description": zod.string().max(updateSuperadminJobhuntNoticeBodyPostsItemDescriptionMax),
+  "examId": zod.string().uuid().nullable()
+})).min(1).max(updateSuperadminJobhuntNoticeBodyPostsMax)
+})
+
+export const updateSuperadminJobhuntNoticeResponseApplicationFeeMin = 0;
+
+export const updateSuperadminJobhuntNoticeResponseOfficialNoticeUrlRegExp = new RegExp('^https:/');
+export const updateSuperadminJobhuntNoticeResponseApplicationUrlRegExp = new RegExp('^https:/');
+export const updateSuperadminJobhuntNoticeResponsePostsItemVacanciesMin = 0;
+
+export const updateSuperadminJobhuntNoticeResponsePostsItemMinimumPercentageMin = 0;
+export const updateSuperadminJobhuntNoticeResponsePostsItemMinimumPercentageMax = 100;
+
+export const updateSuperadminJobhuntNoticeResponsePostsItemMinimumAgeMin = 0;
+
+export const updateSuperadminJobhuntNoticeResponsePostsItemMaximumAgeMin = 0;
+
+
+
+export const UpdateSuperadminJobhuntNoticeResponse = zod.object({
+  "id": zod.string().uuid(),
+  "officialNumber": zod.string().nullable(),
+  "title": zod.string(),
+  "authority": zod.string(),
+  "department": zod.string().nullable(),
+  "governmentLevel": zod.string(),
+  "state": zod.string().nullable(),
+  "sector": zod.string(),
+  "publishedAt": zod.coerce.date().nullable(),
+  "openDate": zod.coerce.date().nullable(),
+  "closeDate": zod.coerce.date().nullable(),
+  "applicationFee": zod.number().min(updateSuperadminJobhuntNoticeResponseApplicationFeeMin).nullable(),
+  "officialNoticeUrl": zod.string().url().regex(updateSuperadminJobhuntNoticeResponseOfficialNoticeUrlRegExp),
+  "applicationUrl": zod.string().url().regex(updateSuperadminJobhuntNoticeResponseApplicationUrlRegExp).nullable(),
+  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'archived']),
+  "verificationState": zod.enum(['pending', 'verified', 'rejected']),
+  "verificationNote": zod.string(),
+  "lastVerifiedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "reviewedBy": zod.string().nullable(),
+  "posts": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "postCode": zod.string().nullable(),
+  "vacancies": zod.number().int().min(updateSuperadminJobhuntNoticeResponsePostsItemVacanciesMin).nullable(),
+  "employmentType": zod.string(),
+  "payRange": zod.string().nullable(),
+  "locations": zod.array(zod.string()),
+  "categories": zod.array(zod.enum(['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10'])),
+  "requiredQualificationLevels": zod.array(zod.enum(['below_class10', 'class10', 'class12', 'iti', 'vocational', 'diploma', 'undergraduate', 'engineering', 'postgraduate', 'teaching', 'professional', 'other'])),
+  "requiredSubjects": zod.array(zod.string()),
+  "qualificationSummary": zod.string(),
+  "minimumPercentage": zod.number().min(updateSuperadminJobhuntNoticeResponsePostsItemMinimumPercentageMin).max(updateSuperadminJobhuntNoticeResponsePostsItemMinimumPercentageMax).nullable(),
+  "allowsPursuing": zod.boolean(),
+  "minimumAge": zod.number().int().min(updateSuperadminJobhuntNoticeResponsePostsItemMinimumAgeMin).nullable(),
+  "maximumAge": zod.number().int().min(updateSuperadminJobhuntNoticeResponsePostsItemMaximumAgeMin).nullable(),
+  "ageCutoffDate": zod.coerce.date().nullable(),
+  "selectionStages": zod.array(zod.string()),
+  "description": zod.string(),
+  "examId": zod.string().uuid().nullable(),
+  "examTitle": zod.string().nullable()
+}))
+})
+
+
+export const VerifySuperadminJobhuntNoticeParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const verifySuperadminJobhuntNoticeBodyNoteMax = 500;
+
+
+
+export const VerifySuperadminJobhuntNoticeBody = zod.object({
+  "verificationState": zod.enum(['verified', 'rejected']),
+  "note": zod.string().max(verifySuperadminJobhuntNoticeBodyNoteMax)
+})
+
+export const verifySuperadminJobhuntNoticeResponseApplicationFeeMin = 0;
+
+export const verifySuperadminJobhuntNoticeResponseOfficialNoticeUrlRegExp = new RegExp('^https:/');
+export const verifySuperadminJobhuntNoticeResponseApplicationUrlRegExp = new RegExp('^https:/');
+export const verifySuperadminJobhuntNoticeResponsePostsItemVacanciesMin = 0;
+
+export const verifySuperadminJobhuntNoticeResponsePostsItemMinimumPercentageMin = 0;
+export const verifySuperadminJobhuntNoticeResponsePostsItemMinimumPercentageMax = 100;
+
+export const verifySuperadminJobhuntNoticeResponsePostsItemMinimumAgeMin = 0;
+
+export const verifySuperadminJobhuntNoticeResponsePostsItemMaximumAgeMin = 0;
+
+
+
+export const VerifySuperadminJobhuntNoticeResponse = zod.object({
+  "id": zod.string().uuid(),
+  "officialNumber": zod.string().nullable(),
+  "title": zod.string(),
+  "authority": zod.string(),
+  "department": zod.string().nullable(),
+  "governmentLevel": zod.string(),
+  "state": zod.string().nullable(),
+  "sector": zod.string(),
+  "publishedAt": zod.coerce.date().nullable(),
+  "openDate": zod.coerce.date().nullable(),
+  "closeDate": zod.coerce.date().nullable(),
+  "applicationFee": zod.number().min(verifySuperadminJobhuntNoticeResponseApplicationFeeMin).nullable(),
+  "officialNoticeUrl": zod.string().url().regex(verifySuperadminJobhuntNoticeResponseOfficialNoticeUrlRegExp),
+  "applicationUrl": zod.string().url().regex(verifySuperadminJobhuntNoticeResponseApplicationUrlRegExp).nullable(),
+  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'archived']),
+  "verificationState": zod.enum(['pending', 'verified', 'rejected']),
+  "verificationNote": zod.string(),
+  "lastVerifiedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "reviewedBy": zod.string().nullable(),
+  "posts": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "postCode": zod.string().nullable(),
+  "vacancies": zod.number().int().min(verifySuperadminJobhuntNoticeResponsePostsItemVacanciesMin).nullable(),
+  "employmentType": zod.string(),
+  "payRange": zod.string().nullable(),
+  "locations": zod.array(zod.string()),
+  "categories": zod.array(zod.enum(['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10'])),
+  "requiredQualificationLevels": zod.array(zod.enum(['below_class10', 'class10', 'class12', 'iti', 'vocational', 'diploma', 'undergraduate', 'engineering', 'postgraduate', 'teaching', 'professional', 'other'])),
+  "requiredSubjects": zod.array(zod.string()),
+  "qualificationSummary": zod.string(),
+  "minimumPercentage": zod.number().min(verifySuperadminJobhuntNoticeResponsePostsItemMinimumPercentageMin).max(verifySuperadminJobhuntNoticeResponsePostsItemMinimumPercentageMax).nullable(),
+  "allowsPursuing": zod.boolean(),
+  "minimumAge": zod.number().int().min(verifySuperadminJobhuntNoticeResponsePostsItemMinimumAgeMin).nullable(),
+  "maximumAge": zod.number().int().min(verifySuperadminJobhuntNoticeResponsePostsItemMaximumAgeMin).nullable(),
+  "ageCutoffDate": zod.coerce.date().nullable(),
+  "selectionStages": zod.array(zod.string()),
+  "description": zod.string(),
+  "examId": zod.string().uuid().nullable(),
+  "examTitle": zod.string().nullable()
+}))
+})
+
+
 export const getJobhuntProfileResponseQualificationsItemPassingYearMin = 1900;
 export const getJobhuntProfileResponseQualificationsItemPassingYearMax = 2200;
 
