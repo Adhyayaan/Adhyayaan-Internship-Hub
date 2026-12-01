@@ -3,13 +3,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowLeft, ExternalLink, FileCheck2, Plus, Search, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ExternalLink, FileCheck2, LoaderCircle, Plus, RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import { Link } from 'wouter';
 import {
   getListJobhuntJobsQueryKey,
   getListSuperadminJobhuntNoticesQueryKey,
   useCreateSuperadminJobhuntNotice,
+  getListSuperadminJobhuntSourcesQueryKey,
   useListSuperadminJobhuntNotices,
+  useListSuperadminJobhuntSources,
+  useRefreshSuperadminJobhuntSource,
   useUpdateSuperadminJobhuntNotice,
   useVerifySuperadminJobhuntNotice,
   type CareerJobPostInput,
@@ -107,17 +110,25 @@ export default function SuperadminJobHuntPage() {
   const [message, setMessage] = useState('');
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [reviewNote, setReviewNote] = useState('');
+  const [selectedNoticeIds, setSelectedNoticeIds] = useState<string[]>([]);
+  const [isBulkApproving, setIsBulkApproving] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState({ completed: 0, total: 0 });
+  const [isSearchingSources, setIsSearchingSources] = useState(false);
+  const [sourceProgress, setSourceProgress] = useState({ completed: 0, total: 0 });
   const params = useMemo(() => ({ search: search || undefined, verificationState: filter, page }), [search, filter, page]);
   const directory = useListSuperadminJobhuntNotices(params, { query: { enabled: allowed, queryKey: getListSuperadminJobhuntNoticesQueryKey(params), placeholderData: (previous) => previous } });
+  const sourcesDirectory = useListSuperadminJobhuntSources({ query: { enabled: allowed, queryKey: getListSuperadminJobhuntSourcesQueryKey() } });
   const createNotice = useCreateSuperadminJobhuntNotice();
   const updateNotice = useUpdateSuperadminJobhuntNotice();
   const verifyNotice = useVerifySuperadminJobhuntNotice();
+  const refreshSource = useRefreshSuperadminJobhuntSource();
   const form = useForm<NoticeForm>({ resolver: zodResolver(noticeSchema), defaultValues: emptyNotice });
   const posts = useFieldArray({ control: form.control, name: 'posts', keyName: 'fieldKey' });
   useEffect(() => {
     const timer = window.setTimeout(() => { setSearch(searchDraft.trim().slice(0, 120)); setPage(1); }, 280);
     return () => window.clearTimeout(timer);
   }, [searchDraft]);
+  useEffect(() => { setSelectedNoticeIds([]); }, [search, filter, page]);
   const closeForm = () => { setEditing(null); setIsCreating(false); setError(''); form.reset(emptyNotice); };
   const startCreate = () => { setEditing(null); setIsCreating(true); setError(''); form.reset(emptyNotice); };
   const startEdit = (notice: SuperadminJobNotice) => { setEditing(notice); setIsCreating(false); setError(''); form.reset(toInput(notice)); };
@@ -173,6 +184,79 @@ export default function SuperadminJobHuntPage() {
       setRejecting(null); setReviewNote('');
     } catch (cause) { setError(`Review could not be saved. ${errMsg(cause)}`); }
   };
+  const refreshList = async () => {
+    setError('');
+    try {
+      await Promise.all([directory.refetch(), sourcesDirectory.refetch()]);
+      setMessage('Catalogue list refreshed from indexed records.');
+    } catch (cause) { setError(`Catalogue list could not be refreshed. ${errMsg(cause)}`); }
+  };
+  const searchOfficialPortals = async () => {
+    const enabledSources = sourcesDirectory.data?.sources.filter((source) => source.enabled) ?? [];
+    if (enabledSources.length === 0) {
+      setError(sourcesDirectory.isLoading ? 'Official portal list is still loading.' : 'There are no enabled official portals to search.');
+      return;
+    }
+    setError('');
+    setMessage('');
+    setIsSearchingSources(true);
+    setSourceProgress({ completed: 0, total: enabledSources.length });
+    let indexedTotal = 0;
+    let issueCount = 0;
+    try {
+      for (let offset = 0; offset < enabledSources.length; offset += 4) {
+        const batch = enabledSources.slice(offset, offset + 4);
+        const results = await Promise.allSettled(batch.map((source) => refreshSource.mutateAsync({ id: source.id })));
+        for (const result of results) {
+          if (result.status === 'rejected' || result.value.error) issueCount += 1;
+          else indexedTotal += result.value.indexedCount;
+        }
+        setSourceProgress({ completed: Math.min(offset + batch.length, enabledSources.length), total: enabledSources.length });
+      }
+      await Promise.all([refreshCatalogue(), sourcesDirectory.refetch()]);
+      setMessage(`Official portal search finished. ${enabledSources.length - issueCount} sources checked; ${indexedTotal} listings found.${issueCount ? ` ${issueCount} source checks had an issue or were already running.` : ''}`);
+    } catch (cause) {
+      setError(`Portal search could not be completed. ${errMsg(cause)}`);
+    } finally {
+      setIsSearchingSources(false);
+    }
+  };
+  const toggleNoticeSelection = (noticeId: string, checked: boolean) => {
+    setSelectedNoticeIds((current) => checked
+      ? current.includes(noticeId) ? current : [...current, noticeId]
+      : current.filter((id) => id !== noticeId));
+  };
+  const bulkApproveSelected = async () => {
+    const pendingIds = (data?.notices ?? [])
+      .filter((notice) => notice.verificationState === 'pending' && selectedNoticeIds.includes(notice.id))
+      .map((notice) => notice.id);
+    if (!pendingIds.length) return;
+    setError('');
+    setMessage('');
+    setIsBulkApproving(true);
+    setBulkProgress({ completed: 0, total: pendingIds.length });
+    const failedIds: string[] = [];
+    let approvedCount = 0;
+    try {
+      for (let offset = 0; offset < pendingIds.length; offset += 4) {
+        const batch = pendingIds.slice(offset, offset + 4);
+        const results = await Promise.allSettled(batch.map((id) => verifyNotice.mutateAsync({ id, data: { verificationState: 'verified', note: '' } })));
+        results.forEach((result, index) => {
+          if (result.status === 'fulfilled') approvedCount += 1;
+          else failedIds.push(batch[index]!);
+        });
+        setBulkProgress({ completed: Math.min(offset + batch.length, pendingIds.length), total: pendingIds.length });
+      }
+      setSelectedNoticeIds(failedIds);
+      await refreshCatalogue();
+      if (failedIds.length) setError(`${approvedCount} notice${approvedCount === 1 ? '' : 's'} published. ${failedIds.length} could not be published and remain selected for review.`);
+      else setMessage(`${approvedCount} notice${approvedCount === 1 ? '' : 's'} published to the student JobHunt catalogue.`);
+    } catch (cause) {
+      setError(`Bulk approval stopped. ${errMsg(cause)}`);
+    } finally {
+      setIsBulkApproving(false);
+    }
+  };
   if (authLoading) return <div className="mx-auto max-w-6xl space-y-4 p-4 sm:p-8" aria-busy="true" data-testid="status-jobhunt-auth-loading"><SkeletonBlock className="h-12 w-1/3" /><SkeletonBlock className="h-40" /><SkeletonBlock className="h-64" /></div>;
   if (!allowed) return <div className="mx-auto max-w-xl p-4 sm:p-8"><EmptyPanel title="Superadmin access required" icon={<ShieldCheck className="h-6 w-6" />}><p>This catalogue is restricted to Superadmins. Official notices can only be published after review.</p><Button asChild variant="outline" className="mt-3"><Link href={user?.isAdmin ? '/admin' : user?.isGuide ? '/guide' : '/'} data-testid="link-jobhunt-access-home">Return to your workspace</Link></Button></EmptyPanel></div>;
   const data = directory.data;
@@ -192,7 +276,14 @@ export default function SuperadminJobHuntPage() {
   return <main className="mx-auto min-w-0 max-w-6xl space-y-6 p-1 sm:p-2" data-testid="page-superadmin-jobhunt">
     <header className="rise flex min-w-0 flex-col gap-4 border-b border-border pb-5 lg:flex-row lg:items-end lg:justify-between">
       <div className="min-w-0"><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-accent"><span className="h-px w-6 bg-accent" />Official catalogue</p><h1 className="mt-2 font-display text-3xl font-black leading-tight text-primary sm:text-4xl" data-testid="text-jobhunt-title">JobHunt notices</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Students can view clearly labeled discoveries from approved portals and reviewed notices. Only reviewed records are marked as published.</p></div>
-      {!isCreating && !editing && <Button onClick={startCreate} className="min-h-11 w-full shrink-0 sm:w-auto lg:mb-1" data-testid="button-create-jobhunt-notice"><Plus className="mr-2 h-4 w-4" />Add official notice</Button>}
+      {!isCreating && !editing && <div className="flex w-full flex-col gap-2 lg:mb-1 lg:w-auto lg:flex-row lg:flex-wrap">
+        <Button type="button" variant="outline" onClick={() => void searchOfficialPortals()} disabled={isSearchingSources || sourcesDirectory.isLoading || !sourcesDirectory.data?.sources.some((source) => source.enabled)} className="min-h-11 w-full lg:w-auto" data-testid="button-search-jobhunt-portals">
+          {isSearchingSources ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+          {isSearchingSources ? `Searching ${sourceProgress.completed}/${sourceProgress.total} portals` : 'Search official portals'}
+        </Button>
+        <Button type="button" variant="outline" onClick={() => void refreshList()} disabled={directory.isFetching || isSearchingSources} className="min-h-11 w-full lg:w-auto" data-testid="button-refresh-jobhunt-list"><RefreshCw className={`mr-2 h-4 w-4 ${directory.isFetching ? 'animate-spin' : ''}`} />Refresh list</Button>
+        <Button onClick={startCreate} className="min-h-11 w-full lg:w-auto" data-testid="button-create-jobhunt-notice"><Plus className="mr-2 h-4 w-4" />Add official notice</Button>
+      </div>}
     </header>
     {message && <p role="status" className="rounded-xl border border-[hsl(var(--ledger)/.25)] bg-[hsl(var(--ledger-soft))] px-4 py-3 text-sm text-[hsl(var(--ledger))]" data-testid="status-jobhunt-result">{message}</p>}
     {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" data-testid="status-jobhunt-error">{error}</p>}
@@ -233,16 +324,20 @@ export default function SuperadminJobHuntPage() {
         <label className="relative min-w-0 flex-1 xl:w-64"><span className="sr-only">Search official notices</span><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input value={searchDraft} onChange={(e) => setSearchDraft(e.target.value)} placeholder="Search title, authority…" className={`${inputClass} min-w-0 pl-9`} data-testid="input-jobhunt-search" /></label>
         <label className="sr-only" htmlFor="notice-state-filter">Filter by review state</label><select id="notice-state-filter" value={filter} onChange={(e) => { setFilter(e.target.value as typeof filter); setPage(1); }} className={`${inputClass} w-full min-w-0 px-3 xl:w-auto`} data-testid="select-jobhunt-status"><option value="all">All review states</option><option value="indexed">Auto-indexed</option><option value="pending">Pending review</option><option value="verified">Published</option><option value="rejected">Rejected</option></select>
       </div></div>
-      {directory.isLoading ? <div className="space-y-3" aria-busy="true" data-testid="status-jobhunt-loading">{[0, 1, 2].map((key) => <SkeletonBlock key={key} className="h-28" />)}</div>
+       {directory.isLoading ? <div className="space-y-3" aria-busy="true" data-testid="status-jobhunt-loading">{[0, 1, 2].map((key) => <SkeletonBlock key={key} className="h-28" />)}</div>
         : directory.isError || !data ? <ErrorPanel title="Catalogue could not be loaded" message={errMsg(directory.error)} onRetry={() => directory.refetch()} />
           : data.notices.length === 0 ? <EmptyPanel title={search || filter !== 'all' ? 'No notices match these filters' : 'No official notices yet'} icon={<FileCheck2 className="h-6 w-6" />}><p>{search || filter !== 'all' ? 'Change the search or review-state filter to see other notices.' : 'Add a notice only when you have its official source and verified post details.'}</p>{(search || filter !== 'all') && <Button variant="outline" className="mt-3" onClick={() => { setSearchDraft(''); setSearch(''); setFilter('all'); setPage(1); }} data-testid="button-clear-jobhunt-filters">Clear filters</Button>}</EmptyPanel>
-              : <div className="space-y-3" data-testid="list-jobhunt-notices">{data.notices.map((notice) => <article key={notice.id} className="jobhunt-panel min-w-0 p-4 sm:p-5" data-testid={`row-jobhunt-notice-${notice.id}`}>
-               <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start lg:justify-between"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><StateTag state={notice.verificationState} />{notice.officialNumber && <span className="break-all font-mono text-xs text-muted-foreground">{notice.officialNumber}</span>}</div><h3 className="mt-2 break-words text-lg font-bold text-primary">{notice.title}</h3><p className="mt-1 break-words text-sm text-muted-foreground">{notice.authority}{notice.department ? ` · ${notice.department}` : ''} · {notice.governmentLevel}{notice.state ? ` · ${notice.state}` : ''}</p><div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>{notice.posts.length} {notice.posts.length === 1 ? 'post' : 'posts'}</span><span>Updated {new Date(notice.updatedAt).toLocaleDateString('en-IN')}</span>{notice.closeDate && <span>Deadline {new Date(notice.closeDate).toLocaleDateString('en-IN')}</span>}{notice.sourceId && <span>Official portal · checked {notice.lastSeenAt ? new Date(notice.lastSeenAt).toLocaleDateString('en-IN') : 'date unavailable'}</span>}</div>{notice.verificationState === 'indexed' && <p className="mt-3 rounded-lg bg-accent/10 px-3 py-2 text-xs leading-5 text-primary">Automatically discovered; details are not independently verified. Use Review and curate to edit it. Saving removes it from student search until it is reviewed and published.</p>}</div>
+             : <div className="space-y-3" data-testid="list-jobhunt-notices">{data.notices.filter((notice) => notice.verificationState === 'pending').length > 0 && <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-secondary/30 p-3 sm:flex-row sm:items-center sm:justify-between">
+               <label className="flex min-h-10 min-w-0 items-center gap-3 text-sm font-semibold text-primary"><input type="checkbox" className="h-4 w-4 shrink-0 accent-[hsl(var(--ledger))]" checked={data.notices.filter((notice) => notice.verificationState === 'pending').every((notice) => selectedNoticeIds.includes(notice.id))} onChange={(event) => setSelectedNoticeIds(event.target.checked ? data.notices.filter((notice) => notice.verificationState === 'pending').map((notice) => notice.id) : [])} disabled={isBulkApproving} data-testid="checkbox-select-all-pending" /><span>Select all pending on this page</span></label>
+               <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center"><p className="text-xs leading-relaxed text-muted-foreground">{isBulkApproving ? `Publishing ${bulkProgress.completed}/${bulkProgress.total}…` : 'Auto-indexed notices must be curated individually before publishing.'}</p>{selectedNoticeIds.length > 0 && <Button type="button" onClick={() => void bulkApproveSelected()} disabled={isBulkApproving} className="min-h-10 w-full sm:w-auto" data-testid="button-publish-selected-notices">{isBulkApproving && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}Publish {selectedNoticeIds.length} selected</Button>}</div>
+             </div>}
+             <div className="space-y-3">{data.notices.map((notice) => <article key={notice.id} className="jobhunt-panel min-w-0 p-4 sm:p-5" data-testid={`row-jobhunt-notice-${notice.id}`}>
+               <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start lg:justify-between"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2">{notice.verificationState === 'pending' && <label className="inline-flex min-h-8 items-center gap-2 rounded-md px-1" aria-label={`Select ${notice.title}`}><input type="checkbox" className="h-4 w-4 accent-[hsl(var(--ledger))]" checked={selectedNoticeIds.includes(notice.id)} onChange={(event) => toggleNoticeSelection(notice.id, event.target.checked)} disabled={isBulkApproving} data-testid={`checkbox-select-notice-${notice.id}`} /><span className="sr-only">Select notice for bulk publishing</span></label>}<StateTag state={notice.verificationState} />{notice.officialNumber && <span className="break-all font-mono text-xs text-muted-foreground">{notice.officialNumber}</span>}</div><h3 className="mt-2 break-words text-lg font-bold text-primary">{notice.title}</h3><p className="mt-1 break-words text-sm text-muted-foreground">{notice.authority}{notice.department ? ` · ${notice.department}` : ''} · {notice.governmentLevel}{notice.state ? ` · ${notice.state}` : ''}</p><div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>{notice.posts.length} {notice.posts.length === 1 ? 'post' : 'posts'}</span><span>Updated {new Date(notice.updatedAt).toLocaleDateString('en-IN')}</span>{notice.closeDate && <span>Deadline {new Date(notice.closeDate).toLocaleDateString('en-IN')}</span>}{notice.sourceId && <span>Official portal · checked {notice.lastSeenAt ? new Date(notice.lastSeenAt).toLocaleDateString('en-IN') : 'date unavailable'}</span>}</div>{notice.verificationState === 'indexed' && <p className="mt-3 rounded-lg bg-accent/10 px-3 py-2 text-xs leading-5 text-primary">Automatically discovered; details are not independently verified. Use Review and curate to edit it. Saving removes it from student search until it is reviewed and published.</p>}</div>
                    <div className="flex w-full shrink-0 flex-col gap-2 lg:w-auto lg:flex-row lg:flex-wrap"><Button type="button" variant="outline" onClick={() => startEdit(notice)} className="min-h-10 w-full lg:w-auto" data-testid={`button-edit-notice-${notice.id}`}>{notice.verificationState === 'indexed' ? 'Review and curate' : 'Edit notice'}</Button><a href={notice.officialNoticeUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-primary hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`link-source-notice-${notice.id}`}><ExternalLink className="h-4 w-4" />Official source</a></div>
               </div>
                {notice.verificationState === 'pending' && <div className="mt-4 border-t border-border pt-3">{rejecting === notice.id ? <div className="space-y-2"><label className="block text-sm font-semibold text-primary" htmlFor={`reject-note-${notice.id}`}>Reason for rejection</label><textarea id={`reject-note-${notice.id}`} value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} maxLength={500} className={areaClass} placeholder="State what is inaccurate or missing from the source-backed notice." data-testid={`input-rejection-reason-${notice.id}`} /><div className="flex flex-wrap gap-2"><Button type="button" variant="destructive" disabled={verifyNotice.isPending || reviewNote.trim().length < 10} onClick={() => verify(notice, 'rejected')} className="min-h-10" data-testid={`button-confirm-reject-${notice.id}`}>Confirm rejection</Button><Button type="button" variant="outline" onClick={() => { setRejecting(null); setReviewNote(''); }} className="min-h-10" data-testid={`button-cancel-reject-${notice.id}`}>Cancel</Button></div></div> : <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-muted-foreground">Review the linked official source and all post details before publishing.</p><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={verifyNotice.isPending} onClick={() => { setRejecting(notice.id); setReviewNote(''); }} className="min-h-10" data-testid={`button-reject-notice-${notice.id}`}>Reject</Button><Button type="button" disabled={verifyNotice.isPending} onClick={() => verify(notice, 'verified')} className="min-h-10" data-testid={`button-publish-notice-${notice.id}`}><ShieldCheck className="mr-2 h-4 w-4" />Publish after review</Button></div></div>}</div>}
               {notice.verificationState === 'rejected' && notice.verificationNote && <p className="mt-3 rounded-lg bg-destructive/5 px-3 py-2 text-sm text-destructive"><strong>Rejection reason:</strong> {notice.verificationNote}</p>}
-            </article>)}</div>}
+             </article>)}</div>}
        {data && data.matchCount > 0 && <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-muted-foreground" data-testid="text-jobhunt-pagination">Showing page {data.page} of {totalPages} · {data.matchCount} {data.matchCount === 1 ? 'notice' : 'notices'}</p><div className="grid grid-cols-2 gap-2 sm:flex"><Button type="button" variant="outline" disabled={page <= 1 || directory.isFetching} onClick={() => setPage((current) => Math.max(1, current - 1))} className="min-h-11" data-testid="button-jobhunt-previous">Previous</Button><Button type="button" variant="outline" disabled={page >= totalPages || directory.isFetching} onClick={() => setPage((current) => Math.min(totalPages, current + 1))} className="min-h-11" data-testid="button-jobhunt-next">Next</Button></div></div>}
     </section>}
     {editing && <div className="text-sm"><Button type="button" variant="ghost" onClick={closeForm} className="min-h-10 px-0 text-muted-foreground" data-testid="button-back-to-jobhunt-list"><ArrowLeft className="mr-2 h-4 w-4" />Back to catalogue</Button></div>}
