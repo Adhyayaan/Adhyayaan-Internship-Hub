@@ -1737,6 +1737,638 @@ export interface WorkLog {
   learning: string;
 }
 
+export type CareerQualificationLevel = typeof CareerQualificationLevel[keyof typeof CareerQualificationLevel];
+
+
+export const CareerQualificationLevel = {
+  below_class10: 'below_class10',
+  class10: 'class10',
+  class12: 'class12',
+  iti: 'iti',
+  vocational: 'vocational',
+  diploma: 'diploma',
+  undergraduate: 'undergraduate',
+  engineering: 'engineering',
+  postgraduate: 'postgraduate',
+  teaching: 'teaching',
+  professional: 'professional',
+  other: 'other',
+} as const;
+
+export type CareerQualificationStatus = typeof CareerQualificationStatus[keyof typeof CareerQualificationStatus];
+
+
+export const CareerQualificationStatus = {
+  completed: 'completed',
+  pursuing: 'pursuing',
+  awaiting_results: 'awaiting_results',
+  discontinued: 'discontinued',
+} as const;
+
+export type CareerApplicationStatus = typeof CareerApplicationStatus[keyof typeof CareerApplicationStatus];
+
+
+export const CareerApplicationStatus = {
+  interested: 'interested',
+  planning: 'planning',
+  started: 'started',
+  applied: 'applied',
+  admit_card_available: 'admit_card_available',
+  exam_completed: 'exam_completed',
+  result_awaited: 'result_awaited',
+  shortlisted: 'shortlisted',
+  selected: 'selected',
+  not_selected: 'not_selected',
+  withdrawn: 'withdrawn',
+} as const;
+
+export type CareerCategoryCode = typeof CareerCategoryCode[keyof typeof CareerCategoryCode];
+
+
+export const CareerCategoryCode = {
+  C01: 'C01',
+  C02: 'C02',
+  C03: 'C03',
+  C04: 'C04',
+  C05: 'C05',
+  C06: 'C06',
+  C07: 'C07',
+  C08: 'C08',
+  C09: 'C09',
+  C10: 'C10',
+} as const;
+
+export interface CareerCategory {
+  code: CareerCategoryCode;
+  title: string;
+  description: string;
+}
+
+export interface CareerQualification {
+  id: string;
+  level: CareerQualificationLevel;
+  title: string;
+  /** @nullable */
+  institution: string | null;
+  /** @nullable */
+  boardUniversity: string | null;
+  /** @nullable */
+  stream: string | null;
+  /** @nullable */
+  specialisation: string | null;
+  subjects: string[];
+  status: CareerQualificationStatus;
+  /**
+     * @minimum 1900
+     * @maximum 2200
+     * @nullable
+     */
+  passingYear: number | null;
+  /** @nullable */
+  completionDate: string | null;
+  /** @nullable */
+  expectedCompletionDate: string | null;
+  /**
+     * @minimum 0
+     * @maximum 100
+     * @nullable
+     */
+  percentage: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  cgpa: number | null;
+  /**
+     * @exclusiveMinimum 0
+     * @nullable
+     */
+  cgpaScale: number | null;
+  /** @nullable */
+  recognized: boolean | null;
+  createdAt: string;
+}
+
+export interface CareerQualificationInput {
+  level: CareerQualificationLevel;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  title: string;
+  /**
+     * @maxLength 180
+     * @nullable
+     */
+  institution?: string | null;
+  /**
+     * @maxLength 180
+     * @nullable
+     */
+  boardUniversity?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  stream?: string | null;
+  /**
+     * @maxLength 160
+     * @nullable
+     */
+  specialisation?: string | null;
+  /**
+     * @maxItems 40
+     * @items.maxLength 100
+     */
+  subjects?: string[];
+  status: CareerQualificationStatus;
+  /**
+     * @minimum 1900
+     * @maximum 2200
+     * @nullable
+     */
+  passingYear?: number | null;
+  /** @nullable */
+  completionDate?: string | null;
+  /** @nullable */
+  expectedCompletionDate?: string | null;
+  /**
+     * @minimum 0
+     * @maximum 100
+     * @nullable
+     */
+  percentage?: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  cgpa?: number | null;
+  /**
+     * @exclusiveMinimum 0
+     * @nullable
+     */
+  cgpaScale?: number | null;
+  /** @nullable */
+  recognized?: boolean | null;
+}
+
+export interface CareerQualificationUpdate {
+  level?: CareerQualificationLevel;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  title?: string;
+  /**
+     * @maxLength 180
+     * @nullable
+     */
+  institution?: string | null;
+  /**
+     * @maxLength 180
+     * @nullable
+     */
+  boardUniversity?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  stream?: string | null;
+  /**
+     * @maxLength 160
+     * @nullable
+     */
+  specialisation?: string | null;
+  /**
+     * @maxItems 40
+     * @items.maxLength 100
+     */
+  subjects?: string[];
+  status?: CareerQualificationStatus;
+  /**
+     * @minimum 1900
+     * @maximum 2200
+     * @nullable
+     */
+  passingYear?: number | null;
+  /** @nullable */
+  completionDate?: string | null;
+  /** @nullable */
+  expectedCompletionDate?: string | null;
+  /**
+     * @minimum 0
+     * @maximum 100
+     * @nullable
+     */
+  percentage?: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  cgpa?: number | null;
+  /**
+     * @exclusiveMinimum 0
+     * @nullable
+     */
+  cgpaScale?: number | null;
+  /** @nullable */
+  recognized?: boolean | null;
+}
+
+export interface CareerPreferences {
+  governmentLevels: string[];
+  sectors: string[];
+  preferredStates: string[];
+  jobTypes: string[];
+  careerDomains: string[];
+  examLanguages: string[];
+  /**
+     * @minimum 0
+     * @maximum 720
+     * @nullable
+     */
+  dailyStudyMinutes: number | null;
+  notificationsEnabled: boolean;
+}
+
+export interface CareerPreferencesInput {
+  /**
+     * @maxItems 10
+     * @items.maxLength 80
+     */
+  governmentLevels: string[];
+  /**
+     * @maxItems 30
+     * @items.maxLength 80
+     */
+  sectors: string[];
+  /**
+     * @maxItems 40
+     * @items.maxLength 80
+     */
+  preferredStates: string[];
+  /**
+     * @maxItems 20
+     * @items.maxLength 80
+     */
+  jobTypes: string[];
+  /**
+     * @maxItems 30
+     * @items.maxLength 80
+     */
+  careerDomains: string[];
+  /**
+     * @maxItems 10
+     * @items.maxLength 40
+     */
+  examLanguages: string[];
+  /**
+     * @minimum 0
+     * @maximum 720
+     * @nullable
+     */
+  dailyStudyMinutes: number | null;
+  notificationsEnabled: boolean;
+}
+
+export interface CareerProfileUpdate {
+  /** @nullable */
+  dateOfBirth?: string | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  nationality?: string | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  residenceState?: string | null;
+  /**
+     * @maxLength 100
+     * @nullable
+     */
+  district?: string | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  domicileState?: string | null;
+}
+
+export interface CareerProfile {
+  userId: string;
+  name: string;
+  email: string;
+  /** @nullable */
+  dateOfBirth: string | null;
+  /** @nullable */
+  nationality: string | null;
+  /** @nullable */
+  residenceState: string | null;
+  /** @nullable */
+  district: string | null;
+  /** @nullable */
+  domicileState: string | null;
+  qualifications: CareerQualification[];
+  preferences: CareerPreferences;
+  categories: CareerCategory[];
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  completeness: number;
+}
+
+export type EligibilityReasonResult = typeof EligibilityReasonResult[keyof typeof EligibilityReasonResult];
+
+
+export const EligibilityReasonResult = {
+  met: 'met',
+  not_met: 'not_met',
+  unknown: 'unknown',
+  manual_review: 'manual_review',
+} as const;
+
+export interface EligibilityReason {
+  label: string;
+  result: EligibilityReasonResult;
+  detail: string;
+  /**
+     * @nullable
+     * @pattern ^https://
+     */
+  sourceUrl: string | null;
+  /** @nullable */
+  sourceExcerpt: string | null;
+}
+
+export type EligibilityResultStatus = typeof EligibilityResultStatus[keyof typeof EligibilityResultStatus];
+
+
+export const EligibilityResultStatus = {
+  eligible: 'eligible',
+  potentially_eligible: 'potentially_eligible',
+  additional_information_required: 'additional_information_required',
+  not_eligible: 'not_eligible',
+  future_eligibility: 'future_eligibility',
+  manual_verification_required: 'manual_verification_required',
+} as const;
+
+export interface EligibilityResult {
+  status: EligibilityResultStatus;
+  reasons: EligibilityReason[];
+  evaluatedAt: string;
+  disclaimer: string;
+}
+
+export type CareerJobLifecycle = typeof CareerJobLifecycle[keyof typeof CareerJobLifecycle];
+
+
+export const CareerJobLifecycle = {
+  upcoming: 'upcoming',
+  open: 'open',
+  closed: 'closed',
+  exam_announced: 'exam_announced',
+  completed: 'completed',
+  cancelled: 'cancelled',
+  archived: 'archived',
+} as const;
+
+export type CareerJobVerificationState = typeof CareerJobVerificationState[keyof typeof CareerJobVerificationState];
+
+
+export const CareerJobVerificationState = {
+  verified: 'verified',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CareerJobApplicationStatus = typeof CareerJobApplicationStatus[keyof typeof CareerJobApplicationStatus] | null;
+
+
+export const CareerJobApplicationStatus = {
+  interested: 'interested',
+  planning: 'planning',
+  started: 'started',
+  applied: 'applied',
+  admit_card_available: 'admit_card_available',
+  exam_completed: 'exam_completed',
+  result_awaited: 'result_awaited',
+  shortlisted: 'shortlisted',
+  selected: 'selected',
+  not_selected: 'not_selected',
+  withdrawn: 'withdrawn',
+} as const;
+
+export interface CareerJob {
+  id: string;
+  noticeId: string;
+  title: string;
+  authority: string;
+  /** @nullable */
+  department: string | null;
+  governmentLevel: string;
+  /** @nullable */
+  state: string | null;
+  sector: string;
+  /** @nullable */
+  postCode: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  vacancies: number | null;
+  employmentType: string;
+  /** @nullable */
+  payRange: string | null;
+  locations: string[];
+  /** @nullable */
+  publishedAt: string | null;
+  /** @nullable */
+  openDate: string | null;
+  /** @nullable */
+  closeDate: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  applicationFee: number | null;
+  /** @pattern ^https:// */
+  officialNoticeUrl: string;
+  /**
+     * @nullable
+     * @pattern ^https://
+     */
+  applicationUrl: string | null;
+  lifecycle: CareerJobLifecycle;
+  verificationState: CareerJobVerificationState;
+  /** @nullable */
+  lastVerifiedAt: string | null;
+  categories: CareerCategoryCode[];
+  requiredQualificationLevels: CareerQualificationLevel[];
+  requiredSubjects: string[];
+  qualificationSummary: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     * @nullable
+     */
+  minimumPercentage: number | null;
+  allowsPursuing: boolean;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  minimumAge: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  maximumAge: number | null;
+  /** @nullable */
+  ageCutoffDate: string | null;
+  selectionStages: string[];
+  description: string;
+  /** @nullable */
+  examId: string | null;
+  /** @nullable */
+  examTitle: string | null;
+  eligibility: EligibilityResult;
+  saved: boolean;
+  /** @nullable */
+  applicationStatus: CareerJobApplicationStatus;
+}
+
+export interface CareerJobDirectory {
+  jobs: CareerJob[];
+  page: number;
+  pageSize: number;
+  matchCount: number;
+  verifiedCatalogueReady: boolean;
+}
+
+export interface SavedCareerJob {
+  savedAt: string;
+  job: CareerJob;
+}
+
+export interface SavedCareerJobDirectory {
+  savedJobs: SavedCareerJob[];
+}
+
+export interface CareerApplication {
+  id: string;
+  job: CareerJob;
+  status: CareerApplicationStatus;
+  /** @nullable */
+  applicationDate: string | null;
+  /** @nullable */
+  referenceNumber: string | null;
+  notes: string;
+  userReported: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CareerApplicationInput {
+  jobId: string;
+  status?: CareerApplicationStatus;
+  /** @nullable */
+  applicationDate?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  referenceNumber?: string | null;
+  /** @maxLength 3000 */
+  notes?: string;
+}
+
+export interface CareerApplicationUpdate {
+  status?: CareerApplicationStatus;
+  /** @nullable */
+  applicationDate?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  referenceNumber?: string | null;
+  /** @maxLength 3000 */
+  notes?: string;
+}
+
+export interface CareerApplicationDirectory {
+  applications: CareerApplication[];
+}
+
+export interface CareerExamSummary {
+  id: string;
+  name: string;
+  authority: string;
+  /** @nullable */
+  cycle: string | null;
+  stageCount: number;
+  languages: string[];
+  /**
+     * @nullable
+     * @pattern ^https://
+     */
+  officialSyllabusUrl: string | null;
+  version: string;
+  /** @nullable */
+  lastVerifiedAt: string | null;
+}
+
+export interface CareerExamSection {
+  id: string;
+  title: string;
+  topics: string[];
+}
+
+export interface CareerExam {
+  id: string;
+  name: string;
+  authority: string;
+  /** @nullable */
+  cycle: string | null;
+  stages: string[];
+  /** @nullable */
+  mode: string | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  durationMinutes: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  totalMarks: number | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  questionCount: number | null;
+  /** @nullable */
+  negativeMarking: string | null;
+  languages: string[];
+  /**
+     * @nullable
+     * @pattern ^https://
+     */
+  officialSyllabusUrl: string | null;
+  version: string;
+  /** @nullable */
+  lastVerifiedAt: string | null;
+  sections: CareerExamSection[];
+}
+
+export interface CareerExamDirectory {
+  exams: CareerExamSummary[];
+}
+
 export interface Stats {
   activeInternships: number;
   learningHours: number;
@@ -1930,6 +2562,62 @@ export const ListSuperadminAccountsRole = {
   guide: 'guide',
   superadmin: 'superadmin',
 } as const;
+
+export type ListJobhuntJobsParams = {
+/**
+ * @maxLength 120
+ */
+search?: string;
+view?: ListJobhuntJobsView;
+category?: ListJobhuntJobsCategory;
+/**
+ * @maxLength 80
+ */
+sector?: string;
+/**
+ * @maxLength 80
+ */
+state?: string;
+/**
+ * @minimum 1
+ */
+page?: number;
+};
+
+export type ListJobhuntJobsView = typeof ListJobhuntJobsView[keyof typeof ListJobhuntJobsView];
+
+
+export const ListJobhuntJobsView = {
+  all: 'all',
+  recommended: 'recommended',
+  eligible: 'eligible',
+  potential: 'potential',
+  upcoming: 'upcoming',
+  future: 'future',
+} as const;
+
+export type ListJobhuntJobsCategory = typeof ListJobhuntJobsCategory[keyof typeof ListJobhuntJobsCategory];
+
+
+export const ListJobhuntJobsCategory = {
+  C01: 'C01',
+  C02: 'C02',
+  C03: 'C03',
+  C04: 'C04',
+  C05: 'C05',
+  C06: 'C06',
+  C07: 'C07',
+  C08: 'C08',
+  C09: 'C09',
+  C10: 'C10',
+} as const;
+
+export type ListJobhuntExamsParams = {
+/**
+ * @maxLength 120
+ */
+search?: string;
+};
 
 export type GetGuideDashboardParams = {
 courseId?: string;

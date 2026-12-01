@@ -570,3 +570,10 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;op
 @keyframes studyStepIn{from{opacity:.45;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media(max-width:767px){.study-book{padding:0}.study-cover[data-cover-style="editorial"]{border-radius:1.15rem}}
 @media(prefers-reduced-motion:reduce){.study-animation-step{animation:none}}
+
+/* JobHunt: a counsellor's field guide, using the Adhyayaan paper and ink palette. */
+.jobhunt-rail{border-left:2px solid hsl(var(--accent)/.45)}
+.jobhunt-panel{border:1px solid hsl(var(--border));border-radius:1.15rem;background:hsl(var(--card));box-shadow:0 12px 30px -24px hsl(var(--primary)/.35)}
+.jobhunt-label{font-size:.8rem;font-weight:700;color:hsl(var(--foreground))}
+.jobhunt-field{margin-top:.4rem}
+.jobhunt-link{color:hsl(var(--primary));text-decoration:underline;text-underline-offset:3px}

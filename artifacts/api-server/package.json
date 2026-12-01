@@ -13,7 +13,8 @@
     "test:mentorship": "node --experimental-strip-types --test src/lib/mentorship-rules.test.mjs",
     "test:support-review": "node --experimental-strip-types --test src/lib/support-review.test.mjs",
     "test:support-groups": "node --experimental-strip-types --test src/lib/support-group-rules.test.mjs",
-    "test:project-work": "node --experimental-strip-types --test src/lib/project-rules.test.mjs"
+    "test:project-work": "node --experimental-strip-types --test src/lib/project-rules.test.mjs",
+    "test:jobhunt": "node --experimental-strip-types --test src/lib/jobhunt-eligibility.test.mjs"
   },
   "dependencies": {
     "@google-cloud/storage": "^7.22.0",

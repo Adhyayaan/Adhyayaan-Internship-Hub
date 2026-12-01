@@ -285,6 +285,242 @@ paths:
         "403": { description: Superadmin access required }
         "404": { description: Account not found }
         "409": { description: Self changes or removal of the last superadmin are not allowed }
+  /jobhunt/profile:
+    get:
+      operationId: getJobhuntProfile
+      responses:
+        "200":
+          description: The signed-in student's career profile, qualifications and categories
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CareerProfile" }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+    patch:
+      operationId: updateJobhuntProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CareerProfileUpdate" }
+      responses:
+        "200":
+          description: Updated career profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CareerProfile" }
+        "400": { description: Invalid profile values }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+  /jobhunt/profile/preferences:
+    put:
+      operationId: updateJobhuntPreferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CareerPreferencesInput" }
+      responses:
+        "200":
+          description: Saved job and preparation preferences
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CareerPreferences" }
+        "400": { description: Invalid preference values }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+  /jobhunt/profile/qualifications:
+    post:
+      operationId: createJobhuntQualification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CareerQualificationInput" }
+      responses:
+        "201":
+          description: Added qualification; career categories are recalculated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CareerQualification" }
+        "400": { description: Invalid qualification details }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+  /jobhunt/profile/qualifications/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateJobhuntQualification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CareerQualificationUpdate" }
+      responses:
+        "200":
+          description: Updated qualification; career categories are recalculated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CareerQualification" }
+        "400": { description: Invalid qualification details }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+        "404": { description: Qualification not found for this student }
+    delete:
+      operationId: deleteJobhuntQualification
+      responses:
+        "204": { description: Qualification removed }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+        "404": { description: Qualification not found for this student }
+  /jobhunt/jobs:
+    get:
+      operationId: listJobhuntJobs
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 120 } }
+        - { name: view, in: query, schema: { type: string, enum: [all, recommended, eligible, potential, upcoming, future], default: recommended } }
+        - { name: category, in: query, schema: { type: string, enum: [C01, C02, C03, C04, C05, C06, C07, C08, C09, C10] } }
+        - { name: sector, in: query, schema: { type: string, maxLength: 80 } }
+        - { name: state, in: query, schema: { type: string, maxLength: 80 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+      responses:
+        "200":
+          description: Verified government recruitment posts with deterministic eligibility explanations
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CareerJobDirectory" }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+  /jobhunt/jobs/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getJobhuntJob
+      responses:
+        "200":
+          description: Verified post details, eligibility reasons and official references
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CareerJob" }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+        "404": { description: Verified job not found }
+  /jobhunt/saved-jobs:
+    get:
+      operationId: listJobhuntSavedJobs
+      responses:
+        "200":
+          description: Saved verified job posts for the signed-in student
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedCareerJobDirectory" }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+  /jobhunt/saved-jobs/{jobId}:
+    parameters:
+      - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: saveJobhuntJob
+      responses:
+        "201":
+          description: Saved this verified job for the student
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedCareerJob" }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+        "404": { description: Verified job not found }
+        "409": { description: Job is already saved }
+    delete:
+      operationId: removeJobhuntSavedJob
+      responses:
+        "204": { description: Saved job removed }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+        "404": { description: Saved job not found }
+  /jobhunt/applications:
+    get:
+      operationId: listJobhuntApplications
+      responses:
+        "200":
+          description: Application status tracker for the signed-in student
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CareerApplicationDirectory" }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+    post:
+      operationId: createJobhuntApplication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CareerApplicationInput" }
+      responses:
+        "201":
+          description: Created an application tracker record; status is user-reported
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CareerApplication" }
+        "400": { description: Invalid application details }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+        "404": { description: Verified job not found }
+        "409": { description: An application tracker already exists for this job }
+  /jobhunt/applications/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateJobhuntApplication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CareerApplicationUpdate" }
+      responses:
+        "200":
+          description: Updated application tracker status and notes
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CareerApplication" }
+        "400": { description: Invalid application update }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+        "404": { description: Application not found for this student }
+    delete:
+      operationId: deleteJobhuntApplication
+      responses:
+        "204": { description: Application tracker record removed }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+        "404": { description: Application not found for this student }
+  /jobhunt/exams:
+    get:
+      operationId: listJobhuntExams
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 120 } }
+      responses:
+        "200":
+          description: Verified examinations and available syllabus summaries
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CareerExamDirectory" }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+  /jobhunt/exams/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getJobhuntExam
+      responses:
+        "200":
+          description: Verified examination format and versioned syllabus
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CareerExam" }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+        "404": { description: Verified examination not found }
   /guide/dashboard:
     get:
       operationId: getGuideDashboard
@@ -2592,6 +2828,294 @@ components:
         hours: { type: number }
         activity: { type: string }
         learning: { type: string }
+    CareerQualificationLevel:
+      type: string
+      enum: [below_class10, class10, class12, iti, vocational, diploma, undergraduate, engineering, postgraduate, teaching, professional, other]
+    CareerQualificationStatus:
+      type: string
+      enum: [completed, pursuing, awaiting_results, discontinued]
+    CareerApplicationStatus:
+      type: string
+      enum: [interested, planning, started, applied, admit_card_available, exam_completed, result_awaited, shortlisted, selected, not_selected, withdrawn]
+    CareerCategoryCode:
+      type: string
+      enum: [C01, C02, C03, C04, C05, C06, C07, C08, C09, C10]
+    CareerCategory:
+      type: object
+      required: [code, title, description]
+      properties:
+        code: { $ref: "#/components/schemas/CareerCategoryCode" }
+        title: { type: string }
+        description: { type: string }
+    CareerQualification:
+      type: object
+      required: [id, level, title, institution, boardUniversity, stream, specialisation, subjects, status, passingYear, completionDate, expectedCompletionDate, percentage, cgpa, cgpaScale, recognized, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        level: { $ref: "#/components/schemas/CareerQualificationLevel" }
+        title: { type: string }
+        institution: { type: ["string", "null"] }
+        boardUniversity: { type: ["string", "null"] }
+        stream: { type: ["string", "null"] }
+        specialisation: { type: ["string", "null"] }
+        subjects: { type: array, items: { type: string } }
+        status: { $ref: "#/components/schemas/CareerQualificationStatus" }
+        passingYear: { type: ["integer", "null"], minimum: 1900, maximum: 2200 }
+        completionDate: { type: ["string", "null"], format: date }
+        expectedCompletionDate: { type: ["string", "null"], format: date }
+        percentage: { type: ["number", "null"], minimum: 0, maximum: 100 }
+        cgpa: { type: ["number", "null"], minimum: 0 }
+        cgpaScale: { type: ["number", "null"], exclusiveMinimum: 0 }
+        recognized: { type: ["boolean", "null"] }
+        createdAt: { type: string, format: date-time }
+    CareerQualificationInput:
+      type: object
+      additionalProperties: false
+      required: [level, title, status]
+      properties:
+        level: { $ref: "#/components/schemas/CareerQualificationLevel" }
+        title: { type: string, minLength: 1, maxLength: 160 }
+        institution: { type: ["string", "null"], maxLength: 180 }
+        boardUniversity: { type: ["string", "null"], maxLength: 180 }
+        stream: { type: ["string", "null"], maxLength: 120 }
+        specialisation: { type: ["string", "null"], maxLength: 160 }
+        subjects: { type: array, maxItems: 40, items: { type: string, maxLength: 100 } }
+        status: { $ref: "#/components/schemas/CareerQualificationStatus" }
+        passingYear: { type: ["integer", "null"], minimum: 1900, maximum: 2200 }
+        completionDate: { type: ["string", "null"], format: date }
+        expectedCompletionDate: { type: ["string", "null"], format: date }
+        percentage: { type: ["number", "null"], minimum: 0, maximum: 100 }
+        cgpa: { type: ["number", "null"], minimum: 0 }
+        cgpaScale: { type: ["number", "null"], exclusiveMinimum: 0 }
+        recognized: { type: ["boolean", "null"] }
+    CareerQualificationUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        level: { $ref: "#/components/schemas/CareerQualificationLevel" }
+        title: { type: string, minLength: 1, maxLength: 160 }
+        institution: { type: ["string", "null"], maxLength: 180 }
+        boardUniversity: { type: ["string", "null"], maxLength: 180 }
+        stream: { type: ["string", "null"], maxLength: 120 }
+        specialisation: { type: ["string", "null"], maxLength: 160 }
+        subjects: { type: array, maxItems: 40, items: { type: string, maxLength: 100 } }
+        status: { $ref: "#/components/schemas/CareerQualificationStatus" }
+        passingYear: { type: ["integer", "null"], minimum: 1900, maximum: 2200 }
+        completionDate: { type: ["string", "null"], format: date }
+        expectedCompletionDate: { type: ["string", "null"], format: date }
+        percentage: { type: ["number", "null"], minimum: 0, maximum: 100 }
+        cgpa: { type: ["number", "null"], minimum: 0 }
+        cgpaScale: { type: ["number", "null"], exclusiveMinimum: 0 }
+        recognized: { type: ["boolean", "null"] }
+    CareerPreferences:
+      type: object
+      required: [governmentLevels, sectors, preferredStates, jobTypes, careerDomains, examLanguages, dailyStudyMinutes, notificationsEnabled]
+      properties:
+        governmentLevels: { type: array, items: { type: string } }
+        sectors: { type: array, items: { type: string } }
+        preferredStates: { type: array, items: { type: string } }
+        jobTypes: { type: array, items: { type: string } }
+        careerDomains: { type: array, items: { type: string } }
+        examLanguages: { type: array, items: { type: string } }
+        dailyStudyMinutes: { type: ["integer", "null"], minimum: 0, maximum: 720 }
+        notificationsEnabled: { type: boolean }
+    CareerPreferencesInput:
+      type: object
+      additionalProperties: false
+      required: [governmentLevels, sectors, preferredStates, jobTypes, careerDomains, examLanguages, dailyStudyMinutes, notificationsEnabled]
+      properties:
+        governmentLevels: { type: array, maxItems: 10, items: { type: string, maxLength: 80 } }
+        sectors: { type: array, maxItems: 30, items: { type: string, maxLength: 80 } }
+        preferredStates: { type: array, maxItems: 40, items: { type: string, maxLength: 80 } }
+        jobTypes: { type: array, maxItems: 20, items: { type: string, maxLength: 80 } }
+        careerDomains: { type: array, maxItems: 30, items: { type: string, maxLength: 80 } }
+        examLanguages: { type: array, maxItems: 10, items: { type: string, maxLength: 40 } }
+        dailyStudyMinutes: { type: ["integer", "null"], minimum: 0, maximum: 720 }
+        notificationsEnabled: { type: boolean }
+    CareerProfileUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        dateOfBirth: { type: ["string", "null"], format: date }
+        nationality: { type: ["string", "null"], maxLength: 80 }
+        residenceState: { type: ["string", "null"], maxLength: 80 }
+        district: { type: ["string", "null"], maxLength: 100 }
+        domicileState: { type: ["string", "null"], maxLength: 80 }
+    CareerProfile:
+      type: object
+      required: [userId, name, email, dateOfBirth, nationality, residenceState, district, domicileState, qualifications, preferences, categories, completeness]
+      properties:
+        userId: { type: string }
+        name: { type: string }
+        email: { type: string, format: email }
+        dateOfBirth: { type: ["string", "null"], format: date }
+        nationality: { type: ["string", "null"] }
+        residenceState: { type: ["string", "null"] }
+        district: { type: ["string", "null"] }
+        domicileState: { type: ["string", "null"] }
+        qualifications: { type: array, items: { $ref: "#/components/schemas/CareerQualification" } }
+        preferences: { $ref: "#/components/schemas/CareerPreferences" }
+        categories: { type: array, items: { $ref: "#/components/schemas/CareerCategory" } }
+        completeness: { type: integer, minimum: 0, maximum: 100 }
+    EligibilityReason:
+      type: object
+      required: [label, result, detail, sourceUrl, sourceExcerpt]
+      properties:
+        label: { type: string }
+        result: { type: string, enum: [met, not_met, unknown, manual_review] }
+        detail: { type: string }
+        sourceUrl: { type: ["string", "null"], format: uri, pattern: "^https://" }
+        sourceExcerpt: { type: ["string", "null"] }
+    EligibilityResult:
+      type: object
+      required: [status, reasons, evaluatedAt, disclaimer]
+      properties:
+        status: { type: string, enum: [eligible, potentially_eligible, additional_information_required, not_eligible, future_eligibility, manual_verification_required] }
+        reasons: { type: array, items: { $ref: "#/components/schemas/EligibilityReason" } }
+        evaluatedAt: { type: string, format: date-time }
+        disclaimer: { type: string }
+    CareerJob:
+      type: object
+      required: [id, noticeId, title, authority, department, governmentLevel, state, sector, postCode, vacancies, employmentType, payRange, locations, publishedAt, openDate, closeDate, applicationFee, officialNoticeUrl, applicationUrl, lifecycle, verificationState, lastVerifiedAt, categories, requiredQualificationLevels, requiredSubjects, qualificationSummary, minimumPercentage, allowsPursuing, minimumAge, maximumAge, ageCutoffDate, selectionStages, description, examId, examTitle, eligibility, saved, applicationStatus]
+      properties:
+        id: { type: string, format: uuid }
+        noticeId: { type: string, format: uuid }
+        title: { type: string }
+        authority: { type: string }
+        department: { type: ["string", "null"] }
+        governmentLevel: { type: string }
+        state: { type: ["string", "null"] }
+        sector: { type: string }
+        postCode: { type: ["string", "null"] }
+        vacancies: { type: ["integer", "null"], minimum: 0 }
+        employmentType: { type: string }
+        payRange: { type: ["string", "null"] }
+        locations: { type: array, items: { type: string } }
+        publishedAt: { type: ["string", "null"], format: date }
+        openDate: { type: ["string", "null"], format: date }
+        closeDate: { type: ["string", "null"], format: date }
+        applicationFee: { type: ["number", "null"], minimum: 0 }
+        officialNoticeUrl: { type: string, format: uri, pattern: "^https://" }
+        applicationUrl: { type: ["string", "null"], format: uri, pattern: "^https://" }
+        lifecycle: { type: string, enum: [upcoming, open, closed, exam_announced, completed, cancelled, archived] }
+        verificationState: { type: string, enum: [verified] }
+        lastVerifiedAt: { type: ["string", "null"], format: date-time }
+        categories: { type: array, items: { $ref: "#/components/schemas/CareerCategoryCode" } }
+        requiredQualificationLevels: { type: array, items: { $ref: "#/components/schemas/CareerQualificationLevel" } }
+        requiredSubjects: { type: array, items: { type: string } }
+        qualificationSummary: { type: string }
+        minimumPercentage: { type: ["number", "null"], minimum: 0, maximum: 100 }
+        allowsPursuing: { type: boolean }
+        minimumAge: { type: ["integer", "null"], minimum: 0 }
+        maximumAge: { type: ["integer", "null"], minimum: 0 }
+        ageCutoffDate: { type: ["string", "null"], format: date }
+        selectionStages: { type: array, items: { type: string } }
+        description: { type: string }
+        examId: { type: ["string", "null"] }
+        examTitle: { type: ["string", "null"] }
+        eligibility: { $ref: "#/components/schemas/EligibilityResult" }
+        saved: { type: boolean }
+        applicationStatus: { type: ["string", "null"], enum: [interested, planning, started, applied, admit_card_available, exam_completed, result_awaited, shortlisted, selected, not_selected, withdrawn, null] }
+    CareerJobDirectory:
+      type: object
+      required: [jobs, page, pageSize, matchCount, verifiedCatalogueReady]
+      properties:
+        jobs: { type: array, items: { $ref: "#/components/schemas/CareerJob" } }
+        page: { type: integer }
+        pageSize: { type: integer }
+        matchCount: { type: integer }
+        verifiedCatalogueReady: { type: boolean }
+    SavedCareerJob:
+      type: object
+      required: [savedAt, job]
+      properties:
+        savedAt: { type: string, format: date-time }
+        job: { $ref: "#/components/schemas/CareerJob" }
+    SavedCareerJobDirectory:
+      type: object
+      required: [savedJobs]
+      properties:
+        savedJobs: { type: array, items: { $ref: "#/components/schemas/SavedCareerJob" } }
+    CareerApplication:
+      type: object
+      required: [id, job, status, applicationDate, referenceNumber, notes, userReported, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        job: { $ref: "#/components/schemas/CareerJob" }
+        status: { $ref: "#/components/schemas/CareerApplicationStatus" }
+        applicationDate: { type: ["string", "null"], format: date }
+        referenceNumber: { type: ["string", "null"] }
+        notes: { type: string }
+        userReported: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CareerApplicationInput:
+      type: object
+      additionalProperties: false
+      required: [jobId]
+      properties:
+        jobId: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/CareerApplicationStatus" }
+        applicationDate: { type: ["string", "null"], format: date }
+        referenceNumber: { type: ["string", "null"], maxLength: 120 }
+        notes: { type: string, maxLength: 3000 }
+    CareerApplicationUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        status: { $ref: "#/components/schemas/CareerApplicationStatus" }
+        applicationDate: { type: ["string", "null"], format: date }
+        referenceNumber: { type: ["string", "null"], maxLength: 120 }
+        notes: { type: string, maxLength: 3000 }
+    CareerApplicationDirectory:
+      type: object
+      required: [applications]
+      properties:
+        applications: { type: array, items: { $ref: "#/components/schemas/CareerApplication" } }
+    CareerExamSummary:
+      type: object
+      required: [id, name, authority, cycle, stageCount, languages, officialSyllabusUrl, version, lastVerifiedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        authority: { type: string }
+        cycle: { type: ["string", "null"] }
+        stageCount: { type: integer }
+        languages: { type: array, items: { type: string } }
+        officialSyllabusUrl: { type: ["string", "null"], format: uri, pattern: "^https://" }
+        version: { type: string }
+        lastVerifiedAt: { type: ["string", "null"], format: date-time }
+    CareerExamSection:
+      type: object
+      required: [id, title, topics]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        topics: { type: array, items: { type: string } }
+    CareerExam:
+      type: object
+      required: [id, name, authority, cycle, stages, mode, durationMinutes, totalMarks, questionCount, negativeMarking, languages, officialSyllabusUrl, version, lastVerifiedAt, sections]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        authority: { type: string }
+        cycle: { type: ["string", "null"] }
+        stages: { type: array, items: { type: string } }
+        mode: { type: ["string", "null"] }
+        durationMinutes: { type: ["integer", "null"], minimum: 1 }
+        totalMarks: { type: ["number", "null"], minimum: 0 }
+        questionCount: { type: ["integer", "null"], minimum: 1 }
+        negativeMarking: { type: ["string", "null"] }
+        languages: { type: array, items: { type: string } }
+        officialSyllabusUrl: { type: ["string", "null"], format: uri, pattern: "^https://" }
+        version: { type: string }
+        lastVerifiedAt: { type: ["string", "null"], format: date-time }
+        sections: { type: array, items: { $ref: "#/components/schemas/CareerExamSection" } }
+    CareerExamDirectory:
+      type: object
+      required: [exams]
+      properties:
+        exams: { type: array, items: { $ref: "#/components/schemas/CareerExamSummary" } }
     Stats:
       type: object
       required: [activeInternships, learningHours, completedModules, submittedProjects]

@@ -17,7 +17,7 @@ import AiStudio from '@/pages/ai';
 import Profile from '@/pages/profile';
 import StudyPage from '@/pages/study';
 import { AuthSplash, Login, Register, Welcome } from '@/pages/auth';
-import { assessmentHref, useAuth } from '@/lib/app';
+import { assessmentHref, authHref, useAuth } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
 import Assessment, { AssessmentGuide, LearningReportPage } from '@/pages/assessment';
 import { AdminDirectoryPage, AdminLearnerPage, AdminLearningReportPage } from '@/pages/admin';
@@ -33,6 +33,7 @@ import ChangePasswordPage from '@/pages/change-password';
 import { MentorshipListPage } from '@/pages/mentorship';
 import MentorshipThreadPage from '@/pages/mentorship';
 import { GuideSupportPage, SupportGroupPage, SupportGroupsPage } from '@/pages/support-groups';
+import { JobHuntApplications, JobHuntExamDetail, JobHuntExams, JobHuntHome, JobHuntJobDetail, JobHuntJobs, JobHuntProfile, JobHuntSaved } from '@/pages/jobhunt';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 
@@ -66,6 +67,7 @@ function Router() {
     );
   }
   if (isLoading) return <AuthSplash />;
+  if (loc.startsWith('/jobhunt') && !user) return <Redirect to={authHref('login', loc)} replace />;
   if (loc === '/change-password') return <RoutedErrorBoundary><ChangePasswordPage /></RoutedErrorBoundary>;
   if (user?.isSuperadmin && !loc.startsWith('/superadmin') && !loc.startsWith('/admin') && loc !== '/profile') return <Redirect to="/superadmin" replace />;
   if (user?.isGuide && !user.isSuperadmin && !loc.startsWith('/guide') && !loc.startsWith('/mentorship') && !loc.startsWith('/support-groups') && loc !== '/profile') return <Redirect to="/guide" replace />;
@@ -86,6 +88,16 @@ function Router() {
           <Route path="/study/:courseId/:lessonId" component={StudyPage} />
           <Route path="/study/:courseId" component={StudyPage} />
           <Route path="/my-learning" component={MyLearning} />
+          <Route path="/jobhunt/onboarding" component={() => <JobHuntProfile onboarding />} />
+          <Route path="/jobhunt/profile" component={() => <JobHuntProfile />} />
+          <Route path="/jobhunt/jobs/:id" component={JobHuntJobDetail} />
+          <Route path="/jobhunt/jobs" component={() => <JobHuntJobs />} />
+          <Route path="/jobhunt/recommended" component={() => <JobHuntJobs recommended />} />
+          <Route path="/jobhunt/saved" component={JobHuntSaved} />
+          <Route path="/jobhunt/applications" component={JobHuntApplications} />
+          <Route path="/jobhunt/exams/:id" component={JobHuntExamDetail} />
+          <Route path="/jobhunt/exams" component={JobHuntExams} />
+          <Route path="/jobhunt" component={JobHuntHome} />
           <Route path="/mentorship" component={MentorshipListPage} />
           <Route path="/mentorship/:enrollmentId" component={MentorshipThreadPage} />
           <Route path="/guide/support" component={GuideSupportPage} />
