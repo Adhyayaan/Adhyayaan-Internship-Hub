@@ -2250,7 +2250,11 @@ export const SuperadminJobNoticeInputLifecycle = {
   upcoming: 'upcoming',
   open: 'open',
   closed: 'closed',
+  exam_announced: 'exam_announced',
+  completed: 'completed',
+  cancelled: 'cancelled',
   archived: 'archived',
+  unknown: 'unknown',
 } as const;
 
 export interface SuperadminJobNoticeInput {
@@ -2323,6 +2327,9 @@ export const SuperadminJobNoticeLifecycle = {
   upcoming: 'upcoming',
   open: 'open',
   closed: 'closed',
+  exam_announced: 'exam_announced',
+  completed: 'completed',
+  cancelled: 'cancelled',
   archived: 'archived',
   unknown: 'unknown',
 } as const;

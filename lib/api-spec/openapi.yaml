@@ -3175,7 +3175,7 @@ components:
         applicationFee: { type: ["number", "null"], minimum: 0, maximum: 100000 }
         officialNoticeUrl: { type: string, format: uri, pattern: "^https://" }
         applicationUrl: { type: ["string", "null"], format: uri, pattern: "^https://" }
-        lifecycle: { type: string, enum: [upcoming, open, closed, archived] }
+        lifecycle: { type: string, enum: [upcoming, open, closed, exam_announced, completed, cancelled, archived, unknown] }
         posts: { type: array, minItems: 1, maxItems: 100, items: { $ref: "#/components/schemas/CareerJobPostInput" } }
     SuperadminJobNotice:
       type: object
@@ -3198,7 +3198,7 @@ components:
         applicationFee: { type: ["number", "null"], minimum: 0 }
         officialNoticeUrl: { type: string, format: uri, pattern: "^https://" }
         applicationUrl: { type: ["string", "null"], format: uri, pattern: "^https://" }
-        lifecycle: { type: string, enum: [upcoming, open, closed, archived, unknown] }
+        lifecycle: { type: string, enum: [upcoming, open, closed, exam_announced, completed, cancelled, archived, unknown] }
         verificationState: { type: string, enum: [pending, verified, rejected, indexed] }
         verificationNote: { type: string }
         lastVerifiedAt: { type: ["string", "null"], format: date-time }

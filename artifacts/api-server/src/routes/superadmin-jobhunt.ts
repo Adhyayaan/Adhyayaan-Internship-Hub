@@ -76,7 +76,7 @@ function noticeValues(input: {
   applicationFee: number | null;
   officialNoticeUrl: string;
   applicationUrl: string | null;
-  lifecycle: "upcoming" | "open" | "closed" | "archived";
+  lifecycle: "upcoming" | "open" | "closed" | "exam_announced" | "completed" | "cancelled" | "archived" | "unknown";
 }) {
   return {
     officialNumber: input.officialNumber?.trim() || null,
