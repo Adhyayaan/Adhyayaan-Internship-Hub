@@ -41,13 +41,13 @@ function PageFrame({children}:{children:ReactNode}) {
 function LoadingRows({count=3}:{count?:number}) {
   return <div className="space-y-3" aria-label="Loading"><Skeleton className="h-10 w-52 bg-secondary"/>{Array.from({length:count},(_,i)=><Skeleton key={i} className="h-32 rounded-2xl bg-secondary"/>)}</div>;
 }
-function EmptyNotice({title,body,href,action}:{title:string;body:string;href:string;action:string}) {
+function EmptyNotice({title,body,href,action}:{title:string;body:string;href?:string;action?:string}) {
   return <div className="jobhunt-panel relative overflow-hidden p-7 sm:p-10" data-testid="status-catalogue-empty">
     <div className="absolute right-5 top-5 hidden text-accent/60 sm:block"><FileCheck2 className="h-12 w-12"/></div>
-    <p className="font-mono text-xs uppercase tracking-[.15em] text-accent">A clear next step</p>
+    <p className="font-mono text-xs uppercase tracking-[.15em] text-accent">{href&&action?'A clear next step':'Catalogue status'}</p>
     <h2 className="mt-2 max-w-xl font-display text-2xl font-bold text-primary">{title}</h2>
     <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{body}</p>
-    <Button asChild className="mt-5 min-h-11"><Link href={href} data-testid="link-empty-next">{action}<ArrowRight className="ml-2 h-4 w-4"/></Link></Button>
+    {href&&action&&<Button asChild className="mt-5 min-h-11"><Link href={href} data-testid="link-empty-next">{action}<ArrowRight className="ml-2 h-4 w-4"/></Link></Button>}
   </div>;
 }
 function JobCard({job,onSave,saving=false}:{job:CareerJob;onSave?:()=>void;saving?:boolean}) {
@@ -136,7 +136,7 @@ export function JobHuntJobs({recommended=false}:{recommended?:boolean}) {
       </div>
     </section>
     <p className="mb-4 text-sm text-muted-foreground" data-testid="text-job-result-count">{query.data?`${query.data.matchCount} verified notices`: 'Loading verified notices'}</p>
-    {query.isLoading?<LoadingRows/>:query.error?<ErrorPanel error={query.error} onRetry={()=>query.refetch()}/>:<JobsList jobs={query.data?.jobs??[]}/>}
+    {query.isLoading?<LoadingRows/>:query.error?<ErrorPanel error={query.error} onRetry={()=>query.refetch()}/>:query.data?.jobs.length?<JobsList jobs={query.data.jobs}/>:query.data&&!query.data.verifiedCatalogueReady?<EmptyNotice title="No verified notices have been loaded yet" body="Your profile is saved, but the catalogue has no verified notices to return. Your profile personalises matching; it cannot create vacancy records. An administrator must add and verify notices from official sources before they appear here. We do not show sample or unverified vacancies."/>:<JobsList jobs={[]}/>}
     {query.data&&query.data.matchCount>query.data.pageSize&&<div className="mt-5 flex items-center justify-between gap-3"><Button variant="outline" onClick={()=>setPage(value=>Math.max(1,value-1))} disabled={page<=1} data-testid="button-jobs-previous">Previous</Button><span className="text-sm text-muted-foreground" data-testid="text-jobs-page">Page {page} of {Math.ceil(query.data.matchCount/query.data.pageSize)}</span><Button variant="outline" onClick={()=>setPage(value=>Math.min(Math.ceil(query.data!.matchCount/query.data!.pageSize),value+1))} disabled={page*query.data.pageSize>=query.data.matchCount} data-testid="button-jobs-next">Next</Button></div>}
   </PageFrame>;
 }
