@@ -936,6 +936,36 @@ export const CreateSuperadminJobhuntNoticeResponse = zod.object({
 })
 
 
+export const bulkPublishSuperadminJobhuntNoticesBodyNoticeIdsMax = 500;
+
+export const bulkPublishSuperadminJobhuntNoticesBodyExcludedNoticeIdsMax = 5000;
+
+export const bulkPublishSuperadminJobhuntNoticesBodySearchMax = 120;
+
+export const bulkPublishSuperadminJobhuntNoticesBodyVerificationStateDefault = `all`;
+export const bulkPublishSuperadminJobhuntNoticesBodyConfirmAutoIndexedDefault = false;
+
+export const BulkPublishSuperadminJobhuntNoticesBody = zod.object({
+  "allMatching": zod.boolean().describe('Select all matching notices across every catalogue page instead of the explicit noticeIds list.'),
+  "noticeIds": zod.array(zod.string().uuid()).max(bulkPublishSuperadminJobhuntNoticesBodyNoticeIdsMax).optional(),
+  "excludedNoticeIds": zod.array(zod.string().uuid()).max(bulkPublishSuperadminJobhuntNoticesBodyExcludedNoticeIdsMax).optional(),
+  "search": zod.string().max(bulkPublishSuperadminJobhuntNoticesBodySearchMax).optional(),
+  "verificationState": zod.enum(['all', 'pending', 'verified', 'rejected', 'indexed']).default(bulkPublishSuperadminJobhuntNoticesBodyVerificationStateDefault),
+  "confirmAutoIndexed": zod.boolean().default(bulkPublishSuperadminJobhuntNoticesBodyConfirmAutoIndexedDefault).describe('Confirm that official sources and extracted details were reviewed for any auto-indexed notices in the selection.')
+})
+
+export const bulkPublishSuperadminJobhuntNoticesResponsePublishedCountMin = 0;
+
+export const bulkPublishSuperadminJobhuntNoticesResponseSkippedCountMin = 0;
+
+
+
+export const BulkPublishSuperadminJobhuntNoticesResponse = zod.object({
+  "publishedCount": zod.number().int().min(bulkPublishSuperadminJobhuntNoticesResponsePublishedCountMin),
+  "skippedCount": zod.number().int().min(bulkPublishSuperadminJobhuntNoticesResponseSkippedCountMin)
+})
+
+
 export const UpdateSuperadminJobhuntNoticeParams = zod.object({
   "id": zod.coerce.string().uuid()
 })

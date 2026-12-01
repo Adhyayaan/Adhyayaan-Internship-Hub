@@ -73,6 +73,8 @@ import type {
   GuideSupportReview,
   HealthStatus,
   InitialPasswordChangeInput,
+  JobhuntBulkPublishInput,
+  JobhuntBulkPublishResult,
   JobhuntSource,
   JobhuntSourceDirectory,
   JobhuntSourceInput,
@@ -1917,6 +1919,88 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getCreateSuperadminJobhuntNoticeMutationOptions(options), queryClient);
+    }
+
+export const getBulkPublishSuperadminJobhuntNoticesUrl = () => {
+
+
+
+
+  return `/api/superadmin/jobhunt/notices/bulk-publish`
+}
+
+export const bulkPublishSuperadminJobhuntNotices = async (jobhuntBulkPublishInput: JobhuntBulkPublishInput, options?: Parameters<typeof customFetch>[1]): Promise<JobhuntBulkPublishResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<JobhuntBulkPublishResult>(getBulkPublishSuperadminJobhuntNoticesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(jobhuntBulkPublishInput)
+  }
+);}
+
+
+
+
+
+export const getBulkPublishSuperadminJobhuntNoticesMutationKey = () => ['bulkPublishSuperadminJobhuntNotices'] as const;
+
+export const getBulkPublishSuperadminJobhuntNoticesMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkPublishSuperadminJobhuntNotices>>, TError,BulkPublishSuperadminJobhuntNoticesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bulkPublishSuperadminJobhuntNotices>>, TError,BulkPublishSuperadminJobhuntNoticesMutationVariables, TContext> => {
+
+const mutationKey = getBulkPublishSuperadminJobhuntNoticesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkPublishSuperadminJobhuntNotices>>, BulkPublishSuperadminJobhuntNoticesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  bulkPublishSuperadminJobhuntNotices(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BulkPublishSuperadminJobhuntNoticesMutationResult = NonNullable<Awaited<ReturnType<typeof bulkPublishSuperadminJobhuntNotices>>>
+    export type BulkPublishSuperadminJobhuntNoticesMutationBody = BodyType<JobhuntBulkPublishInput>
+    export type BulkPublishSuperadminJobhuntNoticesMutationError = ErrorType<void>
+    export type BulkPublishSuperadminJobhuntNoticesMutationVariables = {data: BodyType<JobhuntBulkPublishInput>}
+
+    export const useBulkPublishSuperadminJobhuntNotices = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkPublishSuperadminJobhuntNotices>>, TError,BulkPublishSuperadminJobhuntNoticesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof bulkPublishSuperadminJobhuntNotices>>,
+        TError,
+        BulkPublishSuperadminJobhuntNoticesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getBulkPublishSuperadminJobhuntNoticesMutationOptions(options), queryClient);
     }
 
 export const getUpdateSuperadminJobhuntNoticeUrl = (id: string,) => {

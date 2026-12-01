@@ -2423,6 +2423,38 @@ export interface SuperadminJobNoticeVerificationInput {
   confirmAutoIndexed?: boolean;
 }
 
+export type JobhuntBulkPublishInputVerificationState = typeof JobhuntBulkPublishInputVerificationState[keyof typeof JobhuntBulkPublishInputVerificationState];
+
+
+export const JobhuntBulkPublishInputVerificationState = {
+  all: 'all',
+  pending: 'pending',
+  verified: 'verified',
+  rejected: 'rejected',
+  indexed: 'indexed',
+} as const;
+
+export interface JobhuntBulkPublishInput {
+  /** Select all matching notices across every catalogue page instead of the explicit noticeIds list. */
+  allMatching: boolean;
+  /** @maxItems 500 */
+  noticeIds?: string[];
+  /** @maxItems 5000 */
+  excludedNoticeIds?: string[];
+  /** @maxLength 120 */
+  search?: string;
+  verificationState?: JobhuntBulkPublishInputVerificationState;
+  /** Confirm that official sources and extracted details were reviewed for any auto-indexed notices in the selection. */
+  confirmAutoIndexed?: boolean;
+}
+
+export interface JobhuntBulkPublishResult {
+  /** @minimum 0 */
+  publishedCount: number;
+  /** @minimum 0 */
+  skippedCount: number;
+}
+
 export type JobhuntSourceInputGovernmentLevel = typeof JobhuntSourceInputGovernmentLevel[keyof typeof JobhuntSourceInputGovernmentLevel];
 
 

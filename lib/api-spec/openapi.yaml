@@ -317,6 +317,23 @@ paths:
         "401": { description: Sign in first }
         "403": { description: Superadmin access required }
         "409": { description: Official notice number already exists for this authority }
+  /superadmin/jobhunt/notices/bulk-publish:
+    post:
+      operationId: bulkPublishSuperadminJobhuntNotices
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/JobhuntBulkPublishInput" }
+      responses:
+        "200":
+          description: Bulk publication result for selected notices or all notices matching current filters
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobhuntBulkPublishResult" }
+        "400": { description: Invalid selection or required auto-indexed review confirmation missing }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
   /superadmin/jobhunt/notices/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3223,6 +3240,23 @@ components:
         verificationState: { type: string, enum: [verified, rejected] }
         note: { type: string, maxLength: 500 }
         confirmAutoIndexed: { type: boolean, default: false, description: Confirm that the official source and extracted notice details were reviewed before publishing an auto-indexed notice. }
+    JobhuntBulkPublishInput:
+      type: object
+      additionalProperties: false
+      required: [allMatching]
+      properties:
+        allMatching: { type: boolean, description: Select all matching notices across every catalogue page instead of the explicit noticeIds list. }
+        noticeIds: { type: array, maxItems: 500, items: { type: string, format: uuid } }
+        excludedNoticeIds: { type: array, maxItems: 5000, items: { type: string, format: uuid } }
+        search: { type: string, maxLength: 120 }
+        verificationState: { type: string, enum: [all, pending, verified, rejected, indexed], default: all }
+        confirmAutoIndexed: { type: boolean, default: false, description: Confirm that official sources and extracted details were reviewed for any auto-indexed notices in the selection. }
+    JobhuntBulkPublishResult:
+      type: object
+      required: [publishedCount, skippedCount]
+      properties:
+        publishedCount: { type: integer, minimum: 0 }
+        skippedCount: { type: integer, minimum: 0 }
     JobhuntSourceInput:
       type: object
       additionalProperties: false

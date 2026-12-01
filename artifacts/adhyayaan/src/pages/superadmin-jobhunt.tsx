@@ -8,6 +8,7 @@ import { Link } from 'wouter';
 import {
   getListJobhuntJobsQueryKey,
   getListSuperadminJobhuntNoticesQueryKey,
+  useBulkPublishSuperadminJobhuntNotices,
   useCreateSuperadminJobhuntNotice,
   getListSuperadminJobhuntSourcesQueryKey,
   useListSuperadminJobhuntNotices,
@@ -111,8 +112,9 @@ export default function SuperadminJobHuntPage() {
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [reviewNote, setReviewNote] = useState('');
   const [selectedNoticeIds, setSelectedNoticeIds] = useState<string[]>([]);
+  const [allMatchingSelected, setAllMatchingSelected] = useState(false);
+  const [excludedNoticeIds, setExcludedNoticeIds] = useState<string[]>([]);
   const [isBulkApproving, setIsBulkApproving] = useState(false);
-  const [bulkProgress, setBulkProgress] = useState({ completed: 0, total: 0 });
   const [isSearchingSources, setIsSearchingSources] = useState(false);
   const [sourceProgress, setSourceProgress] = useState({ completed: 0, total: 0 });
   const params = useMemo(() => ({ search: search || undefined, verificationState: filter, page }), [search, filter, page]);
@@ -121,6 +123,7 @@ export default function SuperadminJobHuntPage() {
   const createNotice = useCreateSuperadminJobhuntNotice();
   const updateNotice = useUpdateSuperadminJobhuntNotice();
   const verifyNotice = useVerifySuperadminJobhuntNotice();
+  const bulkPublishNotices = useBulkPublishSuperadminJobhuntNotices();
   const refreshSource = useRefreshSuperadminJobhuntSource();
   const form = useForm<NoticeForm>({ resolver: zodResolver(noticeSchema), defaultValues: emptyNotice });
   const posts = useFieldArray({ control: form.control, name: 'posts', keyName: 'fieldKey' });
@@ -128,10 +131,49 @@ export default function SuperadminJobHuntPage() {
     const timer = window.setTimeout(() => { setSearch(searchDraft.trim().slice(0, 120)); setPage(1); }, 280);
     return () => window.clearTimeout(timer);
   }, [searchDraft]);
-  useEffect(() => { setSelectedNoticeIds([]); }, [search, filter, page]);
+  const clearSelection = () => {
+    setSelectedNoticeIds([]);
+    setAllMatchingSelected(false);
+    setExcludedNoticeIds([]);
+  };
+  const isNoticeSelected = (id: string) => allMatchingSelected
+    ? !excludedNoticeIds.includes(id)
+    : selectedNoticeIds.includes(id);
+  const setCurrentPageSelection = (noticeIds: string[], checked: boolean) => {
+    if (allMatchingSelected) {
+      setExcludedNoticeIds((current) => checked
+        ? current.filter((id) => !noticeIds.includes(id))
+        : [...new Set([...current, ...noticeIds])]);
+      return;
+    }
+    setSelectedNoticeIds(checked ? noticeIds : []);
+  };
+  const toggleNoticeSelection = (noticeId: string, checked: boolean) => {
+    if (allMatchingSelected) {
+      setExcludedNoticeIds((current) => checked
+        ? current.filter((id) => id !== noticeId)
+        : current.includes(noticeId) ? current : [...current, noticeId]);
+      return;
+    }
+    setSelectedNoticeIds((current) => checked
+      ? current.includes(noticeId) ? current : [...current, noticeId]
+      : current.filter((id) => id !== noticeId));
+  };
+  const selectAllMatchingNotices = () => {
+    setSelectedNoticeIds([]);
+    setExcludedNoticeIds([]);
+    setAllMatchingSelected(true);
+  };
+  useEffect(() => { clearSelection(); }, [search, filter]);
+  useEffect(() => {
+    if (!allMatchingSelected) {
+      setSelectedNoticeIds([]);
+      setExcludedNoticeIds([]);
+    }
+  }, [page, allMatchingSelected]);
   const closeForm = () => { setEditing(null); setIsCreating(false); setError(''); form.reset(emptyNotice); };
-  const startCreate = () => { setSelectedNoticeIds([]); setEditing(null); setIsCreating(true); setError(''); form.reset(emptyNotice); };
-  const startEdit = (notice: SuperadminJobNotice) => { setSelectedNoticeIds([]); setEditing(notice); setIsCreating(false); setError(''); form.reset(toInput(notice)); };
+  const startCreate = () => { clearSelection(); setEditing(null); setIsCreating(true); setError(''); form.reset(emptyNotice); };
+  const startEdit = (notice: SuperadminJobNotice) => { clearSelection(); setEditing(notice); setIsCreating(false); setError(''); form.reset(toInput(notice)); };
   const refreshCatalogue = async () => Promise.all([
     qc.invalidateQueries({ queryKey: getListSuperadminJobhuntNoticesQueryKey() }),
     qc.invalidateQueries({ queryKey: getListJobhuntJobsQueryKey() }),
@@ -179,7 +221,8 @@ export default function SuperadminJobHuntPage() {
     setError(''); setMessage('');
     try {
       await verifyNotice.mutateAsync({ id: notice.id, data: { verificationState: state, note } });
-      setSelectedNoticeIds((current) => current.filter((id) => id !== notice.id));
+      if (allMatchingSelected) setExcludedNoticeIds((current) => current.includes(notice.id) ? current : [...current, notice.id]);
+      else setSelectedNoticeIds((current) => current.filter((id) => id !== notice.id));
       await refreshCatalogue();
       setMessage(state === 'verified' ? 'Notice published to the student JobHunt catalogue.' : 'Notice rejected. It remains hidden from students.');
       setRejecting(null); setReviewNote('');
@@ -187,7 +230,7 @@ export default function SuperadminJobHuntPage() {
   };
   const refreshList = async () => {
     setError('');
-    setSelectedNoticeIds([]);
+    clearSelection();
     try {
       await Promise.all([directory.refetch(), sourcesDirectory.refetch()]);
       setMessage('Catalogue list refreshed from indexed records.');
@@ -201,7 +244,7 @@ export default function SuperadminJobHuntPage() {
     }
     setError('');
     setMessage('');
-    setSelectedNoticeIds([]);
+    clearSelection();
     setIsSearchingSources(true);
     setSourceProgress({ completed: 0, total: enabledSources.length });
     let indexedTotal = 0;
@@ -224,49 +267,38 @@ export default function SuperadminJobHuntPage() {
       setIsSearchingSources(false);
     }
   };
-  const toggleNoticeSelection = (noticeId: string, checked: boolean) => {
-    setSelectedNoticeIds((current) => checked
-      ? current.includes(noticeId) ? current : [...current, noticeId]
-      : current.filter((id) => id !== noticeId));
-  };
   const bulkApproveSelected = async () => {
     const selectedPublishable = (data?.notices ?? [])
-      .filter((notice) => selectedNoticeIds.includes(notice.id) && ['pending', 'indexed'].includes(notice.verificationState));
-    if (!selectedPublishable.length) return;
+      .filter((notice) => isNoticeSelected(notice.id) && ['pending', 'indexed'].includes(notice.verificationState));
     const selectedAutoIndexed = selectedPublishable.filter((notice) => notice.verificationState === 'indexed').length;
-    if (selectedAutoIndexed > 0 && !window.confirm(
-      `You are about to publish ${selectedPublishable.length} selected notices, including ${selectedAutoIndexed} auto-indexed ${selectedAutoIndexed === 1 ? 'notice' : 'notices'}. Confirm that you checked each official source and reviewed the extracted title, eligibility, vacancies, application dates, and links. Published notices will be visible to students.`,
+    const selectedAcrossPagesCount = Math.max(0, (data?.matchCount ?? 0) - excludedNoticeIds.length);
+    const hasSelection = allMatchingSelected ? selectedAcrossPagesCount > 0 : selectedNoticeIds.length > 0;
+    const hasPublishableSelection = allMatchingSelected ? hasSelection : selectedPublishable.length > 0;
+    if (!hasPublishableSelection) return;
+    const requiresConfirmation = allMatchingSelected || selectedAutoIndexed > 0;
+    if (requiresConfirmation && !window.confirm(
+      allMatchingSelected
+        ? `All ${selectedAcrossPagesCount} notices matching the current search and review-state filter are selected across every page. This will publish only notices currently pending review or auto-indexed; published and rejected notices will not change. Confirm that you have reviewed the official sources and extracted details for any auto-indexed notices. Continue?`
+        : `You are about to publish ${selectedPublishable.length} selected notices, including ${selectedAutoIndexed} auto-indexed ${selectedAutoIndexed === 1 ? 'notice' : 'notices'}. Confirm that you checked each official source and reviewed the extracted title, eligibility, vacancies, application dates, and links. Published notices will be visible to students.`,
     )) return;
     setError('');
     setMessage('');
     setIsBulkApproving(true);
-    setBulkProgress({ completed: 0, total: selectedPublishable.length });
-    const failedIds: string[] = [];
-    let approvedCount = 0;
     try {
-      for (let offset = 0; offset < selectedPublishable.length; offset += 4) {
-        const batch = selectedPublishable.slice(offset, offset + 4);
-        const results = await Promise.allSettled(batch.map((notice) => verifyNotice.mutateAsync({
-          id: notice.id,
-          data: {
-            verificationState: 'verified',
-            note: notice.verificationState === 'indexed' ? 'Superadmin confirmed official source and extracted notice details reviewed before bulk publication.' : '',
-            confirmAutoIndexed: notice.verificationState === 'indexed',
-          },
-        })));
-        results.forEach((result, index) => {
-          if (result.status === 'fulfilled') approvedCount += 1;
-          else failedIds.push(batch[index]!.id);
-        });
-        setBulkProgress({ completed: Math.min(offset + batch.length, selectedPublishable.length), total: selectedPublishable.length });
-      }
-      const selectedNotPublishable = (data?.notices ?? [])
-        .filter((notice) => selectedNoticeIds.includes(notice.id) && !['pending', 'indexed'].includes(notice.verificationState))
-        .map((notice) => notice.id);
-      setSelectedNoticeIds([...selectedNotPublishable, ...failedIds]);
+      const result = await bulkPublishNotices.mutateAsync({
+        data: {
+          allMatching: allMatchingSelected,
+          noticeIds: allMatchingSelected ? undefined : selectedNoticeIds,
+          excludedNoticeIds: allMatchingSelected ? excludedNoticeIds : undefined,
+          search: allMatchingSelected ? search || undefined : undefined,
+          verificationState: allMatchingSelected ? filter : 'all',
+          confirmAutoIndexed: requiresConfirmation,
+        },
+      });
+      clearSelection();
       await refreshCatalogue();
-      if (failedIds.length) setError(`${approvedCount} notice${approvedCount === 1 ? '' : 's'} published. ${failedIds.length} could not be published and remain selected for review.`);
-      else setMessage(`${approvedCount} notice${approvedCount === 1 ? '' : 's'} published to the student JobHunt catalogue.`);
+      if (result.publishedCount === 0) setMessage(`No pending or auto-indexed notices were eligible for publication. ${result.skippedCount} other ${result.skippedCount === 1 ? 'notice was' : 'notices were'} left unchanged.`);
+      else setMessage(`${result.publishedCount} notice${result.publishedCount === 1 ? '' : 's'} published to the student JobHunt catalogue.${result.skippedCount ? ` ${result.skippedCount} ineligible ${result.skippedCount === 1 ? 'notice was' : 'notices were'} left unchanged.` : ''}`);
     } catch (cause) {
       setError(`Bulk approval stopped. ${errMsg(cause)}`);
     } finally {
@@ -278,10 +310,12 @@ export default function SuperadminJobHuntPage() {
   const data = directory.data;
   const totalPages = data ? Math.max(1, Math.ceil(data.matchCount / Math.max(1, data.pageSize))) : 1;
   const visibleNotices = data?.notices ?? [];
-  const selectedVisibleNotices = visibleNotices.filter((notice) => selectedNoticeIds.includes(notice.id));
+  const selectedVisibleNotices = visibleNotices.filter((notice) => isNoticeSelected(notice.id));
   const selectedPublishableCount = selectedVisibleNotices.filter((notice) => ['pending', 'indexed'].includes(notice.verificationState)).length;
   const selectedAutoIndexedCount = selectedVisibleNotices.filter((notice) => notice.verificationState === 'indexed').length;
   const visiblePublishableCount = visibleNotices.filter((notice) => ['pending', 'indexed'].includes(notice.verificationState)).length;
+  const selectedAcrossPagesCount = Math.max(0, (data?.matchCount ?? 0) - excludedNoticeIds.length);
+  const hasAnySelection = allMatchingSelected ? selectedAcrossPagesCount > 0 : selectedNoticeIds.length > 0;
   const field = (name: keyof NoticeForm, label: string, options: { type?: string; required?: boolean; hint?: string; testId?: string } = {}) => (
     <label className="block min-w-0 space-y-1.5 text-sm font-semibold text-primary">{label}{options.required && <span className="ml-1 text-accent" aria-hidden="true">*</span>}
       <Input {...form.register(name as never, options.type === 'number' ? { setValueAs: (v: string) => v === '' ? null : Number(v) } : {})} type={options.type || 'text'} className={inputClass} data-testid={options.testId || `input-notice-${name}`} />
@@ -348,12 +382,18 @@ export default function SuperadminJobHuntPage() {
        {directory.isLoading ? <div className="space-y-3" aria-busy="true" data-testid="status-jobhunt-loading">{[0, 1, 2].map((key) => <SkeletonBlock key={key} className="h-28" />)}</div>
         : directory.isError || !data ? <ErrorPanel title="Catalogue could not be loaded" message={errMsg(directory.error)} onRetry={() => directory.refetch()} />
           : data.notices.length === 0 ? <EmptyPanel title={search || filter !== 'all' ? 'No notices match these filters' : 'No official notices yet'} icon={<FileCheck2 className="h-6 w-6" />}><p>{search || filter !== 'all' ? 'Change the search or review-state filter to see other notices.' : 'Add a notice only when you have its official source and verified post details.'}</p>{(search || filter !== 'all') && <Button variant="outline" className="mt-3" onClick={() => { setSearchDraft(''); setSearch(''); setFilter('all'); setPage(1); }} data-testid="button-clear-jobhunt-filters">Clear filters</Button>}</EmptyPanel>
-             : <div className="space-y-3" data-testid="list-jobhunt-notices">{visibleNotices.length > 0 && <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-secondary/30 p-3 sm:flex-row sm:items-center sm:justify-between">
-               <label className="flex min-h-10 min-w-0 items-center gap-3 text-sm font-semibold text-primary"><input type="checkbox" className="h-4 w-4 shrink-0 accent-[hsl(var(--ledger))]" checked={visibleNotices.every((notice) => selectedNoticeIds.includes(notice.id))} onChange={(event) => setSelectedNoticeIds(event.target.checked ? visibleNotices.map((notice) => notice.id) : [])} disabled={isBulkApproving} data-testid="checkbox-select-all-notices" /><span>Select all notices on this page</span></label>
-               <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center"><p className="text-xs leading-relaxed text-muted-foreground">{isBulkApproving ? `Publishing ${bulkProgress.completed}/${bulkProgress.total}…` : selectedNoticeIds.length ? `${selectedNoticeIds.length} selected · ${selectedPublishableCount} can be published, including ${selectedAutoIndexedCount} auto-indexed. Confirmation required.` : `${visiblePublishableCount} pending or auto-indexed notices can be selected. Auto-indexed notices require source-review confirmation.`}</p>{selectedNoticeIds.length > 0 && <Button type="button" onClick={() => void bulkApproveSelected()} disabled={isBulkApproving || selectedPublishableCount === 0} className="min-h-10 w-full sm:w-auto" data-testid="button-publish-selected-notices">{isBulkApproving && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}Publish {selectedPublishableCount} selected</Button>}</div>
-             </div>}
+              : <div className="space-y-3" data-testid="list-jobhunt-notices">{visibleNotices.length > 0 && <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-secondary/30 p-3">
+                <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                  <label className="flex min-h-10 min-w-0 items-center gap-3 text-sm font-semibold text-primary"><input type="checkbox" className="h-4 w-4 shrink-0 accent-[hsl(var(--ledger))]" checked={visibleNotices.length > 0 && visibleNotices.every((notice) => isNoticeSelected(notice.id))} onChange={(event) => setCurrentPageSelection(visibleNotices.map((notice) => notice.id), event.target.checked)} disabled={isBulkApproving || directory.isFetching} data-testid="checkbox-select-all-notices" /><span>Select all notices on this page</span></label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!allMatchingSelected && visibleNotices.length > 0 && data.matchCount > visibleNotices.length && visibleNotices.every((notice) => isNoticeSelected(notice.id)) && <Button type="button" variant="outline" onClick={selectAllMatchingNotices} disabled={isBulkApproving || directory.isFetching} className="min-h-10 w-full sm:w-auto" data-testid="button-select-all-jobhunt-pages">Select all {data.matchCount.toLocaleString('en-IN')} notices across all pages</Button>}
+                    {allMatchingSelected && <Button type="button" variant="outline" onClick={clearSelection} disabled={isBulkApproving} className="min-h-10 w-full sm:w-auto" data-testid="button-clear-jobhunt-selection">Clear all-page selection</Button>}
+                  </div>
+                </div>
+                <div className="flex min-w-0 flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs leading-relaxed text-muted-foreground">{isBulkApproving ? 'Publishing selected notices…' : allMatchingSelected ? `${selectedAcrossPagesCount.toLocaleString('en-IN')} matching notices selected across pages. Only pending and auto-indexed notices will be published.` : hasAnySelection ? `${selectedNoticeIds.length} selected on this page · ${selectedPublishableCount} eligible to publish, including ${selectedAutoIndexedCount} auto-indexed.` : `${visiblePublishableCount} pending or auto-indexed notices can be selected. Auto-indexed notices require source-review confirmation.`}</p>{hasAnySelection && <Button type="button" onClick={() => void bulkApproveSelected()} disabled={isBulkApproving || (allMatchingSelected ? selectedAcrossPagesCount === 0 : selectedPublishableCount === 0)} className="min-h-10 w-full sm:w-auto" data-testid="button-publish-selected-notices">{isBulkApproving && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}{allMatchingSelected ? 'Publish eligible notices' : `Publish ${selectedPublishableCount} selected`}</Button>}</div>
+              </div>}
              <div className="space-y-3">{data.notices.map((notice) => <article key={notice.id} className="jobhunt-panel min-w-0 p-4 sm:p-5" data-testid={`row-jobhunt-notice-${notice.id}`}>
-              <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start lg:justify-between"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><label className="inline-flex min-h-8 items-center gap-2 rounded-md px-1" aria-label={`Select ${notice.title}`}><input type="checkbox" className="h-4 w-4 accent-[hsl(var(--ledger))]" checked={selectedNoticeIds.includes(notice.id)} onChange={(event) => toggleNoticeSelection(notice.id, event.target.checked)} disabled={isBulkApproving} data-testid={`checkbox-select-notice-${notice.id}`} /><span className="sr-only">Select notice</span></label><StateTag state={notice.verificationState} />{notice.officialNumber && <span className="break-all font-mono text-xs text-muted-foreground">{notice.officialNumber}</span>}</div><h3 className="mt-2 break-words text-lg font-bold text-primary">{notice.title}</h3><p className="mt-1 break-words text-sm text-muted-foreground">{notice.authority}{notice.department ? ` · ${notice.department}` : ''} · {notice.governmentLevel}{notice.state ? ` · ${notice.state}` : ''}</p><div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>{notice.posts.length} {notice.posts.length === 1 ? 'post' : 'posts'}</span><span>Updated {new Date(notice.updatedAt).toLocaleDateString('en-IN')}</span>{notice.closeDate && <span>Deadline {new Date(notice.closeDate).toLocaleDateString('en-IN')}</span>}{notice.sourceId && <span>Official portal · checked {notice.lastSeenAt ? new Date(notice.lastSeenAt).toLocaleDateString('en-IN') : 'date unavailable'}</span>}</div>{notice.verificationState === 'indexed' && <p className="mt-3 rounded-lg bg-accent/10 px-3 py-2 text-xs leading-5 text-primary">Automatically discovered and not independently verified. You can edit it before publishing, or select it for bulk publishing after confirming the official source and extracted details.</p>}</div>
+               <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start lg:justify-between"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><label className="inline-flex min-h-8 items-center gap-2 rounded-md px-1" aria-label={`Select ${notice.title}`}><input type="checkbox" className="h-4 w-4 accent-[hsl(var(--ledger))]" checked={isNoticeSelected(notice.id)} onChange={(event) => toggleNoticeSelection(notice.id, event.target.checked)} disabled={isBulkApproving} data-testid={`checkbox-select-notice-${notice.id}`} /><span className="sr-only">Select notice</span></label><StateTag state={notice.verificationState} />{notice.officialNumber && <span className="break-all font-mono text-xs text-muted-foreground">{notice.officialNumber}</span>}</div><h3 className="mt-2 break-words text-lg font-bold text-primary">{notice.title}</h3><p className="mt-1 break-words text-sm text-muted-foreground">{notice.authority}{notice.department ? ` · ${notice.department}` : ''} · {notice.governmentLevel}{notice.state ? ` · ${notice.state}` : ''}</p><div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>{notice.posts.length} {notice.posts.length === 1 ? 'post' : 'posts'}</span><span>Updated {new Date(notice.updatedAt).toLocaleDateString('en-IN')}</span>{notice.closeDate && <span>Deadline {new Date(notice.closeDate).toLocaleDateString('en-IN')}</span>}{notice.sourceId && <span>Official portal · checked {notice.lastSeenAt ? new Date(notice.lastSeenAt).toLocaleDateString('en-IN') : 'date unavailable'}</span>}</div>{notice.verificationState === 'indexed' && <p className="mt-3 rounded-lg bg-accent/10 px-3 py-2 text-xs leading-5 text-primary">Automatically discovered and not independently verified. You can edit it before publishing, or select it for bulk publishing after confirming the official source and extracted details.</p>}</div>
                     <div className="flex w-full shrink-0 flex-col gap-2 lg:w-auto lg:flex-row lg:flex-wrap"><Button type="button" variant="outline" onClick={() => startEdit(notice)} className="min-h-10 w-full lg:w-auto" data-testid={`button-edit-notice-${notice.id}`}>{notice.verificationState === 'indexed' ? 'Review and curate' : notice.verificationState === 'verified' ? 'Edit published notice' : 'Edit notice'}</Button><a href={notice.officialNoticeUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-primary hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`link-source-notice-${notice.id}`}><ExternalLink className="h-4 w-4" />Official source</a></div>
               </div>
                {notice.verificationState === 'pending' && <div className="mt-4 border-t border-border pt-3">{rejecting === notice.id ? <div className="space-y-2"><label className="block text-sm font-semibold text-primary" htmlFor={`reject-note-${notice.id}`}>Reason for rejection</label><textarea id={`reject-note-${notice.id}`} value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} maxLength={500} className={areaClass} placeholder="State what is inaccurate or missing from the source-backed notice." data-testid={`input-rejection-reason-${notice.id}`} /><div className="flex flex-wrap gap-2"><Button type="button" variant="destructive" disabled={verifyNotice.isPending || reviewNote.trim().length < 10} onClick={() => verify(notice, 'rejected')} className="min-h-10" data-testid={`button-confirm-reject-${notice.id}`}>Confirm rejection</Button><Button type="button" variant="outline" onClick={() => { setRejecting(null); setReviewNote(''); }} className="min-h-10" data-testid={`button-cancel-reject-${notice.id}`}>Cancel</Button></div></div> : <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-muted-foreground">Review the linked official source and all post details before publishing.</p><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={verifyNotice.isPending} onClick={() => { setRejecting(notice.id); setReviewNote(''); }} className="min-h-10" data-testid={`button-reject-notice-${notice.id}`}>Reject</Button><Button type="button" disabled={verifyNotice.isPending} onClick={() => verify(notice, 'verified')} className="min-h-10" data-testid={`button-publish-notice-${notice.id}`}><ShieldCheck className="mr-2 h-4 w-4" />Publish after review</Button></div></div>}</div>}

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
-import { and, count, desc, eq, ilike, inArray, ne, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, ne, notInArray, or, sql } from "drizzle-orm";
 import {
   db,
   jobhuntExams,
@@ -8,6 +8,8 @@ import {
   jobhuntPosts,
 } from "@workspace/db";
 import {
+  BulkPublishSuperadminJobhuntNoticesBody,
+  BulkPublishSuperadminJobhuntNoticesResponse,
   CreateSuperadminJobhuntNoticeBody,
   CreateSuperadminJobhuntNoticeResponse,
   ListSuperadminJobhuntNoticesQueryParams,
@@ -297,6 +299,92 @@ router.patch("/superadmin/jobhunt/notices/:id", async (req, res): Promise<void> 
   }
   const notice = await getNotice(params.data.id);
   res.json(UpdateSuperadminJobhuntNoticeResponse.parse(notice));
+});
+
+router.post("/superadmin/jobhunt/notices/bulk-publish", async (req, res): Promise<void> => {
+  const parsed = BulkPublishSuperadminJobhuntNoticesBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: validationMessage(parsed.error) }); return; }
+  const input = parsed.data;
+  if (input.allMatching && (input.noticeIds?.length ?? 0) > 0) {
+    res.status(400).json({ error: "Choose either all matching notices or a list of notice IDs." });
+    return;
+  }
+  if (!input.allMatching && !input.noticeIds?.length) {
+    res.status(400).json({ error: "Select at least one notice to publish." });
+    return;
+  }
+
+  const clauses = [];
+  if (input.allMatching && input.verificationState !== "all") {
+    clauses.push(eq(jobhuntNotices.verificationState, input.verificationState));
+  }
+  const term = (input.search ?? "").trim().replace(/[\\%_]/g, "\\$&");
+  if (input.allMatching && term) {
+    clauses.push(or(
+      ilike(jobhuntNotices.title, `%${term}%`),
+      ilike(jobhuntNotices.authority, `%${term}%`),
+      ilike(jobhuntNotices.officialNumber, `%${term}%`),
+      ilike(jobhuntPosts.title, `%${term}%`),
+    )!);
+  }
+  const excludedIds = input.excludedNoticeIds ?? [];
+  if (input.allMatching && excludedIds.length) clauses.push(notInArray(jobhuntNotices.id, excludedIds));
+  const matchingWhere = clauses.length ? and(...clauses) : undefined;
+  const matchingNotices = input.allMatching
+    ? await db.selectDistinct({ id: jobhuntNotices.id, verificationState: jobhuntNotices.verificationState })
+      .from(jobhuntNotices)
+      .leftJoin(jobhuntPosts, eq(jobhuntPosts.noticeId, jobhuntNotices.id))
+      .where(matchingWhere)
+    : await db.select({ id: jobhuntNotices.id, verificationState: jobhuntNotices.verificationState })
+      .from(jobhuntNotices)
+      .where(inArray(jobhuntNotices.id, input.noticeIds ?? []));
+
+  const eligibleNotices = matchingNotices.filter((notice) => notice.verificationState === "pending" || notice.verificationState === "indexed");
+  const hasAutoIndexed = eligibleNotices.some((notice) => notice.verificationState === "indexed");
+  if (hasAutoIndexed && !input.confirmAutoIndexed) {
+    res.status(400).json({ error: "Confirm that the official sources and extracted details were reviewed before bulk-publishing auto-indexed notices." });
+    return;
+  }
+
+  const eligibleIds = eligibleNotices.map((notice) => notice.id);
+  if (eligibleIds.length === 0) {
+    res.json(BulkPublishSuperadminJobhuntNoticesResponse.parse({
+      publishedCount: 0,
+      skippedCount: input.allMatching ? matchingNotices.length : (input.noticeIds?.length ?? 0),
+    }));
+    return;
+  }
+  const postings = await db.selectDistinct({ noticeId: jobhuntPosts.noticeId })
+    .from(jobhuntPosts)
+    .where(inArray(jobhuntPosts.noticeId, eligibleIds));
+  const noticeIdsWithPosts = new Set(postings.map((post) => post.noticeId));
+  const publishableIds = eligibleIds.filter((id) => noticeIdsWithPosts.has(id));
+  if (publishableIds.length === 0) {
+    res.json(BulkPublishSuperadminJobhuntNoticesResponse.parse({
+      publishedCount: 0,
+      skippedCount: input.allMatching ? matchingNotices.length : (input.noticeIds?.length ?? 0),
+    }));
+    return;
+  }
+
+  const allowedStates = input.confirmAutoIndexed ? ["pending", "indexed"] as const : ["pending"] as const;
+  const updatedNotices = await db.update(jobhuntNotices).set({
+    verificationState: "verified",
+    verificationNote: hasAutoIndexed
+      ? "Superadmin confirmed official sources and extracted notice details reviewed before bulk publication."
+      : "Bulk-reviewed and published by superadmin.",
+    lastVerifiedAt: new Date(),
+    reviewedBy: req.learner!.id,
+    updatedAt: new Date(),
+  }).where(and(
+    inArray(jobhuntNotices.id, publishableIds),
+    inArray(jobhuntNotices.verificationState, [...allowedStates]),
+  )).returning({ id: jobhuntNotices.id });
+
+  res.json(BulkPublishSuperadminJobhuntNoticesResponse.parse({
+    publishedCount: updatedNotices.length,
+    skippedCount: Math.max(0, (input.allMatching ? matchingNotices.length : (input.noticeIds?.length ?? 0)) - updatedNotices.length),
+  }));
 });
 
 router.patch("/superadmin/jobhunt/notices/:id/verification", async (req, res): Promise<void> => {
