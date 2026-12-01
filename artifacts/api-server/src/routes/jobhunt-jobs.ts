@@ -73,6 +73,9 @@ router.get("/jobhunt/jobs", async (req, res): Promise<void> => {
   const applicationByJob = new Map(applicationRows.map((row) => [row.jobId, row.status]));
   let jobs = rows.map((row) => careerJobView(row, candidate, savedIds.has(row.post.id), applicationByJob.get(row.post.id) ?? null));
 
+  if (!requestedLifecycle || requestedLifecycle === "all") {
+    jobs = jobs.filter((job) => job.lifecycle !== "archived");
+  }
   if (view === "eligible") jobs = jobs.filter((job) => job.eligibility.status === "eligible");
   if (view === "potential") jobs = jobs.filter((job) =>
     job.eligibility.status === "potentially_eligible"
@@ -86,6 +89,9 @@ router.get("/jobhunt/jobs", async (req, res): Promise<void> => {
   if (view === "recommended") {
     jobs = jobs.filter((job) => job.eligibility.status !== "not_eligible");
     jobs.sort((a, b) => recommendationOrder(a, b, candidate.preferences, candidate.categories));
+  } else if (requestedLifecycle === "closed") {
+    jobs.sort((a, b) => (b.closeDate ? new Date(b.closeDate).getTime() : 0)
+      - (a.closeDate ? new Date(a.closeDate).getTime() : 0));
   } else {
     jobs.sort((a, b) => (a.closeDate ? new Date(a.closeDate).getTime() : Number.MAX_SAFE_INTEGER)
       - (b.closeDate ? new Date(b.closeDate).getTime() : Number.MAX_SAFE_INTEGER));

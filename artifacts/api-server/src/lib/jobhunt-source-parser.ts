@@ -7,7 +7,7 @@ export type SourcePageCandidate = {
   publishedAt: string | null;
   openDate: string | null;
   closeDate: string | null;
-  lifecycle: "upcoming" | "open" | "closed" | "unknown";
+  lifecycle: "upcoming" | "open" | "closed" | "exam_announced" | "completed" | "cancelled" | "unknown";
 };
 
 export type ParsedSourcePage = {
@@ -17,8 +17,8 @@ export type ParsedSourcePage = {
 
 const sectionLinkPattern = /career|recruit|vacanc|employment|what.?s new|current opening|notification|advertisement|notice board/i;
 const noticeLinkPattern = /recruit|vacanc|employment|notification|advertisement|advt|apply|selection|appointment|post|career|job/i;
-const irrelevantNoticePattern = /question papers?|recruitment representation|applicants?(?:'|’) lists?|corrigenda?|scrutiny|interview schedules?|admit cards?|answer keys?|syllab(?:us|i)|exam(?:ination)? calendar|tenders?/i;
-const sectionOnlyTitle = /^(?:view all|read more|click here|careers?|recruitment|recruitment notifications?|notifications?|vacancies|notice board|current openings?|advertisements?)$/i;
+const irrelevantNoticePattern = /press releases?|press notes?|question papers?|q\.?a\.?b\.?|recruitment representation|recruitment cases? kept on hold|pending litigations?|general queries|legal matters|website maintenance|gazettes?|acts?\s*,?\s*\d{4}|applicants?(?:'|’) lists?|corrigenda?|scrutiny|answer keys?|syllab(?:us|i)|exam(?:ination)? calendar|tenders?|online recruitment application|\bora\b|marksheets?|mark sheets?|cut[- ]off|application forms?|correction of details|document uploading|^apply online$|^apply now\b|^archives?$/i;
+const sectionOnlyTitle = /^(?:view all|read more|click here|careers?|recruitment|recruitment notifications?|notifications?|vacancies|notice board|current openings?|advertisements?|announcements?|news(?:\s*(?:&|and)\s*)?notifications?)$/i;
 const labeledDate = String.raw`(\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4})`;
 const indiaDay = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Kolkata",
@@ -47,7 +47,7 @@ export function isOfficialPortalUrl(raw: string, base?: string): URL | null {
 }
 
 function normalizeText(value: string | null | undefined, maxLength = 4_000): string {
-  return (value ?? "").replace(/\s+/g, " ").trim().slice(0, maxLength);
+  return (value ?? "").replace(/(?:open_in_new|arrow_right_alt)$/i, "").replace(/\s+/g, " ").trim().slice(0, maxLength);
 }
 
 function parseDateToken(value: string | undefined): string | null {
@@ -96,12 +96,25 @@ export function extractNoticeDates(text: string, now = new Date()) {
   return { openDate, closeDate, publishedAt, lifecycle };
 }
 
+function lifecycleFor(title: string, openDate: string | null, closeDate: string | null, now = new Date()): SourcePageCandidate["lifecycle"] {
+  const context = title.toLowerCase();
+  if (/cancel(?:led|lation)?|postpon(?:ed|ement)|withdrawn|abeyance/.test(context)) return "cancelled";
+  if (/result\b|final merit|selected candidates?|appointment order|final selection/.test(context)) return "completed";
+  if (/admit card|hall ticket|interview|viva|shortlist|document verification|skill test|recruitment test|written test|exam(?:ination)? (?:date|schedule)/.test(context)) return "exam_announced";
+  const today = dateTodayInIndia(now);
+  if (closeDate && closeDate < today) return "closed";
+  if (openDate && openDate > today) return "upcoming";
+  if (closeDate && closeDate >= today) return "open";
+  return "unknown";
+}
+
 function toCandidate(url: URL, title: string, excerpt: string): SourcePageCandidate | null {
   const cleanTitle = normalizeText(title, 200);
   if (
     cleanTitle.length < 8
     || sectionOnlyTitle.test(cleanTitle)
     || irrelevantNoticePattern.test(cleanTitle)
+    || /^(?:download|details?|view(?: details| notice| pdf)?|click here|read more|apply now|apply online|archives?)$/i.test(cleanTitle)
     || !noticeLinkPattern.test(`${cleanTitle} ${url.pathname}`)
   ) return null;
   const details = extractNoticeDates(excerpt);
@@ -110,13 +123,123 @@ function toCandidate(url: URL, title: string, excerpt: string): SourcePageCandid
     title: cleanTitle,
     excerpt: normalizeText(excerpt),
     ...details,
+    lifecycle: lifecycleFor(cleanTitle, details.openDate, details.closeDate),
   };
+}
+
+export function isSourceNoticeCandidate(title: string, rawUrl: string): boolean {
+  const url = isOfficialPortalUrl(rawUrl);
+  return Boolean(url && toCandidate(url, title, title));
+}
+
+const noticeUrlKeys = [
+  "officialNoticeUrl", "noticeUrl", "notificationUrl", "advertisementUrl",
+  "documentUrl", "pdfEnglishUrl", "pdfUrl", "fileUrl", "downloadUrl", "href",
+];
+const noticeTitleKeys = ["displayTitle", "noticeTitle", "advertisementTitle", "heading", "title", "name"];
+const noticeArrayKey = /"(?:advertisements?|vacancies|jobnotices|recruitmentnotices|notifications|notices|jobopenings)"\s*:\s*\[/gi;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function balancedJsonValue(text: string, start: number): string | null {
+  if (text[start] !== "[" && text[start] !== "{") return null;
+  const opening = text[start];
+  const closing = opening === "[" ? "]" : "}";
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = start; index < text.length; index += 1) {
+    const char = text[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === "\"") inString = false;
+      continue;
+    }
+    if (char === "\"") inString = true;
+    else if (char === opening) depth += 1;
+    else if (char === closing) {
+      depth -= 1;
+      if (depth === 0) return text.slice(start, index + 1);
+    }
+  }
+  return null;
+}
+
+function structuredValuesFromFlight(flightText: string): unknown[] {
+  const values: unknown[] = [];
+  for (const match of flightText.matchAll(noticeArrayKey)) {
+    const start = match.index! + match[0].lastIndexOf("[");
+    const raw = balancedJsonValue(flightText, start);
+    if (!raw) continue;
+    try { values.push(JSON.parse(raw)); } catch { /* Other Flight payload formats are ignored. */ }
+  }
+  return values;
+}
+
+function candidateFromStructuredRecord(record: Record<string, unknown>): SourcePageCandidate | null {
+  const title = noticeTitleKeys.map((key) => record[key]).find((value): value is string => typeof value === "string" && value.trim().length > 0);
+  const rawUrl = noticeUrlKeys.map((key) => record[key]).find((value): value is string => typeof value === "string" && /^https:\/\//i.test(value));
+  if (!title || !rawUrl) return null;
+  const url = isOfficialPortalUrl(rawUrl);
+  if (!url) return null;
+  const excerpt = normalizeText(Object.entries(record)
+    .filter(([key, value]) => typeof value === "string" && /description|summary|postingdate|published|opening|closing|availableupto|lastdate/i.test(key))
+    .map(([key, value]) => `${key}: ${String(value)}`)
+    .join(" "));
+  const candidate = toCandidate(url, title, excerpt);
+  if (!candidate) return null;
+
+  const dateFor = (...keys: string[]) => {
+    const value = keys.map((key) => record[key]).find((item) => typeof item === "string");
+    return parseDateToken(typeof value === "string" ? value : undefined);
+  };
+  const openDate = dateFor("openDate", "openingDate", "applicationStartDate", "applyFrom") ?? candidate.openDate;
+  const closeDate = dateFor("closeDate", "closingDate", "applicationEndDate", "lastDate", "availableUpTo") ?? candidate.closeDate;
+  const publishedAt = dateFor("publishedAt", "postingDate", "publishedDate", "noticeDate", "datePosted") ?? candidate.publishedAt;
+  const lifecycle = lifecycleFor(title, openDate, closeDate);
+  return { ...candidate, publishedAt, openDate, closeDate, lifecycle };
+}
+
+function walkStructuredValue(value: unknown, candidates: Map<string, SourcePageCandidate>, depth = 0) {
+  if (depth > 12) return;
+  if (Array.isArray(value)) {
+    for (const item of value) walkStructuredValue(item, candidates, depth + 1);
+    return;
+  }
+  if (!isRecord(value)) return;
+  const candidate = candidateFromStructuredRecord(value);
+  if (candidate) candidates.set(candidate.url, candidate);
+  for (const child of Object.values(value)) walkStructuredValue(child, candidates, depth + 1);
+}
+
+function parseStructuredData(html: string, document: ReturnType<typeof parseHTML>["document"]): SourcePageCandidate[] {
+  const candidates = new Map<string, SourcePageCandidate>();
+  for (const script of document.querySelectorAll("script")) {
+    const type = script.getAttribute("type")?.toLowerCase() ?? "";
+    const id = script.getAttribute("id")?.toLowerCase() ?? "";
+    if (type === "application/ld+json" || type === "application/json" || id === "__next_data__") {
+      try { walkStructuredValue(JSON.parse(script.textContent ?? ""), candidates); } catch { /* Ignore unrelated inline scripts. */ }
+    }
+  }
+
+  const flightPattern = /self\.__next_f\.push\(\[1,\s*("(?:\\.|[^"\\])*")\s*\]\)/g;
+  for (const match of html.matchAll(flightPattern)) {
+    try {
+      const flightText = JSON.parse(match[1]!);
+      for (const value of structuredValuesFromFlight(flightText)) walkStructuredValue(value, candidates);
+    } catch { /* Ignore malformed or unrelated React Flight chunks. */ }
+  }
+  return [...candidates.values()].slice(0, 100);
 }
 
 export function parseHtmlRecruitmentPage(html: string, pageUrl: string): ParsedSourcePage {
   const { document } = parseHTML(html);
   const sections = new Set<string>();
   const notices = new Map<string, SourcePageCandidate>();
+  for (const candidate of parseStructuredData(html, document)) notices.set(candidate.url, candidate);
 
   for (const anchor of document.querySelectorAll("a[href]")) {
     const href = anchor.getAttribute("href")?.trim();
@@ -132,7 +255,6 @@ export function parseHtmlRecruitmentPage(html: string, pageUrl: string): ParsedS
     if (
       sectionLinkPattern.test(title)
       && !irrelevantNoticePattern.test(title)
-      && !sectionOnlyTitle.test(title)
       && url.href !== new URL(pageUrl).href
     ) sections.add(url.href);
     const candidate = toCandidate(url, title, excerpt);

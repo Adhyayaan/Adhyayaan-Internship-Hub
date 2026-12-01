@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, eq, isNull, lt, lte, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, lte, or } from "drizzle-orm";
 import {
   db,
   jobhuntNotices,
@@ -10,6 +10,7 @@ import {
 import { jobhuntSourceSeeds } from "../data/jobhunt-source-seeds";
 import {
   isOfficialPortalUrl,
+  isSourceNoticeCandidate,
   parseHtmlRecruitmentPage,
   parseRecruitmentFeed,
   type SourcePageCandidate,
@@ -283,6 +284,21 @@ async function saveSourceCandidates(source: JobhuntSource, candidates: SourcePag
       });
       indexedCount += 1;
     }
+    const existingIndexed = await tx.select({
+      id: jobhuntNotices.id,
+      title: jobhuntNotices.title,
+      officialNoticeUrl: jobhuntNotices.officialNoticeUrl,
+    }).from(jobhuntNotices).where(and(
+      eq(jobhuntNotices.sourceId, source.id),
+      eq(jobhuntNotices.verificationState, "indexed"),
+    ));
+    const irrelevantIds = existingIndexed
+      .filter((record) => !isSourceNoticeCandidate(record.title, record.officialNoticeUrl))
+      .map((record) => record.id);
+    if (irrelevantIds.length) {
+      await tx.update(jobhuntNotices).set({ lifecycle: "archived", updatedAt: now })
+        .where(inArray(jobhuntNotices.id, irrelevantIds));
+    }
     const staleBefore = new Date(now.getTime() - 30 * 24 * 60 * 60_000);
     await tx.update(jobhuntNotices).set({ lifecycle: "archived", updatedAt: now })
       .where(and(
@@ -312,6 +328,22 @@ async function setSourceResult(
     nextFetchAt: new Date(now.getTime() + interval * 60_000),
     updatedAt: now,
   }).where(eq(jobhuntSources.id, sourceId));
+}
+
+async function archiveIrrelevantIndexedNotices() {
+  const records = await db.select({
+    id: jobhuntNotices.id,
+    title: jobhuntNotices.title,
+    officialNoticeUrl: jobhuntNotices.officialNoticeUrl,
+  }).from(jobhuntNotices).where(eq(jobhuntNotices.verificationState, "indexed"));
+  const irrelevantIds = records
+    .filter((record) => !isSourceNoticeCandidate(record.title, record.officialNoticeUrl))
+    .map((record) => record.id);
+  if (irrelevantIds.length) {
+    await db.update(jobhuntNotices).set({ lifecycle: "archived", updatedAt: new Date() })
+      .where(inArray(jobhuntNotices.id, irrelevantIds));
+    logger.info({ archivedCount: irrelevantIds.length }, "Archived irrelevant JobHunt source records");
+  }
 }
 
 async function refreshClaimedSource(source: JobhuntSource) {
@@ -353,6 +385,7 @@ export async function initializeJobhuntSources() {
     nextFetchAt: new Date(Date.now() + index * 1_000),
   }));
   await db.insert(jobhuntSources).values(seeds).onConflictDoNothing();
+  await archiveIrrelevantIndexedNotices();
   logger.info({ sourceCount: seeds.length }, "JobHunt official source registry is ready");
 }
 

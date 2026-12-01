@@ -35,6 +35,7 @@ test("extracts official recruitment links and labeled application dates", () => 
 test("does not index exam resources and generic portal menus as vacancies", () => {
   const html = `<html><body>
     <a href="/advertisements">Advertisements</a>
+    <a href="/recruitment/notices">News &amp; Notifications</a>
     <a href="/recruitment/applicants">Applicants' List</a>
     <a href="/recruitment/question-paper">Recruitment Representation on Question Papers</a>
     <a href="/recruitment/advertisement-04-2026">Advertisement 04/2026: Recruitment of field assistants</a>
@@ -43,6 +44,35 @@ test("does not index exam resources and generic portal menus as vacancies", () =
   assert.equal(parsed.sectionUrls[0], "https://upsc.gov.in/advertisements");
   assert.equal(parsed.notices.length, 1);
   assert.match(parsed.notices[0]?.title ?? "", /field assistants/i);
+});
+
+test("labels recruitment milestones and excludes unrelated press or resource links", () => {
+  const html = `<html><body>
+    <a href="/recruitment/assistant-engineer">Recruitment of Assistant Engineer posts</a>
+    <a href="/recruitment/interview-assistant-engineer">Interview notification for Assistant Engineer recruitment</a>
+    <a href="/recruitment/result-assistant-engineer">Final result for Assistant Engineer recruitment</a>
+    <a href="/recruitment/cancelled-assistant-engineer">Cancellation of Assistant Engineer recruitment</a>
+    <a href="/recruitment/press-release">Press release regarding Assistant Engineer recruitment</a>
+    <a href="/recruitment/question-paper">Question paper for Assistant Engineer recruitment</a>
+  </body></html>`;
+  const parsed = parseHtmlRecruitmentPage(html, "https://psc.gov.in/");
+  assert.deepEqual(parsed.notices.map(({ lifecycle }) => lifecycle), ["unknown", "exam_announced", "completed", "cancelled"]);
+});
+
+test("extracts official notices from server-rendered Next.js records", () => {
+  const payload = JSON.stringify(
+    '2:[["$","$L29",null,{"advertisements":[{"id":28283,"title":"Advertisement No.","displayTitle":"Advertisement No. - 14 - 2026","pdfEnglishUrl":"https://www.upsc.gov.in/uploads/2026/11/AdvtNo-14-2026-Engl.pdf","postingDate":"27/11/2026","availableUpTo":"$undefined"}]}]]',
+  );
+  const html = `<html><body>
+    <a href="https://upsconline.nic.in/">Apply Now</a>
+    <a href="/archived-advertisements/">Archives</a>
+    <script>self.__next_f.push([1,${payload}])</script>
+  </body></html>`;
+  const parsed = parseHtmlRecruitmentPage(html, "https://www.upsc.gov.in/advertisements/");
+  assert.equal(parsed.notices.length, 1);
+  assert.equal(parsed.notices[0]?.title, "Advertisement No. - 14 - 2026");
+  assert.equal(parsed.notices[0]?.publishedAt, "2026-11-27");
+  assert.equal(parsed.notices[0]?.url, "https://www.upsc.gov.in/uploads/2026/11/AdvtNo-14-2026-Engl.pdf");
 });
 
 test("maps notice windows to upcoming, open, closed, or unknown", () => {
