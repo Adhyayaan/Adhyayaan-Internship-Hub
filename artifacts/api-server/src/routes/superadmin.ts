@@ -8,6 +8,7 @@ import {
 } from "@workspace/db";
 import {
   CreateSuperadminGuideBody, CreateSuperadminGuideResponse, GetSuperadminAnalyticsResponse,
+  ListSuperadminGuidesQueryParams, ListSuperadminGuidesResponse,
   ListSuperadminEnrollmentsQueryParams, ListSuperadminEnrollmentsResponse,
   ListSuperadminAccountsQueryParams, ListSuperadminAccountsResponse,
   ResetSuperadminGuidePasswordParams, ResetSuperadminGuidePasswordResponse,
@@ -189,6 +190,96 @@ router.get("/superadmin/analytics", async (_req, res): Promise<void> => {
       createdAt: row.createdAt,
     })),
   }));
+});
+
+router.get("/superadmin/guides", async (req, res): Promise<void> => {
+  const parsed = ListSuperadminGuidesQueryParams.safeParse(req.query);
+  if (!parsed.success) { res.status(400).json({ error: "Check the guide search or page number." }); return; }
+  const { search, page = 1 } = parsed.data;
+  const rawTerm = (search ?? "").trim().replace(/[\\%_]/g, "\\$&");
+  const term = `%${rawTerm}%`;
+  const matches = and(
+    eq(learners.role, "guide"),
+    rawTerm ? or(ilike(learners.name, term), ilike(learners.email, term)) : undefined,
+  );
+  const [rows, matchCount] = await Promise.all([
+    db.select({
+      id: learners.id,
+      name: learners.name,
+      email: learners.email,
+      createdAt: learners.createdAt,
+      supportedCourseIds: internshipGuides.supportedCourseIds,
+      availableForAssignments: internshipGuides.availableForAssignments,
+    }).from(learners)
+      .leftJoin(internshipGuides, eq(internshipGuides.userId, learners.id))
+      .where(matches)
+      .orderBy(learners.name, learners.id)
+      .limit(pageSize)
+      .offset((page - 1) * pageSize),
+    db.$count(learners, matches),
+  ]);
+  const guideIds = rows.map((row) => row.id);
+  const [courseRows, totalsRows] = guideIds.length ? await Promise.all([
+    db.select({
+      guideId: enrollments.guideId,
+      courseId: enrollments.courseId,
+      enrollmentCount: count(),
+      activeEnrollmentCount: sql<number>`count(*) filter (where ${enrollments.status} <> 'completed')`.mapWith(Number),
+      completedEnrollmentCount: sql<number>`count(*) filter (where ${enrollments.status} = 'completed')`.mapWith(Number),
+      activeLearnerCount: sql<number>`count(distinct ${enrollments.userId}) filter (where ${enrollments.status} <> 'completed')`.mapWith(Number),
+    }).from(enrollments)
+      .where(inArray(enrollments.guideId, guideIds))
+      .groupBy(enrollments.guideId, enrollments.courseId),
+    db.select({
+      guideId: enrollments.guideId,
+      enrollmentCount: count(),
+      activeEnrollmentCount: sql<number>`count(*) filter (where ${enrollments.status} <> 'completed')`.mapWith(Number),
+      completedEnrollmentCount: sql<number>`count(*) filter (where ${enrollments.status} = 'completed')`.mapWith(Number),
+      activeLearnerCount: sql<number>`count(distinct ${enrollments.userId}) filter (where ${enrollments.status} <> 'completed')`.mapWith(Number),
+    }).from(enrollments)
+      .where(inArray(enrollments.guideId, guideIds))
+      .groupBy(enrollments.guideId),
+  ]) : [[], []];
+  const coursesByGuide = new Map<string, typeof courseRows>();
+  for (const row of courseRows) {
+    if (!row.guideId) continue;
+    const current = coursesByGuide.get(row.guideId) ?? [];
+    current.push(row);
+    coursesByGuide.set(row.guideId, current);
+  }
+  const totalsByGuide = new Map(totalsRows.flatMap((row) => row.guideId ? [[row.guideId, row] as const] : []));
+  const guides = rows.map((guide) => {
+    const supportedCourseIds = Array.isArray(guide.supportedCourseIds) ? guide.supportedCourseIds : [];
+    const supported = new Set(supportedCourseIds);
+    const statsByCourse = new Map((coursesByGuide.get(guide.id) ?? []).map((row) => [row.courseId, row]));
+    const courseIds = [...new Set([...supportedCourseIds, ...statsByCourse.keys()])];
+    const totals = totalsByGuide.get(guide.id);
+    return {
+      id: guide.id,
+      name: guide.name,
+      email: guide.email,
+      createdAt: guide.createdAt.toISOString(),
+      supportedCourseIds,
+      availableForAssignments: guide.availableForAssignments ?? false,
+      activeLearnerCount: totals?.activeLearnerCount ?? 0,
+      enrollmentCount: totals?.enrollmentCount ?? 0,
+      activeEnrollmentCount: totals?.activeEnrollmentCount ?? 0,
+      completedEnrollmentCount: totals?.completedEnrollmentCount ?? 0,
+      courses: courseIds.map((courseId) => {
+        const stats = statsByCourse.get(courseId);
+        return {
+          courseId,
+          courseTitle: findCourse(courseId)?.title ?? `Archived internship ${courseId}`,
+          isSupported: supported.has(courseId),
+          enrollmentCount: stats?.enrollmentCount ?? 0,
+          activeEnrollmentCount: stats?.activeEnrollmentCount ?? 0,
+          completedEnrollmentCount: stats?.completedEnrollmentCount ?? 0,
+          activeLearnerCount: stats?.activeLearnerCount ?? 0,
+        };
+      }).sort((a, b) => a.courseTitle.localeCompare(b.courseTitle)),
+    };
+  });
+  res.json(ListSuperadminGuidesResponse.parse({ guides, page, pageSize, matchCount }));
 });
 
 router.post("/superadmin/guides", async (req, res): Promise<void> => {

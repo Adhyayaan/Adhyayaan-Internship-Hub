@@ -37,6 +37,7 @@ const ADMIN_NAV = [
 const SUPERADMIN_NAV = [
   { href: '/superadmin', label: 'Platform overview', icon: KeyRound },
   { href: '/superadmin/enrollments', label: 'Student enrolments', icon: GraduationCap },
+  { href: '/superadmin/guides', label: 'Guide overview', icon: UsersRound },
   { href: '/superadmin/courses', label: 'Course library', icon: BookOpen },
   { href: '/superadmin/jobhunt', label: 'JobHunt catalogue', icon: BriefcaseBusiness },
   { href: '/superadmin/jobhunt/sources', label: 'JobHunt sources', icon: ShieldCheck },

@@ -573,6 +573,45 @@ export const ListSuperadminEnrollmentsResponse = zod.object({
 })
 
 
+export const listSuperadminGuidesQuerySearchMax = 120;
+
+export const listSuperadminGuidesQueryPageDefault = 1;
+
+
+
+export const ListSuperadminGuidesQueryParams = zod.object({
+  "search": zod.coerce.string().max(listSuperadminGuidesQuerySearchMax).optional(),
+  "page": zod.coerce.number().int().min(1).default(listSuperadminGuidesQueryPageDefault)
+})
+
+export const ListSuperadminGuidesResponse = zod.object({
+  "guides": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "email": zod.string().email(),
+  "createdAt": zod.coerce.date(),
+  "supportedCourseIds": zod.array(zod.string()),
+  "availableForAssignments": zod.boolean(),
+  "activeLearnerCount": zod.number().int(),
+  "enrollmentCount": zod.number().int(),
+  "activeEnrollmentCount": zod.number().int(),
+  "completedEnrollmentCount": zod.number().int(),
+  "courses": zod.array(zod.object({
+  "courseId": zod.string(),
+  "courseTitle": zod.string(),
+  "isSupported": zod.boolean(),
+  "enrollmentCount": zod.number().int(),
+  "activeEnrollmentCount": zod.number().int(),
+  "completedEnrollmentCount": zod.number().int(),
+  "activeLearnerCount": zod.number().int()
+}))
+})),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "matchCount": zod.number().int()
+})
+
+
 export const createSuperadminGuideBodyNameMin = 2;
 export const createSuperadminGuideBodyNameMax = 120;
 
@@ -2699,6 +2738,52 @@ export const CreateGuideProjectAssignmentResponse = zod.object({
 }),zod.null()])
 })),zod.null()])
 }))
+})
+
+
+
+export const generateGuideProjectBriefBodyIdeaMin = 5;
+export const generateGuideProjectBriefBodyIdeaMax = 1200;
+
+
+
+export const GenerateGuideProjectBriefBody = zod.object({
+  "courseId": zod.string().min(1),
+  "idea": zod.string().min(generateGuideProjectBriefBodyIdeaMin).max(generateGuideProjectBriefBodyIdeaMax)
+})
+
+export const generateGuideProjectBriefResponseTitleMin = 3;
+export const generateGuideProjectBriefResponseTitleMax = 160;
+
+export const generateGuideProjectBriefResponseInstructionsMin = 20;
+export const generateGuideProjectBriefResponseInstructionsMax = 10000;
+
+export const generateGuideProjectBriefResponseRubricMin = 10;
+export const generateGuideProjectBriefResponseRubricMax = 5000;
+
+export const generateGuideProjectBriefResponseCriteriaItemCriterionMin = 2;
+export const generateGuideProjectBriefResponseCriteriaItemCriterionMax = 120;
+
+export const generateGuideProjectBriefResponseCriteriaItemMarksMax = 100;
+
+export const generateGuideProjectBriefResponseCriteriaItemDescriptionMin = 5;
+export const generateGuideProjectBriefResponseCriteriaItemDescriptionMax = 500;
+
+export const generateGuideProjectBriefResponseCriteriaMin = 4;
+export const generateGuideProjectBriefResponseCriteriaMax = 6;
+
+
+
+export const GenerateGuideProjectBriefResponse = zod.object({
+  "title": zod.string().min(generateGuideProjectBriefResponseTitleMin).max(generateGuideProjectBriefResponseTitleMax),
+  "instructions": zod.string().min(generateGuideProjectBriefResponseInstructionsMin).max(generateGuideProjectBriefResponseInstructionsMax),
+  "rubric": zod.string().min(generateGuideProjectBriefResponseRubricMin).max(generateGuideProjectBriefResponseRubricMax),
+  "totalMarks": zod.literal(100),
+  "criteria": zod.array(zod.object({
+  "criterion": zod.string().min(generateGuideProjectBriefResponseCriteriaItemCriterionMin).max(generateGuideProjectBriefResponseCriteriaItemCriterionMax),
+  "marks": zod.number().int().min(1).max(generateGuideProjectBriefResponseCriteriaItemMarksMax),
+  "description": zod.string().min(generateGuideProjectBriefResponseCriteriaItemDescriptionMin).max(generateGuideProjectBriefResponseCriteriaItemDescriptionMax)
+})).min(generateGuideProjectBriefResponseCriteriaMin).max(generateGuideProjectBriefResponseCriteriaMax)
 })
 
 

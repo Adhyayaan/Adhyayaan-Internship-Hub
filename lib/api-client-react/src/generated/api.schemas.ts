@@ -404,6 +404,37 @@ export interface SuperadminGuideInput {
   availableForAssignments?: boolean;
 }
 
+export interface SuperadminGuideCourseOverview {
+  courseId: string;
+  courseTitle: string;
+  isSupported: boolean;
+  enrollmentCount: number;
+  activeEnrollmentCount: number;
+  completedEnrollmentCount: number;
+  activeLearnerCount: number;
+}
+
+export interface SuperadminGuideOverview {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
+  supportedCourseIds: string[];
+  availableForAssignments: boolean;
+  activeLearnerCount: number;
+  enrollmentCount: number;
+  activeEnrollmentCount: number;
+  completedEnrollmentCount: number;
+  courses: SuperadminGuideCourseOverview[];
+}
+
+export interface SuperadminGuideDirectory {
+  guides: SuperadminGuideOverview[];
+  page: number;
+  pageSize: number;
+  matchCount: number;
+}
+
 export interface SuperadminGuideProvision {
   guide: AdminGuide;
   /** @minLength 10 */
@@ -590,6 +621,58 @@ export interface ProjectAssignmentInput {
      * @maxItems 50
      */
   enrollmentIds: string[];
+}
+
+export interface GuideProjectBriefInput {
+  /** @minLength 1 */
+  courseId: string;
+  /**
+     * @minLength 5
+     * @maxLength 1200
+     */
+  idea: string;
+}
+
+export interface GuideProjectRubricCriterion {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  criterion: string;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  marks: number;
+  /**
+     * @minLength 5
+     * @maxLength 500
+     */
+  description: string;
+}
+
+export interface GuideProjectBrief {
+  /**
+     * @minLength 3
+     * @maxLength 160
+     */
+  title: string;
+  /**
+     * @minLength 20
+     * @maxLength 10000
+     */
+  instructions: string;
+  /**
+     * @minLength 10
+     * @maxLength 5000
+     */
+  rubric: string;
+  totalMarks: 100;
+  /**
+     * @minItems 4
+     * @maxItems 6
+     */
+  criteria: GuideProjectRubricCriterion[];
 }
 
 export interface ProjectCourseOption {
@@ -3011,6 +3094,17 @@ export const ListAdminLearnersAssessment = {
 } as const;
 
 export type ListSuperadminEnrollmentsParams = {
+/**
+ * @maxLength 120
+ */
+search?: string;
+/**
+ * @minimum 1
+ */
+page?: number;
+};
+
+export type ListSuperadminGuidesParams = {
 /**
  * @maxLength 120
  */

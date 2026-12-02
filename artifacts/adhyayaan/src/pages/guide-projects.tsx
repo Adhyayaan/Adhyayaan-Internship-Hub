@@ -4,7 +4,7 @@ import {
   Loader2, Plus, RefreshCw, Sparkles, UsersRound,
 } from 'lucide-react';
 import {
-  getListGuideProjectsQueryKey, useCreateGuideProjectAssignment, useListGuideProjects,
+  getListGuideProjectsQueryKey, useCreateGuideProjectAssignment, useGenerateGuideProjectBrief, useListGuideProjects,
   useRetryGuideProjectEvaluation,
 } from '@workspace/api-client-react';
 import type { GuideProjectAssignment, GuideProjectSubmission, ProjectAiEvaluation } from '@workspace/api-client-react';
@@ -171,15 +171,19 @@ export default function GuideProjectsPage() {
     },
   });
   const create = useCreateGuideProjectAssignment();
+  const generateBrief = useGenerateGuideProjectBrief();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [courseId, setCourseId] = useState('');
+  const [idea, setIdea] = useState('');
   const [title, setTitle] = useState('');
   const [instructions, setInstructions] = useState('');
   const [rubric, setRubric] = useState('');
+  const [generatedMarks, setGeneratedMarks] = useState<number | null>(null);
   const [dueAt, setDueAt] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [formError, setFormError] = useState('');
+  const [generateError, setGenerateError] = useState('');
   const projects = q.data;
   const courses = projects?.courses ?? [];
   const learners = useMemo(
@@ -199,6 +203,8 @@ export default function GuideProjectsPage() {
   const selectCourse = (nextCourse: string) => {
     setCourseId(nextCourse);
     setSelectedIds([]);
+    setGeneratedMarks(null);
+    setGenerateError('');
   };
   const toggleLearner = (enrollmentId: string) => {
     setSelectedIds((current) => current.includes(enrollmentId)
@@ -209,6 +215,31 @@ export default function GuideProjectsPage() {
     const ids = learners.map((learner) => learner.enrollmentId);
     const allSelected = ids.length > 0 && ids.every((id) => selectedIds.includes(id));
     setSelectedIds((current) => allSelected ? current.filter((id) => !ids.includes(id)) : [...new Set([...current, ...ids])]);
+  };
+
+  const generateProjectBrief = async () => {
+    setGenerateError('');
+    if (!courseId || idea.trim().length < 5) {
+      setGenerateError('Choose a course and enter a short project idea first.');
+      return;
+    }
+    if ((title.trim() || instructions.trim() || rubric.trim()) &&
+      !window.confirm('Replace the current title, instructions and rubric with a new AI draft?')) return;
+    try {
+      const draft = await generateBrief.mutateAsync({
+        data: { courseId, idea: idea.trim() },
+      });
+      setTitle(draft.title);
+      setInstructions(draft.instructions);
+      setRubric(draft.rubric);
+      setGeneratedMarks(draft.totalMarks);
+      toast({
+        title: 'Project draft ready',
+        description: 'Review and edit the instructions and marks before assigning it.',
+      });
+    } catch (error) {
+      setGenerateError(errMsg(error));
+    }
   };
 
   const submitAssignment = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -233,6 +264,8 @@ export default function GuideProjectsPage() {
       setTitle('');
       setInstructions('');
       setRubric('');
+      setIdea('');
+      setGeneratedMarks(null);
       setDueAt('');
       setSelectedIds([]);
       toast({ title: 'Project assigned', description: `Assigned to ${selectedIds.length} learner${selectedIds.length === 1 ? '' : 's'}.` });
@@ -284,6 +317,44 @@ export default function GuideProjectsPage() {
                     {courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
                   </select>
                 </div>
+                <div className="rounded-xl border border-accent/25 bg-accent/[0.045] p-4 sm:p-5">
+                  <div className="flex flex-wrap items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
+                      <Sparkles className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <Label htmlFor="project-idea" className="text-sm font-semibold text-primary">Start with a project idea</Label>
+                      <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                        Adhya AI will draft course-specific instructions and a 100-mark rubric. You can edit everything before assigning it.
+                      </p>
+                    </div>
+                  </div>
+                  <Textarea
+                    id="project-idea"
+                    value={idea}
+                    onChange={(event) => setIdea(event.target.value)}
+                    placeholder="Example: Help local residents understand one barrier to accessing public health information."
+                    rows={3}
+                    maxLength={1200}
+                    className="mt-4 bg-background"
+                  />
+                  <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-xs text-muted-foreground">Choose a pathway above. The generated draft is not assigned until you review it and submit below.</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={generateProjectBrief}
+                      disabled={!courseId || idea.trim().length < 5 || generateBrief.isPending}
+                      className="min-h-10 shrink-0 border-accent/40 bg-background text-primary hover:bg-accent/10"
+                    >
+                      {generateBrief.isPending
+                        ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        : <Sparkles className="mr-2 h-4 w-4 text-accent" />}
+                      {generateBrief.isPending ? 'Creating draft…' : 'Generate project draft'}
+                    </Button>
+                  </div>
+                  {generateError && <p role="alert" className="mt-3 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{generateError}</p>}
+                </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="project-title">Project title</Label>
                   <Input id="project-title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Example: Map local water access" maxLength={160} required minLength={3} />
@@ -293,9 +364,11 @@ export default function GuideProjectsPage() {
                   <Textarea id="project-instructions" value={instructions} onChange={(event) => setInstructions(event.target.value)} placeholder="Explain the task, expected outputs, and any privacy or fieldwork rules." rows={5} maxLength={10000} required minLength={20} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="project-rubric">Review rubric</Label>
-                  <Textarea id="project-rubric" value={rubric} onChange={(event) => setRubric(event.target.value)} placeholder="List the criteria you will use to review the work." rows={4} maxLength={5000} required minLength={10} />
-                  <p className="text-xs text-muted-foreground">The AI uses this rubric to prepare feedback for you. You make the final judgement.</p>
+                  <Label htmlFor="project-rubric">
+                    Review rubric{generatedMarks ? <span className="ml-2 rounded-full bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">AI draft · {generatedMarks} marks</span> : null}
+                  </Label>
+                  <Textarea id="project-rubric" value={rubric} onChange={(event) => { setRubric(event.target.value); setGeneratedMarks(null); }} placeholder="List each review criterion and its marks. Check that the marks add up to 100." rows={5} maxLength={5000} required minLength={10} />
+                  <p className="text-xs text-muted-foreground">The AI uses this rubric to prepare feedback for you. You make the final judgement; check that any edited marks still add to 100.</p>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="project-deadline">Target deadline <span className="font-normal text-muted-foreground">(optional)</span></Label>
@@ -333,7 +406,7 @@ export default function GuideProjectsPage() {
                   </div>
                 )}
                 {formError && <p role="alert" className="mt-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{formError}</p>}
-                <Button type="submit" disabled={create.isPending || !courses.length} className="mt-5 min-h-11 w-full bg-accent text-accent-foreground hover:bg-accent/90">
+                <Button type="submit" disabled={create.isPending || generateBrief.isPending || !courses.length} className="mt-5 min-h-11 w-full bg-accent text-accent-foreground hover:bg-accent/90">
                   {create.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
                   Assign project to {selectedIds.length || 'selected'} learner{selectedIds.length === 1 ? '' : 's'}
                 </Button>

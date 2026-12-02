@@ -217,6 +217,19 @@ paths:
         "401": { description: Sign in first }
         "403": { description: Superadmin access required }
   /superadmin/guides:
+    get:
+      operationId: listSuperadminGuides
+      parameters:
+        - { name: search, in: query, required: false, schema: { type: string, maxLength: 120 } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, default: 1 } }
+      responses:
+        "200":
+          description: Paginated guide overview with course coverage and assigned learner totals
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuperadminGuideDirectory" }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
     post:
       operationId: createSuperadminGuide
       requestBody:
@@ -714,6 +727,25 @@ paths:
         "400": { description: Invalid project or one or more learners are not assigned to this guide }
         "401": { description: Sign in first }
         "403": { description: Internship Guide access required }
+  /guide/projects/generate:
+    post:
+      operationId: generateGuideProjectBrief
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GuideProjectBriefInput" }
+      responses:
+        "200":
+          description: Editable AI-generated project brief and 100-mark rubric draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GuideProjectBrief" }
+        "400": { description: Invalid idea or course not assigned to this guide }
+        "401": { description: Sign in first }
+        "403": { description: Internship Guide access required }
+        "429": { description: AI request limit reached }
+        "502": { description: AI could not produce a valid project brief }
   /guide/projects/submissions/{submissionId}/evaluate:
     parameters:
       - { name: submissionId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2018,6 +2050,40 @@ components:
           maxItems: 30
           items: { type: string }
         availableForAssignments: { type: boolean, default: true }
+    SuperadminGuideCourseOverview:
+      type: object
+      required: [courseId, courseTitle, isSupported, enrollmentCount, activeEnrollmentCount, completedEnrollmentCount, activeLearnerCount]
+      properties:
+        courseId: { type: string }
+        courseTitle: { type: string }
+        isSupported: { type: boolean }
+        enrollmentCount: { type: integer }
+        activeEnrollmentCount: { type: integer }
+        completedEnrollmentCount: { type: integer }
+        activeLearnerCount: { type: integer }
+    SuperadminGuideOverview:
+      type: object
+      required: [id, name, email, createdAt, supportedCourseIds, availableForAssignments, activeLearnerCount, enrollmentCount, activeEnrollmentCount, completedEnrollmentCount, courses]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        createdAt: { type: string, format: date-time }
+        supportedCourseIds: { type: array, items: { type: string } }
+        availableForAssignments: { type: boolean }
+        activeLearnerCount: { type: integer }
+        enrollmentCount: { type: integer }
+        activeEnrollmentCount: { type: integer }
+        completedEnrollmentCount: { type: integer }
+        courses: { type: array, items: { $ref: "#/components/schemas/SuperadminGuideCourseOverview" } }
+    SuperadminGuideDirectory:
+      type: object
+      required: [guides, page, pageSize, matchCount]
+      properties:
+        guides: { type: array, items: { $ref: "#/components/schemas/SuperadminGuideOverview" } }
+        page: { type: integer }
+        pageSize: { type: integer }
+        matchCount: { type: integer }
     SuperadminGuideProvision:
       type: object
       required: [guide, temporaryPassword, mustChangePassword]
@@ -2113,6 +2179,29 @@ components:
           minItems: 1
           maxItems: 50
           items: { type: string, format: uuid }
+    GuideProjectBriefInput:
+      type: object
+      additionalProperties: false
+      required: [courseId, idea]
+      properties:
+        courseId: { type: string, minLength: 1 }
+        idea: { type: string, minLength: 5, maxLength: 1200 }
+    GuideProjectRubricCriterion:
+      type: object
+      required: [criterion, marks, description]
+      properties:
+        criterion: { type: string, minLength: 2, maxLength: 120 }
+        marks: { type: integer, minimum: 1, maximum: 100 }
+        description: { type: string, minLength: 5, maxLength: 500 }
+    GuideProjectBrief:
+      type: object
+      required: [title, instructions, rubric, totalMarks, criteria]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 160 }
+        instructions: { type: string, minLength: 20, maxLength: 10000 }
+        rubric: { type: string, minLength: 10, maxLength: 5000 }
+        totalMarks: { type: integer, const: 100 }
+        criteria: { type: array, minItems: 4, maxItems: 6, items: { $ref: "#/components/schemas/GuideProjectRubricCriterion" } }
     ProjectCourseOption:
       type: object
       required: [id, title]

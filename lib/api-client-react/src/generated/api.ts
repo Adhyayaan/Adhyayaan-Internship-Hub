@@ -66,6 +66,8 @@ import type {
   GetGuideSupportReviewParams,
   GuideDashboard,
   GuideProjectAssignment,
+  GuideProjectBrief,
+  GuideProjectBriefInput,
   GuideProjectSubmission,
   GuideProjectsDashboard,
   GuideStudyBookEditor,
@@ -86,6 +88,7 @@ import type {
   ListJobhuntJobsParams,
   ListSuperadminAccountsParams,
   ListSuperadminEnrollmentsParams,
+  ListSuperadminGuidesParams,
   ListSuperadminJobhuntNoticesParams,
   LogInput,
   LoginInput,
@@ -122,6 +125,7 @@ import type {
   SuperadminAccount,
   SuperadminAccountDirectory,
   SuperadminAnalytics,
+  SuperadminGuideDirectory,
   SuperadminGuideInput,
   SuperadminGuidePasswordReset,
   SuperadminGuideProvision,
@@ -1390,6 +1394,108 @@ export function useListSuperadminEnrollments<TData = Awaited<ReturnType<typeof l
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListSuperadminEnrollmentsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListSuperadminGuidesUrl = (params?: ListSuperadminGuidesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/superadmin/guides?${stringifiedParams}` : `/api/superadmin/guides`
+}
+
+export const listSuperadminGuides = async (params?: ListSuperadminGuidesParams, options?: Parameters<typeof customFetch>[1]): Promise<SuperadminGuideDirectory> => {
+
+  return customFetch<SuperadminGuideDirectory>(getListSuperadminGuidesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSuperadminGuidesQueryKey = (params?: ListSuperadminGuidesParams,) => {
+    return [
+    `/api/superadmin/guides`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListSuperadminGuidesQueryOptions = <TData = Awaited<ReturnType<typeof listSuperadminGuides>>, TError = ErrorType<void>>(params?: ListSuperadminGuidesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSuperadminGuides>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSuperadminGuidesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSuperadminGuides>>> = ({ signal }) => listSuperadminGuides(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSuperadminGuides>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSuperadminGuidesQueryResult = NonNullable<Awaited<ReturnType<typeof listSuperadminGuides>>>
+export type ListSuperadminGuidesQueryError = ErrorType<void>
+
+
+export function useListSuperadminGuides<TData = Awaited<ReturnType<typeof listSuperadminGuides>>, TError = ErrorType<void>>(
+ params: undefined |  ListSuperadminGuidesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSuperadminGuides>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSuperadminGuides>>,
+          TError,
+          Awaited<ReturnType<typeof listSuperadminGuides>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSuperadminGuides<TData = Awaited<ReturnType<typeof listSuperadminGuides>>, TError = ErrorType<void>>(
+ params?: ListSuperadminGuidesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSuperadminGuides>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSuperadminGuides>>,
+          TError,
+          Awaited<ReturnType<typeof listSuperadminGuides>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSuperadminGuides<TData = Awaited<ReturnType<typeof listSuperadminGuides>>, TError = ErrorType<void>>(
+ params?: ListSuperadminGuidesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSuperadminGuides>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListSuperadminGuides<TData = Awaited<ReturnType<typeof listSuperadminGuides>>, TError = ErrorType<void>>(
+ params?: ListSuperadminGuidesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSuperadminGuides>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSuperadminGuidesQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -4219,6 +4325,88 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getCreateGuideProjectAssignmentMutationOptions(options), queryClient);
+    }
+
+export const getGenerateGuideProjectBriefUrl = () => {
+
+
+
+
+  return `/api/guide/projects/generate`
+}
+
+export const generateGuideProjectBrief = async (guideProjectBriefInput: GuideProjectBriefInput, options?: Parameters<typeof customFetch>[1]): Promise<GuideProjectBrief> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<GuideProjectBrief>(getGenerateGuideProjectBriefUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(guideProjectBriefInput)
+  }
+);}
+
+
+
+
+
+export const getGenerateGuideProjectBriefMutationKey = () => ['generateGuideProjectBrief'] as const;
+
+export const getGenerateGuideProjectBriefMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateGuideProjectBrief>>, TError,GenerateGuideProjectBriefMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateGuideProjectBrief>>, TError,GenerateGuideProjectBriefMutationVariables, TContext> => {
+
+const mutationKey = getGenerateGuideProjectBriefMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateGuideProjectBrief>>, GenerateGuideProjectBriefMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  generateGuideProjectBrief(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateGuideProjectBriefMutationResult = NonNullable<Awaited<ReturnType<typeof generateGuideProjectBrief>>>
+    export type GenerateGuideProjectBriefMutationBody = BodyType<GuideProjectBriefInput>
+    export type GenerateGuideProjectBriefMutationError = ErrorType<void>
+    export type GenerateGuideProjectBriefMutationVariables = {data: BodyType<GuideProjectBriefInput>}
+
+    export const useGenerateGuideProjectBrief = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateGuideProjectBrief>>, TError,GenerateGuideProjectBriefMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof generateGuideProjectBrief>>,
+        TError,
+        GenerateGuideProjectBriefMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGenerateGuideProjectBriefMutationOptions(options), queryClient);
     }
 
 export const getRetryGuideProjectEvaluationUrl = (submissionId: string,) => {
