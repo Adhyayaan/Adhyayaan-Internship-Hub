@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  AlertTriangle, ArrowUpRight, CalendarDays, Check, ClipboardList, FileArchive, FileText,
+  AlertTriangle, ArrowUpRight, CalendarDays, Check, ChevronDown, ClipboardList, FileArchive, FileText,
   Loader2, Pencil, Plus, RefreshCw, Sparkles, UsersRound,
 } from 'lucide-react';
 import {
@@ -30,7 +30,7 @@ function fmtDate(value: string | Date | null | undefined) {
 function EvaluationPanel({ evaluation }: { evaluation: ProjectAiEvaluation | null }) {
   if (!evaluation) return null;
   return (
-    <div className="mt-4 space-y-4 rounded-xl border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger))]/[0.035] p-4">
+    <section className="mt-4 rounded-xl border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger))]/[0.035] p-4" data-testid="panel-project-ai-review">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-sm font-semibold text-primary">
           <Sparkles className="h-4 w-4 text-accent" /> AI review draft
@@ -39,48 +39,59 @@ function EvaluationPanel({ evaluation }: { evaluation: ProjectAiEvaluation | nul
           {evaluation.overallScore === null ? 'Not enough evidence to score' : `Suggested score ${evaluation.overallScore}/100`}
         </span>
       </div>
-      <p className="text-sm leading-6 text-foreground/85">{evaluation.summary}</p>
-      {evaluation.criteria.length > 0 && (
-        <div className="space-y-2">
-          <h5 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Rubric evidence</h5>
-          {evaluation.criteria.map((criterion, index) => (
-            <div key={`${criterion.criterion}-${index}`} className="rounded-lg bg-white/80 p-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="text-sm font-semibold">{criterion.criterion}</span>
-                <span className="text-xs font-bold text-primary">{criterion.score}/{criterion.maxScore}</span>
+      <p className="mt-3 line-clamp-3 text-sm leading-6 text-foreground/85">{evaluation.summary}</p>
+      <details className="group mt-3 border-t border-[hsl(var(--ledger))]/15 pt-2" data-testid="details-project-ai-review">
+        <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-1 text-sm font-semibold text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <span>Open full review and rubric evidence</span>
+          <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="mt-3 space-y-4">
+          <p className="text-sm leading-6 text-foreground/85">{evaluation.summary}</p>
+          {evaluation.criteria.length > 0 && (
+            <div className="space-y-2">
+              <h5 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Rubric evidence</h5>
+              <div className="grid gap-2 lg:grid-cols-2">
+                {evaluation.criteria.map((criterion, index) => (
+                  <div key={`${criterion.criterion}-${index}`} className="min-w-0 rounded-lg border border-border/60 bg-white/80 p-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="text-sm font-semibold">{criterion.criterion}</span>
+                      <span className="text-xs font-bold text-primary">{criterion.score}/{criterion.maxScore}</span>
+                    </div>
+                    <p className="mt-1 text-sm leading-5 text-muted-foreground">{criterion.feedback}</p>
+                    {criterion.evidence && <p className="mt-2 break-words text-xs leading-5 text-foreground/70">Evidence: {criterion.evidence}</p>}
+                  </div>
+                ))}
               </div>
-              <p className="mt-1 text-sm text-muted-foreground">{criterion.feedback}</p>
-              {criterion.evidence && <p className="mt-1 text-xs text-foreground/70">Evidence: {criterion.evidence}</p>}
             </div>
-          ))}
-        </div>
-      )}
-      <div className="grid gap-3 sm:grid-cols-2">
-        {evaluation.strengths.length > 0 && (
-          <div className="rounded-lg bg-white/80 p-3">
-            <h5 className="text-xs font-bold uppercase tracking-wide text-emerald-800">What is working</h5>
-            <ul className="mt-2 space-y-1.5 text-sm">{evaluation.strengths.map((text, i) => <li key={i} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />{text}</li>)}</ul>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {evaluation.strengths.length > 0 && (
+              <div className="rounded-lg bg-white/80 p-3">
+                <h5 className="text-xs font-bold uppercase tracking-wide text-emerald-800">What is working</h5>
+                <ul className="mt-2 space-y-1.5 text-sm">{evaluation.strengths.map((text, i) => <li key={i} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />{text}</li>)}</ul>
+              </div>
+            )}
+            {evaluation.improvements.length > 0 && (
+              <div className="rounded-lg bg-white/80 p-3">
+                <h5 className="text-xs font-bold uppercase tracking-wide text-primary">Suggested improvements</h5>
+                <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm">{evaluation.improvements.map((text, i) => <li key={i}>{text}</li>)}</ul>
+              </div>
+            )}
           </div>
-        )}
-        {evaluation.improvements.length > 0 && (
-          <div className="rounded-lg bg-white/80 p-3">
-            <h5 className="text-xs font-bold uppercase tracking-wide text-primary">Suggested improvements</h5>
-            <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm">{evaluation.improvements.map((text, i) => <li key={i}>{text}</li>)}</ul>
-          </div>
-        )}
-      </div>
-      {evaluation.guideQuestions.length > 0 && (
-        <div>
-          <h5 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Questions for your conversation</h5>
-          <ul className="mt-2 list-decimal space-y-1.5 pl-5 text-sm">{evaluation.guideQuestions.map((text, i) => <li key={i}>{text}</li>)}</ul>
+          {evaluation.guideQuestions.length > 0 && (
+            <div>
+              <h5 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Questions for your conversation</h5>
+              <ul className="mt-2 list-decimal space-y-1.5 pl-5 text-sm">{evaluation.guideQuestions.map((text, i) => <li key={i}>{text}</li>)}</ul>
+            </div>
+          )}
+          {evaluation.limitations.length > 0 && (
+            <p className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-950">
+              Review limits: {evaluation.limitations.join(' ')}
+            </p>
+          )}
         </div>
-      )}
-      {evaluation.limitations.length > 0 && (
-        <p className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-950">
-          Review limits: {evaluation.limitations.join(' ')}
-        </p>
-      )}
-    </div>
+      </details>
+    </section>
   );
 }
 
@@ -278,24 +289,30 @@ function LearnerSubmission({
   };
 
   return (
-    <article className="rounded-xl border border-border/80 bg-white/80 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-semibold text-primary">{target.learnerName}</p>
-          <p className="mt-0.5 break-all text-xs text-muted-foreground">{target.learnerEmail}</p>
-        </div>
+    <details className="group overflow-hidden rounded-xl border border-border/80 bg-white/80" data-testid={`card-guide-project-learner-${target.id}`}>
+      <summary className="flex min-h-[76px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 outline-none transition-colors hover:bg-secondary/30 focus-visible:ring-2 focus-visible:ring-ring">
+        <span className="min-w-0">
+          <span className="block truncate font-semibold text-primary">{target.learnerName}</span>
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">{target.learnerEmail}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          {!submission ? (
+            <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-muted-foreground">Not submitted</span>
+          ) : submission.evaluationStatus === 'pending' ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800"><Loader2 className="h-3.5 w-3.5 animate-spin" />Reviewing</span>
+          ) : submission.evaluationStatus === 'failed' ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900"><AlertTriangle className="h-3.5 w-3.5" />Needs retry</span>
+          ) : (
+            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-900">AI review ready</span>
+          )}
+          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+        </span>
+      </summary>
+      <div className="border-t border-border/70 p-4">
         {!submission ? (
-          <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-muted-foreground">Not submitted</span>
-        ) : submission.evaluationStatus === 'pending' ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800"><Loader2 className="h-3.5 w-3.5 animate-spin" />Reviewing</span>
-        ) : submission.evaluationStatus === 'failed' ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900"><AlertTriangle className="h-3.5 w-3.5" />Review needs retry</span>
+          <p className="text-sm leading-6 text-muted-foreground">No project files have been submitted yet. Assigned {fmtDate(target.assignedAt)}.</p>
         ) : (
-          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-900">AI review ready</span>
-        )}
-      </div>
-      {submission && (
-        <div className="mt-4 border-t border-border/70 pt-4">
+        <div>
           <p className="text-xs text-muted-foreground">Submitted {fmtDate(submission.submittedAt)} · Version {submission.version}</p>
           {submission.reflection && <p className="mt-3 whitespace-pre-wrap text-sm leading-6">{submission.reflection}</p>}
           {submission.projectUrl && (
@@ -329,8 +346,9 @@ function LearnerSubmission({
             AI feedback is a draft for your review. Your judgement and discussion with the learner remain authoritative.
           </p>
         </div>
-      )}
-    </article>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -618,7 +636,7 @@ export default function GuideProjectsPage() {
                     </div>
                     <div className="space-y-3 p-4 sm:p-5">
                       <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-muted-foreground"><UsersRound className="h-4 w-4" />Assigned learners</div>
-                      <div className="grid gap-3 xl:grid-cols-2">
+                      <div className="space-y-3">
                         {assignment.targets.map((target) => <LearnerSubmission key={target.id} target={target} />)}
                       </div>
                     </div>

@@ -605,6 +605,11 @@ router.post("/projects/assignments/:targetId/uploads", requireStudent, async (re
     .where(and(eq(guideProjectTargets.id, params.data.targetId), eq(guideProjectTargets.userId, req.learner!.id)))
     .limit(1);
   if (!target) { res.status(403).json({ error: "This project is not assigned to you." }); return; }
+  const [existingSubmission] = await db.select({ id: guideProjectSubmissions.id })
+    .from(guideProjectSubmissions)
+    .where(eq(guideProjectSubmissions.targetId, target.id))
+    .limit(1);
+  if (existingSubmission) { res.status(409).json({ error: "A submission has already been received for this project." }); return; }
   try {
     const result = await createProjectUpload({
       targetId: target.id,
@@ -630,6 +635,11 @@ router.post("/projects/assignments/:targetId/submissions", requireStudent, async
     .where(and(eq(guideProjectTargets.id, params.data.targetId), eq(guideProjectTargets.userId, req.learner!.id)))
     .limit(1);
   if (!target) { res.status(403).json({ error: "This project is not assigned to you." }); return; }
+  const [existingSubmission] = await db.select({ id: guideProjectSubmissions.id })
+    .from(guideProjectSubmissions)
+    .where(eq(guideProjectSubmissions.targetId, target.id))
+    .limit(1);
+  if (existingSubmission) { res.status(409).json({ error: "A submission has already been received for this project." }); return; }
   const claims = body.data.uploadTokens.map((token) => verifyProjectUploadToken(token, {
     targetId: target.id,
     userId: req.learner!.id,
@@ -659,13 +669,14 @@ router.post("/projects/assignments/:targetId/submissions", requireStudent, async
   const submissionId = randomUUID();
   const inserted = await db.transaction(async (tx) => {
     await tx.select().from(guideProjectTargets).where(eq(guideProjectTargets.id, target.id)).for("update");
-    const [previous] = await tx.select({ version: guideProjectSubmissions.version })
+    const [previous] = await tx.select({ id: guideProjectSubmissions.id })
       .from(guideProjectSubmissions).where(eq(guideProjectSubmissions.targetId, target.id))
       .orderBy(desc(guideProjectSubmissions.version)).limit(1);
+    if (previous) return null;
     const [submission] = await tx.insert(guideProjectSubmissions).values({
       id: submissionId,
       targetId: target.id,
-      version: (previous?.version ?? 0) + 1,
+      version: 1,
       reflection: body.data.reflection?.trim() ?? "",
       projectUrl: body.data.projectUrl?.trim() ?? "",
       evaluationStatus: "pending",
@@ -682,6 +693,10 @@ router.post("/projects/assignments/:targetId/submissions", requireStudent, async
     }))).returning();
     return { submission: submission!, files };
   });
+  if (!inserted) {
+    res.status(409).json({ error: "A submission has already been received for this project." });
+    return;
+  }
   res.status(201).json(SubmitStudentProjectResponse.parse({
     ...submissionView(inserted.submission, inserted.files, false),
   }));

@@ -1594,6 +1594,7 @@ paths:
         "400": { description: Unsupported project file or size }
         "401": { description: Sign in first }
         "403": { description: The project is not assigned to this student }
+        "409": { description: A submission has already been received for this project }
   /projects/assignments/{targetId}/submissions:
     parameters:
       - { name: targetId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1613,6 +1614,7 @@ paths:
         "400": { description: Invalid submission or upload token }
         "401": { description: Sign in first }
         "403": { description: The project is not assigned to this student }
+        "409": { description: A submission has already been received for this project }
   /projects/attachments/{attachmentId}:
     parameters:
       - { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
