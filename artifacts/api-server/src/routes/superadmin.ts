@@ -202,7 +202,7 @@ router.get("/superadmin/guides", async (req, res): Promise<void> => {
     eq(learners.role, "guide"),
     rawTerm ? or(ilike(learners.name, term), ilike(learners.email, term)) : undefined,
   );
-  const [rows, matchCount] = await Promise.all([
+  const [rows, matchCount, allGuideRows] = await Promise.all([
     db.select({
       id: learners.id,
       name: learners.name,
@@ -217,10 +217,18 @@ router.get("/superadmin/guides", async (req, res): Promise<void> => {
       .limit(pageSize)
       .offset((page - 1) * pageSize),
     db.$count(learners, matches),
+    db.select({
+      id: learners.id,
+      name: learners.name,
+      supportedCourseIds: internshipGuides.supportedCourseIds,
+      availableForAssignments: internshipGuides.availableForAssignments,
+    }).from(learners)
+      .leftJoin(internshipGuides, eq(internshipGuides.userId, learners.id))
+      .where(eq(learners.role, "guide")),
   ]);
   const guideIds = rows.map((row) => row.id);
-  const [courseRows, totalsRows] = guideIds.length ? await Promise.all([
-    db.select({
+  const allGuideIds = allGuideRows.map((row) => row.id);
+  const courseRows = guideIds.length ? await db.select({
       guideId: enrollments.guideId,
       courseId: enrollments.courseId,
       enrollmentCount: count(),
@@ -229,17 +237,16 @@ router.get("/superadmin/guides", async (req, res): Promise<void> => {
       activeLearnerCount: sql<number>`count(distinct ${enrollments.userId}) filter (where ${enrollments.status} <> 'completed')`.mapWith(Number),
     }).from(enrollments)
       .where(inArray(enrollments.guideId, guideIds))
-      .groupBy(enrollments.guideId, enrollments.courseId),
-    db.select({
+      .groupBy(enrollments.guideId, enrollments.courseId) : [];
+  const allTotalsRows = allGuideIds.length ? await db.select({
       guideId: enrollments.guideId,
       enrollmentCount: count(),
       activeEnrollmentCount: sql<number>`count(*) filter (where ${enrollments.status} <> 'completed')`.mapWith(Number),
       completedEnrollmentCount: sql<number>`count(*) filter (where ${enrollments.status} = 'completed')`.mapWith(Number),
       activeLearnerCount: sql<number>`count(distinct ${enrollments.userId}) filter (where ${enrollments.status} <> 'completed')`.mapWith(Number),
     }).from(enrollments)
-      .where(inArray(enrollments.guideId, guideIds))
-      .groupBy(enrollments.guideId),
-  ]) : [[], []];
+      .where(inArray(enrollments.guideId, allGuideIds))
+      .groupBy(enrollments.guideId) : [];
   const coursesByGuide = new Map<string, typeof courseRows>();
   for (const row of courseRows) {
     if (!row.guideId) continue;
@@ -247,7 +254,7 @@ router.get("/superadmin/guides", async (req, res): Promise<void> => {
     current.push(row);
     coursesByGuide.set(row.guideId, current);
   }
-  const totalsByGuide = new Map(totalsRows.flatMap((row) => row.guideId ? [[row.guideId, row] as const] : []));
+  const totalsByGuide = new Map(allTotalsRows.flatMap((row) => row.guideId ? [[row.guideId, row] as const] : []));
   const guides = rows.map((guide) => {
     const supportedCourseIds = Array.isArray(guide.supportedCourseIds) ? guide.supportedCourseIds : [];
     const supported = new Set(supportedCourseIds);
@@ -279,7 +286,34 @@ router.get("/superadmin/guides", async (req, res): Promise<void> => {
       }).sort((a, b) => a.courseTitle.localeCompare(b.courseTitle)),
     };
   });
-  res.json(ListSuperadminGuidesResponse.parse({ guides, page, pageSize, matchCount }));
+  const allGuidesById = new Map(allGuideRows.map((guide) => [guide.id, guide]));
+  const supportedCourseCount = new Set(allGuideRows.flatMap((guide) =>
+    Array.isArray(guide.supportedCourseIds) ? guide.supportedCourseIds : [],
+  )).size;
+  const overview = {
+    guideCount: allGuideRows.length,
+    availableGuideCount: allGuideRows.filter((guide) => guide.availableForAssignments === true).length,
+    unavailableGuideCount: allGuideRows.filter((guide) => guide.availableForAssignments !== true).length,
+    supportedCourseCount,
+    activeEnrollmentCount: allTotalsRows.reduce((sum, row) => sum + row.activeEnrollmentCount, 0),
+    completedEnrollmentCount: allTotalsRows.reduce((sum, row) => sum + row.completedEnrollmentCount, 0),
+    topGuidesByActiveEnrolments: allTotalsRows
+      .flatMap((row) => {
+        const guide = row.guideId ? allGuidesById.get(row.guideId) : undefined;
+        return guide && row.activeEnrollmentCount > 0 ? [{
+          guideId: guide.id,
+          guideName: guide.name,
+          availableForAssignments: guide.availableForAssignments ?? false,
+          activeLearnerCount: row.activeLearnerCount,
+          activeEnrollmentCount: row.activeEnrollmentCount,
+          completedEnrollmentCount: row.completedEnrollmentCount,
+          enrollmentCount: row.enrollmentCount,
+        }] : [];
+      })
+      .sort((a, b) => b.activeEnrollmentCount - a.activeEnrollmentCount || a.guideName.localeCompare(b.guideName))
+      .slice(0, 5),
+  };
+  res.json(ListSuperadminGuidesResponse.parse({ guides, page, pageSize, matchCount, overview }));
 });
 
 router.post("/superadmin/guides", async (req, res): Promise<void> => {

@@ -608,7 +608,24 @@ export const ListSuperadminGuidesResponse = zod.object({
 })),
   "page": zod.number().int(),
   "pageSize": zod.number().int(),
-  "matchCount": zod.number().int()
+  "matchCount": zod.number().int(),
+  "overview": zod.object({
+  "guideCount": zod.number().int(),
+  "availableGuideCount": zod.number().int(),
+  "unavailableGuideCount": zod.number().int(),
+  "supportedCourseCount": zod.number().int(),
+  "activeEnrollmentCount": zod.number().int(),
+  "completedEnrollmentCount": zod.number().int(),
+  "topGuidesByActiveEnrolments": zod.array(zod.object({
+  "guideId": zod.string().uuid(),
+  "guideName": zod.string(),
+  "availableForAssignments": zod.boolean(),
+  "activeLearnerCount": zod.number().int(),
+  "activeEnrollmentCount": zod.number().int(),
+  "completedEnrollmentCount": zod.number().int(),
+  "enrollmentCount": zod.number().int()
+}))
+})
 })
 
 

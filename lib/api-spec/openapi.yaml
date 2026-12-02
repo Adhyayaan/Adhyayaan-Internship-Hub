@@ -224,7 +224,7 @@ paths:
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, default: 1 } }
       responses:
         "200":
-          description: Paginated guide overview with course coverage and assigned learner totals
+          description: Paginated guide directory with platform-wide guide and assignment analytics
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SuperadminGuideDirectory" }
@@ -2078,12 +2078,37 @@ components:
         courses: { type: array, items: { $ref: "#/components/schemas/SuperadminGuideCourseOverview" } }
     SuperadminGuideDirectory:
       type: object
-      required: [guides, page, pageSize, matchCount]
+      required: [guides, page, pageSize, matchCount, overview]
       properties:
         guides: { type: array, items: { $ref: "#/components/schemas/SuperadminGuideOverview" } }
         page: { type: integer }
         pageSize: { type: integer }
         matchCount: { type: integer }
+        overview: { $ref: "#/components/schemas/SuperadminGuideAnalytics" }
+    SuperadminGuideAnalytics:
+      type: object
+      required: [guideCount, availableGuideCount, unavailableGuideCount, supportedCourseCount, activeEnrollmentCount, completedEnrollmentCount, topGuidesByActiveEnrolments]
+      properties:
+        guideCount: { type: integer }
+        availableGuideCount: { type: integer }
+        unavailableGuideCount: { type: integer }
+        supportedCourseCount: { type: integer }
+        activeEnrollmentCount: { type: integer }
+        completedEnrollmentCount: { type: integer }
+        topGuidesByActiveEnrolments:
+          type: array
+          items: { $ref: "#/components/schemas/SuperadminGuideWorkload" }
+    SuperadminGuideWorkload:
+      type: object
+      required: [guideId, guideName, availableForAssignments, activeLearnerCount, activeEnrollmentCount, completedEnrollmentCount, enrollmentCount]
+      properties:
+        guideId: { type: string, format: uuid }
+        guideName: { type: string }
+        availableForAssignments: { type: boolean }
+        activeLearnerCount: { type: integer }
+        activeEnrollmentCount: { type: integer }
+        completedEnrollmentCount: { type: integer }
+        enrollmentCount: { type: integer }
     SuperadminGuideProvision:
       type: object
       required: [guide, temporaryPassword, mustChangePassword]

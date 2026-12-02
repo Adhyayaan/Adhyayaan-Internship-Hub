@@ -428,11 +428,32 @@ export interface SuperadminGuideOverview {
   courses: SuperadminGuideCourseOverview[];
 }
 
+export interface SuperadminGuideWorkload {
+  guideId: string;
+  guideName: string;
+  availableForAssignments: boolean;
+  activeLearnerCount: number;
+  activeEnrollmentCount: number;
+  completedEnrollmentCount: number;
+  enrollmentCount: number;
+}
+
+export interface SuperadminGuideAnalytics {
+  guideCount: number;
+  availableGuideCount: number;
+  unavailableGuideCount: number;
+  supportedCourseCount: number;
+  activeEnrollmentCount: number;
+  completedEnrollmentCount: number;
+  topGuidesByActiveEnrolments: SuperadminGuideWorkload[];
+}
+
 export interface SuperadminGuideDirectory {
   guides: SuperadminGuideOverview[];
   page: number;
   pageSize: number;
   matchCount: number;
+  overview: SuperadminGuideAnalytics;
 }
 
 export interface SuperadminGuideProvision {

@@ -5,6 +5,7 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
+import type { SuperadminGuideAnalytics } from './superadminGuideAnalytics';
 import type { SuperadminGuideOverview } from './superadminGuideOverview';
 
 export interface SuperadminGuideDirectory {
@@ -12,4 +13,5 @@ export interface SuperadminGuideDirectory {
   page: number;
   pageSize: number;
   matchCount: number;
+  overview: SuperadminGuideAnalytics;
 }
