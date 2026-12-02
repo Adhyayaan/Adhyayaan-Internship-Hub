@@ -611,6 +611,10 @@ router.post("/projects/assignments/:targetId/uploads", requireStudent, async (re
       userId: req.learner!.id,
       ...body.data,
     });
+    if (process.env.STORAGE_PROVIDER === "local") {
+      const origin = process.env.PUBLIC_APP_ORIGIN ?? "https://demo-v1.adhyayaan.com";
+      result.uploadUrl = new URL(result.uploadUrl, origin).href;
+    }
     res.status(201).json(RequestStudentProjectUploadResponse.parse(result));
   } catch (error) {
     req.log.error({ err: error, targetId: target.id }, "Could not create project upload");
