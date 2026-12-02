@@ -15,7 +15,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { EmptyPanel, ErrorPanel, SkeletonBlock } from '@/components/assessment/parts';
 import { authHref, errMsg, useAuth, useTitle } from '@/lib/app';
-import { GuideProvisioning } from '@/pages/guide-provisioning';
 
 type RoleFilter = 'all' | 'student' | 'admin' | 'guide' | 'superadmin';
 type EditableRole = 'student' | 'admin' | 'superadmin';
