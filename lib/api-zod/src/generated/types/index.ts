@@ -94,6 +94,7 @@ export * from './guideDashboard';
 export * from './guideLearner';
 export * from './guidePracticalLog';
 export * from './guideProjectAssignment';
+export * from './guideProjectAssignmentUpdateInput';
 export * from './guideProjectBrief';
 export * from './guideProjectBriefInput';
 export * from './guideProjectRubricCriterion';

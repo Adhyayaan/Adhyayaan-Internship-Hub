@@ -727,6 +727,27 @@ paths:
         "400": { description: Invalid project or one or more learners are not assigned to this guide }
         "401": { description: Sign in first }
         "403": { description: Internship Guide access required }
+  /guide/projects/{assignmentId}:
+    parameters:
+      - { name: assignmentId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateGuideProjectAssignment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GuideProjectAssignmentUpdateInput" }
+      responses:
+        "200":
+          description: Updated project brief, returned with its assigned learners and submissions
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GuideProjectAssignment" }
+        "400": { description: Invalid project details }
+        "401": { description: Sign in first }
+        "403": { description: Internship Guide access required }
+        "404": { description: Project not found or not owned by this guide }
+        "409": { description: Project already has a submission and cannot be edited }
   /guide/projects/generate:
     post:
       operationId: generateGuideProjectBrief
@@ -2204,6 +2225,14 @@ components:
           minItems: 1
           maxItems: 50
           items: { type: string, format: uuid }
+    GuideProjectAssignmentUpdateInput:
+      type: object
+      required: [title, instructions, rubric, dueAt]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 160 }
+        instructions: { type: string, minLength: 20, maxLength: 10000 }
+        rubric: { type: string, minLength: 10, maxLength: 5000 }
+        dueAt: { type: ["string", "null"], format: date-time }
     GuideProjectBriefInput:
       type: object
       additionalProperties: false

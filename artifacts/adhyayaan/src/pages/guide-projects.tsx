@@ -1,17 +1,19 @@
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle, ArrowUpRight, CalendarDays, Check, ClipboardList, FileArchive, FileText,
-  Loader2, Plus, RefreshCw, Sparkles, UsersRound,
+  Loader2, Pencil, Plus, RefreshCw, Sparkles, UsersRound,
 } from 'lucide-react';
 import {
   getListGuideProjectsQueryKey, useCreateGuideProjectAssignment, useGenerateGuideProjectBrief, useListGuideProjects,
-  useRetryGuideProjectEvaluation,
+  useRetryGuideProjectEvaluation, useUpdateGuideProjectAssignment,
 } from '@workspace/api-client-react';
 import type { GuideProjectAssignment, GuideProjectSubmission, ProjectAiEvaluation } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { ProjectMarkdown } from '@/components/app/project-markdown';
 import { CardSkeletons, Empty, ErrorPanel, PageHeader, SignInWall } from '@/components/app/bits';
 import { errMsg, useAuth, useTitle } from '@/lib/app';
 import { useToast } from '@/hooks/use-toast';
@@ -79,6 +81,111 @@ function EvaluationPanel({ evaluation }: { evaluation: ProjectAiEvaluation | nul
         </p>
       )}
     </div>
+  );
+}
+
+function dateForInput(value: string | Date | null) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
+function EditProjectDialog({ assignment }: { assignment: GuideProjectAssignment }) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState(assignment.title);
+  const [instructions, setInstructions] = useState(assignment.instructions);
+  const [rubric, setRubric] = useState(assignment.rubric);
+  const [dueAt, setDueAt] = useState(dateForInput(assignment.dueAt));
+  const [error, setError] = useState('');
+  const edit = useUpdateGuideProjectAssignment();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const submissionCount = assignment.targets.filter((target) => !!target.latestSubmission).length;
+  const isLocked = submissionCount > 0;
+
+  const startEditing = () => {
+    setTitle(assignment.title);
+    setInstructions(assignment.instructions);
+    setRubric(assignment.rubric);
+    setDueAt(dateForInput(assignment.dueAt));
+    setError('');
+    setOpen(true);
+  };
+
+  const saveChanges = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError('');
+    try {
+      await edit.mutateAsync({
+        assignmentId: assignment.id,
+        data: {
+          title: title.trim(),
+          instructions: instructions.trim(),
+          rubric: rubric.trim(),
+          dueAt: dueAt ? new Date(`${dueAt}T23:59:59+05:30`).toISOString() : null,
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: getListGuideProjectsQueryKey() });
+      setOpen(false);
+      toast({ title: 'Project brief updated', description: 'The updated brief is now visible to all assigned learners.' });
+    } catch (cause) {
+      setError(errMsg(cause));
+    }
+  };
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" size="sm" className="min-h-10" disabled={isLocked} onClick={startEditing} data-testid={`button-edit-project-${assignment.id}`}>
+          <Pencil className="mr-1.5 h-4 w-4" />Edit brief
+        </Button>
+        {isLocked && <span className="text-xs text-muted-foreground">Locked after {submissionCount} submission{submissionCount === 1 ? '' : 's'}</span>}
+      </div>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-3xl overflow-y-auto" data-testid={`dialog-edit-project-${assignment.id}`}>
+          <DialogHeader>
+            <DialogTitle>Edit project brief</DialogTitle>
+            <DialogDescription>
+              Changes apply to every learner assigned to this project. The brief locks after the first submission so existing work is not judged against changed instructions.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={saveChanges} className="space-y-4" noValidate data-testid={`form-edit-project-${assignment.id}`}>
+            <div className="space-y-1.5">
+              <Label htmlFor={`edit-project-title-${assignment.id}`}>Project title</Label>
+              <Input id={`edit-project-title-${assignment.id}`} value={title} onChange={(event) => setTitle(event.target.value)} minLength={3} maxLength={160} required disabled={edit.isPending} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`edit-project-instructions-${assignment.id}`}>Instructions</Label>
+              <Textarea id={`edit-project-instructions-${assignment.id}`} value={instructions} onChange={(event) => setInstructions(event.target.value)} rows={8} minLength={20} maxLength={10000} required disabled={edit.isPending} />
+              <p className="text-xs text-muted-foreground">Markdown is supported. Changes will be shown to all assigned learners.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`edit-project-rubric-${assignment.id}`}>Review rubric</Label>
+              <Textarea id={`edit-project-rubric-${assignment.id}`} value={rubric} onChange={(event) => setRubric(event.target.value)} rows={6} minLength={10} maxLength={5000} required disabled={edit.isPending} />
+              <p className="text-xs text-muted-foreground">Keep the rubric clear and check that its marks add up to 100.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`edit-project-deadline-${assignment.id}`}>Target deadline <span className="font-normal text-muted-foreground">(optional)</span></Label>
+              <Input id={`edit-project-deadline-${assignment.id}`} type="date" value={dueAt} onChange={(event) => setDueAt(event.target.value)} disabled={edit.isPending} />
+            </div>
+            {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive" data-testid={`error-edit-project-${assignment.id}`}>{error}</p>}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={edit.isPending}>Cancel</Button>
+              <Button type="submit" disabled={edit.isPending} data-testid={`button-save-project-${assignment.id}`}>
+                {edit.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {edit.isPending ? 'Saving changes…' : 'Save changes'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -432,11 +539,14 @@ export default function GuideProjectsPage() {
                       <div className="min-w-0">
                         <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">{assignment.courseTitle}</p>
                         <h3 className="mt-1 font-display text-xl font-semibold text-primary">{assignment.title}</h3>
-                        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{assignment.instructions}</p>
+                        <div className="mt-2">
+                          <ProjectMarkdown content={assignment.instructions} label="project description" testId={`guide-project-description-${assignment.id}`} />
+                        </div>
                       </div>
-                      <div className="flex shrink-0 flex-wrap items-center gap-2 text-xs">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5"><UsersRound className="h-3.5 w-3.5" />{assignment.targets.length} learners</span>
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5"><CalendarDays className="h-3.5 w-3.5" />{fmtDate(assignment.dueAt)}</span>
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs"><UsersRound className="h-3.5 w-3.5" />{assignment.targets.length} learners</span>
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs"><CalendarDays className="h-3.5 w-3.5" />{fmtDate(assignment.dueAt)}</span>
+                        <EditProjectDialog assignment={assignment} />
                       </div>
                     </div>
                     <div className="space-y-3 p-4 sm:p-5">

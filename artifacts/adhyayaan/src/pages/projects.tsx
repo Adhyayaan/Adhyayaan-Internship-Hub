@@ -8,6 +8,7 @@ import {
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Coach, CoachToggle } from '@/components/app/coach';
+import { ProjectMarkdown } from '@/components/app/project-markdown';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -114,7 +115,9 @@ function AssignedProjectCard({ assignment }: { assignment: StudentProjectAssignm
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-accent">{assignment.courseTitle}</p>
           <h2 className="mt-1 font-display text-xl font-semibold text-primary">{assignment.title}</h2>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-foreground/85">{assignment.instructions}</p>
+          <div className="mt-3">
+            <ProjectMarkdown content={assignment.instructions} label="project description" testId={`student-project-description-${assignment.targetId}`} />
+          </div>
         </div>
         <div className="flex items-start">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-primary">
@@ -164,7 +167,9 @@ function AssignedProjectCard({ assignment }: { assignment: StudentProjectAssignm
         <aside className="space-y-4">
           <div className="rounded-xl border border-border bg-secondary/35 p-4">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-primary"><ClipboardListIcon />How your guide will review it</h3>
-            <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{assignment.rubric}</p>
+            <div className="mt-2">
+              <ProjectMarkdown content={assignment.rubric} label="review rubric" testId={`student-project-rubric-${assignment.targetId}`} />
+            </div>
           </div>
           <div className="rounded-xl border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger))]/[0.035] p-4">
             <p className="flex items-center gap-2 text-sm font-semibold text-primary"><Sparkles className="h-4 w-4 text-accent" />AI-assisted review</p>

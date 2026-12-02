@@ -27,6 +27,9 @@ import {
   SubmitStudentProjectBody,
   SubmitStudentProjectParams,
   SubmitStudentProjectResponse,
+  UpdateGuideProjectAssignmentBody,
+  UpdateGuideProjectAssignmentParams,
+  UpdateGuideProjectAssignmentResponse,
 } from "@workspace/api-zod";
 import { requireGuide, requireLearner, requireStudent } from "../lib/auth";
 import { aiLimit, oneAtATime } from "../lib/ai-guard";
@@ -398,6 +401,58 @@ router.post("/guide/projects", requireGuide, async (req, res): Promise<void> => 
   const result = data.assignments.find((row) => row.id === assignment!.id);
   if (!result) { res.status(500).json({ error: "The project was saved but could not be loaded." }); return; }
   res.status(201).json(CreateGuideProjectAssignmentResponse.parse(result));
+});
+
+router.patch("/guide/projects/:assignmentId", requireGuide, async (req, res): Promise<void> => {
+  const params = UpdateGuideProjectAssignmentParams.safeParse(req.params);
+  const body = UpdateGuideProjectAssignmentBody.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ error: "Check the project title, instructions, rubric and deadline." });
+    return;
+  }
+
+  const guideId = req.learner!.id;
+  const [assignment] = await db.select({ id: guideProjectAssignments.id })
+    .from(guideProjectAssignments)
+    .where(and(
+      eq(guideProjectAssignments.id, params.data.assignmentId),
+      eq(guideProjectAssignments.guideId, guideId),
+    ))
+    .limit(1);
+  if (!assignment) {
+    res.status(404).json({ error: "Project not found." });
+    return;
+  }
+
+  const [existingSubmission] = await db.select({ id: guideProjectSubmissions.id })
+    .from(guideProjectSubmissions)
+    .innerJoin(guideProjectTargets, eq(guideProjectTargets.id, guideProjectSubmissions.targetId))
+    .where(eq(guideProjectTargets.assignmentId, assignment.id))
+    .limit(1);
+  if (existingSubmission) {
+    res.status(409).json({ error: "This project already has a learner submission. Create a new project to change its instructions or rubric." });
+    return;
+  }
+
+  await db.update(guideProjectAssignments)
+    .set({
+      title: body.data.title.trim(),
+      instructions: body.data.instructions.trim(),
+      rubric: body.data.rubric.trim(),
+      dueAt: body.data.dueAt,
+    })
+    .where(and(
+      eq(guideProjectAssignments.id, assignment.id),
+      eq(guideProjectAssignments.guideId, guideId),
+    ));
+
+  const data = await guideProjectsData(guideId);
+  const updated = data.assignments.find((row) => row.id === assignment.id);
+  if (!updated) {
+    res.status(500).json({ error: "The project was updated but could not be loaded." });
+    return;
+  }
+  res.json(UpdateGuideProjectAssignmentResponse.parse(updated));
 });
 
 router.post("/guide/projects/submissions/:submissionId/evaluate", requireGuide, async (req, res): Promise<void> => {

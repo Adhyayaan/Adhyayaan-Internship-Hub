@@ -66,6 +66,7 @@ import type {
   GetGuideSupportReviewParams,
   GuideDashboard,
   GuideProjectAssignment,
+  GuideProjectAssignmentUpdateInput,
   GuideProjectBrief,
   GuideProjectBriefInput,
   GuideProjectSubmission,
@@ -4325,6 +4326,89 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getCreateGuideProjectAssignmentMutationOptions(options), queryClient);
+    }
+
+export const getUpdateGuideProjectAssignmentUrl = (assignmentId: string,) => {
+
+
+
+
+  return `/api/guide/projects/${assignmentId}`
+}
+
+export const updateGuideProjectAssignment = async (assignmentId: string,
+    guideProjectAssignmentUpdateInput: GuideProjectAssignmentUpdateInput, options?: Parameters<typeof customFetch>[1]): Promise<GuideProjectAssignment> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<GuideProjectAssignment>(getUpdateGuideProjectAssignmentUrl(assignmentId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(guideProjectAssignmentUpdateInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateGuideProjectAssignmentMutationKey = () => ['updateGuideProjectAssignment'] as const;
+
+export const getUpdateGuideProjectAssignmentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGuideProjectAssignment>>, TError,UpdateGuideProjectAssignmentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateGuideProjectAssignment>>, TError,UpdateGuideProjectAssignmentMutationVariables, TContext> => {
+
+const mutationKey = getUpdateGuideProjectAssignmentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateGuideProjectAssignment>>, UpdateGuideProjectAssignmentMutationVariables> = (props) => {
+          const {assignmentId,data} = props ?? {};
+
+          return  updateGuideProjectAssignment(assignmentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateGuideProjectAssignmentMutationResult = NonNullable<Awaited<ReturnType<typeof updateGuideProjectAssignment>>>
+    export type UpdateGuideProjectAssignmentMutationBody = BodyType<GuideProjectAssignmentUpdateInput>
+    export type UpdateGuideProjectAssignmentMutationError = ErrorType<void>
+    export type UpdateGuideProjectAssignmentMutationVariables = {assignmentId: string;data: BodyType<GuideProjectAssignmentUpdateInput>}
+
+    export const useUpdateGuideProjectAssignment = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGuideProjectAssignment>>, TError,UpdateGuideProjectAssignmentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateGuideProjectAssignment>>,
+        TError,
+        UpdateGuideProjectAssignmentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateGuideProjectAssignmentMutationOptions(options), queryClient);
     }
 
 export const getGenerateGuideProjectBriefUrl = () => {

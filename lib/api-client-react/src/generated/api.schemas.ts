@@ -644,6 +644,26 @@ export interface ProjectAssignmentInput {
   enrollmentIds: string[];
 }
 
+export interface GuideProjectAssignmentUpdateInput {
+  /**
+     * @minLength 3
+     * @maxLength 160
+     */
+  title: string;
+  /**
+     * @minLength 20
+     * @maxLength 10000
+     */
+  instructions: string;
+  /**
+     * @minLength 10
+     * @maxLength 5000
+     */
+  rubric: string;
+  /** @nullable */
+  dueAt: string | null;
+}
+
 export interface GuideProjectBriefInput {
   /** @minLength 1 */
   courseId: string;
