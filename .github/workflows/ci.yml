@@ -41,6 +41,7 @@ jobs:
           BASE_PATH: /
       - run: pnpm --filter @workspace/api-server build
       - run: bash -n scripts/deploy-ubuntu.sh && bash -n scripts/deploy-ci.sh
+      - run: python3 scripts/test-backup-retention.py
   deploy:
     needs: validate
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true'
