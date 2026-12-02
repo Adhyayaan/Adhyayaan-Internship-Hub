@@ -2758,6 +2758,90 @@ export const CreateGuideProjectAssignmentResponse = zod.object({
 })
 
 
+export const UpdateGuideProjectAssignmentParams = zod.object({
+  "assignmentId": zod.coerce.string().uuid()
+})
+
+export const updateGuideProjectAssignmentBodyTitleMin = 3;
+export const updateGuideProjectAssignmentBodyTitleMax = 160;
+
+export const updateGuideProjectAssignmentBodyInstructionsMin = 20;
+export const updateGuideProjectAssignmentBodyInstructionsMax = 10000;
+
+export const updateGuideProjectAssignmentBodyRubricMin = 10;
+export const updateGuideProjectAssignmentBodyRubricMax = 5000;
+
+
+
+export const UpdateGuideProjectAssignmentBody = zod.object({
+  "title": zod.string().min(updateGuideProjectAssignmentBodyTitleMin).max(updateGuideProjectAssignmentBodyTitleMax),
+  "instructions": zod.string().min(updateGuideProjectAssignmentBodyInstructionsMin).max(updateGuideProjectAssignmentBodyInstructionsMax),
+  "rubric": zod.string().min(updateGuideProjectAssignmentBodyRubricMin).max(updateGuideProjectAssignmentBodyRubricMax),
+  "dueAt": zod.coerce.date().nullable()
+})
+
+export const updateGuideProjectAssignmentResponseTargetsItemLatestSubmissionOneTwoEvaluationOneOverallScoreMin = 0;
+export const updateGuideProjectAssignmentResponseTargetsItemLatestSubmissionOneTwoEvaluationOneOverallScoreMax = 100;
+
+export const updateGuideProjectAssignmentResponseTargetsItemLatestSubmissionOneTwoEvaluationOneCriteriaItemScoreMin = 0;
+export const updateGuideProjectAssignmentResponseTargetsItemLatestSubmissionOneTwoEvaluationOneCriteriaItemScoreMax = 100;
+
+export const updateGuideProjectAssignmentResponseTargetsItemLatestSubmissionOneTwoEvaluationOneCriteriaItemMaxScoreMax = 100;
+
+
+
+export const UpdateGuideProjectAssignmentResponse = zod.object({
+  "id": zod.string().uuid(),
+  "courseId": zod.string(),
+  "courseTitle": zod.string(),
+  "title": zod.string(),
+  "instructions": zod.string(),
+  "rubric": zod.string(),
+  "dueAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "targets": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "enrollmentId": zod.string().uuid(),
+  "learnerId": zod.string().uuid(),
+  "learnerName": zod.string(),
+  "learnerEmail": zod.string().email(),
+  "assignedAt": zod.coerce.date(),
+  "latestSubmission": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "version": zod.number().int(),
+  "reflection": zod.string(),
+  "projectUrl": zod.string(),
+  "evaluationStatus": zod.enum(['pending', 'ready', 'failed']),
+  "submittedAt": zod.coerce.date(),
+  "files": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "fileName": zod.string(),
+  "contentType": zod.string(),
+  "size": zod.number().int(),
+  "downloadUrl": zod.string(),
+  "isArchive": zod.boolean()
+}))
+}).and(zod.object({
+  "evaluation": zod.union([zod.object({
+  "overallScore": zod.number().int().min(updateGuideProjectAssignmentResponseTargetsItemLatestSubmissionOneTwoEvaluationOneOverallScoreMin).max(updateGuideProjectAssignmentResponseTargetsItemLatestSubmissionOneTwoEvaluationOneOverallScoreMax).nullable(),
+  "summary": zod.string(),
+  "criteria": zod.array(zod.object({
+  "criterion": zod.string(),
+  "score": zod.number().int().min(updateGuideProjectAssignmentResponseTargetsItemLatestSubmissionOneTwoEvaluationOneCriteriaItemScoreMin).max(updateGuideProjectAssignmentResponseTargetsItemLatestSubmissionOneTwoEvaluationOneCriteriaItemScoreMax),
+  "maxScore": zod.number().int().min(1).max(updateGuideProjectAssignmentResponseTargetsItemLatestSubmissionOneTwoEvaluationOneCriteriaItemMaxScoreMax),
+  "feedback": zod.string(),
+  "evidence": zod.string()
+})),
+  "strengths": zod.array(zod.string()),
+  "improvements": zod.array(zod.string()),
+  "guideQuestions": zod.array(zod.string()),
+  "limitations": zod.array(zod.string())
+}),zod.null()])
+})),zod.null()])
+}))
+})
+
+
 
 export const generateGuideProjectBriefBodyIdeaMin = 5;
 export const generateGuideProjectBriefBodyIdeaMax = 1200;
