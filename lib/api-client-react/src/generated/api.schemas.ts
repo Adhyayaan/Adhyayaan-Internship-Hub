@@ -662,6 +662,11 @@ export interface GuideProjectAssignmentUpdateInput {
   rubric: string;
   /** @nullable */
   dueAt: string | null;
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
+  enrollmentIds: string[];
 }
 
 export interface GuideProjectBriefInput {

@@ -2771,13 +2771,16 @@ export const updateGuideProjectAssignmentBodyInstructionsMax = 10000;
 export const updateGuideProjectAssignmentBodyRubricMin = 10;
 export const updateGuideProjectAssignmentBodyRubricMax = 5000;
 
+export const updateGuideProjectAssignmentBodyEnrollmentIdsMax = 50;
+
 
 
 export const UpdateGuideProjectAssignmentBody = zod.object({
   "title": zod.string().min(updateGuideProjectAssignmentBodyTitleMin).max(updateGuideProjectAssignmentBodyTitleMax),
   "instructions": zod.string().min(updateGuideProjectAssignmentBodyInstructionsMin).max(updateGuideProjectAssignmentBodyInstructionsMax),
   "rubric": zod.string().min(updateGuideProjectAssignmentBodyRubricMin).max(updateGuideProjectAssignmentBodyRubricMax),
-  "dueAt": zod.coerce.date().nullable()
+  "dueAt": zod.coerce.date().nullable(),
+  "enrollmentIds": zod.array(zod.string().uuid()).min(1).max(updateGuideProjectAssignmentBodyEnrollmentIdsMax)
 })
 
 export const updateGuideProjectAssignmentResponseTargetsItemLatestSubmissionOneTwoEvaluationOneOverallScoreMin = 0;

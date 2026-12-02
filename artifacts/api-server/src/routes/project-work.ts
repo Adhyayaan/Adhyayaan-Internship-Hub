@@ -412,42 +412,101 @@ router.patch("/guide/projects/:assignmentId", requireGuide, async (req, res): Pr
   }
 
   const guideId = req.learner!.id;
-  const [assignment] = await db.select({ id: guideProjectAssignments.id })
-    .from(guideProjectAssignments)
-    .where(and(
-      eq(guideProjectAssignments.id, params.data.assignmentId),
-      eq(guideProjectAssignments.guideId, guideId),
-    ))
-    .limit(1);
-  if (!assignment) {
+  const selectedEnrollmentIds = [...new Set(body.data.enrollmentIds)];
+  if (selectedEnrollmentIds.length !== body.data.enrollmentIds.length) {
+    res.status(400).json({ error: "Choose each learner only once." });
+    return;
+  }
+
+  const result = await db.transaction(async (tx) => {
+    const [assignment] = await tx.select({
+      id: guideProjectAssignments.id,
+      courseId: guideProjectAssignments.courseId,
+    }).from(guideProjectAssignments)
+      .where(and(
+        eq(guideProjectAssignments.id, params.data.assignmentId),
+        eq(guideProjectAssignments.guideId, guideId),
+      ))
+      .limit(1);
+    if (!assignment) return "not_found" as const;
+
+    const [existingSubmission] = await tx.select({ id: guideProjectSubmissions.id })
+      .from(guideProjectSubmissions)
+      .innerJoin(guideProjectTargets, eq(guideProjectTargets.id, guideProjectSubmissions.targetId))
+      .where(eq(guideProjectTargets.assignmentId, assignment.id))
+      .limit(1);
+    if (existingSubmission) return "locked" as const;
+
+    const existingTargets = await tx.select({
+      id: guideProjectTargets.id,
+      enrollmentId: guideProjectTargets.enrollmentId,
+    }).from(guideProjectTargets)
+      .where(eq(guideProjectTargets.assignmentId, assignment.id));
+    const existingEnrollmentIds = new Set(existingTargets.map((target) => target.enrollmentId));
+    const newEnrollmentIds = selectedEnrollmentIds.filter((id) => !existingEnrollmentIds.has(id));
+    const newEnrollments = newEnrollmentIds.length
+      ? await tx.select({
+        id: enrollments.id,
+        userId: enrollments.userId,
+      }).from(enrollments)
+        .where(and(
+          inArray(enrollments.id, newEnrollmentIds),
+          eq(enrollments.guideId, guideId),
+          eq(enrollments.courseId, assignment.courseId),
+        ))
+      : [];
+    if (newEnrollments.length !== newEnrollmentIds.length) return "invalid_learners" as const;
+
+    const selectedSet = new Set(selectedEnrollmentIds);
+    const removedTargetIds = existingTargets
+      .filter((target) => !selectedSet.has(target.enrollmentId))
+      .map((target) => target.id);
+    if (removedTargetIds.length) {
+      await tx.delete(guideProjectTargets).where(and(
+        eq(guideProjectTargets.assignmentId, assignment.id),
+        inArray(guideProjectTargets.id, removedTargetIds),
+      ));
+    }
+    if (newEnrollments.length) {
+      const now = new Date();
+      await tx.insert(guideProjectTargets).values(newEnrollments.map((enrollment) => ({
+        id: randomUUID(),
+        assignmentId: assignment.id,
+        enrollmentId: enrollment.id,
+        userId: enrollment.userId,
+        assignedAt: now,
+      })));
+    }
+
+    await tx.update(guideProjectAssignments)
+      .set({
+        title: body.data.title.trim(),
+        instructions: body.data.instructions.trim(),
+        rubric: body.data.rubric.trim(),
+        dueAt: body.data.dueAt,
+      })
+      .where(and(
+        eq(guideProjectAssignments.id, assignment.id),
+        eq(guideProjectAssignments.guideId, guideId),
+      ));
+    return "updated" as const;
+  });
+
+  if (result === "not_found") {
     res.status(404).json({ error: "Project not found." });
     return;
   }
-
-  const [existingSubmission] = await db.select({ id: guideProjectSubmissions.id })
-    .from(guideProjectSubmissions)
-    .innerJoin(guideProjectTargets, eq(guideProjectTargets.id, guideProjectSubmissions.targetId))
-    .where(eq(guideProjectTargets.assignmentId, assignment.id))
-    .limit(1);
-  if (existingSubmission) {
+  if (result === "locked") {
     res.status(409).json({ error: "This project already has a learner submission. Create a new project to change its instructions or rubric." });
     return;
   }
-
-  await db.update(guideProjectAssignments)
-    .set({
-      title: body.data.title.trim(),
-      instructions: body.data.instructions.trim(),
-      rubric: body.data.rubric.trim(),
-      dueAt: body.data.dueAt,
-    })
-    .where(and(
-      eq(guideProjectAssignments.id, assignment.id),
-      eq(guideProjectAssignments.guideId, guideId),
-    ));
+  if (result === "invalid_learners") {
+    res.status(400).json({ error: "Add only learners currently assigned to you in this project's pathway." });
+    return;
+  }
 
   const data = await guideProjectsData(guideId);
-  const updated = data.assignments.find((row) => row.id === assignment.id);
+  const updated = data.assignments.find((row) => row.id === params.data.assignmentId);
   if (!updated) {
     res.status(500).json({ error: "The project was updated but could not be loaded." });
     return;

@@ -7,7 +7,7 @@ import {
   getListGuideProjectsQueryKey, useCreateGuideProjectAssignment, useGenerateGuideProjectBrief, useListGuideProjects,
   useRetryGuideProjectEvaluation, useUpdateGuideProjectAssignment,
 } from '@workspace/api-client-react';
-import type { GuideProjectAssignment, GuideProjectSubmission, ProjectAiEvaluation } from '@workspace/api-client-react';
+import type { GuideProjectAssignment, GuideProjectSubmission, ProjectAiEvaluation, ProjectLearnerOption } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -96,31 +96,67 @@ function dateForInput(value: string | Date | null) {
   }).format(date);
 }
 
-function EditProjectDialog({ assignment }: { assignment: GuideProjectAssignment }) {
+function EditProjectDialog({ assignment, learners }: { assignment: GuideProjectAssignment; learners: ProjectLearnerOption[] }) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState(assignment.title);
   const [instructions, setInstructions] = useState(assignment.instructions);
   const [rubric, setRubric] = useState(assignment.rubric);
   const [dueAt, setDueAt] = useState(dateForInput(assignment.dueAt));
+  const [selectedEnrollmentIds, setSelectedEnrollmentIds] = useState<string[]>([]);
   const [error, setError] = useState('');
   const edit = useUpdateGuideProjectAssignment();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const submissionCount = assignment.targets.filter((target) => !!target.latestSubmission).length;
   const isLocked = submissionCount > 0;
+  const choices = useMemo(() => {
+    const options = new Map<string, ProjectLearnerOption>();
+    for (const target of assignment.targets) {
+      options.set(target.enrollmentId, {
+        enrollmentId: target.enrollmentId,
+        learnerId: target.learnerId,
+        courseId: assignment.courseId,
+        courseTitle: assignment.courseTitle,
+        name: target.learnerName,
+        college: '',
+      });
+    }
+    for (const learner of learners) {
+      if (learner.courseId === assignment.courseId) options.set(learner.enrollmentId, learner);
+    }
+    return [...options.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [assignment.courseId, assignment.courseTitle, assignment.targets, learners]);
 
   const startEditing = () => {
     setTitle(assignment.title);
     setInstructions(assignment.instructions);
     setRubric(assignment.rubric);
     setDueAt(dateForInput(assignment.dueAt));
+    setSelectedEnrollmentIds(assignment.targets.map((target) => target.enrollmentId));
     setError('');
     setOpen(true);
+  };
+
+  const toggleLearner = (enrollmentId: string) => {
+    setSelectedEnrollmentIds((current) => current.includes(enrollmentId)
+      ? current.filter((id) => id !== enrollmentId)
+      : [...current, enrollmentId]);
+  };
+
+  const toggleAllLearners = () => {
+    const everySelected = choices.length > 0 && choices.every((learner) => selectedEnrollmentIds.includes(learner.enrollmentId));
+    setSelectedEnrollmentIds((current) => everySelected
+      ? current.filter((id) => !choices.some((learner) => learner.enrollmentId === id))
+      : [...new Set([...current, ...choices.map((learner) => learner.enrollmentId)])]);
   };
 
   const saveChanges = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
+    if (!selectedEnrollmentIds.length) {
+      setError('Keep at least one learner assigned to this project.');
+      return;
+    }
     try {
       await edit.mutateAsync({
         assignmentId: assignment.id,
@@ -129,6 +165,7 @@ function EditProjectDialog({ assignment }: { assignment: GuideProjectAssignment 
           instructions: instructions.trim(),
           rubric: rubric.trim(),
           dueAt: dueAt ? new Date(`${dueAt}T23:59:59+05:30`).toISOString() : null,
+          enrollmentIds: selectedEnrollmentIds,
         },
       });
       await queryClient.invalidateQueries({ queryKey: getListGuideProjectsQueryKey() });
@@ -174,10 +211,40 @@ function EditProjectDialog({ assignment }: { assignment: GuideProjectAssignment 
               <Label htmlFor={`edit-project-deadline-${assignment.id}`}>Target deadline <span className="font-normal text-muted-foreground">(optional)</span></Label>
               <Input id={`edit-project-deadline-${assignment.id}`} type="date" value={dueAt} onChange={(event) => setDueAt(event.target.value)} disabled={edit.isPending} />
             </div>
+            <fieldset className="space-y-2" disabled={edit.isPending}>
+              <legend className="text-sm font-semibold text-primary">Assigned learners · {selectedEnrollmentIds.length} selected</legend>
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <p className="mt-1 text-xs text-muted-foreground">Choose learners assigned to you in {assignment.courseTitle}.</p>
+                </div>
+                <Button type="button" variant="ghost" size="sm" className="min-h-10" onClick={toggleAllLearners}>
+                  {choices.length > 0 && choices.every((learner) => selectedEnrollmentIds.includes(learner.enrollmentId)) ? 'Deselect all' : 'Select all'}
+                </Button>
+              </div>
+              <div className="max-h-56 overflow-y-auto rounded-xl border border-border bg-background p-2">
+                {choices.length ? <div className="space-y-1">
+                  {choices.map((learner) => (
+                    <label key={learner.enrollmentId} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-secondary/60">
+                      <input
+                        type="checkbox"
+                        checked={selectedEnrollmentIds.includes(learner.enrollmentId)}
+                        onChange={() => toggleLearner(learner.enrollmentId)}
+                        className="h-4 w-4 shrink-0 accent-[hsl(var(--ledger))]"
+                        data-testid={`checkbox-edit-project-${assignment.id}-${learner.enrollmentId}`}
+                      />
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold text-primary">{learner.name}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{learner.college || learner.courseTitle}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div> : <p className="p-3 text-sm text-muted-foreground">No learners are available for this pathway.</p>}
+              </div>
+            </fieldset>
             {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive" data-testid={`error-edit-project-${assignment.id}`}>{error}</p>}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={edit.isPending}>Cancel</Button>
-              <Button type="submit" disabled={edit.isPending} data-testid={`button-save-project-${assignment.id}`}>
+              <Button type="submit" disabled={edit.isPending || !selectedEnrollmentIds.length} data-testid={`button-save-project-${assignment.id}`}>
                 {edit.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {edit.isPending ? 'Saving changes…' : 'Save changes'}
               </Button>
@@ -546,7 +613,7 @@ export default function GuideProjectsPage() {
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs"><UsersRound className="h-3.5 w-3.5" />{assignment.targets.length} learners</span>
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs"><CalendarDays className="h-3.5 w-3.5" />{fmtDate(assignment.dueAt)}</span>
-                        <EditProjectDialog assignment={assignment} />
+                        <EditProjectDialog assignment={assignment} learners={projects?.learners ?? []} />
                       </div>
                     </div>
                     <div className="space-y-3 p-4 sm:p-5">
