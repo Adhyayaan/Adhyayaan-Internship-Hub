@@ -9,7 +9,7 @@ permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   validate:
     name: Validate, Test and Build
@@ -21,11 +21,11 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
-          version: 10
+          version: 12.21.0
           run_install: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '26'
+          node-version: '26.13.1'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
@@ -40,7 +40,7 @@ jobs:
           PORT: 5173
           BASE_PATH: /
       - run: pnpm --filter @workspace/api-server build
-      - run: bash -n scripts/deploy-ubuntu.sh scripts/deploy-ci.sh
+      - run: bash -n scripts/deploy-ubuntu.sh && bash -n scripts/deploy-ci.sh
   deploy:
     needs: validate
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true'
@@ -71,7 +71,7 @@ jobs:
           [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]]
           ssh -i ~/.ssh/deploy_key -p "${SSH_PORT:-22}" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "$SSH_USER@$SSH_HOST" "bash -s -- $DEPLOY_SHA" <<'REMOTE'
           set -Eeuo pipefail
-          export PATH="$HOME/.local/bin:$HOME/.local/share/pnpm:/usr/local/bin:/usr/bin:/bin:$PATH"
+          export PATH="/home/ubuntu/.nvm/versions/node/v26.13.1/bin:$HOME/.local/bin:$HOME/.local/share/pnpm:/usr/local/bin:/usr/bin:/bin:$PATH"
           cd /etc/apps/Adhyayaan-Internship-Hub
           exec 9>"$HOME/.adhyayaan-deploy.lock"
           flock -w 120 9
