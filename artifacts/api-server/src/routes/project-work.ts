@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Router, type IRouter } from "express";
+import { Router, raw, type IRouter } from "express";
 import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import {
@@ -40,6 +40,7 @@ import {
 } from "../lib/project-rules";
 import {
   createProjectUpload,
+  saveLocalProjectUpload,
   projectObjectFile,
   verifyProjectUploadToken,
   verifyUploadedProjectFile,
@@ -573,6 +574,27 @@ router.get("/projects/assignments", requireStudent, async (req, res): Promise<vo
   });
   res.set("Cache-Control", "private, no-store");
   res.json(ListStudentProjectAssignmentsResponse.parse(result));
+});
+
+router.put("/projects/assignments/:targetId/upload-content", requireStudent, async (req, res, next) => {
+  const token = typeof req.query.token === "string" ? req.query.token : "";
+  const claims = verifyProjectUploadToken(token, { targetId: String(req.params.targetId), userId: req.learner!.id });
+  if (process.env.STORAGE_PROVIDER !== "local" || !claims || req.get("content-type")?.toLowerCase() !== claims.contentType) {
+    res.status(403).json({ error: "Invalid upload authorization." }); return;
+  }
+  next();
+}, raw({ type: () => true, limit: "25mb", inflate: false }), async (req, res): Promise<void> => {
+  const claims = verifyProjectUploadToken(String(req.query.token), { targetId: String(req.params.targetId), userId: req.learner!.id });
+  if (!claims || !Buffer.isBuffer(req.body) || req.body.length !== claims.size) {
+    res.status(400).json({ error: "Invalid upload content." }); return;
+  }
+  try {
+    await saveLocalProjectUpload(claims, req.body);
+    res.status(204).end();
+  } catch (error) {
+    req.log.error({ err: error }, "Local project upload failed");
+    res.status(409).json({ error: "Upload failed; request a new upload link." });
+  }
 });
 
 router.post("/projects/assignments/:targetId/uploads", requireStudent, async (req, res): Promise<void> => {
