@@ -7,6 +7,7 @@ import {
   useUpdateEnrollment, type Enrollment, type StudentProjectAssignment,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Coach, CoachToggle } from '@/components/app/coach';
 import { ProjectMarkdown } from '@/components/app/project-markdown';
 import { Input } from '@/components/ui/input';
@@ -41,7 +42,7 @@ const displayDate = (value: string | Date | null) => {
   return Number.isNaN(date.getTime()) ? 'No deadline' : new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(date);
 };
 
-function AssignedProjectCard({ assignment }: { assignment: StudentProjectAssignment }) {
+function AssignedProjectCard({ assignment, onViewSubmission }: { assignment: StudentProjectAssignment; onViewSubmission: () => void }) {
   const [files, setFiles] = useState<File[]>([]);
   const [reflection, setReflection] = useState('');
   const [projectUrl, setProjectUrl] = useState('');
@@ -103,6 +104,7 @@ function AssignedProjectCard({ assignment }: { assignment: StudentProjectAssignm
       toast({ title: 'Project submitted', description: 'Your guide can review the files and AI feedback draft. The AI result is not a final grade.' });
     } catch (error) {
       setFileError(errMsg(error));
+      await queryClient.invalidateQueries({ queryKey: getListStudentProjectAssignmentsQueryKey() });
     } finally {
       setBusy(false);
       setUploadProgress('');
@@ -126,7 +128,20 @@ function AssignedProjectCard({ assignment }: { assignment: StudentProjectAssignm
         </div>
       </div>
       <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(260px,.72fr)]">
-        <form onSubmit={submitWork} className="space-y-4">
+        {latest ? (
+          <div className="flex flex-col items-start justify-center gap-3 rounded-2xl border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger))]/[0.04] p-5" data-testid={`status-project-submitted-${assignment.targetId}`}>
+            <div className="flex items-start gap-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[hsl(var(--ledger))]/10 text-[hsl(var(--ledger))]"><Check className="h-5 w-5" /></span>
+              <div>
+                <p className="font-semibold text-primary">Final submission received</p>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">Submitted {displayDate(latest.submittedAt)}. This project allows one final submission; you can review its files and status in Project Submissions.</p>
+              </div>
+            </div>
+            <Button type="button" variant="outline" onClick={onViewSubmission} className="min-h-11" data-testid={`button-view-project-submission-${assignment.targetId}`}>
+              <FileText className="mr-2 h-4 w-4" />View Project Submissions
+            </Button>
+          </div>
+        ) : <form onSubmit={submitWork} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor={`files-${assignment.targetId}`}>Project files</Label>
             <label htmlFor={`files-${assignment.targetId}`} className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-background px-4 py-5 text-center transition-colors hover:border-primary/50 hover:bg-secondary/40">
@@ -162,7 +177,7 @@ function AssignedProjectCard({ assignment }: { assignment: StudentProjectAssignm
             {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
             {latest ? 'Submit an updated version' : 'Submit project'}
           </Button>
-        </form>
+        </form>}
 
         <aside className="space-y-4">
           <div className="rounded-xl border border-border bg-secondary/35 p-4">
@@ -180,19 +195,6 @@ function AssignedProjectCard({ assignment }: { assignment: StudentProjectAssignm
               </p>
             )}
           </div>
-          {latest && (
-            <div className="rounded-xl border border-border bg-white p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Latest submission · {displayDate(latest.submittedAt)}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {latest.files.map((file) => (
-                  <a key={file.id} href={file.downloadUrl} className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm hover:bg-secondary">
-                    {file.isArchive ? <Archive className="h-4 w-4 shrink-0 text-accent" /> : <FileText className="h-4 w-4 shrink-0 text-accent" />}
-                    <span className="max-w-[170px] truncate">{file.fileName}</span>
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
         </aside>
       </div>
     </section>
@@ -201,6 +203,102 @@ function AssignedProjectCard({ assignment }: { assignment: StudentProjectAssignm
 
 function ClipboardListIcon() {
   return <FileText className="h-4 w-4 text-accent" />;
+}
+
+function SubmittedGuideProject({ assignment }: { assignment: StudentProjectAssignment }) {
+  const submission = assignment.latestSubmission;
+  if (!submission) return null;
+  const reviewLabel = submission.evaluationStatus === 'pending'
+    ? 'AI review in progress'
+    : submission.evaluationStatus === 'ready'
+      ? 'AI review ready for your guide'
+      : 'Guide can retry AI review';
+  return (
+    <article className="ink-card min-w-0 overflow-hidden" data-testid={`submission-guide-project-${assignment.targetId}`}>
+      <header className="flex flex-col gap-3 border-b border-border/80 bg-secondary/35 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
+        <div className="min-w-0">
+          <p className="font-mono text-[10px] uppercase tracking-[.16em] text-accent">{assignment.courseTitle}</p>
+          <h3 className="mt-1 break-words font-display text-lg font-semibold text-primary">{assignment.title}</h3>
+          <p className="mt-1 text-xs text-muted-foreground">Submitted {displayDate(submission.submittedAt)}{submission.version > 1 ? ` · Version ${submission.version}` : ''}</p>
+        </div>
+        <div className="flex w-fit max-w-full items-center gap-2 rounded-full bg-[hsl(var(--ledger))]/10 px-3 py-1.5 text-xs font-semibold text-primary">
+          <Check className="h-3.5 w-3.5 text-[hsl(var(--ledger))]" />Final submission
+        </div>
+      </header>
+      <div className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(240px,.8fr)]">
+        <div className="min-w-0 space-y-4">
+          {submission.reflection && <details className="rounded-xl border border-border bg-card p-3">
+            <summary className="min-h-8 cursor-pointer text-sm font-semibold text-primary">Your reflection</summary>
+            <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-foreground/85">{submission.reflection}</p>
+          </details>}
+          {submission.projectUrl && validUrl(submission.projectUrl) && (
+            <a href={submission.projectUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 max-w-full items-center gap-2 break-all rounded-lg border border-border bg-card px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline">
+              Open project link
+            </a>
+          )}
+          <div>
+            <h4 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Submitted files · {submission.files.length}</h4>
+            {submission.files.length ? <ul className="mt-2 space-y-2">
+              {submission.files.map((file) => <li key={file.id}>
+                <a href={file.downloadUrl} className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm hover:bg-secondary">
+                  {file.isArchive ? <Archive className="h-4 w-4 shrink-0 text-accent" /> : <FileText className="h-4 w-4 shrink-0 text-accent" />}
+                  <span className="min-w-0 flex-1 truncate font-medium text-primary">{file.fileName}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{(file.size / (1024 * 1024)).toFixed(file.size < 1024 * 1024 ? 2 : 1)} MB</span>
+                </a>
+              </li>)}
+            </ul> : <p className="mt-2 text-sm text-muted-foreground">No files were attached.</p>}
+          </div>
+        </div>
+        <aside className="flex min-w-0 flex-col justify-center rounded-xl border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger))]/[0.04] p-4">
+          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Review status</p>
+          <p className="mt-2 font-semibold text-primary">{reviewLabel}</p>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">Your submitted files are saved. AI feedback is for your guide to review; it is not an official grade.</p>
+        </aside>
+      </div>
+    </article>
+  );
+}
+
+function SubmittedPathwayReflection({ enrollment }: { enrollment: Enrollment }) {
+  return (
+    <article className="ink-card min-w-0 overflow-hidden" data-testid={`submission-pathway-${enrollment.id}`}>
+      <header className="flex flex-col gap-3 border-b border-border/80 bg-secondary/35 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
+        <div className="min-w-0">
+          <p className="font-mono text-[10px] uppercase tracking-[.16em] text-accent">Pathway reflection · {enrollment.hours}-hour internship</p>
+          <h3 className="mt-1 break-words font-display text-lg font-semibold text-primary">{enrollment.course.title}</h3>
+        </div>
+        <span className="w-fit rounded-full bg-[hsl(var(--ledger))]/10 px-3 py-1.5 text-xs font-semibold text-primary">Awaiting mentor review</span>
+      </header>
+      <div className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(240px,.8fr)]">
+        <div className="min-w-0 space-y-4">
+          {enrollment.reflection && <details className="rounded-xl border border-border bg-card p-3">
+            <summary className="min-h-8 cursor-pointer text-sm font-semibold text-primary">Your reflection</summary>
+            <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-foreground/85">{enrollment.reflection}</p>
+          </details>}
+          {enrollment.projectUrl && validUrl(enrollment.projectUrl) && (
+            <a href={enrollment.projectUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 max-w-full items-center gap-2 break-all rounded-lg border border-border bg-card px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline">Open project link</a>
+          )}
+          <div>
+            <h4 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Submitted files · {enrollment.portfolioFiles.length}</h4>
+            {enrollment.portfolioFiles.length ? <ul className="mt-2 space-y-2">
+              {enrollment.portfolioFiles.map((file) => <li key={file.id}>
+                <a href={file.downloadUrl} className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm hover:bg-secondary">
+                  {file.isArchive ? <Archive className="h-4 w-4 shrink-0 text-accent" /> : <FileText className="h-4 w-4 shrink-0 text-accent" />}
+                  <span className="min-w-0 flex-1 truncate font-medium text-primary">{file.fileName}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{(file.size / (1024 * 1024)).toFixed(file.size < 1024 * 1024 ? 2 : 1)} MB</span>
+                </a>
+              </li>)}
+            </ul> : <p className="mt-2 text-sm text-muted-foreground">No files were attached.</p>}
+          </div>
+        </div>
+        <aside className="flex min-w-0 flex-col justify-center rounded-xl bg-secondary/55 p-4">
+          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Submission status</p>
+          <p className="mt-2 font-semibold text-primary">Your mentor will review this work</p>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">This is a submission, not approval or certification.</p>
+        </aside>
+      </div>
+    </article>
+  );
 }
 
 function ProjectCard({ e }: { e: Enrollment }) {
@@ -403,6 +501,7 @@ function ProjectCard({ e }: { e: Enrollment }) {
 export default function Projects() {
   useTitle('Projects');
   const { user, isLoading } = useAuth();
+  const [activeTab, setActiveTab] = useState<'work' | 'submissions'>('work');
   const q = useListEnrollments({ query: { enabled: !!user, queryKey: getListEnrollmentsQueryKey() } });
   const assigned = useListStudentProjectAssignments({
     query: {
@@ -411,40 +510,84 @@ export default function Projects() {
         project.latestSubmission?.evaluationStatus === 'pending') ? 12_000 : false,
     },
   });
+  const guideSubmissions = assigned.data?.filter((project) => !!project.latestSubmission) ?? [];
+  const pathwaySubmissions = q.data?.filter((enrollment) =>
+    ['submitted', 'completed', 'approved'].includes(enrollment.status.toLowerCase())
+    && (!!enrollment.projectUrl.trim() || !!enrollment.reflection.trim() || enrollment.portfolioFiles.length > 0),
+  ) ?? [];
+  const submissionCount = guideSubmissions.length + pathwaySubmissions.length;
+
   return (
     <div>
-      <PageHeader kicker="Projects" title="Show the work, then say what you learned" sub="Upload files for a guide-assigned brief or your pathway reflection. AI review notes are for your guide and are not an official grade." />
+      <PageHeader kicker="Projects" title="Show the work, then say what you learned" sub="Manage project work and review every submission in one place. AI review notes are for your guide and are not an official grade." />
       {isLoading ? <CardSkeletons n={1} h="h-80" /> : !user ? <SignInWall what="manage your projects" /> : q.isLoading ? <CardSkeletons n={1} h="h-80" /> : q.error ? <ErrorPanel error={q.error} onRetry={() => q.refetch()} /> : !q.data?.length ? (
         <Empty title="No project yet" body="Projects belong to a pathway. Enroll first, then return here." action={<Button asChild data-testid="button-empty-explore"><Link href="/explore">Explore internships</Link></Button>} />
       ) : (
-        <div className="space-y-8">
-          <section className="space-y-4">
-            <div className="flex flex-wrap items-end justify-between gap-2">
+        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'work' | 'submissions')} className="space-y-5" data-testid="tabs-student-projects">
+          <TabsList className="grid h-auto w-full grid-cols-2 rounded-xl bg-secondary/70 p-1">
+            <TabsTrigger value="work" className="min-h-11 gap-2 rounded-lg text-xs sm:text-sm" data-testid="tab-project-work">
+              <UploadCloud className="h-4 w-4" />Project work
+              {assigned.data?.length ? <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] tabular-nums">{assigned.data.length}</span> : null}
+            </TabsTrigger>
+            <TabsTrigger value="submissions" className="min-h-11 gap-2 rounded-lg text-xs sm:text-sm" data-testid="tab-project-submissions">
+              <FileText className="h-4 w-4" />Project submissions
+              <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] tabular-nums">{submissionCount}</span>
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="work" className="space-y-8">
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-accent">Assigned by your guide</p>
+                  <h2 className="mt-1 font-display text-2xl font-semibold text-primary">Project briefs</h2>
+                </div>
+                {assigned.data?.length ? <span className="text-sm text-muted-foreground">{assigned.data.length} assigned</span> : null}
+              </div>
+              {assigned.isLoading ? <CardSkeletons n={1} h="h-72" /> : assigned.error ? (
+                <ErrorPanel error={assigned.error} onRetry={() => assigned.refetch()} />
+              ) : assigned.data?.length ? (
+                <div className="space-y-5">{assigned.data.map((assignment) => <AssignedProjectCard key={assignment.targetId} assignment={assignment} onViewSubmission={() => setActiveTab('submissions')} />)}</div>
+              ) : (
+                <div className="ink-card flex items-start gap-3 p-4">
+                  <FileText className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
+                  <div><p className="font-semibold text-primary">No guide-assigned projects yet</p><p className="mt-1 text-sm text-muted-foreground">When your guide assigns work, the brief and file submission form will appear here.</p></div>
+                </div>
+              )}
+            </section>
+            <section className="space-y-4">
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-accent">Assigned by your guide</p>
-                <h2 className="mt-1 font-display text-2xl font-semibold text-primary">Project briefs</h2>
+                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Portfolio</p>
+                <h2 className="mt-1 font-display text-xl font-semibold text-primary">Pathway reflection</h2>
               </div>
-              {assigned.data?.length ? <span className="text-sm text-muted-foreground">{assigned.data.length} assigned</span> : null}
-            </div>
-            {assigned.isLoading ? <CardSkeletons n={1} h="h-72" /> : assigned.error ? (
+              <div className="space-y-6">{q.data.map((e) => <ProjectCard key={e.id} e={e} />)}</div>
+            </section>
+          </TabsContent>
+
+          <TabsContent value="submissions" className="space-y-5">
+            <section className="ink-card p-4 sm:p-5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">Your submission record</p>
+              <h2 className="mt-1 font-display text-xl font-semibold text-primary">Project submissions</h2>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">See the files, links and reflections you sent to your guide. Guide-assigned projects accept one final submission.</p>
+            </section>
+            {assigned.isLoading ? <CardSkeletons n={1} h="h-56" /> : assigned.error ? (
               <ErrorPanel error={assigned.error} onRetry={() => assigned.refetch()} />
-            ) : assigned.data?.length ? (
-              <div className="space-y-5">{assigned.data.map((assignment) => <AssignedProjectCard key={assignment.targetId} assignment={assignment} />)}</div>
-            ) : (
-              <div className="ink-card flex items-start gap-3 p-4">
-                <FileText className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
-                <div><p className="font-semibold text-primary">No guide-assigned projects yet</p><p className="mt-1 text-sm text-muted-foreground">When your guide assigns work, the brief and file submission form will appear here.</p></div>
+            ) : submissionCount ? (
+              <div className="space-y-5">
+                {guideSubmissions.length > 0 && <section className="space-y-3" aria-labelledby="guide-submissions-heading">
+                  <h3 id="guide-submissions-heading" className="font-display text-lg font-semibold text-primary">Guide-assigned projects</h3>
+                  {guideSubmissions.map((assignment) => <SubmittedGuideProject key={assignment.targetId} assignment={assignment} />)}
+                </section>}
+                {pathwaySubmissions.length > 0 && <section className="space-y-3" aria-labelledby="pathway-submissions-heading">
+                  <h3 id="pathway-submissions-heading" className="font-display text-lg font-semibold text-primary">Pathway reflections</h3>
+                  {pathwaySubmissions.map((enrollment) => <SubmittedPathwayReflection key={enrollment.id} enrollment={enrollment} />)}
+                </section>}
               </div>
+            ) : (
+              <Empty title="No project submissions yet" body="When you submit a guide-assigned project or a pathway reflection, you can review its details here." action={<Button type="button" variant="outline" onClick={() => setActiveTab('work')}>Go to project work</Button>} />
             )}
-          </section>
-          <section className="space-y-4">
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Portfolio</p>
-              <h2 className="mt-1 font-display text-xl font-semibold text-primary">Pathway reflection</h2>
-            </div>
-            <div className="space-y-6">{q.data.map((e) => <ProjectCard key={e.id} e={e} />)}</div>
-          </section>
-        </div>
+          </TabsContent>
+        </Tabs>
       )}
     </div>
   );
