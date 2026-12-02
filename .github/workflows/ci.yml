@@ -1,0 +1,83 @@
+name: Continuous Integration
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    name: Validate, Test and Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - name: API tests
+        run: |
+          for suite in guide-assignment chat mentorship support-review support-groups project-work jobhunt; do
+            pnpm --filter @workspace/api-server run "test:$suite"
+          done
+      - run: pnpm --filter @workspace/adhyayaan run test:date-format
+      - run: pnpm --filter @workspace/adhyayaan build
+        env:
+          PORT: 5173
+          BASE_PATH: /
+      - run: pnpm --filter @workspace/api-server build
+      - run: bash -n scripts/deploy-ubuntu.sh scripts/deploy-ci.sh
+  deploy:
+    needs: validate
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: production
+      url: https://demo-v1.adhyayaan.com
+    concurrency:
+      group: adhyayaan-production
+      cancel-in-progress: false
+    steps:
+      - name: Deploy validated commit over SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          DEPLOY_SHA: ${{ github.sha }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          trap 'rm -f ~/.ssh/deploy_key' EXIT
+          [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]]
+          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT:-22}" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "$SSH_USER@$SSH_HOST" "bash -s -- $DEPLOY_SHA" <<'REMOTE'
+          set -Eeuo pipefail
+          export PATH="$HOME/.local/bin:$HOME/.local/share/pnpm:/usr/local/bin:/usr/bin:/bin:$PATH"
+          cd /etc/apps/Adhyayaan-Internship-Hub
+          exec 9>"$HOME/.adhyayaan-deploy.lock"
+          flock -w 120 9
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$1"
+          test -z "$(git status --porcelain)"
+          git checkout --detach "$1"
+          bash scripts/deploy-ci.sh
+          REMOTE
