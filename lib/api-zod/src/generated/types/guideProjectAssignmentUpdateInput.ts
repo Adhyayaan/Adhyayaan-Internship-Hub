@@ -24,4 +24,9 @@ export interface GuideProjectAssignmentUpdateInput {
   rubric: string;
   /** @nullable */
   dueAt: Date | null;
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
+  enrollmentIds: string[];
 }
