@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Search, ShieldCheck, UsersRound } from 'lucide-react';
-import { useListSuperadminGuides } from '@workspace/api-client-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Search, ShieldCheck, UsersRound } from 'lucide-react';
+import { getListSuperadminGuidesQueryKey, useListSuperadminGuides } from '@workspace/api-client-react';
+import { Link } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { EmptyPanel, ErrorPanel, SkeletonBlock, fmtDate } from '@/components/assessment/parts';
 import { errMsg, useAuth, useTitle } from '@/lib/app';
+import { GuideProvisioning } from '@/pages/guide-provisioning';
 
 function AssignmentBadge({ available }: { available: boolean }) {
   return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${available ? 'ledger-chip' : 'bg-secondary text-muted-foreground'}`}>
@@ -49,7 +51,7 @@ export default function SuperadminGuidesPage() {
     }, 300);
   };
   const query = useListSuperadminGuides({ search: search || undefined, page }, {
-    query: { enabled: !!user?.isSuperadmin, placeholderData: (previous) => previous },
+    query: { enabled: !!user?.isSuperadmin, queryKey: getListSuperadminGuidesQueryKey({ search: search || undefined, page }), placeholderData: (previous) => previous },
   });
 
   if (sessionLoading) return <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-8" aria-busy="true">{[0, 1, 2].map((n) => <SkeletonBlock key={n} className="h-32" />)}</div>;
@@ -64,11 +66,18 @@ export default function SuperadminGuidesPage() {
         <h1 className="mt-2 font-display text-3xl font-black leading-tight text-primary sm:text-4xl">Guide overview</h1>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">Review each guide’s account, assignment availability, course coverage and learner activity. Expand course coverage for course-by-course enrolment counts.</p>
       </div>
-      <div className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-primary">
-        <UsersRound className="h-4 w-4 text-[hsl(var(--ledger))]" />
-        {data ? `${data.matchCount.toLocaleString('en-IN')} ${data.matchCount === 1 ? 'guide' : 'guides'}` : 'Guide records'}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button asChild variant="outline" className="min-h-11 bg-card" data-testid="link-back-superadmin">
+          <Link href="/superadmin"><ArrowLeft className="mr-2 h-4 w-4" />Platform overview</Link>
+        </Button>
+        <div className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-primary">
+          <UsersRound className="h-4 w-4 text-[hsl(var(--ledger))]" />
+          {data ? `${data.matchCount.toLocaleString('en-IN')} ${data.matchCount === 1 ? 'guide' : 'guides'}` : 'Guide records'}
+        </div>
       </div>
     </header>
+
+    <GuideProvisioning />
 
     <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" aria-label="Search guides">
       <label className="relative block w-full sm:max-w-md">

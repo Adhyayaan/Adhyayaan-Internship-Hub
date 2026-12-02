@@ -129,6 +129,68 @@ function SummaryMetric({ label, value, detail }: { label: string; value: ReactNo
   </div>;
 }
 
+function PortfolioReadout({ completion, expected, behind, steady, ahead, total }: {
+  completion: number;
+  expected: number;
+  behind: number;
+  steady: number;
+  ahead: number;
+  total: number;
+}) {
+  const completedPercent = Math.round(completion);
+  const expectedPercent = Math.round(expected);
+  const difference = completedPercent - expectedPercent;
+  const differenceLabel = difference === 0 ? 'At expected plan' : `${Math.abs(difference)} pts ${difference < 0 ? 'below' : 'above'} expected`;
+
+  return <section className="grid gap-4 lg:grid-cols-[1.05fr_.95fr]" aria-label="Portfolio pace readout" data-testid="panel-guide-portfolio-readout">
+    <article className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[hsl(var(--ledger))]">Portfolio signal</p><h2 className="mt-1 text-lg font-black text-primary">Completion vs expected</h2></div>
+        <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${difference < 0 ? 'bg-accent/10 text-accent' : 'ledger-chip'}`} data-testid="text-guide-completion-gap">{differenceLabel}</span>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className="rounded-xl bg-secondary/45 p-3"><p className="text-xs text-muted-foreground">Average completed</p><p className="mt-1 font-display text-3xl font-black tabular-nums text-primary" data-testid="text-guide-average-completion">{completedPercent}%</p></div>
+        <div className="rounded-xl bg-secondary/45 p-3"><p className="text-xs text-muted-foreground">Expected by plan</p><p className="mt-1 font-display text-3xl font-black tabular-nums text-primary" data-testid="text-guide-average-expected">{expectedPercent}%</p></div>
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        {[
+          { label: 'Average module completion', value: completedPercent, tone: 'bg-[hsl(var(--ledger))]' },
+          { label: 'Average expected completion', value: expectedPercent, tone: 'bg-accent' },
+        ].map((item) => <div key={item.label}>
+          <div className="mb-1 flex justify-between gap-2 text-[11px]"><span className="text-muted-foreground">{item.label}</span><span className="font-bold tabular-nums text-primary">{item.value}%</span></div>
+          <div className="h-2 overflow-hidden rounded-full bg-secondary" role="img" aria-label={`${item.label}: ${item.value}%`}>
+            <div className={`h-full origin-left rounded-full ${item.tone}`} style={{ transform: `scaleX(${item.value / 100})` }} />
+          </div>
+        </div>)}
+      </div>
+      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">These are course-plan timing signals from module progress. They support a check-in; they do not measure learner ability.</p>
+    </article>
+
+    <article className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div><p className="text-[10px] font-bold uppercase tracking-[.15em] text-accent">Pathway distribution</p><h2 className="mt-1 text-lg font-black text-primary">Where pathways sit</h2><p className="mt-1 text-xs text-muted-foreground">{total} assigned {total === 1 ? 'pathway' : 'pathways'} in this view</p></div>
+        <span className="rounded-lg bg-secondary px-2.5 py-1.5 font-mono text-sm font-bold tabular-nums text-primary">{total}</span>
+      </div>
+      <div className="mt-5 flex h-3 overflow-hidden rounded-full bg-secondary" role="img" aria-label={`${behind} behind plan, ${steady} on track or complete, ${ahead} ahead of plan`}>
+        {behind > 0 && <span className="bg-accent" style={{ width: `${behind / total * 100}%` }} />}
+        {steady > 0 && <span className="bg-[hsl(var(--ledger))]" style={{ width: `${steady / total * 100}%` }} />}
+        {ahead > 0 && <span className="bg-primary" style={{ width: `${ahead / total * 100}%` }} />}
+      </div>
+      <div className="mt-4 grid grid-cols-3 gap-2">
+        {[
+          { label: 'Behind plan', value: behind, tone: 'text-accent' },
+          { label: 'On track or complete', value: steady, tone: 'text-[hsl(var(--ledger))]' },
+          { label: 'Ahead of plan', value: ahead, tone: 'text-primary' },
+        ].map((item) => <div key={item.label} className="min-w-0 rounded-lg bg-secondary/40 p-2.5">
+          <p className={`font-display text-xl font-black tabular-nums ${item.tone}`} data-testid={`text-guide-pace-count-${item.label.toLowerCase().replaceAll(' ', '-')}`}>{item.value}</p>
+          <p className="text-[10px] font-semibold leading-snug text-muted-foreground">{item.label}</p>
+        </div>)}
+      </div>
+      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">Pace groups compare progress with each pathway’s schedule, not with a learner’s potential.</p>
+    </article>
+  </section>;
+}
+
 type CourseAnalysisData = {
   id: string;
   title: string;
@@ -197,6 +259,7 @@ export function GuideDashboardPage() {
   const totalHours = allCourses.reduce((sum, course) => sum + course.loggedHours, 0);
   const hoursTarget = allCourses.reduce((sum, course) => sum + course.hours, 0);
   const avgCompletion = allCourses.length ? allCourses.reduce((sum, course) => sum + course.pacing.completedPercent, 0) / allCourses.length : 0;
+  const avgExpected = allCourses.length ? allCourses.reduce((sum, course) => sum + course.pacing.expectedPercent, 0) / allCourses.length : 0;
   const courseAnalyses = useMemo(() => {
     const groups = new Map<string, typeof allCourses>();
     allCourses.forEach((course) => groups.set(course.courseId, [...(groups.get(course.courseId) ?? []), course]));
@@ -266,9 +329,11 @@ export function GuideDashboardPage() {
         <SummaryMetric label="Assigned learners" value={dashboard?.learnerCount ?? '—'} detail="across supported courses" />
         <SummaryMetric label="Pathways" value={dashboard ? allCourses.length : '—'} detail="assigned course records" />
         <SummaryMetric label="Practical hours" value={dashboard ? formatHours(totalHours) : '—'} detail={`${formatHours(hoursTarget)} hrs assigned`} />
-        <SummaryMetric label="Average completion" value={dashboard && allCourses.length ? `${Math.round(avgCompletion)}%` : '—'} detail={dashboard ? `${behindCount} pathways behind plan` : 'across pathways'} />
+        <SummaryMetric label="Average completion" value={dashboard && allCourses.length ? `${Math.round(avgCompletion)}%` : '—'} detail={dashboard && allCourses.length ? `${Math.round(avgExpected)}% expected · ${behindCount} behind plan` : 'across pathways'} />
       </div>
     </header>
+
+    {dashboard && allCourses.length > 0 && <PortfolioReadout completion={avgCompletion} expected={avgExpected} behind={behindCount} steady={steadyCount} ahead={aheadCount} total={allCourses.length} />}
 
     {q.isLoading ? <div className="space-y-4" aria-label="Loading assigned learners" aria-busy="true">{[0, 1].map((i) => <SkeletonBlock key={i} className="h-44" />)}</div>
       : q.isError || !dashboard ? <ErrorPanel title="We could not load your assigned learners" message={errMsg(q.error)} onRetry={() => q.refetch()} />
