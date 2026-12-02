@@ -69,15 +69,4 @@ jobs:
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           trap 'rm -f ~/.ssh/deploy_key' EXIT
           [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]]
-          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT:-22}" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "$SSH_USER@$SSH_HOST" "bash -s -- $DEPLOY_SHA" <<'REMOTE'
-          set -Eeuo pipefail
-          export PATH="/home/ubuntu/.nvm/versions/node/v26.13.1/bin:$HOME/.local/bin:$HOME/.local/share/pnpm:/usr/local/bin:/usr/bin:/bin:$PATH"
-          cd /etc/apps/Adhyayaan-Internship-Hub
-          exec 9>"$HOME/.adhyayaan-deploy.lock"
-          flock -w 120 9
-          git fetch origin main
-          test "$(git rev-parse origin/main)" = "$1"
-          test -z "$(git status --porcelain)"
-          git checkout --detach "$1"
-          bash scripts/deploy-ci.sh
-          REMOTE
+          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT:-22}" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "$SSH_USER@$SSH_HOST" "deploy $DEPLOY_SHA"
