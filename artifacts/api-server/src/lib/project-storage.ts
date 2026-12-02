@@ -1,5 +1,8 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { File } from "@google-cloud/storage";
+import { createReadStream } from "node:fs";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { objectStorageClient } from "./app-storage-client";
 import { isAllowedProjectFile, sanitizeProjectFileName } from "./project-rules";
 
@@ -34,6 +37,18 @@ function storageLocation(objectPath: string) {
   };
 }
 
+function localPath(objectPath: string): string {
+  const id = objectPath.match(/^\/objects\/projects\/([0-9a-f-]{36})$/i)?.[1];
+  if (!id) throw new Error("Invalid project file path.");
+  return join(process.env.LOCAL_STORAGE_ROOT ?? "/var/lib/adhyayaan/storage", "projects", id);
+}
+function localEnabled() { return process.env.STORAGE_PROVIDER === "local"; }
+export async function saveLocalProjectUpload(claims: ProjectUploadClaims, body: Buffer) {
+  if (!localEnabled() || body.length !== claims.size) throw new Error("Invalid upload size.");
+  const path = localPath(claims.objectPath);
+  await mkdir(join(path, ".."), { recursive: true, mode: 0o750 });
+  await writeFile(path, body, { flag: "wx", mode: 0o600 });
+}
 function getFile(objectPath: string): File {
   const { bucketName, objectName } = storageLocation(objectPath);
   return objectStorageClient.bucket(bucketName).file(objectName);
@@ -80,6 +95,15 @@ export async function createProjectUpload(
   if (!isAllowedProjectFile(input.fileName, contentType, input.size)) {
     throw new Error("Unsupported project file type or size.");
   }
+  if (localEnabled()) {
+    const expiresAt = Date.now() + UPLOAD_TTL_MS;
+    const claims: ProjectUploadClaims = {
+      ...input, contentType, fileName: sanitizeProjectFileName(input.fileName),
+      objectPath: `/objects/projects/${randomUUID()}`, expiresAt,
+    };
+    const uploadToken = signClaims(claims);
+    return { uploadUrl: `/api/projects/assignments/${input.targetId}/upload-content?token=${encodeURIComponent(uploadToken)}`, uploadToken, expiresAt: new Date(expiresAt) };
+  }
   const { bucketName, objectName } = storageLocation(`/objects/projects/${randomUUID()}`);
   const expiresAt = Date.now() + UPLOAD_TTL_MS;
   const signed = await fetch(`${SIDECAR_ENDPOINT}/object-storage/signed-object-url`, {
@@ -115,6 +139,9 @@ export async function createProjectUpload(
 }
 
 export async function verifyUploadedProjectFile(claims: ProjectUploadClaims): Promise<boolean> {
+  if (localEnabled()) {
+    try { return (await stat(localPath(claims.objectPath))).size === claims.size; } catch { return false; }
+  }
   const file = getFile(claims.objectPath);
   const [exists] = await file.exists();
   if (!exists) return false;
@@ -123,7 +150,12 @@ export async function verifyUploadedProjectFile(claims: ProjectUploadClaims): Pr
     && (metadata.contentType ?? "").toLowerCase() === claims.contentType;
 }
 
-export async function projectObjectFile(objectPath: string): Promise<File | null> {
+export async function projectObjectFile(objectPath: string) {
+  if (localEnabled()) {
+    const path = localPath(objectPath);
+    try { if (!(await stat(path)).isFile()) return null; } catch { return null; }
+    return { createReadStream: () => createReadStream(path), download: async (): Promise<[Buffer]> => [await readFile(path)] };
+  }
   const file = getFile(objectPath);
   const [exists] = await file.exists();
   return exists ? file : null;
