@@ -118,15 +118,15 @@ function ThreadRow({ thread, selected = false, isGuide = false }: { thread: Ment
   </Link>;
 }
 
-function ThreadList({ threads, selectedId, loading, error, onRetry, isGuide = false }: {
-  threads?: MentorshipThread[]; selectedId?: string; loading?: boolean; error?: string; onRetry?: () => void; isGuide?: boolean;
+function ThreadList({ threads, selectedId, loading, error, onRetry, isGuide = false, className = '' }: {
+  threads?: MentorshipThread[]; selectedId?: string; loading?: boolean; error?: string; onRetry?: () => void; isGuide?: boolean; className?: string;
 }) {
   const [search, setSearch] = useState('');
   const filtered = (threads ?? []).filter((thread) => {
     const haystack = [thread.studentName, thread.guideName, thread.courseTitle, thread.lastMessagePreview].join(' ').toLowerCase();
     return haystack.includes(search.trim().toLowerCase());
   });
-  return <section className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card" aria-label="Mentorship conversations">
+  return <section className={`min-w-0 overflow-hidden rounded-2xl border border-border bg-card ${className}`} aria-label="Mentorship conversations">
     <header className="space-y-3 border-b border-border px-4 py-4 sm:px-5">
       <div className="flex items-center justify-between gap-2">
         <div><p className="text-[11px] font-bold uppercase tracking-[.14em] text-[hsl(var(--ledger))]">Private messages</p><h2 className="mt-1 font-display text-lg font-bold text-primary">{isGuide ? 'Learners' : 'Your guide'}</h2></div>
@@ -139,7 +139,7 @@ function ThreadList({ threads, selectedId, loading, error, onRetry, isGuide = fa
         {search && <button type="button" onClick={() => setSearch('')} aria-label="Clear conversation search" className="grid h-7 w-7 place-items-center rounded-full hover:bg-secondary" data-testid="button-clear-mentorship-search"><X className="h-3.5 w-3.5" /></button>}
       </label>
     </header>
-    <div className="max-h-[calc(100dvh-19rem)] space-y-1 overflow-y-auto p-2.5 sm:max-h-[calc(100dvh-20rem)] sm:p-3">
+    <div className="max-h-[calc(100dvh-19rem)] space-y-1 overflow-y-auto overscroll-contain p-2.5 sm:max-h-[calc(100dvh-20rem)] sm:p-3 lg:min-h-0 lg:flex-1 lg:max-h-none">
       {loading ? <div className="space-y-2 p-1" aria-busy="true" aria-label="Loading conversations">{[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-xl bg-secondary/60" />)}</div>
         : error ? <div className="rounded-xl bg-destructive/5 p-4"><p className="text-sm font-semibold text-foreground">Conversations did not load</p><p className="mt-1 text-xs text-muted-foreground">{error}</p><button type="button" onClick={onRetry} className="mt-3 min-h-10 text-sm font-bold text-primary underline underline-offset-4" data-testid="button-retry-mentorship-threads">Try again</button></div>
           : !threads?.length ? <div className="px-3 py-9 text-center"><MessageCircle className="mx-auto h-6 w-6 text-[hsl(var(--ledger))]" /><p className="mt-3 text-sm font-semibold text-primary">No conversations yet</p><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{isGuide ? 'Learner pathways assigned to you will appear here.' : 'Your guide space appears here when you join an internship pathway.'}</p></div>
@@ -189,7 +189,7 @@ export function MentorshipListPage() {
 
   if (authLoading) return <main className="mx-auto max-w-5xl p-4 sm:p-8"><PageSkeleton /></main>;
   if (!user) return <main className="mx-auto max-w-5xl p-4 sm:p-8"><EmptyPanel title="Sign in to view your conversations" icon={<LockKeyhole className="h-6 w-6" />}><p>Your private guide conversations are available after you sign in.</p><Button asChild variant="outline" className="mt-4"><Link href="/login">Sign in</Link></Button></EmptyPanel></main>;
-  return <main className="mx-auto max-w-[1440px] min-w-0 space-y-5 p-3 pb-24 sm:space-y-6 sm:p-6 lg:p-7">
+  return <main className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-[1440px] min-w-0 flex-col space-y-5 p-3 pb-24 sm:space-y-6 sm:p-6 lg:p-7 xl:min-h-[calc(100dvh-5.5rem)]">
     <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card px-4 py-4 sm:px-6 sm:py-5">
       <div className="flex min-w-0 items-center gap-3">
         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]"><MessageCircle className="h-6 w-6" /></span>
@@ -197,9 +197,9 @@ export function MentorshipListPage() {
       </div>
       <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger-soft))]/45 px-3 py-2 text-xs font-semibold text-[hsl(var(--ledger))]"><LockKeyhole className="h-3.5 w-3.5" />Private conversation</span>
     </header>
-    <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)] lg:items-stretch">
-      <ThreadList threads={q.data} loading={q.isLoading} error={q.isError ? errMsg(q.error) : undefined} onRetry={() => void q.refetch()} isGuide={!!user.isGuide} />
-      <section className="hidden min-w-0 overflow-hidden rounded-2xl border border-border bg-card lg:flex lg:min-h-[32rem] lg:flex-col" aria-label="Conversation selection">
+    <div className="grid min-w-0 gap-4 lg:min-h-[32rem] lg:flex-1 lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)] lg:items-stretch">
+      <ThreadList threads={q.data} loading={q.isLoading} error={q.isError ? errMsg(q.error) : undefined} onRetry={() => void q.refetch()} isGuide={!!user.isGuide} className="lg:flex lg:h-full lg:flex-col" />
+      <section className="hidden min-w-0 overflow-hidden rounded-2xl border border-border bg-card lg:flex lg:h-full lg:min-h-[32rem] lg:flex-col" aria-label="Conversation selection">
         <div className="flex items-center justify-between border-b border-border px-5 py-4"><div><p className="text-xs font-semibold text-muted-foreground">Your workspace</p><h2 className="mt-0.5 font-display text-lg font-bold text-primary">A place to make progress</h2></div><ShieldCheck className="h-5 w-5 text-[hsl(var(--ledger))]" /></div>
         <div className="grid flex-1 place-items-center p-8">
           <div className="max-w-md text-center"><span className="mx-auto grid h-16 w-16 place-items-center rounded-[1.4rem] bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]"><MessageCircle className="h-7 w-7" /></span><h3 className="mt-4 font-display text-xl font-bold text-primary">Choose a conversation</h3><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Your messages, files, learning questions, and meeting details stay together in one private place.</p>
@@ -726,12 +726,12 @@ export default function MentorshipThreadPage() {
   }
   const messagesById = new Map(messages.map((message) => [message.id, message]));
   const contactName = user?.isGuide ? thread.studentName : thread.guideName || 'Guide assignment pending';
-  return <main className="mx-auto max-w-[1440px] min-w-0 space-y-3 p-3 pb-24 sm:space-y-4 sm:p-5 lg:p-6">
+  return <main className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-[1440px] min-w-0 flex-col space-y-3 p-3 pb-24 sm:space-y-4 sm:p-5 lg:p-6 xl:min-h-[calc(100dvh-5.5rem)]">
     <Link href="/mentorship" className="inline-flex min-h-10 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-muted-foreground transition-colors hover:text-primary lg:hidden" data-testid="link-back-mentorship"><ArrowLeft className="h-4 w-4" />All conversations</Link>
-    <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)] lg:items-stretch">
-      <aside className="hidden min-w-0 lg:block"><ThreadList threads={threadsQuery.data} selectedId={enrollmentId} loading={threadsQuery.isLoading} error={threadsQuery.isError ? errMsg(threadsQuery.error) : undefined} onRetry={() => void threadsQuery.refetch()} isGuide={!!user?.isGuide} /></aside>
-      <div className="flex min-w-0 flex-col gap-3">
-    <header className="flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-card px-3 py-3 shadow-sm sm:px-4">
+    <div className="grid min-w-0 gap-3 lg:min-h-[32rem] lg:flex-1 lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)] lg:items-stretch">
+      <aside className="hidden min-w-0 lg:block lg:min-h-0"><ThreadList threads={threadsQuery.data} selectedId={enrollmentId} loading={threadsQuery.isLoading} error={threadsQuery.isError ? errMsg(threadsQuery.error) : undefined} onRetry={() => void threadsQuery.refetch()} isGuide={!!user?.isGuide} className="lg:flex lg:h-full lg:flex-col" /></aside>
+      <div className="flex min-h-0 min-w-0 flex-col gap-3">
+    <header className="flex min-w-0 shrink-0 items-center gap-3 rounded-2xl border border-border bg-card px-3 py-3 shadow-sm sm:px-4">
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-sm font-black text-primary-foreground">{initials(contactName)}</span>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -745,8 +745,8 @@ export default function MentorshipThreadPage() {
         <button type="button" onClick={() => { setMessageSearchOpen((open) => !open); setMessageSearch(''); }} aria-label={messageSearchOpen ? 'Close message search' : 'Search this conversation'} aria-expanded={messageSearchOpen} className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-background text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-toggle-message-search"><Search className="h-4 w-4" /></button>
       </div>
     </header>
-    {!thread.guideId && <div role="status" data-testid="status-guide-pending" className="flex gap-3 rounded-xl border border-accent/25 bg-accent/5 px-3 py-3 text-sm"><LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-accent" /><p><strong>Guide assignment pending.</strong> The programme team will match a guide. You can read this space, but cannot send messages yet.</p></div>}
-    <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm lg:h-[calc(100dvh-12rem)] lg:min-h-[34rem]" aria-label={`Conversation about ${thread.courseTitle}`}>
+    {!thread.guideId && <div role="status" data-testid="status-guide-pending" className="flex shrink-0 gap-3 rounded-xl border border-accent/25 bg-accent/5 px-3 py-3 text-sm"><LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-accent" /><p><strong>Guide assignment pending.</strong> The programme team will match a guide. You can read this space, but cannot send messages yet.</p></div>}
+    <section className="flex min-h-[32rem] min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm lg:min-h-0" aria-label={`Conversation about ${thread.courseTitle}`}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/65 px-3 py-2.5 sm:px-4">
         <p className="text-xs font-semibold text-primary">{messages.length ? `${messages.length} messages` : 'Start a conversation'}</p>
         <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><LockKeyhole className="h-3 w-3 text-[hsl(var(--ledger))]" />Only you and your guide</p>
@@ -757,7 +757,7 @@ export default function MentorshipThreadPage() {
         <input autoFocus value={messageSearch} onChange={(event) => setMessageSearch(event.target.value)} placeholder="Search messages, people or files" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" data-testid="input-search-mentorship-messages" />
         {messageSearch && <button type="button" onClick={() => setMessageSearch('')} aria-label="Clear message search" className="grid h-8 w-8 place-items-center rounded-full hover:bg-secondary" data-testid="button-clear-message-search"><X className="h-4 w-4" /></button>}
       </label>}
-      <div className="flex min-h-[24rem] flex-1 flex-col gap-4 overflow-y-auto overscroll-contain bg-secondary/25 p-3 sm:gap-5 sm:p-5" data-testid="list-mentorship-messages" aria-live="polite">
+      <div className="flex min-h-[12rem] flex-1 flex-col gap-4 overflow-y-auto overscroll-contain bg-secondary/25 p-3 sm:gap-5 sm:p-5 lg:min-h-0" data-testid="list-mentorship-messages" aria-live="polite">
         {messages.length === 0 ? <div className="m-auto max-w-sm py-12 text-center"><span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]"><FileText className="h-5 w-5" /></span><p className="mt-4 font-display text-lg font-bold text-primary">Start with a message</p><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Ask about your project, share an update, or attach a file that will help your guide.</p></div>
           : !visibleMessages.length ? <div className="m-auto py-12 text-center"><Search className="mx-auto h-6 w-6 text-muted-foreground" /><p className="mt-3 text-sm font-semibold text-primary">No messages found</p><p className="mt-1 text-xs text-muted-foreground">Try another word or file name.</p></div>
             : Array.from(messageDays.entries()).map(([day, dayMessages]) => <div key={day} className="space-y-3" data-testid={`message-day-${day.toLowerCase().replace(/\s+/g, '-')}`}>
@@ -774,8 +774,8 @@ export default function MentorshipThreadPage() {
         <div ref={endRef} />
       </div>
       {sendError && <p className="mx-3 mb-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert" data-testid="status-send-error">{sendError}</p>}
-      {canSend && <div className="border-t border-border bg-card p-3 sm:p-4">
-        {meetingOpen && user?.isGuide && <Form {...meetingForm}><form onSubmit={meetingForm.handleSubmit(submitMeeting)} className="mb-3 rounded-xl border border-[hsl(var(--ledger))]/25 bg-[hsl(var(--ledger-soft))]/45 p-3 sm:p-4" data-testid="form-meeting">
+      {canSend && <div className="shrink-0 border-t border-border bg-card p-3 sm:p-4">
+        {meetingOpen && user?.isGuide && <Form {...meetingForm}><form onSubmit={meetingForm.handleSubmit(submitMeeting)} className="mb-3 max-h-[42dvh] overflow-y-auto overscroll-contain rounded-xl border border-[hsl(var(--ledger))]/25 bg-[hsl(var(--ledger-soft))]/45 p-3 sm:p-4" data-testid="form-meeting">
           <div className="mb-3 flex items-start justify-between gap-2"><div><p className="font-bold text-primary">Share a Google Meet session</p><p className="text-xs text-muted-foreground">Create the link in Google Meet, then paste it here.</p></div><button type="button" onClick={() => setMeetingOpen(false)} aria-label="Close meeting form" data-testid="button-close-meeting" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-card"><X className="h-4 w-4" /></button></div>
           <FormField control={meetingForm.control} name="url" render={({ field }) => <FormItem className="mb-2"><FormLabel className="text-xs font-semibold">Google Meet link</FormLabel><FormControl><input {...field} required type="url" placeholder="https://meet.google.com/…" className="mt-1 h-11 w-full rounded-lg border border-input bg-card px-3 text-sm" data-testid="input-meeting-url" /></FormControl><FormMessage /></FormItem>} />
           <div className="grid gap-2 sm:grid-cols-2">
@@ -785,7 +785,7 @@ export default function MentorshipThreadPage() {
           <p className="mt-2 text-[11px] text-muted-foreground">This posts the link you provide. Adhyayaan does not create a meeting.</p>
           <Button type="submit" disabled={send.isPending} className="mt-3 min-h-10" data-testid="button-post-meeting">{send.isPending ? 'Posting…' : 'Post session'}</Button>
         </form></Form>}
-        {questionOpen && user?.isGuide && <Form {...questionForm}><form onSubmit={questionForm.handleSubmit(submitQuestion)} className="mb-3 rounded-xl border border-[hsl(var(--ledger))]/25 bg-[hsl(var(--ledger-soft))]/45 p-3 sm:p-4" data-testid="form-create-question">
+        {questionOpen && user?.isGuide && <Form {...questionForm}><form onSubmit={questionForm.handleSubmit(submitQuestion)} className="mb-3 max-h-[42dvh] overflow-y-auto overscroll-contain rounded-xl border border-[hsl(var(--ledger))]/25 bg-[hsl(var(--ledger-soft))]/45 p-3 sm:p-4" data-testid="form-create-question">
           <div className="mb-3 flex items-start justify-between gap-2"><div><p className="font-bold text-primary">Ask a learning question</p><p className="text-xs leading-relaxed text-muted-foreground">Invite the learner to explain, apply or reason through an idea.</p></div><button type="button" onClick={() => { setQuestionOpen(false); setQuestionError(''); }} aria-label="Close question form" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg hover:bg-card" data-testid="button-close-question"><X className="h-4 w-4" /></button></div>
           <FormField control={questionForm.control} name="prompt" render={({ field }) => <FormItem>
             <FormLabel className="text-xs font-semibold">Question prompt</FormLabel>
