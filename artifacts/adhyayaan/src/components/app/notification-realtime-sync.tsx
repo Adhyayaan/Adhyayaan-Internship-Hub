@@ -48,14 +48,19 @@ export function NotificationRealtimeSync() {
       }
       if (event.type !== "notification.created" || !isNotification(event.notification)) return;
       const notification = event.notification;
-      queryClient.setQueryData<NotificationList>(listKey, (current) => {
-        if (!current) return current;
+      const currentList = queryClient.getQueryData<NotificationList>(listKey);
+      if (!currentList) {
+        void queryClient.invalidateQueries({ queryKey: listKey });
+      } else {
+        queryClient.setQueryData<NotificationList>(listKey, (current) => {
+          if (!current) return current;
         const alreadyExists = current.items.some((item) => item.id === notification.id);
         return {
           items: [notification, ...current.items.filter((item) => item.id !== notification.id)].slice(0, 50),
           unreadCount: current.unreadCount + (alreadyExists || notification.readAt ? 0 : 1),
         };
-      });
+        });
+      }
 
       const shouldUseBrowser = browserEnabledRef.current
         && document.hidden

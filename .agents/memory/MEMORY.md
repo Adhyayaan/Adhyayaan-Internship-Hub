@@ -5,3 +5,4 @@
 - [Job opportunity matching](jobhunt-eligibility.md) — keep eligibility evidence-based; missing profile details stay unknown and higher qualifications are not assumed equivalent.
 - [Instructional videos](instructional-videos.md) — pilot approved at 1080p in 16:9; use teacher-guided, pre-rendered lessons with cognitive and adaptive support.
 - [App Storage compatibility](app-storage-compatibility.md) — verify cold downloads as well as uploads before upgrading the sidecar storage SDK.
+- [Notification scope](notifications.md) — keep the in-app inbox authoritative, make browser alerts optional, and defer email until separately requested.

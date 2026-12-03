@@ -1,8 +1,9 @@
-import { and, count, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
 import {
   db,
   enrollments,
   guideProjectAssignments,
+  guideProjectSubmissions,
   guideProjectTargets,
   studyTeaching,
 } from "@workspace/db";
@@ -92,10 +93,12 @@ async function collectProjectDeadlineNotifications(now: Date) {
     dueAt: guideProjectAssignments.dueAt,
   }).from(guideProjectTargets)
     .innerJoin(guideProjectAssignments, eq(guideProjectAssignments.id, guideProjectTargets.assignmentId))
+    .leftJoin(guideProjectSubmissions, eq(guideProjectSubmissions.targetId, guideProjectTargets.id))
     .where(and(
       isNotNull(guideProjectAssignments.dueAt),
       gte(guideProjectAssignments.dueAt, now),
       lte(guideProjectAssignments.dueAt, within48Hours),
+      isNull(guideProjectSubmissions.id),
     ));
 
   return dueTargets.flatMap((target) => {

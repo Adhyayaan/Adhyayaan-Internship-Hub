@@ -18,10 +18,14 @@ import { hashPassword } from "../lib/auth";
 import { courses, findCourse } from "../lib/catalog";
 import { lockGuideAssignmentPool } from "../lib/guide-assignment";
 import { requireSuperadmin } from "../lib/auth";
-import { notifyUser, notifyUsers } from "../lib/notifications";
+import { notifyUser, notifyUsers, type NotificationDraft } from "../lib/notifications";
 
 const router: IRouter = Router();
 const pageSize = 25;
+type UpdatedSuperadminAccount = {
+  id: string; name: string; email: string; college: string; discipline: string;
+  role: string; createdAt: Date; enrollmentCount: number;
+};
 
 router.use("/superadmin", requireSuperadmin);
 
@@ -490,10 +494,7 @@ router.patch("/superadmin/accounts/:id/role", async (req, res): Promise<void> =>
     return;
   }
 
-  let result: {
-    id: string; name: string; email: string; college: string; discipline: string;
-    role: string; createdAt: Date; enrollmentCount: number;
-  } | null = null;
+  let result: UpdatedSuperadminAccount | null = null;
   let failure: "not_found" | "last_superadmin" | null = null;
   let previousRole: string | null = null;
   let detachedEnrollments: { id: string; userId: string; courseId: string }[] = [];
@@ -555,12 +556,12 @@ router.patch("/superadmin/accounts/:id/role", async (req, res): Promise<void> =>
     return;
   }
   if (!result) { res.status(500).json({ error: "The account role could not be updated." }); return; }
-  const updatedAccount = result as NonNullable<typeof result>;
+  const updatedAccount = result as UpdatedSuperadminAccount;
   if (previousRole && previousRole !== updatedAccount.role) {
     const otherSuperadmins = await db.select({ id: learners.id }).from(learners)
       .where(and(eq(learners.role, "superadmin"), ne(learners.id, req.learner!.id)));
     const changeId = randomUUID();
-    const notices = otherSuperadmins.map(({ id }) => ({
+    const notices: NotificationDraft[] = otherSuperadmins.map(({ id }) => ({
       recipientId: id,
       actorId: req.learner!.id,
       type: "security_role_change",
@@ -604,7 +605,7 @@ router.patch("/superadmin/accounts/:id/role", async (req, res): Promise<void> =>
         dedupeKey: `guide-role-enabled:${changeId}`,
       });
     }
-    void notifyUsers(notices);
+    await notifyUsers(notices);
   }
   res.json(UpdateSuperadminAccountRoleResponse.parse(updatedAccount));
 });

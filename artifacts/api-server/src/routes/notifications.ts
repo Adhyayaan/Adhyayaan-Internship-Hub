@@ -25,6 +25,14 @@ import { getBrowserNotificationPreference, notifyUsers } from "../lib/notificati
 const router: IRouter = Router();
 router.use("/notifications", requireLearner);
 
+function serializeNotification<T extends { createdAt: Date; readAt: Date | null }>(notification: T) {
+  return {
+    ...notification,
+    createdAt: notification.createdAt.toISOString(),
+    readAt: notification.readAt?.toISOString() ?? null,
+  };
+}
+
 router.get("/notifications", async (req, res): Promise<void> => {
   const recipientId = req.learner!.id;
   const [items, unreadRows] = await Promise.all([
@@ -44,7 +52,10 @@ router.get("/notifications", async (req, res): Promise<void> => {
       .where(and(eq(userNotifications.recipientId, recipientId), isNull(userNotifications.readAt))),
   ]);
   res.set("Cache-Control", "private, no-store");
-  res.json(ListNotificationsResponse.parse({ items, unreadCount: unreadRows[0]?.count ?? 0 }));
+  res.json(ListNotificationsResponse.parse({
+    items: items.map(serializeNotification),
+    unreadCount: unreadRows[0]?.count ?? 0,
+  }));
 });
 
 router.patch("/notifications/:id/read", async (req, res): Promise<void> => {
@@ -83,13 +94,13 @@ router.patch("/notifications/:id/read", async (req, res): Promise<void> => {
       eq(userNotifications.recipientId, req.learner!.id),
     )).limit(1);
     if (existing) {
-      res.json(MarkNotificationReadResponse.parse(existing));
+      res.json(MarkNotificationReadResponse.parse(serializeNotification(existing)));
       return;
     }
     res.status(404).json({ error: "Notification not found." });
     return;
   }
-  res.json(MarkNotificationReadResponse.parse(notification));
+  res.json(MarkNotificationReadResponse.parse(serializeNotification(notification)));
 });
 
 router.post("/notifications/read-all", async (req, res): Promise<void> => {
