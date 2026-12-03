@@ -25,6 +25,7 @@ import { EmptyPanel, ErrorPanel, PageSkeleton } from '@/components/assessment/pa
 import { MessageToolbar, ReactionPills } from '@/components/chat/message-controls';
 import { AudioNotePlayer, VoiceNoteRecorder } from '@/components/chat/voice-note';
 import { markChatRead, sendChatTyping, subscribeChatRealtime } from '@/lib/chat-realtime';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const ACCEPTED = [
   'image/jpeg',
@@ -450,6 +451,7 @@ export default function MentorshipThreadPage() {
   const [messageSearchOpen, setMessageSearchOpen] = useState(false);
   const [messageSearch, setMessageSearch] = useState('');
   const [questionError, setQuestionError] = useState('');
+  const [meetingError, setMeetingError] = useState('');
   const [pendingTokens, setPendingTokens] = useState<string[]>([]);
   const [pendingFileNames, setPendingFileNames] = useState<string[]>([]);
   const [replyingTo, setReplyingTo] = useState<MentorshipMessage | null>(null);
@@ -642,11 +644,12 @@ export default function MentorshipThreadPage() {
   }
   async function submitMeeting(values: z.infer<typeof meetingSchema>) {
     if (!canSend) return;
+    setMeetingError('');
     try {
       const saved = await send.mutateAsync({ enrollmentId, data: { kind: 'meeting', meetingUrl: values.url.trim(), ...(values.startsAt ? { meetingStartsAt: new Date(values.startsAt).toISOString() } : {}), ...(values.agenda.trim() ? { meetingAgenda: values.agenda.trim() } : {}) } });
       cacheIncomingMessage(saved);
       meetingForm.reset({ url: '', startsAt: '', agenda: '' }); setMeetingOpen(false); setSendError('');
-    } catch (error) { setSendError(errMsg(error)); }
+    } catch (error) { setMeetingError(errMsg(error)); }
   }
   async function submitQuestion(values: z.infer<typeof guideQuestionSchema>) {
     const options = values.optionsText.split(/\r?\n/).map((option) => option.trim()).filter(Boolean);
@@ -746,7 +749,7 @@ export default function MentorshipThreadPage() {
       </div>
     </header>
     {!thread.guideId && <div role="status" data-testid="status-guide-pending" className="flex shrink-0 gap-3 rounded-xl border border-accent/25 bg-accent/5 px-3 py-3 text-sm"><LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-accent" /><p><strong>Guide assignment pending.</strong> The programme team will match a guide. You can read this space, but cannot send messages yet.</p></div>}
-    <section className="flex min-h-[32rem] min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm lg:min-h-0" aria-label={`Conversation about ${thread.courseTitle}`}>
+    <section className="flex h-[min(64dvh,40rem)] min-h-[20rem] max-h-[40rem] min-w-0 flex-none flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm sm:h-[min(68dvh,46rem)] sm:min-h-[22rem] sm:max-h-[46rem] lg:h-[calc(100dvh-17rem)] lg:min-h-[28rem] lg:max-h-[54rem]" aria-label={`Conversation about ${thread.courseTitle}`}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/65 px-3 py-2.5 sm:px-4">
         <p className="text-xs font-semibold text-primary">{messages.length ? `${messages.length} messages` : 'Start a conversation'}</p>
         <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><LockKeyhole className="h-3 w-3 text-[hsl(var(--ledger))]" />Only you and your guide</p>
@@ -757,7 +760,7 @@ export default function MentorshipThreadPage() {
         <input autoFocus value={messageSearch} onChange={(event) => setMessageSearch(event.target.value)} placeholder="Search messages, people or files" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" data-testid="input-search-mentorship-messages" />
         {messageSearch && <button type="button" onClick={() => setMessageSearch('')} aria-label="Clear message search" className="grid h-8 w-8 place-items-center rounded-full hover:bg-secondary" data-testid="button-clear-message-search"><X className="h-4 w-4" /></button>}
       </label>}
-      <div className="flex min-h-[12rem] flex-1 flex-col gap-4 overflow-y-auto overscroll-contain bg-secondary/25 p-3 sm:gap-5 sm:p-5 lg:min-h-0" data-testid="list-mentorship-messages" aria-live="polite">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain bg-secondary/25 p-3 sm:gap-5 sm:p-5" data-testid="list-mentorship-messages" aria-live="polite">
         {messages.length === 0 ? <div className="m-auto max-w-sm py-12 text-center"><span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]"><FileText className="h-5 w-5" /></span><p className="mt-4 font-display text-lg font-bold text-primary">Start with a message</p><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Ask about your project, share an update, or attach a file that will help your guide.</p></div>
           : !visibleMessages.length ? <div className="m-auto py-12 text-center"><Search className="mx-auto h-6 w-6 text-muted-foreground" /><p className="mt-3 text-sm font-semibold text-primary">No messages found</p><p className="mt-1 text-xs text-muted-foreground">Try another word or file name.</p></div>
             : Array.from(messageDays.entries()).map(([day, dayMessages]) => <div key={day} className="space-y-3" data-testid={`message-day-${day.toLowerCase().replace(/\s+/g, '-')}`}>
@@ -774,41 +777,7 @@ export default function MentorshipThreadPage() {
         <div ref={endRef} />
       </div>
       {sendError && <p className="mx-3 mb-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert" data-testid="status-send-error">{sendError}</p>}
-      {canSend && <div className="shrink-0 border-t border-border bg-card p-3 sm:p-4">
-        {meetingOpen && user?.isGuide && <Form {...meetingForm}><form onSubmit={meetingForm.handleSubmit(submitMeeting)} className="mb-3 max-h-[42dvh] overflow-y-auto overscroll-contain rounded-xl border border-[hsl(var(--ledger))]/25 bg-[hsl(var(--ledger-soft))]/45 p-3 sm:p-4" data-testid="form-meeting">
-          <div className="mb-3 flex items-start justify-between gap-2"><div><p className="font-bold text-primary">Share a Google Meet session</p><p className="text-xs text-muted-foreground">Create the link in Google Meet, then paste it here.</p></div><button type="button" onClick={() => setMeetingOpen(false)} aria-label="Close meeting form" data-testid="button-close-meeting" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-card"><X className="h-4 w-4" /></button></div>
-          <FormField control={meetingForm.control} name="url" render={({ field }) => <FormItem className="mb-2"><FormLabel className="text-xs font-semibold">Google Meet link</FormLabel><FormControl><input {...field} required type="url" placeholder="https://meet.google.com/…" className="mt-1 h-11 w-full rounded-lg border border-input bg-card px-3 text-sm" data-testid="input-meeting-url" /></FormControl><FormMessage /></FormItem>} />
-          <div className="grid gap-2 sm:grid-cols-2">
-            <FormField control={meetingForm.control} name="startsAt" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold">Date and time (optional)</FormLabel><FormControl><input {...field} type="datetime-local" className="mt-1 h-11 w-full rounded-lg border border-input bg-card px-3 text-sm" data-testid="input-meeting-time" /></FormControl><FormMessage /></FormItem>} />
-            <FormField control={meetingForm.control} name="agenda" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold">Agenda (optional)</FormLabel><FormControl><textarea {...field} maxLength={1000} rows={2} placeholder="What will you discuss?" className="mt-1 w-full resize-y rounded-lg border border-input bg-card px-3 py-2 text-sm" data-testid="input-meeting-agenda" /></FormControl><FormMessage /></FormItem>} />
-          </div>
-          <p className="mt-2 text-[11px] text-muted-foreground">This posts the link you provide. Adhyayaan does not create a meeting.</p>
-          <Button type="submit" disabled={send.isPending} className="mt-3 min-h-10" data-testid="button-post-meeting">{send.isPending ? 'Posting…' : 'Post session'}</Button>
-        </form></Form>}
-        {questionOpen && user?.isGuide && <Form {...questionForm}><form onSubmit={questionForm.handleSubmit(submitQuestion)} className="mb-3 max-h-[42dvh] overflow-y-auto overscroll-contain rounded-xl border border-[hsl(var(--ledger))]/25 bg-[hsl(var(--ledger-soft))]/45 p-3 sm:p-4" data-testid="form-create-question">
-          <div className="mb-3 flex items-start justify-between gap-2"><div><p className="font-bold text-primary">Ask a learning question</p><p className="text-xs leading-relaxed text-muted-foreground">Invite the learner to explain, apply or reason through an idea.</p></div><button type="button" onClick={() => { setQuestionOpen(false); setQuestionError(''); }} aria-label="Close question form" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg hover:bg-card" data-testid="button-close-question"><X className="h-4 w-4" /></button></div>
-          <FormField control={questionForm.control} name="prompt" render={({ field }) => <FormItem>
-            <FormLabel className="text-xs font-semibold">Question prompt</FormLabel>
-            <FormControl><textarea {...field} maxLength={1200} rows={3} className="mt-1 min-h-20 w-full resize-y rounded-lg border border-input bg-card px-3 py-2.5 text-sm leading-relaxed" placeholder="How would you apply this idea to your project?" data-testid="input-question-prompt" /></FormControl>
-            <FormDescription>Use a short prompt. Maximum 1,200 characters.</FormDescription>
-            <FormMessage />
-          </FormItem>} />
-          <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,12rem)_1fr] sm:items-start">
-            <FormField control={questionForm.control} name="type" render={({ field }) => <FormItem>
-              <FormLabel className="text-xs font-semibold">Response format</FormLabel>
-              <FormControl><select {...field} className="block h-11 w-full rounded-lg border border-input bg-card px-3 text-sm" data-testid="select-question-type"><option value="open_response">Written response</option><option value="multiple_choice">Choose an option</option></select></FormControl>
-              <FormMessage />
-            </FormItem>} />
-            {questionForm.watch('type') === 'multiple_choice' && <FormField control={questionForm.control} name="optionsText" render={({ field }) => <FormItem>
-              <FormLabel className="text-xs font-semibold">Options <span className="font-normal text-muted-foreground">(2–6, one per line)</span></FormLabel>
-              <FormControl><textarea {...field} rows={3} className="block w-full resize-y rounded-lg border border-input bg-card px-3 py-2.5 text-sm" placeholder={'Explain the evidence\nTest a different approach'} data-testid="input-question-options" /></FormControl>
-              <FormDescription>Keep each choice within 200 characters. There is no correct answer or score.</FormDescription>
-              <FormMessage />
-            </FormItem>} />}
-          </div>
-          {questionError && <p className="mt-2 text-xs text-destructive" role="alert" data-testid="status-question-error">{questionError}</p>}
-          <Button type="submit" disabled={send.isPending} className="mt-3 min-h-11" data-testid="button-post-question">{send.isPending ? 'Posting…' : 'Post question'}</Button>
-        </form></Form>}
+      {canSend && <div className="max-h-[55%] shrink-0 overflow-y-auto overscroll-contain border-t border-border bg-card p-3 sm:p-4">
         <Form {...messageForm}><form onSubmit={messageForm.handleSubmit(submitText)} className="space-y-2.5" data-testid="form-send-message">
           {replyingTo && <div className="flex items-center gap-3 rounded-xl border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger-soft))]/45 px-3 py-2" data-testid="banner-reply-to-mentorship-message">
             <span className="h-8 w-1 rounded-full bg-[hsl(var(--ledger))]" />
@@ -820,8 +789,8 @@ export default function MentorshipThreadPage() {
             <div className="flex flex-wrap items-center gap-1 border-t border-border/70 py-1.5">
               <button type="button" onClick={() => fileInput.current?.click()} disabled={uploading || pendingTokens.length + (voiceNote ? 1 : 0) >= MAX_FILES} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-primary disabled:opacity-50" data-testid="button-attach-file"><Paperclip className="h-4 w-4" />Attach file</button>
               <VoiceNoteRecorder file={voiceNote?.file ?? null} duration={voiceNote?.duration ?? 0} onChange={(file, duration) => setVoiceNote(file ? { file, duration } : null)} disabled={!canSend || uploading || send.isPending || pendingTokens.length >= MAX_FILES} testId="mentorship" />
-              {user?.isGuide && <button type="button" onClick={() => { setMeetingOpen((v) => !v); setQuestionOpen(false); }} disabled={send.isPending} aria-expanded={meetingOpen} className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold transition-colors hover:bg-secondary disabled:opacity-50 ${meetingOpen ? 'bg-secondary text-primary' : 'text-muted-foreground'}`} data-testid="button-open-meeting"><Video className="h-4 w-4" />Meet</button>}
-              {user?.isGuide && <button type="button" onClick={() => { setQuestionOpen((v) => !v); setMeetingOpen(false); }} disabled={send.isPending} aria-expanded={questionOpen} className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold transition-colors hover:bg-secondary disabled:opacity-50 ${questionOpen ? 'bg-secondary text-primary' : 'text-muted-foreground'}`} data-testid="button-open-question"><MessageCircle className="h-4 w-4" />Ask question</button>}
+              {user?.isGuide && <button type="button" onClick={() => { setMeetingOpen(true); setMeetingError(''); setQuestionOpen(false); }} disabled={send.isPending} aria-haspopup="dialog" aria-expanded={meetingOpen} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-primary disabled:opacity-50" data-testid="button-open-meeting"><Video className="h-4 w-4" />Meet</button>}
+              {user?.isGuide && <button type="button" onClick={() => { setQuestionOpen(true); setQuestionError(''); setMeetingOpen(false); }} disabled={send.isPending} aria-haspopup="dialog" aria-expanded={questionOpen} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-primary disabled:opacity-50" data-testid="button-open-question"><MessageCircle className="h-4 w-4" />Ask question</button>}
               <span className={`ml-auto max-w-full text-[11px] ${uploadFailed ? 'text-destructive' : 'text-muted-foreground'}`} role={uploadFailed ? 'alert' : uploading ? 'status' : undefined} data-testid={uploadFailed ? 'status-upload-error' : undefined}>{uploadStatus}</span>
               <Button type="submit" aria-label="Send message" disabled={send.isPending || uploading || (!messageForm.watch('body').trim() && pendingTokens.length === 0 && !voiceNote)} className="ml-auto min-h-10 min-w-10 rounded-xl px-3" data-testid="button-send-message"><Send className="h-4 w-4" /><span className="hidden sm:inline">{uploading ? 'Uploading…' : send.isPending ? 'Sending…' : 'Send'}</span><span className="sr-only sm:hidden">Send message</span></Button>
             </div>
@@ -839,6 +808,77 @@ export default function MentorshipThreadPage() {
       </div>}
     </section>
       </div>
+      {user?.isGuide && <Dialog open={meetingOpen} onOpenChange={(open) => { setMeetingOpen(open); if (!open) setMeetingError(''); }}>
+        <DialogContent className="flex max-h-[calc(100dvh-1rem)] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-3rem)]" data-testid="dialog-create-meeting">
+          <DialogHeader className="shrink-0 border-b border-border bg-background px-4 py-4 pr-12 sm:px-6 sm:py-5">
+            <DialogTitle className="font-display text-xl font-bold text-primary">Share a Google Meet session</DialogTitle>
+            <DialogDescription className="leading-relaxed">Create the meeting in Google Meet, then paste its link here.</DialogDescription>
+          </DialogHeader>
+          <Form {...meetingForm}><form onSubmit={meetingForm.handleSubmit(submitMeeting)} className="flex min-h-0 flex-1 flex-col" data-testid="form-meeting">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
+              <FormField control={meetingForm.control} name="url" render={({ field }) => <FormItem>
+                <FormLabel className="text-sm font-semibold">Google Meet link</FormLabel>
+                <FormControl><input {...field} required type="url" placeholder="https://meet.google.com/…" className="mt-1 h-11 w-full rounded-lg border border-input bg-card px-3 text-sm" data-testid="input-meeting-url" /></FormControl>
+                <FormMessage />
+              </FormItem>} />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField control={meetingForm.control} name="startsAt" render={({ field }) => <FormItem>
+                  <FormLabel className="text-sm font-semibold">Date and time <span className="font-normal text-muted-foreground">(optional)</span></FormLabel>
+                  <FormControl><input {...field} type="datetime-local" className="mt-1 h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm" data-testid="input-meeting-time" /></FormControl>
+                  <FormMessage />
+                </FormItem>} />
+                <FormField control={meetingForm.control} name="agenda" render={({ field }) => <FormItem>
+                  <FormLabel className="text-sm font-semibold">Agenda <span className="font-normal text-muted-foreground">(optional)</span></FormLabel>
+                  <FormControl><textarea {...field} maxLength={1000} rows={3} placeholder="What will you discuss?" className="mt-1 w-full resize-y rounded-lg border border-input bg-card px-3 py-2 text-sm" data-testid="input-meeting-agenda" /></FormControl>
+                  <FormMessage />
+                </FormItem>} />
+              </div>
+              <p className="rounded-lg bg-secondary/55 p-3 text-xs leading-5 text-muted-foreground">Adhyayaan shares the link you provide. It does not create the meeting.</p>
+              {meetingError && <p className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive" role="alert" data-testid="status-meeting-error">{meetingError}</p>}
+            </div>
+            <DialogFooter className="shrink-0 gap-2 border-t border-border bg-background px-4 py-3 sm:px-6">
+              <Button type="button" variant="outline" onClick={() => setMeetingOpen(false)} className="min-h-11" data-testid="button-cancel-meeting">Cancel</Button>
+              <Button type="submit" disabled={send.isPending} className="min-h-11" data-testid="button-post-meeting">{send.isPending ? 'Posting…' : 'Post session'}</Button>
+            </DialogFooter>
+          </form></Form>
+        </DialogContent>
+      </Dialog>}
+      {user?.isGuide && <Dialog open={questionOpen} onOpenChange={(open) => { setQuestionOpen(open); if (!open) setQuestionError(''); }}>
+        <DialogContent className="flex max-h-[calc(100dvh-1rem)] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-3rem)]" data-testid="dialog-create-question">
+          <DialogHeader className="shrink-0 border-b border-border bg-background px-4 py-4 pr-12 sm:px-6 sm:py-5">
+            <DialogTitle className="font-display text-xl font-bold text-primary">Ask a learning question</DialogTitle>
+            <DialogDescription className="leading-relaxed">Invite the learner to explain, apply or reason through an idea.</DialogDescription>
+          </DialogHeader>
+          <Form {...questionForm}><form onSubmit={questionForm.handleSubmit(submitQuestion)} className="flex min-h-0 flex-1 flex-col" data-testid="form-create-question">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
+              <FormField control={questionForm.control} name="prompt" render={({ field }) => <FormItem>
+                <FormLabel className="text-sm font-semibold">Question prompt</FormLabel>
+                <FormControl><textarea {...field} maxLength={1200} rows={4} className="mt-1 min-h-28 w-full resize-y rounded-lg border border-input bg-card px-3 py-2.5 text-sm leading-relaxed" placeholder="How would you apply this idea to your project?" data-testid="input-question-prompt" /></FormControl>
+                <FormDescription>Use a short prompt. Maximum 1,200 characters.</FormDescription>
+                <FormMessage />
+              </FormItem>} />
+              <div className="grid gap-4 sm:grid-cols-[minmax(0,12rem)_1fr] sm:items-start">
+                <FormField control={questionForm.control} name="type" render={({ field }) => <FormItem>
+                  <FormLabel className="text-sm font-semibold">Response format</FormLabel>
+                  <FormControl><select {...field} className="block h-11 w-full rounded-lg border border-input bg-card px-3 text-sm" data-testid="select-question-type"><option value="open_response">Written response</option><option value="multiple_choice">Choose an option</option></select></FormControl>
+                  <FormMessage />
+                </FormItem>} />
+                {questionForm.watch('type') === 'multiple_choice' && <FormField control={questionForm.control} name="optionsText" render={({ field }) => <FormItem>
+                  <FormLabel className="text-sm font-semibold">Options <span className="font-normal text-muted-foreground">(2–6, one per line)</span></FormLabel>
+                  <FormControl><textarea {...field} rows={4} className="block w-full resize-y rounded-lg border border-input bg-card px-3 py-2.5 text-sm" placeholder={'Explain the evidence\nTest a different approach'} data-testid="input-question-options" /></FormControl>
+                  <FormDescription>Keep each choice within 200 characters. There is no correct answer or score.</FormDescription>
+                  <FormMessage />
+                </FormItem>} />}
+              </div>
+              {questionError && <p className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive" role="alert" data-testid="status-question-error">{questionError}</p>}
+            </div>
+            <DialogFooter className="shrink-0 gap-2 border-t border-border bg-background px-4 py-3 sm:px-6">
+              <Button type="button" variant="outline" onClick={() => setQuestionOpen(false)} className="min-h-11" data-testid="button-cancel-question">Cancel</Button>
+              <Button type="submit" disabled={send.isPending} className="min-h-11" data-testid="button-post-question">{send.isPending ? 'Posting…' : 'Post question'}</Button>
+            </DialogFooter>
+          </form></Form>
+        </DialogContent>
+      </Dialog>}
     </div>
     {preview && <div className="fixed inset-0 z-[70] grid place-items-center bg-primary/85 p-4" role="dialog" aria-modal="true" aria-label={`Preview ${preview.name}`} onClick={() => setPreview(null)} data-testid="dialog-image-preview"><div className="relative max-h-[88dvh] max-w-full" onClick={(e) => e.stopPropagation()}><button type="button" onClick={() => setPreview(null)} aria-label="Close image preview" data-testid="button-close-image-preview" className="absolute -right-3 -top-3 grid h-10 w-10 place-items-center rounded-full bg-card text-primary shadow-lg"><X className="h-5 w-5" /></button><img src={preview.url} alt={preview.name} className="max-h-[82dvh] max-w-full rounded-xl object-contain" /><p className="mt-2 text-center text-sm text-primary-foreground">{preview.name}</p></div></div>}
   </main>;
