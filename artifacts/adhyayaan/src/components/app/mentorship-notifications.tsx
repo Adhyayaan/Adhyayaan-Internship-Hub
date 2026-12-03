@@ -1,37 +1,22 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'wouter';
 import {
-  getGetMentorshipNotificationPreferenceQueryKey, getListMentorshipThreadsQueryKey,
-  useGetMentorshipNotificationPreference, type MentorshipMessage, type MentorshipThread,
+  getListMentorshipThreadsQueryKey, type MentorshipMessage, type MentorshipThread,
 } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/app';
-import { toast } from '@/hooks/use-toast';
-import { getMentorshipAlertChannel } from '@/lib/mentorship-alerts';
 import { subscribeChatRealtime } from '@/lib/chat-realtime';
 
 export function MentorshipNotifications() {
   const { user } = useAuth();
-  const [location, setLocation] = useLocation();
+  const [location] = useLocation();
   const queryClient = useQueryClient();
   const locationRef = useRef(location);
-  const preferenceRef = useRef(false);
-  const setLocationRef = useRef(setLocation);
   const canReceive = !!user && (user.isGuide || (!user.isAdmin && !user.isSuperadmin));
-  const preference = useGetMentorshipNotificationPreference({
-    query: {
-      enabled: canReceive,
-      queryKey: getGetMentorshipNotificationPreferenceQueryKey(),
-      staleTime: 0,
-      refetchOnMount: 'always',
-    },
-  });
 
   useEffect(() => {
     locationRef.current = location;
-    preferenceRef.current = !!preference.data?.browserNotificationsEnabled;
-    setLocationRef.current = setLocation;
-  }, [location, preference.data?.browserNotificationsEnabled, setLocation]);
+  }, [location]);
 
   useEffect(() => {
     if (!canReceive || !user) return;
@@ -62,30 +47,6 @@ export function MentorshipNotifications() {
             unreadCount: thread.unreadCount + 1,
           };
         }));
-      }
-      const channel = getMentorshipAlertChannel({
-        notificationsEnabled: preferenceRef.current,
-        browserPermissionGranted: 'Notification' in window && Notification.permission === 'granted',
-        tabHidden: document.hidden,
-        threadOpen: locationRef.current === `/mentorship/${message.enrollmentId}`,
-      });
-      if (channel === 'toast') {
-        toast({
-          title: 'New mentorship message',
-          description: 'A new reply is waiting in one of your conversations.',
-        });
-        return;
-      }
-      if (channel === 'browser') {
-        const notification = new Notification('New mentorship message', {
-          body: 'A new reply is waiting in one of your conversations.',
-          tag: `mentorship-${message.enrollmentId}`,
-        });
-        notification.onclick = () => {
-          window.focus();
-          setLocationRef.current(`/mentorship/${message.enrollmentId}`);
-          notification.close();
-        };
       }
     });
   }, [canReceive, queryClient, user]);

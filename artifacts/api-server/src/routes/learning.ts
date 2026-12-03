@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { randomUUID } from "node:crypto";
-import { db, enrollmentPortfolioFiles, enrollments, workLogs } from "@workspace/db";
+import { db, enrollmentPortfolioFiles, enrollments, learners, workLogs } from "@workspace/db";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   GetCourseParams, GetCourseResponse, ListCoursesResponse, GetDashboardResponse,
@@ -13,6 +13,7 @@ import { requireLearner, requireStudent, publicUser } from "../lib/auth";
 import { assignNextGuide, lockGuideAssignmentPool } from "../lib/guide-assignment";
 import { userEnrollments, userLogs, enrollmentViewWithPacing } from "../lib/learning";
 import { pathwayModuleWeights } from "../lib/pacing";
+import { notifyUser, notifyUsers } from "../lib/notifications";
 import {
   MAX_PORTFOLIO_FILES,
   MAX_PORTFOLIO_TOTAL_BYTES,
@@ -70,6 +71,41 @@ router.post("/enrollments", requireStudent, async (req, res): Promise<void> => {
       .onConflictDoNothing().returning();
   });
   if (alreadyEnrolled || !created) { res.status(409).json({ error: "You already have a pathway for this internship. Open My learning to continue." }); return; }
+  const courseTitle = findCourse(created.courseId)?.title ?? "your learning pathway";
+  if (created.guideId) {
+    const [guide] = await db.select({ name: learners.name }).from(learners)
+      .where(eq(learners.id, created.guideId)).limit(1);
+    void Promise.all([
+      notifyUser({
+        recipientId: created.userId,
+        type: "guide_assigned",
+        title: "A guide has been assigned",
+        body: `${guide?.name ?? "Your guide"} will support you in ${courseTitle}.`,
+        href: "/my-learning",
+        dedupeKey: `guide-assigned:${created.id}`,
+      }),
+      notifyUser({
+        recipientId: created.guideId,
+        actorId: created.userId,
+        type: "learner_assigned",
+        title: "A learner was assigned to you",
+        body: `${req.learner!.name} enrolled in ${courseTitle}.`,
+        href: "/guide",
+        dedupeKey: `learner-assigned:${created.id}`,
+      }),
+    ]);
+  } else {
+    const admins = await db.select({ id: learners.id }).from(learners).where(eq(learners.role, "superadmin"));
+    void notifyUsers(admins.map(({ id }) => ({
+      recipientId: id,
+      actorId: req.learner!.id,
+      type: "enrollment_awaiting_guide",
+      title: "An enrolment is waiting for a guide",
+      body: `${req.learner!.name} enrolled in ${courseTitle}, but no available guide matched.`,
+      href: "/superadmin/enrollments",
+      dedupeKey: `enrollment-awaiting-guide:${created!.id}`,
+    })));
+  }
   res.status(201).json(EnrollResponse.parse(await enrollmentViewWithPacing(created, [])));
 });
 
@@ -171,6 +207,17 @@ router.patch("/enrollments/:id", requireStudent, async (req, res): Promise<void>
       status: data.submit ? "submitted" : "in_progress",
     }).where(owner).returning();
   });
+  if (data.submit && updated?.guideId) {
+    void notifyUser({
+      recipientId: updated.guideId,
+      actorId: req.learner!.id,
+      type: "pathway_reflection_submitted",
+      title: `${req.learner!.name} submitted a pathway reflection`,
+      body: `${course.title} is ready for your review.`,
+      href: "/guide/logbook",
+      dedupeKey: `reflection-submitted:${existing.id}:${new Date().toISOString().slice(0, 10)}`,
+    });
+  }
   res.json(UpdateEnrollmentResponse.parse(await enrollmentViewWithPacing(updated!, logs)));
 });
 
@@ -228,6 +275,22 @@ router.post("/logs", requireStudent, async (req, res): Promise<void> => {
     [created] = await tx.insert(workLogs).values({ id: randomUUID(), userId: req.learner!.id, ...data }).returning();
   });
   if (!created) { res.status(400).json({ error: failure }); return; }
+  const [enrollment] = await db.select({
+    guideId: enrollments.guideId,
+    courseId: enrollments.courseId,
+  }).from(enrollments).where(eq(enrollments.id, created.enrollmentId)).limit(1);
+  if (enrollment?.guideId) {
+    const courseTitle = findCourse(enrollment.courseId)?.title ?? "a learning pathway";
+    void notifyUser({
+      recipientId: enrollment.guideId,
+      actorId: req.learner!.id,
+      type: "logbook_entry",
+      title: `${req.learner!.name} added a logbook entry`,
+      body: `${courseTitle} · ${created.hours} hours logged.`,
+      href: "/guide/logbook",
+      dedupeKey: `logbook-entry:${created.enrollmentId}:${created.date}:${enrollment.guideId}`,
+    });
+  }
   res.status(201).json(CreateLogResponse.parse(created));
 });
 router.delete("/logs/:id", requireStudent, async (req, res): Promise<void> => {

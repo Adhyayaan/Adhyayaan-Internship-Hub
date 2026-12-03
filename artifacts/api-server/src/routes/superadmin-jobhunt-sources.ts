@@ -15,6 +15,7 @@ import {
 import { isOfficialPortalUrl } from "../lib/jobhunt-source-parser";
 import { refreshJobhuntSource } from "../lib/jobhunt-indexer";
 import { requireSuperadmin } from "../lib/auth";
+import { notifyUser } from "../lib/notifications";
 
 const router: IRouter = Router();
 router.use("/superadmin/jobhunt/sources", requireSuperadmin);
@@ -88,10 +89,33 @@ router.patch("/superadmin/jobhunt/sources/:id", async (req, res): Promise<void> 
 router.post("/superadmin/jobhunt/sources/:id/refresh", async (req, res): Promise<void> => {
   const params = RefreshSuperadminJobhuntSourceParams.safeParse(req.params);
   if (!params.success) { res.status(400).json({ error: "Check the source identifier." }); return; }
-  const [source] = await db.select({ id: jobhuntSources.id }).from(jobhuntSources)
+  const [source] = await db.select({ id: jobhuntSources.id, name: jobhuntSources.name }).from(jobhuntSources)
     .where(eq(jobhuntSources.id, params.data.id)).orderBy(asc(jobhuntSources.id)).limit(1);
   if (!source) { res.status(404).json({ error: "Official source not found." }); return; }
   const result = await refreshJobhuntSource(source.id);
+  const eventKey = `jobhunt-refresh:${source.id}:${new Date().toISOString().slice(0, 16)}`;
+  void Promise.all([
+    notifyUser({
+      recipientId: req.learner!.id,
+      actorId: req.learner!.id,
+      type: result.error ? "jobhunt_refresh_failed" : "jobhunt_refresh_complete",
+      title: result.error ? "JobHunt refresh needs attention" : "JobHunt source refreshed",
+      body: result.error
+        ? `${source.name}: ${result.error.slice(0, 240)}`
+        : `${source.name} · ${result.indexedCount} notices indexed.`,
+      href: "/superadmin/jobhunt/sources",
+      dedupeKey: eventKey,
+    }),
+    result.indexedCount > 0 ? notifyUser({
+      recipientId: req.learner!.id,
+      actorId: req.learner!.id,
+      type: "jobhunt_review_needed",
+      title: "JobHunt notices are ready for review",
+      body: `${result.indexedCount} notices from ${source.name} are waiting in the catalogue.`,
+      href: "/superadmin/jobhunt",
+      dedupeKey: `jobhunt-review:${source.id}:${new Date().toISOString().slice(0, 16)}`,
+    }) : Promise.resolve(null),
+  ]);
   res.json(RefreshSuperadminJobhuntSourceResponse.parse(result));
 });
 

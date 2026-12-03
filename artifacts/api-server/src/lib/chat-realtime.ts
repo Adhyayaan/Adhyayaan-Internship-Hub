@@ -20,6 +20,7 @@ import {
   supportGroupQuestions,
   supportGroupAttachments,
   supportGroupReads,
+  type UserNotification,
   type Learner,
 } from "@workspace/db";
 import { logger } from "./logger";
@@ -52,7 +53,9 @@ type ChatEvent =
   | { id: string; type: "support-group.message"; roomId: string; messageId: string }
   | { id: string; type: "support-group.read"; roomId: string; actorId: string }
   | { id: string; type: "support-group.typing"; roomId: string; actorId: string; name: string; typing: boolean }
-  | { id: string; type: "support-group.revoked"; roomId: string; userId: string };
+  | { id: string; type: "support-group.revoked"; roomId: string; userId: string }
+  | { id: string; type: "notification.created"; recipientId: string; notification: UserNotification }
+  | { id: string; type: "notification.refresh" };
 
 type ClientCommand =
   | { type: "subscribe"; room: { kind: RoomKind; id: string } }
@@ -375,6 +378,18 @@ function publishToRoom(key: string, event: Record<string, unknown>, exceptUserId
 }
 
 async function dispatch(event: ChatEvent) {
+  if (event.type === "notification.created") {
+    for (const connection of userConnections.get(event.recipientId) ?? []) {
+      send(connection, { type: event.type, notification: event.notification });
+    }
+    return;
+  }
+
+  if (event.type === "notification.refresh") {
+    for (const connection of connections) send(connection, { type: event.type });
+    return;
+  }
+
   if (event.type === "mentorship.notification") {
     const recipients = userConnections.get(event.recipientId);
     if (!recipients?.size) return;
@@ -530,6 +545,20 @@ export function revokeSupportGroupRealtimeAccess(groupId: string, userIds: strin
   for (const userId of userIds) {
     void publishChatEvent({ id: randomUUID(), type: "support-group.revoked", roomId: groupId, userId });
   }
+}
+
+export function publishNotificationRealtimeCreated(recipientId: string, notification: UserNotification) {
+  const { id, type, title, body, href, createdAt, readAt } = notification;
+  void publishChatEvent({
+    id: randomUUID(),
+    type: "notification.created",
+    recipientId,
+    notification: { id, type, title, body, href, createdAt, readAt } as UserNotification,
+  });
+}
+
+export function publishNotificationRealtimeRefresh() {
+  void publishChatEvent({ id: randomUUID(), type: "notification.refresh" });
 }
 
 export function startChatRealtime(server: Server): () => void {

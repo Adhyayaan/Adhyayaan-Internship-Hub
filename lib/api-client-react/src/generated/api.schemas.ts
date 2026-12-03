@@ -5,6 +5,56 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
+export interface Notification {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  href: string;
+  createdAt: string;
+  /** @nullable */
+  readAt: string | null;
+}
+
+export interface NotificationList {
+  items: Notification[];
+  /** @minimum 0 */
+  unreadCount: number;
+}
+
+export interface NotificationPreferences {
+  browserNotificationsEnabled: boolean;
+}
+
+export interface NotificationPreferencesInput {
+  browserNotificationsEnabled: boolean;
+}
+
+export interface MarkNotificationsReadResult {
+  /** @minimum 0 */
+  updatedCount: number;
+}
+
+export interface NotificationAnnouncementInput {
+  /**
+     * @minLength 3
+     * @maxLength 120
+     */
+  title: string;
+  /**
+     * @minLength 3
+     * @maxLength 1000
+     */
+  body: string;
+  /** @maxLength 200 */
+  href?: string;
+}
+
+export interface NotificationAnnouncementResult {
+  /** @minimum 0 */
+  createdCount: number;
+}
+
 export interface AssessmentQuestion {
   id: string;
   prompt: string;

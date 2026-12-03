@@ -3025,6 +3025,87 @@ export const UpdateMentorshipNotificationPreferenceResponse = zod.object({
 })
 
 
+export const listNotificationsResponseUnreadCountMin = 0;
+
+
+
+export const ListNotificationsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "type": zod.string(),
+  "title": zod.string(),
+  "body": zod.string(),
+  "href": zod.string(),
+  "createdAt": zod.string(),
+  "readAt": zod.string().nullable()
+})),
+  "unreadCount": zod.number().int().min(listNotificationsResponseUnreadCountMin)
+})
+
+
+export const MarkNotificationReadParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const MarkNotificationReadResponse = zod.object({
+  "id": zod.string(),
+  "type": zod.string(),
+  "title": zod.string(),
+  "body": zod.string(),
+  "href": zod.string(),
+  "createdAt": zod.string(),
+  "readAt": zod.string().nullable()
+})
+
+
+export const markAllNotificationsReadResponseUpdatedCountMin = 0;
+
+
+
+export const MarkAllNotificationsReadResponse = zod.object({
+  "updatedCount": zod.number().int().min(markAllNotificationsReadResponseUpdatedCountMin)
+})
+
+
+export const GetNotificationPreferencesResponse = zod.object({
+  "browserNotificationsEnabled": zod.boolean()
+})
+
+
+export const UpdateNotificationPreferencesBody = zod.object({
+  "browserNotificationsEnabled": zod.boolean()
+})
+
+export const UpdateNotificationPreferencesResponse = zod.object({
+  "browserNotificationsEnabled": zod.boolean()
+})
+
+
+export const createNotificationAnnouncementBodyTitleMin = 3;
+export const createNotificationAnnouncementBodyTitleMax = 120;
+
+export const createNotificationAnnouncementBodyBodyMin = 3;
+export const createNotificationAnnouncementBodyBodyMax = 1000;
+
+export const createNotificationAnnouncementBodyHrefMax = 200;
+
+
+
+export const CreateNotificationAnnouncementBody = zod.object({
+  "title": zod.string().min(createNotificationAnnouncementBodyTitleMin).max(createNotificationAnnouncementBodyTitleMax),
+  "body": zod.string().min(createNotificationAnnouncementBodyBodyMin).max(createNotificationAnnouncementBodyBodyMax),
+  "href": zod.string().max(createNotificationAnnouncementBodyHrefMax).optional()
+})
+
+export const createNotificationAnnouncementResponseCreatedCountMin = 0;
+
+
+
+export const CreateNotificationAnnouncementResponse = zod.object({
+  "createdCount": zod.number().int().min(createNotificationAnnouncementResponseCreatedCountMin)
+})
+
+
 export const ListMentorshipMessagesParams = zod.object({
   "enrollmentId": zod.coerce.string().uuid()
 })

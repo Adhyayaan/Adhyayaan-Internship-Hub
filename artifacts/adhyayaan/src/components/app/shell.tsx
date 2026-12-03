@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { Brain, BookOpen, BookOpenText, Compass, FolderGit2, GraduationCap, LayoutGrid, NotebookPen, Sparkles, UserRound, LogIn, MoreHorizontal, ShieldCheck, UsersRound, KeyRound, MessagesSquare, Users, BriefcaseBusiness } from 'lucide-react';
+import { Brain, BookOpen, BookOpenText, Compass, FolderGit2, GraduationCap, LayoutGrid, NotebookPen, Sparkles, UserRound, LogIn, MoreHorizontal, ShieldCheck, UsersRound, KeyRound, MessagesSquare, Users, BriefcaseBusiness, Bell } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { getListNotificationsQueryKey, useListNotifications } from '@workspace/api-client-react';
 import { authHref, useAuth } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
 import { AdhyaGuide } from '@/components/app/adhya-guide';
 import { MentorshipNotifications } from '@/components/app/mentorship-notifications';
+import { NotificationRealtimeSync } from '@/components/app/notification-realtime-sync';
 
 const NAV = [
   { href: '/', label: 'Today', icon: LayoutGrid },
@@ -19,6 +21,7 @@ const NAV = [
   { href: '/projects', label: 'Projects', icon: FolderGit2 },
   { href: '/logbook', label: 'Logbook', icon: NotebookPen },
   { href: '/ai', label: 'AI studio', icon: Sparkles },
+  { href: '/notifications', label: 'Notifications', icon: Bell },
 ];
 const GUIDE_NAV = [
   { href: '/guide', label: 'Guide dashboard', icon: UsersRound },
@@ -29,10 +32,12 @@ const GUIDE_NAV = [
   { href: '/support-groups', label: 'Course groups', icon: Users },
   { href: '/mentorship', label: 'Mentorship', icon: MessagesSquare },
   { href: '/profile', label: 'Account', icon: UserRound },
+  { href: '/notifications', label: 'Notifications', icon: Bell },
 ];
 const ADMIN_NAV = [
   { href: '/admin', label: 'Admin', icon: ShieldCheck },
   { href: '/profile', label: 'Account', icon: UserRound },
+  { href: '/notifications', label: 'Notifications', icon: Bell },
 ];
 const SUPERADMIN_NAV = [
   { href: '/superadmin', label: 'Platform overview', icon: KeyRound },
@@ -43,7 +48,25 @@ const SUPERADMIN_NAV = [
   { href: '/superadmin/jobhunt/sources', label: 'JobHunt sources', icon: ShieldCheck },
   { href: '/admin', label: 'Admin workspace', icon: ShieldCheck },
   { href: '/profile', label: 'Account', icon: UserRound },
+  { href: '/notifications', label: 'Notifications', icon: Bell },
 ];
+
+function NotificationCount() {
+  const { user } = useAuth();
+  const { data } = useListNotifications({
+    query: {
+      enabled: !!user,
+      queryKey: getListNotificationsQueryKey(),
+      staleTime: 30_000,
+    },
+  });
+  if (!data?.unreadCount) return null;
+  return (
+    <span aria-label={`${data.unreadCount} unread notifications`} className="ml-auto rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold leading-4 text-accent-foreground">
+      {data.unreadCount > 99 ? '99+' : data.unreadCount}
+    </span>
+  );
+}
 
 function Logo({ light }: { light?: boolean }) {
   return (
@@ -108,6 +131,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const showMobileNav = mobileNavVisible && !mobileFormFocused;
   return (
     <div className="min-h-[100dvh] md:flex">
+      {user && <NotificationRealtimeSync />}
       {user && (user.isGuide || (!user.isAdmin && !user.isSuperadmin)) && <MentorshipNotifications />}
       <aside className="sticky top-0 hidden h-[100dvh] w-64 shrink-0 flex-col bg-sidebar p-5 text-sidebar-foreground xl:flex">
         <Logo light />
@@ -124,6 +148,7 @@ export function Shell({ children }: { children: ReactNode }) {
             >
               <n.icon className={`h-4 w-4 transition-transform group-hover:-rotate-6 ${active(n.href) ? 'text-accent' : ''}`} />
               {n.label}
+              {n.href === '/notifications' && <NotificationCount />}
             </Link>
           ))}
         </nav>
@@ -188,6 +213,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <Link key={n.href} href={n.href} onClick={() => setMoreOpen(false)}
                   className={`flex min-h-14 items-center gap-3 rounded-xl border px-4 text-sm font-medium ${active(n.href) ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground'}`}>
                   <n.icon className="h-5 w-5 shrink-0 text-accent" />{n.label}
+                  {n.href === '/notifications' && <NotificationCount />}
                 </Link>
               ))}
               <Link href="/profile" onClick={() => setMoreOpen(false)} className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-4 text-sm font-medium text-foreground">
