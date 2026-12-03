@@ -451,6 +451,7 @@ export default function MentorshipThreadPage() {
   const [messageSearchOpen, setMessageSearchOpen] = useState(false);
   const [messageSearch, setMessageSearch] = useState('');
   const [questionError, setQuestionError] = useState('');
+  const [meetingError, setMeetingError] = useState('');
   const [pendingTokens, setPendingTokens] = useState<string[]>([]);
   const [pendingFileNames, setPendingFileNames] = useState<string[]>([]);
   const [replyingTo, setReplyingTo] = useState<MentorshipMessage | null>(null);
@@ -643,11 +644,12 @@ export default function MentorshipThreadPage() {
   }
   async function submitMeeting(values: z.infer<typeof meetingSchema>) {
     if (!canSend) return;
+    setMeetingError('');
     try {
       const saved = await send.mutateAsync({ enrollmentId, data: { kind: 'meeting', meetingUrl: values.url.trim(), ...(values.startsAt ? { meetingStartsAt: new Date(values.startsAt).toISOString() } : {}), ...(values.agenda.trim() ? { meetingAgenda: values.agenda.trim() } : {}) } });
       cacheIncomingMessage(saved);
       meetingForm.reset({ url: '', startsAt: '', agenda: '' }); setMeetingOpen(false); setSendError('');
-    } catch (error) { setSendError(errMsg(error)); }
+    } catch (error) { setMeetingError(errMsg(error)); }
   }
   async function submitQuestion(values: z.infer<typeof guideQuestionSchema>) {
     const options = values.optionsText.split(/\r?\n/).map((option) => option.trim()).filter(Boolean);
@@ -776,16 +778,6 @@ export default function MentorshipThreadPage() {
       </div>
       {sendError && <p className="mx-3 mb-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert" data-testid="status-send-error">{sendError}</p>}
       {canSend && <div className="max-h-[55%] shrink-0 overflow-y-auto overscroll-contain border-t border-border bg-card p-3 sm:p-4">
-        {meetingOpen && user?.isGuide && <Form {...meetingForm}><form onSubmit={meetingForm.handleSubmit(submitMeeting)} className="mb-3 max-h-[42dvh] overflow-y-auto overscroll-contain rounded-xl border border-[hsl(var(--ledger))]/25 bg-[hsl(var(--ledger-soft))]/45 p-3 sm:p-4" data-testid="form-meeting">
-          <div className="mb-3 flex items-start justify-between gap-2"><div><p className="font-bold text-primary">Share a Google Meet session</p><p className="text-xs text-muted-foreground">Create the link in Google Meet, then paste it here.</p></div><button type="button" onClick={() => setMeetingOpen(false)} aria-label="Close meeting form" data-testid="button-close-meeting" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-card"><X className="h-4 w-4" /></button></div>
-          <FormField control={meetingForm.control} name="url" render={({ field }) => <FormItem className="mb-2"><FormLabel className="text-xs font-semibold">Google Meet link</FormLabel><FormControl><input {...field} required type="url" placeholder="https://meet.google.com/…" className="mt-1 h-11 w-full rounded-lg border border-input bg-card px-3 text-sm" data-testid="input-meeting-url" /></FormControl><FormMessage /></FormItem>} />
-          <div className="grid gap-2 sm:grid-cols-2">
-            <FormField control={meetingForm.control} name="startsAt" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold">Date and time (optional)</FormLabel><FormControl><input {...field} type="datetime-local" className="mt-1 h-11 w-full rounded-lg border border-input bg-card px-3 text-sm" data-testid="input-meeting-time" /></FormControl><FormMessage /></FormItem>} />
-            <FormField control={meetingForm.control} name="agenda" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold">Agenda (optional)</FormLabel><FormControl><textarea {...field} maxLength={1000} rows={2} placeholder="What will you discuss?" className="mt-1 w-full resize-y rounded-lg border border-input bg-card px-3 py-2 text-sm" data-testid="input-meeting-agenda" /></FormControl><FormMessage /></FormItem>} />
-          </div>
-          <p className="mt-2 text-[11px] text-muted-foreground">This posts the link you provide. Adhyayaan does not create a meeting.</p>
-          <Button type="submit" disabled={send.isPending} className="mt-3 min-h-10" data-testid="button-post-meeting">{send.isPending ? 'Posting…' : 'Post session'}</Button>
-        </form></Form>}
         <Form {...messageForm}><form onSubmit={messageForm.handleSubmit(submitText)} className="space-y-2.5" data-testid="form-send-message">
           {replyingTo && <div className="flex items-center gap-3 rounded-xl border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger-soft))]/45 px-3 py-2" data-testid="banner-reply-to-mentorship-message">
             <span className="h-8 w-1 rounded-full bg-[hsl(var(--ledger))]" />
@@ -797,7 +789,7 @@ export default function MentorshipThreadPage() {
             <div className="flex flex-wrap items-center gap-1 border-t border-border/70 py-1.5">
               <button type="button" onClick={() => fileInput.current?.click()} disabled={uploading || pendingTokens.length + (voiceNote ? 1 : 0) >= MAX_FILES} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-primary disabled:opacity-50" data-testid="button-attach-file"><Paperclip className="h-4 w-4" />Attach file</button>
               <VoiceNoteRecorder file={voiceNote?.file ?? null} duration={voiceNote?.duration ?? 0} onChange={(file, duration) => setVoiceNote(file ? { file, duration } : null)} disabled={!canSend || uploading || send.isPending || pendingTokens.length >= MAX_FILES} testId="mentorship" />
-              {user?.isGuide && <button type="button" onClick={() => { setMeetingOpen((v) => !v); setQuestionOpen(false); }} disabled={send.isPending} aria-expanded={meetingOpen} className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold transition-colors hover:bg-secondary disabled:opacity-50 ${meetingOpen ? 'bg-secondary text-primary' : 'text-muted-foreground'}`} data-testid="button-open-meeting"><Video className="h-4 w-4" />Meet</button>}
+              {user?.isGuide && <button type="button" onClick={() => { setMeetingOpen(true); setMeetingError(''); setQuestionOpen(false); }} disabled={send.isPending} aria-haspopup="dialog" aria-expanded={meetingOpen} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-primary disabled:opacity-50" data-testid="button-open-meeting"><Video className="h-4 w-4" />Meet</button>}
               {user?.isGuide && <button type="button" onClick={() => { setQuestionOpen(true); setQuestionError(''); setMeetingOpen(false); }} disabled={send.isPending} aria-haspopup="dialog" aria-expanded={questionOpen} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-primary disabled:opacity-50" data-testid="button-open-question"><MessageCircle className="h-4 w-4" />Ask question</button>}
               <span className={`ml-auto max-w-full text-[11px] ${uploadFailed ? 'text-destructive' : 'text-muted-foreground'}`} role={uploadFailed ? 'alert' : uploading ? 'status' : undefined} data-testid={uploadFailed ? 'status-upload-error' : undefined}>{uploadStatus}</span>
               <Button type="submit" aria-label="Send message" disabled={send.isPending || uploading || (!messageForm.watch('body').trim() && pendingTokens.length === 0 && !voiceNote)} className="ml-auto min-h-10 min-w-10 rounded-xl px-3" data-testid="button-send-message"><Send className="h-4 w-4" /><span className="hidden sm:inline">{uploading ? 'Uploading…' : send.isPending ? 'Sending…' : 'Send'}</span><span className="sr-only sm:hidden">Send message</span></Button>
@@ -816,6 +808,41 @@ export default function MentorshipThreadPage() {
       </div>}
     </section>
       </div>
+      {user?.isGuide && <Dialog open={meetingOpen} onOpenChange={(open) => { setMeetingOpen(open); if (!open) setMeetingError(''); }}>
+        <DialogContent className="flex max-h-[calc(100dvh-1rem)] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-3rem)]" data-testid="dialog-create-meeting">
+          <DialogHeader className="shrink-0 border-b border-border bg-background px-4 py-4 pr-12 sm:px-6 sm:py-5">
+            <DialogTitle className="font-display text-xl font-bold text-primary">Share a Google Meet session</DialogTitle>
+            <DialogDescription className="leading-relaxed">Create the meeting in Google Meet, then paste its link here.</DialogDescription>
+          </DialogHeader>
+          <Form {...meetingForm}><form onSubmit={meetingForm.handleSubmit(submitMeeting)} className="flex min-h-0 flex-1 flex-col" data-testid="form-meeting">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
+              <FormField control={meetingForm.control} name="url" render={({ field }) => <FormItem>
+                <FormLabel className="text-sm font-semibold">Google Meet link</FormLabel>
+                <FormControl><input {...field} required type="url" placeholder="https://meet.google.com/…" className="mt-1 h-11 w-full rounded-lg border border-input bg-card px-3 text-sm" data-testid="input-meeting-url" /></FormControl>
+                <FormMessage />
+              </FormItem>} />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField control={meetingForm.control} name="startsAt" render={({ field }) => <FormItem>
+                  <FormLabel className="text-sm font-semibold">Date and time <span className="font-normal text-muted-foreground">(optional)</span></FormLabel>
+                  <FormControl><input {...field} type="datetime-local" className="mt-1 h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm" data-testid="input-meeting-time" /></FormControl>
+                  <FormMessage />
+                </FormItem>} />
+                <FormField control={meetingForm.control} name="agenda" render={({ field }) => <FormItem>
+                  <FormLabel className="text-sm font-semibold">Agenda <span className="font-normal text-muted-foreground">(optional)</span></FormLabel>
+                  <FormControl><textarea {...field} maxLength={1000} rows={3} placeholder="What will you discuss?" className="mt-1 w-full resize-y rounded-lg border border-input bg-card px-3 py-2 text-sm" data-testid="input-meeting-agenda" /></FormControl>
+                  <FormMessage />
+                </FormItem>} />
+              </div>
+              <p className="rounded-lg bg-secondary/55 p-3 text-xs leading-5 text-muted-foreground">Adhyayaan shares the link you provide. It does not create the meeting.</p>
+              {meetingError && <p className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive" role="alert" data-testid="status-meeting-error">{meetingError}</p>}
+            </div>
+            <DialogFooter className="shrink-0 gap-2 border-t border-border bg-background px-4 py-3 sm:px-6">
+              <Button type="button" variant="outline" onClick={() => setMeetingOpen(false)} className="min-h-11" data-testid="button-cancel-meeting">Cancel</Button>
+              <Button type="submit" disabled={send.isPending} className="min-h-11" data-testid="button-post-meeting">{send.isPending ? 'Posting…' : 'Post session'}</Button>
+            </DialogFooter>
+          </form></Form>
+        </DialogContent>
+      </Dialog>}
       {user?.isGuide && <Dialog open={questionOpen} onOpenChange={(open) => { setQuestionOpen(open); if (!open) setQuestionError(''); }}>
         <DialogContent className="flex max-h-[calc(100dvh-1rem)] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-3rem)]" data-testid="dialog-create-question">
           <DialogHeader className="shrink-0 border-b border-border bg-background px-4 py-4 pr-12 sm:px-6 sm:py-5">
