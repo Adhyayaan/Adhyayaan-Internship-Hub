@@ -1,7 +1,7 @@
 import { type ReactNode, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
-import { Bell, BellRing, BookOpen, Check, CheckCheck, Clock3, RefreshCw, Search, X } from 'lucide-react';
+import { ArrowUpRight, Bell, BellRing, BookOpen, Check, CheckCheck, Clock3, RefreshCw, Search, X } from 'lucide-react';
 import {
   getListCoursesQueryKey,
   getListNotificationsQueryKey,
@@ -51,8 +51,10 @@ function CourseSearch() {
   return (
     <div className="relative min-w-0 flex-1">
       <label className="sr-only" htmlFor="topbar-course-search">Search courses</label>
-      <div className={`flex h-11 items-center gap-2 rounded-xl border bg-card px-3 transition-colors focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-ring/30 ${open ? 'border-primary/40' : 'border-border'}`}>
-        <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <div className={`group flex h-[52px] min-w-0 items-center gap-2 rounded-2xl border bg-card px-2 transition-[border-color,box-shadow] focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-ring/30 ${open ? 'border-primary/50 shadow-[0_3px_0_hsl(var(--primary)/.08)]' : 'border-primary/25 shadow-[0_2px_0_hsl(var(--primary)/.06)] hover:border-primary/40'}`}>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground" aria-hidden="true">
+          <Search className="h-[17px] w-[17px]" />
+        </span>
         <input
           id="topbar-course-search"
           type="search"
@@ -71,26 +73,29 @@ function CourseSearch() {
               document.getElementById('topbar-course-result-0')?.focus();
             }
           }}
-          placeholder="Search courses or disciplines"
-          className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+          placeholder="Search courses, skills or disciplines"
+          className="h-full min-w-0 flex-1 bg-transparent px-1 text-[15px] font-medium text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground"
           autoComplete="off"
           data-testid="input-topbar-course-search"
         />
-        {term && <button type="button" aria-label="Clear course search" data-testid="button-clear-course-search" onClick={() => { setTerm(''); setOpen(true); }} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><X className="h-4 w-4" /></button>}
+        <span className="hidden shrink-0 items-center rounded-lg border border-border bg-background px-2 py-1 text-[10px] font-bold tracking-[0.12em] text-muted-foreground sm:inline-flex">COURSES</span>
+        {term && <button type="button" aria-label="Clear course search" data-testid="button-clear-course-search" onClick={() => { setTerm(''); setOpen(true); }} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><X className="h-4 w-4" /></button>}
       </div>
       {open && !!term.trim() && (
         <>
           <button type="button" aria-label="Close course search results" data-testid="button-close-course-search-results" className="fixed inset-0 z-20 cursor-default" onClick={() => setOpen(false)} />
-          <div id="topbar-course-results" role="listbox" aria-label="Course search results" className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-30 max-h-[min(60dvh,24rem)] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-xl">
+          <div id="topbar-course-results" role="listbox" aria-label="Course search results" className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-30 max-h-[min(60dvh,24rem)] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-[0_18px_44px_-22px_hsl(var(--primary)/.5)]">
+            <div className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-secondary/65 px-3">
+              <span className="text-xs font-bold tracking-[0.04em] text-primary">Course matches</span>
+              {!courses.isLoading && !courses.isError && <span className="text-xs tabular-nums text-muted-foreground">{matches.length ? `${matches.length} found` : 'Catalogue search'}</span>}
+            </div>
             {courses.isLoading ? (
-              <div role="status" className="space-y-2 p-3">
+              <div role="status" className="space-y-2.5 p-3">
                 <span className="sr-only">Loading course catalogue</span>
-                <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
-                <div className="h-4 w-full animate-pulse rounded bg-muted" />
-                <div className="h-4 w-4/5 animate-pulse rounded bg-muted" />
+                {[0, 1, 2].map((item) => <div key={item} className="flex min-h-14 items-center gap-3 rounded-xl border border-border/70 p-2.5"><span className="h-9 w-9 animate-pulse rounded-xl bg-muted" /><span className="flex-1 space-y-2"><span className="block h-3.5 w-2/3 animate-pulse rounded bg-muted" /><span className="block h-3 w-2/5 animate-pulse rounded bg-muted" /></span></div>)}
               </div>
             ) : courses.isError ? (
-              <div className="p-3 text-sm">
+              <div className="p-3 text-sm" role="alert">
                 <p className="font-medium text-foreground">Courses could not be loaded.</p>
                 <button type="button" data-testid="button-retry-course-search" onClick={() => void courses.refetch()} className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-lg px-2 font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><RefreshCw className="h-4 w-4" /> Try again</button>
               </div>
@@ -105,19 +110,24 @@ function CourseSearch() {
                       data-testid={`link-course-search-result-${course.id}`}
                       href={`/courses/${course.id}`}
                       onClick={() => { setOpen(false); setTerm(''); }}
-                      className="flex min-h-14 items-start gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                       className="group flex min-h-[60px] items-start gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-secondary text-primary"><BookOpen className="h-4 w-4" aria-hidden="true" /></span>
-                      <span className="min-w-0">
-                        <span className="block break-words text-sm font-semibold leading-5 text-foreground">{course.title}</span>
-                        <span className="mt-0.5 block break-words text-xs leading-4 text-muted-foreground">{course.category} · {course.disciplines.slice(0, 2).join(', ')}</span>
+                      <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-primary/10 bg-background text-primary"><BookOpen className="h-4 w-4" aria-hidden="true" /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words text-sm font-bold leading-5 text-foreground">{course.title}</span>
+                        <span className="mt-1 block break-words text-xs leading-4 text-muted-foreground">{course.category}{course.disciplines.length > 0 ? ` · ${course.disciplines.slice(0, 2).join(', ')}` : ''}</span>
                       </span>
+                      <ArrowUpRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground opacity-60 transition-[transform,color] group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary group-hover:opacity-100" aria-hidden="true" />
                     </Link>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="px-3 py-5 text-center text-sm text-muted-foreground">{courses.data?.length ? 'No courses match that search.' : 'No courses are available yet.'}</p>
+              <div className="px-3 py-7 text-center">
+                <span className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-background text-muted-foreground"><Search className="h-4 w-4" aria-hidden="true" /></span>
+                <p className="mt-2 text-sm font-semibold text-foreground">{courses.data?.length ? 'No courses match that search.' : 'No courses are available yet.'}</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">{courses.data?.length ? 'Try a course title, skill or discipline.' : 'Check back when the catalogue is ready.'}</p>
+              </div>
             )}
           </div>
         </>
