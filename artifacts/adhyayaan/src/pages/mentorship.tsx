@@ -25,6 +25,7 @@ import { EmptyPanel, ErrorPanel, PageSkeleton } from '@/components/assessment/pa
 import { MessageToolbar, ReactionPills } from '@/components/chat/message-controls';
 import { AudioNotePlayer, VoiceNoteRecorder } from '@/components/chat/voice-note';
 import { markChatRead, sendChatTyping, subscribeChatRealtime } from '@/lib/chat-realtime';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const ACCEPTED = [
   'image/jpeg',
@@ -785,30 +786,6 @@ export default function MentorshipThreadPage() {
           <p className="mt-2 text-[11px] text-muted-foreground">This posts the link you provide. Adhyayaan does not create a meeting.</p>
           <Button type="submit" disabled={send.isPending} className="mt-3 min-h-10" data-testid="button-post-meeting">{send.isPending ? 'Posting…' : 'Post session'}</Button>
         </form></Form>}
-        {questionOpen && user?.isGuide && <Form {...questionForm}><form onSubmit={questionForm.handleSubmit(submitQuestion)} className="mb-3 max-h-[42dvh] overflow-y-auto overscroll-contain rounded-xl border border-[hsl(var(--ledger))]/25 bg-[hsl(var(--ledger-soft))]/45 p-3 sm:p-4" data-testid="form-create-question">
-          <div className="mb-3 flex items-start justify-between gap-2"><div><p className="font-bold text-primary">Ask a learning question</p><p className="text-xs leading-relaxed text-muted-foreground">Invite the learner to explain, apply or reason through an idea.</p></div><button type="button" onClick={() => { setQuestionOpen(false); setQuestionError(''); }} aria-label="Close question form" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg hover:bg-card" data-testid="button-close-question"><X className="h-4 w-4" /></button></div>
-          <FormField control={questionForm.control} name="prompt" render={({ field }) => <FormItem>
-            <FormLabel className="text-xs font-semibold">Question prompt</FormLabel>
-            <FormControl><textarea {...field} maxLength={1200} rows={3} className="mt-1 min-h-20 w-full resize-y rounded-lg border border-input bg-card px-3 py-2.5 text-sm leading-relaxed" placeholder="How would you apply this idea to your project?" data-testid="input-question-prompt" /></FormControl>
-            <FormDescription>Use a short prompt. Maximum 1,200 characters.</FormDescription>
-            <FormMessage />
-          </FormItem>} />
-          <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,12rem)_1fr] sm:items-start">
-            <FormField control={questionForm.control} name="type" render={({ field }) => <FormItem>
-              <FormLabel className="text-xs font-semibold">Response format</FormLabel>
-              <FormControl><select {...field} className="block h-11 w-full rounded-lg border border-input bg-card px-3 text-sm" data-testid="select-question-type"><option value="open_response">Written response</option><option value="multiple_choice">Choose an option</option></select></FormControl>
-              <FormMessage />
-            </FormItem>} />
-            {questionForm.watch('type') === 'multiple_choice' && <FormField control={questionForm.control} name="optionsText" render={({ field }) => <FormItem>
-              <FormLabel className="text-xs font-semibold">Options <span className="font-normal text-muted-foreground">(2–6, one per line)</span></FormLabel>
-              <FormControl><textarea {...field} rows={3} className="block w-full resize-y rounded-lg border border-input bg-card px-3 py-2.5 text-sm" placeholder={'Explain the evidence\nTest a different approach'} data-testid="input-question-options" /></FormControl>
-              <FormDescription>Keep each choice within 200 characters. There is no correct answer or score.</FormDescription>
-              <FormMessage />
-            </FormItem>} />}
-          </div>
-          {questionError && <p className="mt-2 text-xs text-destructive" role="alert" data-testid="status-question-error">{questionError}</p>}
-          <Button type="submit" disabled={send.isPending} className="mt-3 min-h-11" data-testid="button-post-question">{send.isPending ? 'Posting…' : 'Post question'}</Button>
-        </form></Form>}
         <Form {...messageForm}><form onSubmit={messageForm.handleSubmit(submitText)} className="space-y-2.5" data-testid="form-send-message">
           {replyingTo && <div className="flex items-center gap-3 rounded-xl border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger-soft))]/45 px-3 py-2" data-testid="banner-reply-to-mentorship-message">
             <span className="h-8 w-1 rounded-full bg-[hsl(var(--ledger))]" />
@@ -821,7 +798,7 @@ export default function MentorshipThreadPage() {
               <button type="button" onClick={() => fileInput.current?.click()} disabled={uploading || pendingTokens.length + (voiceNote ? 1 : 0) >= MAX_FILES} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-primary disabled:opacity-50" data-testid="button-attach-file"><Paperclip className="h-4 w-4" />Attach file</button>
               <VoiceNoteRecorder file={voiceNote?.file ?? null} duration={voiceNote?.duration ?? 0} onChange={(file, duration) => setVoiceNote(file ? { file, duration } : null)} disabled={!canSend || uploading || send.isPending || pendingTokens.length >= MAX_FILES} testId="mentorship" />
               {user?.isGuide && <button type="button" onClick={() => { setMeetingOpen((v) => !v); setQuestionOpen(false); }} disabled={send.isPending} aria-expanded={meetingOpen} className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold transition-colors hover:bg-secondary disabled:opacity-50 ${meetingOpen ? 'bg-secondary text-primary' : 'text-muted-foreground'}`} data-testid="button-open-meeting"><Video className="h-4 w-4" />Meet</button>}
-              {user?.isGuide && <button type="button" onClick={() => { setQuestionOpen((v) => !v); setMeetingOpen(false); }} disabled={send.isPending} aria-expanded={questionOpen} className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold transition-colors hover:bg-secondary disabled:opacity-50 ${questionOpen ? 'bg-secondary text-primary' : 'text-muted-foreground'}`} data-testid="button-open-question"><MessageCircle className="h-4 w-4" />Ask question</button>}
+              {user?.isGuide && <button type="button" onClick={() => { setQuestionOpen(true); setQuestionError(''); setMeetingOpen(false); }} disabled={send.isPending} aria-haspopup="dialog" aria-expanded={questionOpen} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-primary disabled:opacity-50" data-testid="button-open-question"><MessageCircle className="h-4 w-4" />Ask question</button>}
               <span className={`ml-auto max-w-full text-[11px] ${uploadFailed ? 'text-destructive' : 'text-muted-foreground'}`} role={uploadFailed ? 'alert' : uploading ? 'status' : undefined} data-testid={uploadFailed ? 'status-upload-error' : undefined}>{uploadStatus}</span>
               <Button type="submit" aria-label="Send message" disabled={send.isPending || uploading || (!messageForm.watch('body').trim() && pendingTokens.length === 0 && !voiceNote)} className="ml-auto min-h-10 min-w-10 rounded-xl px-3" data-testid="button-send-message"><Send className="h-4 w-4" /><span className="hidden sm:inline">{uploading ? 'Uploading…' : send.isPending ? 'Sending…' : 'Send'}</span><span className="sr-only sm:hidden">Send message</span></Button>
             </div>
@@ -839,6 +816,42 @@ export default function MentorshipThreadPage() {
       </div>}
     </section>
       </div>
+      {user?.isGuide && <Dialog open={questionOpen} onOpenChange={(open) => { setQuestionOpen(open); if (!open) setQuestionError(''); }}>
+        <DialogContent className="flex max-h-[calc(100dvh-1rem)] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-3rem)]" data-testid="dialog-create-question">
+          <DialogHeader className="shrink-0 border-b border-border bg-background px-4 py-4 pr-12 sm:px-6 sm:py-5">
+            <DialogTitle className="font-display text-xl font-bold text-primary">Ask a learning question</DialogTitle>
+            <DialogDescription className="leading-relaxed">Invite the learner to explain, apply or reason through an idea.</DialogDescription>
+          </DialogHeader>
+          <Form {...questionForm}><form onSubmit={questionForm.handleSubmit(submitQuestion)} className="flex min-h-0 flex-1 flex-col" data-testid="form-create-question">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
+              <FormField control={questionForm.control} name="prompt" render={({ field }) => <FormItem>
+                <FormLabel className="text-sm font-semibold">Question prompt</FormLabel>
+                <FormControl><textarea {...field} maxLength={1200} rows={4} className="mt-1 min-h-28 w-full resize-y rounded-lg border border-input bg-card px-3 py-2.5 text-sm leading-relaxed" placeholder="How would you apply this idea to your project?" data-testid="input-question-prompt" /></FormControl>
+                <FormDescription>Use a short prompt. Maximum 1,200 characters.</FormDescription>
+                <FormMessage />
+              </FormItem>} />
+              <div className="grid gap-4 sm:grid-cols-[minmax(0,12rem)_1fr] sm:items-start">
+                <FormField control={questionForm.control} name="type" render={({ field }) => <FormItem>
+                  <FormLabel className="text-sm font-semibold">Response format</FormLabel>
+                  <FormControl><select {...field} className="block h-11 w-full rounded-lg border border-input bg-card px-3 text-sm" data-testid="select-question-type"><option value="open_response">Written response</option><option value="multiple_choice">Choose an option</option></select></FormControl>
+                  <FormMessage />
+                </FormItem>} />
+                {questionForm.watch('type') === 'multiple_choice' && <FormField control={questionForm.control} name="optionsText" render={({ field }) => <FormItem>
+                  <FormLabel className="text-sm font-semibold">Options <span className="font-normal text-muted-foreground">(2–6, one per line)</span></FormLabel>
+                  <FormControl><textarea {...field} rows={4} className="block w-full resize-y rounded-lg border border-input bg-card px-3 py-2.5 text-sm" placeholder={'Explain the evidence\nTest a different approach'} data-testid="input-question-options" /></FormControl>
+                  <FormDescription>Keep each choice within 200 characters. There is no correct answer or score.</FormDescription>
+                  <FormMessage />
+                </FormItem>} />}
+              </div>
+              {questionError && <p className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive" role="alert" data-testid="status-question-error">{questionError}</p>}
+            </div>
+            <DialogFooter className="shrink-0 gap-2 border-t border-border bg-background px-4 py-3 sm:px-6">
+              <Button type="button" variant="outline" onClick={() => setQuestionOpen(false)} className="min-h-11" data-testid="button-cancel-question">Cancel</Button>
+              <Button type="submit" disabled={send.isPending} className="min-h-11" data-testid="button-post-question">{send.isPending ? 'Posting…' : 'Post question'}</Button>
+            </DialogFooter>
+          </form></Form>
+        </DialogContent>
+      </Dialog>}
     </div>
     {preview && <div className="fixed inset-0 z-[70] grid place-items-center bg-primary/85 p-4" role="dialog" aria-modal="true" aria-label={`Preview ${preview.name}`} onClick={() => setPreview(null)} data-testid="dialog-image-preview"><div className="relative max-h-[88dvh] max-w-full" onClick={(e) => e.stopPropagation()}><button type="button" onClick={() => setPreview(null)} aria-label="Close image preview" data-testid="button-close-image-preview" className="absolute -right-3 -top-3 grid h-10 w-10 place-items-center rounded-full bg-card text-primary shadow-lg"><X className="h-5 w-5" /></button><img src={preview.url} alt={preview.name} className="max-h-[82dvh] max-w-full rounded-xl object-contain" /><p className="mt-2 text-center text-sm text-primary-foreground">{preview.name}</p></div></div>}
   </main>;
