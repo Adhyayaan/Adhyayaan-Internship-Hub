@@ -1,0 +1,131 @@
+@import url("https://fonts.googleapis.com/css2?family=Lato:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap");
+
+:root {
+  --button-outline: rgba(0, 0, 0, 0.1);
+  --badge-outline: rgba(0, 0, 0, 0.05);
+  --opaque-button-border-intensity: -8;
+  --elevate-1: rgba(0, 0, 0, 0.03);
+  --elevate-2: rgba(0, 0, 0, 0.08);
+  --background: 40 45% 95%;
+  --foreground: 232 45% 16%;
+  --border: 38 25% 84%;
+  --card: 42 60% 98%;
+  --card-foreground: 232 45% 16%;
+  --card-border: 38 25% 84%;
+  --sidebar: 232 52% 18%;
+  --sidebar-foreground: 40 40% 92%;
+  --sidebar-border: 232 35% 26%;
+  --sidebar-primary: 12 78% 54%;
+  --sidebar-primary-foreground: 40 60% 97%;
+  --sidebar-accent: 232 40% 25%;
+  --sidebar-accent-foreground: 40 40% 95%;
+  --sidebar-ring: 12 78% 54%;
+  --popover: 42 60% 98%;
+  --popover-foreground: 232 45% 16%;
+  --popover-border: 38 25% 84%;
+  --primary: 232 55% 28%;
+  --primary-foreground: 40 60% 97%;
+  --secondary: 40 40% 89%;
+  --secondary-foreground: 232 45% 20%;
+  --muted: 40 30% 90%;
+  --muted-foreground: 232 14% 42%;
+  --accent: 12 78% 54%;
+  --accent-foreground: 40 60% 97%;
+  --destructive: 356 70% 46%;
+  --destructive-foreground: 40 60% 97%;
+  --input: 38 22% 78%;
+  --ring: 12 78% 54%;
+  --chart-1: 232 55% 28%;
+  --chart-2: 12 78% 54%;
+  --chart-3: 40 88% 52%;
+  --chart-4: 168 40% 36%;
+  --chart-5: 280 25% 45%;
+  --app-font-sans: 'Lato', Arial, sans-serif;
+  --app-font-serif: 'Lato', Arial, sans-serif;
+  --app-font-mono: 'Lato', Arial, sans-serif;
+  --radius: 0.85rem;
+  --shadow-2xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0);
+  --shadow-xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0);
+  --shadow-sm: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0), 0px 1px 2px -1px hsl(202.8169 89.1213% 53.1373% / 0);
+  --shadow: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0), 0px 1px 2px -1px hsl(202.8169 89.1213% 53.1373% / 0);
+  --shadow-md: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0), 0px 2px 4px -1px hsl(202.8169 89.1213% 53.1373% / 0);
+  --shadow-lg: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0), 0px 4px 6px -1px hsl(202.8169 89.1213% 53.1373% / 0);
+  --shadow-xl: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0), 0px 8px 10px -1px hsl(202.8169 89.1213% 53.1373% / 0);
+  --shadow-2xl: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0);
+  --tracking-normal: 0em;
+  --spacing: 0.25rem;
+  --sidebar-primary-border: hsl(var(--sidebar-primary));
+  --sidebar-primary-border: hsl(from hsl(var(--sidebar-primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+  --sidebar-accent-border: hsl(var(--sidebar-accent));
+  --sidebar-accent-border: hsl(from hsl(var(--sidebar-accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+  --primary-border: hsl(var(--primary));
+  --primary-border: hsl(from hsl(var(--primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+  --secondary-border: hsl(var(--secondary));
+  --secondary-border: hsl(from hsl(var(--secondary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+  --muted-border: hsl(var(--muted));
+  --muted-border: hsl(from hsl(var(--muted)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+  --accent-border: hsl(var(--accent));
+  --accent-border: hsl(from hsl(var(--accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+  --destructive-border: hsl(var(--destructive));
+  --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+}
+
+.dark {
+  --button-outline: rgba(255, 255, 255, 0.1);
+  --badge-outline: rgba(255, 255, 255, 0.05);
+  --opaque-button-border-intensity: 9;
+  --elevate-1: rgba(255, 255, 255, 0.04);
+  --elevate-2: rgba(255, 255, 255, 0.09);
+  --background: 40 45% 95%;
+  --foreground: 232 45% 16%;
+  --border: 38 25% 84%;
+  --card: 42 60% 98%;
+  --card-foreground: 232 45% 16%;
+  --card-border: 38 25% 84%;
+  --sidebar: 232 52% 18%;
+  --sidebar-foreground: 40 40% 92%;
+  --sidebar-border: 232 35% 26%;
+  --sidebar-primary: 12 78% 54%;
+  --sidebar-primary-foreground: 40 60% 97%;
+  --sidebar-accent: 232 40% 25%;
+  --sidebar-accent-foreground: 40 40% 95%;
+  --sidebar-ring: 12 78% 54%;
+  --popover: 42 60% 98%;
+  --popover-foreground: 232 45% 16%;
+  --popover-border: 38 25% 84%;
+  --primary: 232 55% 28%;
+  --primary-foreground: 40 60% 97%;
+  --secondary: 40 40% 89%;
+  --secondary-foreground: 232 45% 20%;
+  --muted: 40 30% 90%;
+  --muted-foreground: 232 14% 42%;
+  --accent: 12 78% 54%;
+  --accent-foreground: 40 60% 97%;
+  --destructive: 356 70% 46%;
+  --destructive-foreground: 40 60% 97%;
+  --input: 38 22% 78%;
+  --ring: 12 78% 54%;
+  --chart-1: 232 55% 28%;
+  --chart-2: 12 78% 54%;
+  --chart-3: 40 88% 52%;
+  --chart-4: 168 40% 36%;
+  --chart-5: 280 25% 45%;
+  --shadow-2xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0);
+  --shadow-xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0);
+  --shadow-sm: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0), 0px 1px 2px -1px hsl(202.8169 89.1213% 53.1373% / 0);
+  --shadow: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0), 0px 1px 2px -1px hsl(202.8169 89.1213% 53.1373% / 0);
+  --shadow-md: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0), 0px 2px 4px -1px hsl(202.8169 89.1213% 53.1373% / 0);
+  --shadow-lg: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0), 0px 4px 6px -1px hsl(202.8169 89.1213% 53.1373% / 0);
+  --shadow-xl: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0), 0px 8px 10px -1px hsl(202.8169 89.1213% 53.1373% / 0);
+  --shadow-2xl: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0);
+}
+
+.adhyayaan-notifications {
+  font-family: "Lato", "Noto Sans Bengali", sans-serif;
+}
+
+.adhyayaan-notifications button:focus-visible,
+.adhyayaan-notifications a:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}

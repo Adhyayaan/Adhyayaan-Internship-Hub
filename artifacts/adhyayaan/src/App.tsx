@@ -37,6 +37,7 @@ import { MentorshipListPage } from '@/pages/mentorship';
 import MentorshipThreadPage from '@/pages/mentorship';
 import { GuideSupportPage, SupportGroupPage, SupportGroupsPage } from '@/pages/support-groups';
 import { JobHuntApplications, JobHuntExamDetail, JobHuntExams, JobHuntHome, JobHuntJobDetail, JobHuntJobs, JobHuntProfile, JobHuntSaved } from '@/pages/jobhunt';
+import NotificationsPage from '@/pages/notifications';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 
@@ -70,11 +71,12 @@ function Router() {
     );
   }
   if (isLoading) return <AuthSplash />;
+  if (loc === '/notifications' && !user) return <Redirect to={authHref('login', loc)} replace />;
   if (loc.startsWith('/jobhunt') && !user) return <Redirect to={authHref('login', loc)} replace />;
   if (loc === '/change-password') return <RoutedErrorBoundary><ChangePasswordPage /></RoutedErrorBoundary>;
-  if (user?.isSuperadmin && !loc.startsWith('/superadmin') && !loc.startsWith('/admin') && loc !== '/profile') return <Redirect to="/superadmin" replace />;
-  if (user?.isGuide && !user.isSuperadmin && !loc.startsWith('/guide') && !loc.startsWith('/mentorship') && !loc.startsWith('/support-groups') && loc !== '/profile') return <Redirect to="/guide" replace />;
-  if (user?.isAdmin && !user.isSuperadmin && !loc.startsWith('/admin') && loc !== '/profile') return <Redirect to="/admin" replace />;
+  if (user?.isSuperadmin && !loc.startsWith('/superadmin') && !loc.startsWith('/admin') && loc !== '/profile' && loc !== '/notifications') return <Redirect to="/superadmin" replace />;
+  if (user?.isGuide && !user.isSuperadmin && !loc.startsWith('/guide') && !loc.startsWith('/mentorship') && !loc.startsWith('/support-groups') && loc !== '/profile' && loc !== '/notifications') return <Redirect to="/guide" replace />;
+  if (user?.isAdmin && !user.isSuperadmin && !loc.startsWith('/admin') && loc !== '/profile' && loc !== '/notifications') return <Redirect to="/admin" replace />;
   if (user && !user.isGuide && !user.isAdmin && !user.isSuperadmin && user.assessmentRequired && !user.assessmentCompletedAt) {
     return <Redirect to={assessmentHref(here)} replace />;
   }
@@ -119,6 +121,7 @@ function Router() {
           <Route path="/ai" component={AiStudio} />
           <Route path="/profile/reports/:id" component={LearningReportPage} />
           <Route path="/profile" component={Profile} />
+          <Route path="/notifications" component={NotificationsPage} />
           <Route path="/guide/learners/:learnerId/reports/:reportId" component={GuideLearningReportPage} />
           <Route path="/guide" component={GuideDashboardPage} />
           <Route path="/admin/learners/:id/reports/:reportId" component={AdminLearningReportPage} />

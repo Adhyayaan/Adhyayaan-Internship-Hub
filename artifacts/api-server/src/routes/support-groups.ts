@@ -72,6 +72,7 @@ import {
 } from "../lib/support-group-events";
 import { canPostSupportGroupKind, supportGroupAccess } from "../lib/support-group-rules";
 import { supportReviewSignals } from "../lib/support-review";
+import { notifyUser, notifyUsers } from "../lib/notifications";
 import { CHAT_REACTIONS, readPositionIncludesMessage, summarizeChatReactions } from "../lib/chat-features";
 
 const router: IRouter = Router();
@@ -439,6 +440,15 @@ router.post("/guide/support-groups", async (req, res): Promise<void> => {
       res.status(409).json({ error: "The group was created but could not be loaded." });
       return;
     }
+    void notifyUsers(assignments.map((assignment) => ({
+      recipientId: assignment.userId,
+      actorId: user.id,
+      type: "group_created",
+      title: `${user.name} added you to a course group`,
+      body: `${group.name} · ${course.title}`,
+      href: `/support-groups/${group.id}`,
+      dedupeKey: `group-created:${group.id}`,
+    })));
     res.status(201).set("Cache-Control", "private, no-store")
       .json(CreateGuideSupportGroupResponse.parse(view));
   } catch (error) {
@@ -529,6 +539,17 @@ router.patch("/guide/support-groups/:groupId/members", async (req, res): Promise
     return;
   }
   revokeSupportGroupMembers(access.group.id, toRemove.map((row) => row.userId));
+  if (addRows.length) {
+    void notifyUsers(addRows.map((row) => ({
+      recipientId: row.userId,
+      actorId: user.id,
+      type: "group_member_added",
+      title: `You were added to ${access.group!.name}`,
+      body: "Your guide added you to a course support group.",
+      href: `/support-groups/${access.group!.id}`,
+      dedupeKey: `group-member:${access.group!.id}:${row.userId}`,
+    })));
+  }
   const [view, members] = await Promise.all([
     groupView(access.group, user),
     membersForGroup(access.group.id),
@@ -771,6 +792,23 @@ router.post("/support-groups/:groupId/messages", async (req, res): Promise<void>
     await db.update(supportGroups).set({ updatedAt: new Date() })
       .where(eq(supportGroups.id, access.group.id));
     publishSupportGroupMessage(access.group.id, saved.message.id);
+    const memberRows = await db.select({ userId: supportGroupMembers.userId })
+      .from(supportGroupMembers)
+      .where(and(eq(supportGroupMembers.groupId, access.group.id), ne(supportGroupMembers.userId, user.id)));
+    const messageType = saved.message.kind === "question" && access.guide
+      ? "group_question"
+      : "group_message";
+    const title = saved.message.kind === "question" && access.guide
+      ? "A guide asked a question in your group"
+      : `New message in ${access.group.name}`;
+    void notifyUsers(memberRows.map(({ userId }) => ({
+      recipientId: userId,
+      actorId: user.id,
+      type: messageType,
+      title,
+      body: body.slice(0, 180) || (claims.length ? "A file was shared." : "Open the group to read the message."),
+      href: `/support-groups/${access.group!.id}`,
+    })));
     res.status(201).set("Cache-Control", "private, no-store").json(response);
   } catch (error) {
     req.log.error({ err: error }, "Could not save support group message");
@@ -991,6 +1029,14 @@ router.post("/support-groups/:groupId/questions/:questionId/responses", async (r
   await db.update(supportGroups).set({ updatedAt: new Date() })
     .where(eq(supportGroups.id, access.group.id));
   publishSupportGroupMessage(access.group.id, saved.id);
+  void notifyUser({
+    recipientId: access.group.guideId,
+    actorId: req.learner!.id,
+    type: "group_question_reply",
+    title: `${req.learner!.name} answered a group question`,
+    body: saved.body.slice(0, 180),
+    href: `/support-groups/${access.group.id}`,
+  });
   res.status(201).set("Cache-Control", "private, no-store").json(response);
 });
 

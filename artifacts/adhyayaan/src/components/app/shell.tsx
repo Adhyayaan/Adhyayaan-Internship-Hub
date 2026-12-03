@@ -7,6 +7,8 @@ import { authHref, useAuth } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
 import { AdhyaGuide } from '@/components/app/adhya-guide';
 import { MentorshipNotifications } from '@/components/app/mentorship-notifications';
+import { NotificationRealtimeSync } from '@/components/app/notification-realtime-sync';
+import { TopBarTools } from '@/components/app/top-bar-tools';
 
 const NAV = [
   { href: '/', label: 'Today', icon: LayoutGrid },
@@ -108,6 +110,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const showMobileNav = mobileNavVisible && !mobileFormFocused;
   return (
     <div className="min-h-[100dvh] md:flex">
+      {user && <NotificationRealtimeSync />}
       {user && (user.isGuide || (!user.isAdmin && !user.isSuperadmin)) && <MentorshipNotifications />}
       <aside className="sticky top-0 hidden h-[100dvh] w-64 shrink-0 flex-col bg-sidebar p-5 text-sidebar-foreground xl:flex">
         <Logo light />
@@ -152,16 +155,17 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b bg-background/85 px-3 py-2.5 backdrop-blur xl:hidden">
-        <Logo />
-        <Link href={user ? '/profile' : authHref('login', here)} className="flex h-9 items-center gap-1.5 rounded-full bg-primary px-3 text-sm text-primary-foreground" data-testid="link-mobile-account">
-          {user ? initials : <><UserRound className="h-4 w-4" /> Sign in</>}
-        </Link>
-      </header>
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-30 border-b border-border bg-background/95 px-3 py-2.5 backdrop-blur xl:px-10">
+          <div className="mx-auto max-w-6xl">
+            <TopBarTools accountHref={user ? '/profile' : authHref('login', here)} initials={initials} signInLabel={!user} brand={<Logo />} />
+          </div>
+        </header>
 
-      <main className="min-w-0 flex-1 px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5 xl:px-10 xl:pb-12 xl:pt-10">
-        <div className="mx-auto max-w-6xl">{children}</div>
-      </main>
+        <main className="min-w-0 px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5 xl:px-10 xl:pb-12 xl:pt-10">
+          <div className="mx-auto max-w-6xl">{children}</div>
+        </main>
+      </div>
 
       {user && !user.isGuide && !user.isAdmin && !loc.startsWith('/admin') && !loc.startsWith('/mentorship') && !loc.startsWith('/profile/reports/') && <AdhyaGuide />}
 

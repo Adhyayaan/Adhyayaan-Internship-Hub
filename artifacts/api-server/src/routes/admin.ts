@@ -17,6 +17,7 @@ import { reportSummaries, savedReport } from "../lib/assessment";
 import { courses, findCourse } from "../lib/catalog";
 import { assignNextGuide, lockGuideAssignmentPool } from "../lib/guide-assignment";
 import { enrollmentViewWithPacing } from "../lib/learning";
+import { notifyUser } from "../lib/notifications";
 
 const router: IRouter = Router();
 const pageSize = 20;
@@ -241,6 +242,31 @@ router.post("/admin/enrollments/:id/assign-guide", async (req, res): Promise<voi
   if (failure === "none" || !enrollment) { res.status(409).json({ error: "No available guide covers this internship yet." }); return; }
   const logs = await db.select({ enrollmentId: workLogs.enrollmentId, hours: workLogs.hours })
     .from(workLogs).where(eq(workLogs.enrollmentId, enrollment.id));
+  const [student, guide] = await Promise.all([
+    db.select({ name: learners.name }).from(learners).where(eq(learners.id, enrollment.userId)).limit(1),
+    db.select({ name: learners.name }).from(learners).where(eq(learners.id, enrollment.guideId!)).limit(1),
+  ]);
+  const courseTitle = findCourse(enrollment.courseId)?.title ?? "the learning pathway";
+  void Promise.all([
+    notifyUser({
+      recipientId: enrollment.userId,
+      actorId: req.learner!.id,
+      type: "guide_assigned",
+      title: "A guide has been assigned",
+      body: `${guide[0]?.name ?? "Your guide"} will support you in ${courseTitle}.`,
+      href: "/my-learning",
+      dedupeKey: `guide-assigned:${enrollment.id}`,
+    }),
+    notifyUser({
+      recipientId: enrollment.guideId!,
+      actorId: req.learner!.id,
+      type: "learner_assigned",
+      title: "A learner was assigned to you",
+      body: `${student[0]?.name ?? "A learner"} is enrolled in ${courseTitle}.`,
+      href: "/guide",
+      dedupeKey: `learner-assigned:${enrollment.id}`,
+    }),
+  ]);
   res.json(AssignAdminGuideResponse.parse(await enrollmentViewWithPacing(enrollment, logs)));
 });
 

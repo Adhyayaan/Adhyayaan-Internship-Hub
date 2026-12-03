@@ -10,6 +10,7 @@ import {
   mentorshipMessages,
   mentorshipMessageReactions,
   mentorshipNotificationPreferences,
+  userNotificationPreferences,
   mentorshipQuestions,
   mentorshipThreadReads,
   type Learner,
@@ -39,6 +40,7 @@ import {
 } from "@workspace/api-zod";
 import { checkAssessment, requireLearner } from "../lib/auth";
 import { findCourse } from "../lib/catalog";
+import { getBrowserNotificationPreference, notifyUser } from "../lib/notifications";
 import {
   publishMentorshipMessage,
   publishMentorshipNotification,
@@ -237,12 +239,8 @@ router.get("/mentorship/notification-preference", async (req, res): Promise<void
     res.status(403).json({ error: "Student or assigned guide access is required." });
     return;
   }
-  const [preference] = await db.select({
-    browserNotificationsEnabled: mentorshipNotificationPreferences.browserNotificationsEnabled,
-  }).from(mentorshipNotificationPreferences)
-    .where(eq(mentorshipNotificationPreferences.userId, user.id)).limit(1);
   res.set("Cache-Control", "private, no-store");
-  res.json({ browserNotificationsEnabled: preference?.browserNotificationsEnabled ?? false });
+  res.json({ browserNotificationsEnabled: await getBrowserNotificationPreference(user.id) });
 });
 
 router.put("/mentorship/notification-preference", async (req, res): Promise<void> => {
@@ -256,16 +254,30 @@ router.put("/mentorship/notification-preference", async (req, res): Promise<void
     res.status(400).json({ error: "Choose whether browser notifications are enabled." });
     return;
   }
-  const [preference] = await db.insert(mentorshipNotificationPreferences).values({
-    userId: user.id,
-    browserNotificationsEnabled: parsed.data.browserNotificationsEnabled,
-  }).onConflictDoUpdate({
-    target: mentorshipNotificationPreferences.userId,
-    set: {
+  const [preference] = await db.transaction(async (tx) => {
+    const [legacy] = await tx.insert(mentorshipNotificationPreferences).values({
+      userId: user.id,
+      browserNotificationsEnabled: parsed.data.browserNotificationsEnabled,
+    }).onConflictDoUpdate({
+      target: mentorshipNotificationPreferences.userId,
+      set: {
+        browserNotificationsEnabled: parsed.data.browserNotificationsEnabled,
+        updatedAt: new Date(),
+      },
+    }).returning({ browserNotificationsEnabled: mentorshipNotificationPreferences.browserNotificationsEnabled });
+    await tx.insert(userNotificationPreferences).values({
+      userId: user.id,
       browserNotificationsEnabled: parsed.data.browserNotificationsEnabled,
       updatedAt: new Date(),
-    },
-  }).returning({ browserNotificationsEnabled: mentorshipNotificationPreferences.browserNotificationsEnabled });
+    }).onConflictDoUpdate({
+      target: userNotificationPreferences.userId,
+      set: {
+        browserNotificationsEnabled: parsed.data.browserNotificationsEnabled,
+        updatedAt: new Date(),
+      },
+    });
+    return [legacy];
+  });
   res.set("Cache-Control", "private, no-store");
   res.json(preference);
 });
@@ -454,7 +466,17 @@ router.post("/mentorship/threads/:enrollmentId/questions/:questionId/responses",
     attachments: [],
   });
   publishMentorshipMessage(access.enrollment.id, saved.id);
-  if (access.guide) publishMentorshipNotification(access.guide.id, access.enrollment.id, saved.id);
+  if (access.guide) {
+    publishMentorshipNotification(access.guide.id, access.enrollment.id, saved.id);
+    void notifyUser({
+      recipientId: access.guide.id,
+      actorId: user.id,
+      type: "question_reply",
+      title: `${user.name} answered your question`,
+      body: responseText.slice(0, 180),
+      href: `/mentorship/${access.enrollment.id}`,
+    });
+  }
   res.status(201).set("Cache-Control", "private, no-store").json(result);
 });
 
@@ -646,7 +668,24 @@ router.post("/mentorship/threads/:enrollmentId/messages", async (req, res): Prom
   });
   publishMentorshipMessage(access.enrollment.id, saved.id);
   const recipientId = getMentorshipCounterpartId(user.id, access.student.id, access.guide?.id ?? null);
-  if (recipientId) publishMentorshipNotification(recipientId, access.enrollment.id, saved.id);
+  if (recipientId) {
+    publishMentorshipNotification(recipientId, access.enrollment.id, saved.id);
+    const isGuideQuestion = saved.kind === "question" && user.role === "guide";
+    const isStudentReply = saved.kind === "question_response" && user.role === "student";
+    const title = isGuideQuestion ? "A learning question from your guide"
+      : isStudentReply ? "A learner answered your question"
+        : `New message from ${user.name}`;
+    const preview = saved.body.trim().replace(/\s+/g, " ").slice(0, 180)
+      || (saved.kind === "meeting" ? "A Google Meet session was shared." : "An attachment was shared.");
+    void notifyUser({
+      recipientId,
+      actorId: user.id,
+      type: isGuideQuestion ? "guide_question" : isStudentReply ? "question_reply" : "direct_message",
+      title,
+      body: preview,
+      href: `/mentorship/${access.enrollment.id}`,
+    });
+  }
   res.status(201).set("Cache-Control", "private, no-store").json(response);
 });
 

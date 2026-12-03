@@ -47,6 +47,7 @@ import {
 } from "../lib/project-storage";
 import { evaluateProjectSubmission } from "../lib/project-evaluation";
 import { findCourse } from "../lib/catalog";
+import { notifyUser, notifyUsers } from "../lib/notifications";
 
 const router: IRouter = Router();
 
@@ -212,6 +213,7 @@ async function guideProjectsData(guideId: string) {
 }
 
 async function runEvaluation(submissionId: string, logError: (error: unknown) => void): Promise<void> {
+  let notificationDetails: { studentId: string; guideId: string; title: string } | null = null;
   try {
     const [row] = await db.select({
       submission: guideProjectSubmissions,
@@ -223,6 +225,11 @@ async function runEvaluation(submissionId: string, logError: (error: unknown) =>
       .where(eq(guideProjectSubmissions.id, submissionId))
       .limit(1);
     if (!row) return;
+    notificationDetails = {
+      studentId: row.target.userId,
+      guideId: row.assignment.guideId,
+      title: row.assignment.title,
+    };
     const files = await db.select().from(guideProjectSubmissionFiles)
       .where(eq(guideProjectSubmissionFiles.submissionId, submissionId));
     const evaluation = await evaluateProjectSubmission({
@@ -236,6 +243,22 @@ async function runEvaluation(submissionId: string, logError: (error: unknown) =>
       evaluationStartedAt: null,
       evaluatedAt: new Date(),
     }).where(eq(guideProjectSubmissions.id, submissionId));
+    await Promise.all([
+      notifyUser({
+        recipientId: notificationDetails.studentId,
+        type: "project_review_ready",
+        title: "AI review is ready",
+        body: `The review for “${notificationDetails.title}” is ready to read.`,
+        href: "/projects",
+      }),
+      notifyUser({
+        recipientId: notificationDetails.guideId,
+        type: "project_review_ready",
+        title: "AI review is ready",
+        body: `The AI review for “${notificationDetails.title}” is ready.`,
+        href: "/guide/projects",
+      }),
+    ]);
   } catch (error) {
     logError(error);
     try {
@@ -245,6 +268,24 @@ async function runEvaluation(submissionId: string, logError: (error: unknown) =>
         evaluationStartedAt: null,
         evaluatedAt: new Date(),
       }).where(eq(guideProjectSubmissions.id, submissionId));
+      if (notificationDetails) {
+        await Promise.all([
+          notifyUser({
+            recipientId: notificationDetails.studentId,
+            type: "project_review_failed",
+            title: "Project review needs another try",
+            body: `The AI review for “${notificationDetails.title}” could not finish.`,
+            href: "/projects",
+          }),
+          notifyUser({
+            recipientId: notificationDetails.guideId,
+            type: "project_review_failed",
+            title: "AI review failed",
+            body: `The AI review for “${notificationDetails.title}” could not finish.`,
+            href: "/guide/projects",
+          }),
+        ]);
+      }
     } catch (saveError) {
       logError(saveError);
     }
@@ -398,6 +439,15 @@ router.post("/guide/projects", requireGuide, async (req, res): Promise<void> => 
     })));
     return [created];
   });
+  void notifyUsers(enrolled.map((row) => ({
+    recipientId: row.userId,
+    actorId: req.learner!.id,
+    type: "project_assigned",
+    title: `A new project: ${input.title.trim()}`,
+    body: input.dueAt ? `Due ${new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" }).format(new Date(input.dueAt))}.` : "Open Projects to read the instructions and rubric.",
+    href: "/projects",
+    dedupeKey: `project-assigned:${assignmentId}`,
+  })));
   const data = await guideProjectsData(req.learner!.id);
   const result = data.assignments.find((row) => row.id === assignment!.id);
   if (!result) { res.status(500).json({ error: "The project was saved but could not be loaded." }); return; }
@@ -512,6 +562,14 @@ router.patch("/guide/projects/:assignmentId", requireGuide, async (req, res): Pr
     res.status(500).json({ error: "The project was updated but could not be loaded." });
     return;
   }
+  void notifyUsers(updated.targets.map((target) => ({
+    recipientId: target.learnerId,
+    actorId: guideId,
+    type: "project_updated",
+    title: `Project updated: ${updated.title}`,
+    body: "The instructions, rubric, deadline, or assigned learners changed.",
+    href: "/projects",
+  })));
   res.json(UpdateGuideProjectAssignmentResponse.parse(updated));
 });
 
@@ -635,6 +693,14 @@ router.post("/projects/assignments/:targetId/submissions", requireStudent, async
     .where(and(eq(guideProjectTargets.id, params.data.targetId), eq(guideProjectTargets.userId, req.learner!.id)))
     .limit(1);
   if (!target) { res.status(403).json({ error: "This project is not assigned to you." }); return; }
+  const [assignment] = await db.select({
+    id: guideProjectAssignments.id,
+    guideId: guideProjectAssignments.guideId,
+    title: guideProjectAssignments.title,
+  }).from(guideProjectAssignments)
+    .where(eq(guideProjectAssignments.id, target.assignmentId))
+    .limit(1);
+  if (!assignment) { res.status(404).json({ error: "This project is no longer available." }); return; }
   const [existingSubmission] = await db.select({ id: guideProjectSubmissions.id })
     .from(guideProjectSubmissions)
     .where(eq(guideProjectSubmissions.targetId, target.id))
@@ -697,6 +763,15 @@ router.post("/projects/assignments/:targetId/submissions", requireStudent, async
     res.status(409).json({ error: "A submission has already been received for this project." });
     return;
   }
+  void notifyUser({
+    recipientId: assignment.guideId,
+    actorId: req.learner!.id,
+    type: "project_submission",
+    title: `${req.learner!.name} submitted a project`,
+    body: `Submission received for “${assignment.title}”.`,
+    href: "/guide/projects",
+    dedupeKey: `project-submission:${target.id}`,
+  });
   res.status(201).json(SubmitStudentProjectResponse.parse({
     ...submissionView(inserted.submission, inserted.files, false),
   }));

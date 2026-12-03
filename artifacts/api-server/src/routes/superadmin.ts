@@ -18,9 +18,14 @@ import { hashPassword } from "../lib/auth";
 import { courses, findCourse } from "../lib/catalog";
 import { lockGuideAssignmentPool } from "../lib/guide-assignment";
 import { requireSuperadmin } from "../lib/auth";
+import { notifyUser, notifyUsers, type NotificationDraft } from "../lib/notifications";
 
 const router: IRouter = Router();
 const pageSize = 25;
+type UpdatedSuperadminAccount = {
+  id: string; name: string; email: string; college: string; discipline: string;
+  role: string; createdAt: Date; enrollmentCount: number;
+};
 
 router.use("/superadmin", requireSuperadmin);
 
@@ -369,6 +374,29 @@ router.post("/superadmin/guides", async (req, res): Promise<void> => {
   }
   if (emailExists) { res.status(409).json({ error: "An account with this email already exists." }); return; }
 
+  const superadmins = await db.select({ id: learners.id }).from(learners)
+    .where(and(eq(learners.role, "superadmin"), ne(learners.id, req.learner!.id)));
+  void Promise.all([
+    notifyUser({
+      recipientId: userId,
+      actorId: req.learner!.id,
+      type: "guide_account_ready",
+      title: "Your Guide account is ready",
+      body: "Sign in with the temporary password shared by your platform administrator, then set a new password.",
+      href: "/guide",
+      dedupeKey: `guide-account-ready:${userId}`,
+    }),
+    notifyUsers(superadmins.map(({ id }) => ({
+      recipientId: id,
+      actorId: req.learner!.id,
+      type: "guide_account_created",
+      title: "A new Guide account was created",
+      body: `${input.data.name.trim()} can now support learners.`,
+      href: "/superadmin/guides",
+      dedupeKey: `guide-account-created:${userId}`,
+    }))),
+  ]);
+
   res.status(201).json(CreateSuperadminGuideResponse.parse({
     guide: {
       id: userId,
@@ -466,11 +494,10 @@ router.patch("/superadmin/accounts/:id/role", async (req, res): Promise<void> =>
     return;
   }
 
-  let result: {
-    id: string; name: string; email: string; college: string; discipline: string;
-    role: string; createdAt: Date; enrollmentCount: number;
-  } | null = null;
+  let result: UpdatedSuperadminAccount | null = null;
   let failure: "not_found" | "last_superadmin" | null = null;
+  let previousRole: string | null = null;
+  let detachedEnrollments: { id: string; userId: string; courseId: string }[] = [];
 
   await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('adhyayaan-superadmin-role-changes'))`);
@@ -484,6 +511,7 @@ router.patch("/superadmin/accounts/:id/role", async (req, res): Promise<void> =>
       createdAt: learners.createdAt,
     }).from(learners).where(eq(learners.id, params.data.id)).limit(1);
     if (!target) { failure = "not_found"; return; }
+    previousRole = target.role;
 
     const nextRole = input.data.role;
     if (target.role === "superadmin" && nextRole !== "superadmin") {
@@ -494,6 +522,14 @@ router.patch("/superadmin/accounts/:id/role", async (req, res): Promise<void> =>
     if (target.role !== nextRole) {
       if (target.role === "guide") {
         await lockGuideAssignmentPool(tx);
+        detachedEnrollments = await tx.select({
+          id: enrollments.id,
+          userId: enrollments.userId,
+          courseId: enrollments.courseId,
+        }).from(enrollments).where(and(
+          eq(enrollments.guideId, target.id),
+          ne(enrollments.status, "completed"),
+        ));
         await tx.update(enrollments).set({ guideId: null })
           .where(and(eq(enrollments.guideId, target.id), ne(enrollments.status, "completed")));
         await tx.delete(internshipGuides).where(eq(internshipGuides.userId, target.id));
@@ -520,7 +556,58 @@ router.patch("/superadmin/accounts/:id/role", async (req, res): Promise<void> =>
     return;
   }
   if (!result) { res.status(500).json({ error: "The account role could not be updated." }); return; }
-  res.json(UpdateSuperadminAccountRoleResponse.parse(result));
+  const updatedAccount = result as UpdatedSuperadminAccount;
+  if (previousRole && previousRole !== updatedAccount.role) {
+    const otherSuperadmins = await db.select({ id: learners.id }).from(learners)
+      .where(and(eq(learners.role, "superadmin"), ne(learners.id, req.learner!.id)));
+    const changeId = randomUUID();
+    const notices: NotificationDraft[] = otherSuperadmins.map(({ id }) => ({
+      recipientId: id,
+      actorId: req.learner!.id,
+      type: "security_role_change",
+      title: "An account role changed",
+      body: `${updatedAccount.name}: ${previousRole} → ${updatedAccount.role}.`,
+      href: "/superadmin",
+      dedupeKey: `role-change:${changeId}`,
+    }));
+    for (const enrollment of detachedEnrollments) {
+      const courseTitle = findCourse(enrollment.courseId)?.title ?? "your learning pathway";
+      notices.push({
+        recipientId: enrollment.userId,
+        actorId: req.learner!.id,
+        type: "guide_removed",
+        title: "Your Guide assignment changed",
+        body: `Your previous Guide is no longer assigned to ${courseTitle}. Check My learning for your current Guide status.`,
+        href: "/my-learning",
+        dedupeKey: `guide-removed:${changeId}:${enrollment.id}`,
+      });
+    }
+    if (detachedEnrollments.length) {
+      const countText = `${detachedEnrollments.length} learner${detachedEnrollments.length === 1 ? "" : "s"} now need a Guide.`;
+      notices.push(...otherSuperadmins.map(({ id }) => ({
+        recipientId: id,
+        actorId: req.learner!.id,
+        type: "guide_assignment_attention",
+        title: "Learners need a new Guide",
+        body: countText,
+        href: "/superadmin/enrollments",
+        dedupeKey: `guide-detach-review:${changeId}`,
+      })));
+    }
+    if (updatedAccount.role === "guide") {
+      notices.push({
+        recipientId: updatedAccount.id,
+        actorId: req.learner!.id,
+        type: "guide_role_assigned",
+        title: "Guide access was enabled",
+        body: "Your account now has access to the Guide workspace.",
+        href: "/guide",
+        dedupeKey: `guide-role-enabled:${changeId}`,
+      });
+    }
+    await notifyUsers(notices);
+  }
+  res.json(UpdateSuperadminAccountRoleResponse.parse(updatedAccount));
 });
 
 export default router;

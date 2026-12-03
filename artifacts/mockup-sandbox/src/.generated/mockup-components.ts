@@ -2,6 +2,8 @@
 type ModuleMap = Record<string, () => Promise<Record<string, unknown>>>;
 export const modules: ModuleMap = {
   "./components/mockups/adhyayaan-mobile/Current.tsx": () => import("../components/mockups/adhyayaan-mobile/Current.tsx"),
+  "./components/mockups/adhyayaan-notifications/Current.tsx": () => import("../components/mockups/adhyayaan-notifications/Current.tsx"),
+  "./components/mockups/adhyayaan-notifications/YouTubePanel.tsx": () => import("../components/mockups/adhyayaan-notifications/YouTubePanel.tsx"),
   "./components/mockups/guide-dashboard/Analytics.tsx": () => import("../components/mockups/guide-dashboard/Analytics.tsx"),
   "./components/mockups/guide-dashboard/Current.tsx": () => import("../components/mockups/guide-dashboard/Current.tsx")
 };

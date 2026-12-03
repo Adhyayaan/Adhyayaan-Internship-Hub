@@ -836,6 +836,74 @@ paths:
         "400": { description: Invalid preference }
         "401": { description: Sign in first }
         "403": { description: Student or assigned guide access required }
+  /notifications:
+    get:
+      operationId: listNotifications
+      responses:
+        "200":
+          description: Recent notifications for the signed-in account
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationList" }
+        "401": { description: Sign in first }
+  /notifications/{id}/read:
+    patch:
+      operationId: markNotificationRead
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Notification marked as read
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Notification" }
+        "404": { description: Notification not found for this account }
+  /notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      responses:
+        "200":
+          description: All notifications marked as read
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MarkNotificationsReadResult" }
+  /notifications/preferences:
+    get:
+      operationId: getNotificationPreferences
+      responses:
+        "200":
+          description: Notification preferences for the signed-in account
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPreferences" }
+    put:
+      operationId: updateNotificationPreferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationPreferencesInput" }
+      responses:
+        "200":
+          description: Updated notification preferences
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPreferences" }
+  /notifications/announcements:
+    post:
+      operationId: createNotificationAnnouncement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationAnnouncementInput" }
+      responses:
+        "201":
+          description: Platform announcement delivered to active accounts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationAnnouncementResult" }
+        "403": { description: Superadmin access required }
   /mentorship/threads/{enrollmentId}/messages:
     parameters:
       - { name: enrollmentId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1736,6 +1804,54 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/AssessmentRetakeWait" }
   schemas:
+    Notification:
+      type: object
+      required: [id, type, title, body, href, createdAt, readAt]
+      properties:
+        id: { type: string }
+        type: { type: string }
+        title: { type: string }
+        body: { type: string }
+        href: { type: string }
+        createdAt: { type: string }
+        readAt: { type: ["string", "null"] }
+    NotificationList:
+      type: object
+      required: [items, unreadCount]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Notification" }
+        unreadCount: { type: integer, minimum: 0 }
+    NotificationPreferences:
+      type: object
+      required: [browserNotificationsEnabled]
+      properties:
+        browserNotificationsEnabled: { type: boolean }
+    NotificationPreferencesInput:
+      type: object
+      additionalProperties: false
+      required: [browserNotificationsEnabled]
+      properties:
+        browserNotificationsEnabled: { type: boolean }
+    MarkNotificationsReadResult:
+      type: object
+      required: [updatedCount]
+      properties:
+        updatedCount: { type: integer, minimum: 0 }
+    NotificationAnnouncementInput:
+      type: object
+      additionalProperties: false
+      required: [title, body]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 120 }
+        body: { type: string, minLength: 3, maxLength: 1000 }
+        href: { type: string, maxLength: 200 }
+    NotificationAnnouncementResult:
+      type: object
+      required: [createdCount]
+      properties:
+        createdCount: { type: integer, minimum: 0 }
     AssessmentQuestion:
       type: object
       required: [id, prompt, options]
