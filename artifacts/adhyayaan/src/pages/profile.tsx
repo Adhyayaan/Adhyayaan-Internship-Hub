@@ -1,20 +1,43 @@
+import type { ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
-import { ArrowRight, FileText, Loader2, LogOut } from 'lucide-react';
-import { getGetAssessmentQueryKey, useGetAssessment, useLogout } from '@workspace/api-client-react';
+import {
+  ArrowRight, BookOpen, BookOpenCheck, Building2, Check, ClipboardCheck, Clock3, Compass, FileText, GraduationCap,
+  Layers, Loader2, LogOut, Mail, ShieldCheck, Sparkles, UserRound,
+} from 'lucide-react';
+import type { Enrollment, User } from '@workspace/api-client-react';
+import {
+  getGetAssessmentQueryKey, getGetDashboardQueryKey, getGetLearningReportQueryKey,
+  useGetAssessment, useGetDashboard, useGetLearningReport, useLogout,
+} from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { ErrorPanel, PageHeader, Ring, SignInWall } from '@/components/app/bits';
+import { ErrorPanel, Ring, SignInWall } from '@/components/app/bits';
 import { fmtRetakeTime } from '@/components/assessment/parts';
-import { errMsg, useAuth, useResetForSession, useTitle } from '@/lib/app';
+import { errMsg, pacingLabel, progressOf, statusLabel, useAuth, useResetForSession, useTitle } from '@/lib/app';
+
+/* Brand tones from design.md. Turmeric is only a fill: its text partner is navy for contrast. */
+type Tone = 'primary' | 'ledger' | 'turmeric' | 'accent';
+const TONE: Record<Tone, { chip: string; bar: string; edge: string }> = {
+  primary: { chip: 'bg-primary/10 text-primary', bar: 'bg-primary', edge: 'border-l-primary' },
+  ledger: { chip: 'bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]', bar: 'bg-[hsl(var(--ledger))]', edge: 'border-l-[hsl(var(--ledger))]' },
+  turmeric: { chip: 'bg-[hsl(var(--turmeric)/.25)] text-primary', bar: 'bg-[hsl(var(--turmeric))]', edge: 'border-l-[hsl(var(--turmeric))]' },
+  accent: { chip: 'bg-accent/12 text-accent', bar: 'bg-accent', edge: 'border-l-accent' },
+};
+const COURSE_TONES: Tone[] = ['ledger', 'accent', 'primary', 'turmeric'];
+
+const initials = (name: string) =>
+  name.trim().split(/\s+/).filter((part) => part && !/^(dr|prof|mr|mrs|ms|smt|shri)\.?$/i.test(part)).slice(0, 2).map((part) => part[0]!.toUpperCase()).join('') || '?';
+const roleOf = (user: User) =>
+  user.isSuperadmin ? 'Superadmin' : user.isAdmin ? 'Administrator' : user.isGuide ? 'Internship guide' : 'Student intern';
+const fmtDate = (iso: string, withTime = false) =>
+  new Date(iso).toLocaleString('en-IN', withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' });
+const fmtHours = (h: number) => (Number.isInteger(h) ? String(h) : h.toFixed(1));
 
 export default function Profile() {
   useTitle('Profile');
   const { user, isLoading } = useAuth();
   const logout = useLogout();
-  const isStudent = !!user && !user.isGuide && !user.isAdmin && !user.isSuperadmin;
-  const assessment = useGetAssessment({ query: { enabled: isStudent, queryKey: getGetAssessmentQueryKey() } });
-  const wait = assessment.data?.nextRetakeAt;
   const reset = useResetForSession();
   const [, nav] = useLocation();
   const { toast } = useToast();
@@ -22,60 +45,288 @@ export default function Profile() {
     try { await logout.mutateAsync(); reset({ user: null }); nav('/'); }
     catch (e) { toast({ title: 'Could not sign out', description: errMsg(e), variant: 'destructive' }); }
   };
-  if (isLoading) return <Skeleton className="h-72 rounded-3xl bg-secondary" />;
+  if (isLoading) return <div className="space-y-6"><Skeleton className="h-64 rounded-3xl bg-secondary" /><Skeleton className="h-28 rounded-2xl bg-secondary" /></div>;
   if (!user) return <SignInWall what="see your profile" />;
+  const isStudent = !user.isGuide && !user.isAdmin && !user.isSuperadmin;
   return (
-    <div>
-      <PageHeader kicker="Profile" title={user.name} />
-      <div className="ink-card relative max-w-2xl overflow-hidden p-5 sm:p-8">
-        <div className="absolute -right-6 -top-6 opacity-60"><Ring size={140} /></div>
-        <dl className="relative grid gap-6 sm:grid-cols-2">
-          {[['Email', user.email], ['College', user.college], ['Discipline', user.discipline]].map(([k, v]) => (
-            <div key={k} className="min-w-0"><dt className="font-mono text-[10px] uppercase tracking-[0.18em] text-accent">{k}</dt><dd className="mt-1 break-words text-lg" data-testid={`text-${k.toLowerCase()}`}>{v}</dd></div>
+    <div className="space-y-6">
+      <IdentityCard user={user} signOut={out} signingOut={logout.isPending} />
+      {isStudent ? <StudentProfile /> : <StaffProfile user={user} />}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Identity                                                            */
+/* ------------------------------------------------------------------ */
+
+function IdentityCard({ user, signOut, signingOut }: { user: User; signOut: () => void; signingOut: boolean }) {
+  const details: { key: string; label: string; value: string; icon: ReactNode }[] = [
+    { key: 'email', label: 'Email', value: user.email, icon: <Mail className="h-4 w-4" /> },
+    { key: 'college', label: 'College', value: user.college, icon: <Building2 className="h-4 w-4" /> },
+    { key: 'discipline', label: 'Discipline', value: user.discipline, icon: <GraduationCap className="h-4 w-4" /> },
+  ];
+  return (
+    <header className="ink-card rise overflow-hidden" aria-labelledby="profile-name">
+      {/* Navy band with the alpona dot texture and a three-colour brand ribbon. */}
+      <div className="relative h-28 bg-primary sm:h-36" aria-hidden>
+        <div className="absolute inset-0 opacity-50 [background-image:radial-gradient(hsl(var(--turmeric)/.55)_1.2px,transparent_1.3px)] [background-size:18px_18px]" />
+        <div className="absolute -right-8 -top-10 hidden opacity-90 sm:block [&_svg]:text-[hsl(var(--turmeric))]"><Ring size={190} /></div>
+        <div className="absolute inset-x-0 bottom-0 flex h-1.5">
+          <span className="flex-[3] bg-accent" /><span className="flex-[2] bg-[hsl(var(--turmeric))]" /><span className="flex-[2] bg-[hsl(var(--ledger))]" />
+        </div>
+      </div>
+      <div className="relative px-5 pb-6 sm:px-8 sm:pb-8">
+        <div className="sm:pr-36">
+          <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end">
+            <div
+              className="-mt-12 flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-4 border-card bg-[hsl(var(--turmeric))] font-display text-3xl font-black text-primary shadow-[0_10px_24px_-12px_hsl(var(--primary)/.6)] sm:-mt-14 sm:h-28 sm:w-28 sm:text-4xl"
+              aria-hidden
+            >
+              {initials(user.name)}
+            </div>
+            <div className="min-w-0 pb-1 sm:pt-5">
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-accent">Profile</p>
+              <h1 id="profile-name" className="mt-1 break-words font-display text-[clamp(1.75rem,7vw,2.5rem)] font-semibold leading-tight text-primary">{user.name}</h1>
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-primary/[.07] px-3 py-1 text-sm font-semibold text-primary" data-testid="text-role">
+                {user.isGuide || user.isAdmin || user.isSuperadmin ? <ShieldCheck className="h-4 w-4 text-accent" aria-hidden /> : <UserRound className="h-4 w-4 text-accent" aria-hidden />}
+                {roleOf(user)}
+              </p>
+            </div>
+          </div>
+        </div>
+        <dl className="mt-6 grid gap-3 border-t border-border pt-5 sm:grid-cols-2 lg:grid-cols-3">
+          {details.map((d) => (
+            <div key={d.key} className="flex min-w-0 items-start gap-3">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-primary" aria-hidden>{d.icon}</span>
+              <div className="min-w-0">
+                <dt className="text-xs font-semibold text-muted-foreground">{d.label}</dt>
+                <dd className="break-words font-semibold text-foreground" data-testid={`text-${d.key}`}>{d.value || 'Not added'}</dd>
+              </div>
+            </div>
           ))}
         </dl>
-        <Button variant="outline" onClick={out} disabled={logout.isPending} className="relative mt-8" data-testid="button-logout">
-          {logout.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogOut className="mr-2 h-4 w-4" />}Sign out
-        </Button>
-      </div>
-      {isStudent ? <section id="learning-reports" aria-labelledby="profile-learning-reports" className="ink-card mt-6 max-w-2xl scroll-mt-20 p-5 sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 id="profile-learning-reports" className="text-2xl font-semibold text-primary">Learning reports</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Review your reasoning results, study suggestions and career ideas.</p>
-          </div>
-          <Button variant="outline" asChild><Link href="/assessment" data-testid="link-profile-assessment">{wait ? 'View assessment' : assessment.data?.draft ? 'Resume assessment' : assessment.data?.reports.length ? 'Retake assessment' : 'Take assessment'}</Link></Button>
+        {/* Below the details on phones; top right of the card from the sm breakpoint. */}
+        {/* The wrapper is positioned: Button's hover-elevate style fixes the button itself to position: relative. */}
+        <div className="mt-5 sm:absolute sm:right-8 sm:top-6 sm:mt-0">
+          <Button variant="outline" onClick={signOut} disabled={signingOut} className="min-h-11" data-testid="button-logout">
+            {signingOut ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogOut className="mr-2 h-4 w-4" />}Sign out
+          </Button>
         </div>
-        {wait && <p className="mt-3 text-sm text-muted-foreground" data-testid="text-profile-retake-wait">Next retake: <time dateTime={wait}>{fmtRetakeTime(wait)}</time>.</p>}
-        {assessment.isLoading ? <Skeleton className="mt-5 h-16" /> : assessment.error ?
-          <ErrorPanel error={assessment.error} onRetry={() => assessment.refetch()} /> : assessment.data?.reports.length ? (
-            <ul className="mt-5 divide-y border-y">
-              {assessment.data.reports.map((report, index) => (
-                <li key={report.id}>
-                  <Link href={`/profile/reports/${report.id}`} className="flex items-center gap-3 py-3 text-sm text-primary hover:underline">
-                    <FileText aria-hidden className="h-4 w-4 shrink-0 text-accent" />
-                    <span className="grow">{index === 0 ? 'Latest report' : 'Earlier report'} · {new Date(report.completedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
-                    <ArrowRight aria-hidden className="h-4 w-4 shrink-0" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="mt-5 text-sm text-muted-foreground">No report yet. Complete the assessment to save one here.</p>}
-        <Link href="/assessment/guide" className="mt-5 inline-block text-sm font-medium text-primary underline underline-offset-2">How we use your answers</Link>
-      </section> : (
-        <section className="ink-card mt-6 max-w-2xl p-5 sm:p-8">
-           <h2 className="text-xl font-semibold text-primary">{user.isSuperadmin ? 'Superadmin account' : user.isGuide ? 'Internship Guide account' : 'Administrator account'}</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-             {user.isSuperadmin
-               ? 'Your platform operator access includes account-role controls and platform-wide internship visibility.'
-               : user.isGuide
-              ? 'Your guide access is separate from student learning records. Open your dashboard to support learners assigned to you.'
-              : 'Your admin workspace is separate from student learning records.'}
-          </p>
-          {user.isGuide && <Button asChild className="mt-4"><Link href="/guide">Open guide dashboard <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
-           {user.isSuperadmin && <div className="mt-4 flex flex-wrap gap-2"><Button asChild><Link href="/superadmin" data-testid="link-profile-superadmin">Open superadmin workspace <ArrowRight className="ml-2 h-4 w-4" /></Link></Button><Button asChild variant="outline"><Link href="/admin" data-testid="link-profile-admin">Open admin workspace</Link></Button></div>}
-        </section>
-      )}
+      </div>
+    </header>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Student                                                             */
+/* ------------------------------------------------------------------ */
+
+function StudentProfile() {
+  const dash = useGetDashboard({ query: { queryKey: getGetDashboardQueryKey() } });
+  const stats = dash.data?.stats;
+  const tiles: { label: string; value: string; tone: Tone; icon: ReactNode; testid: string }[] = stats ? [
+    { label: 'Active internships', value: String(stats.activeInternships), tone: 'primary', icon: <Layers className="h-5 w-5" />, testid: 'stat-internships' },
+    { label: 'Hours logged', value: fmtHours(stats.learningHours), tone: 'ledger', icon: <Clock3 className="h-5 w-5" />, testid: 'stat-hours' },
+    { label: 'Modules completed', value: String(stats.completedModules), tone: 'turmeric', icon: <BookOpenCheck className="h-5 w-5" />, testid: 'stat-modules' },
+    { label: 'Projects submitted', value: String(stats.submittedProjects), tone: 'accent', icon: <ClipboardCheck className="h-5 w-5" />, testid: 'stat-projects' },
+  ] : [];
+  return (
+    <>
+      <section aria-labelledby="profile-record" className="rise [animation-delay:60ms]">
+        <h2 id="profile-record" className="sr-only">Your internship record</h2>
+        {dash.isLoading ? (
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28 rounded-2xl bg-secondary" />)}</div>
+        ) : dash.error ? <ErrorPanel error={dash.error} onRetry={() => dash.refetch()} /> : (
+          <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {tiles.map((t) => (
+              <li key={t.label} className="ink-card relative min-w-0 overflow-hidden p-4 sm:p-5" data-testid={t.testid}>
+                <span className={`absolute inset-x-0 top-0 h-1 ${TONE[t.tone].bar}`} aria-hidden />
+                <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${TONE[t.tone].chip}`} aria-hidden>{t.icon}</span>
+                <p className="mt-3 font-display text-3xl font-black leading-none text-primary">{t.value}</p>
+                <p className="mt-1.5 text-sm text-muted-foreground">{t.label}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <InternshipsCard enrollments={dash.data?.enrollments} loading={dash.isLoading} />
+        <LearningProfileCard />
+      </div>
+    </>
+  );
+}
+
+function SectionTitle({ id, icon, tone, title, sub }: { id: string; icon: ReactNode; tone: Tone; title: string; sub: string }) {
+  return (
+    <div className="flex items-start gap-3">
+      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${TONE[tone].chip}`} aria-hidden>{icon}</span>
+      <div className="min-w-0">
+        <h2 id={id} className="font-display text-xl font-semibold text-primary sm:text-2xl">{title}</h2>
+        <p className="mt-0.5 text-sm text-muted-foreground">{sub}</p>
+      </div>
     </div>
+  );
+}
+
+function InternshipsCard({ enrollments, loading }: { enrollments?: Enrollment[]; loading: boolean }) {
+  return (
+    <section aria-labelledby="profile-internships" className="ink-card rise min-w-0 p-5 [animation-delay:120ms] sm:p-7">
+      <SectionTitle id="profile-internships" icon={<BookOpen className="h-5 w-5" />} tone="ledger" title="Your internships" sub="Progress on each pathway you joined." />
+      {loading ? <div className="mt-5 space-y-3"><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-24 rounded-xl" /></div>
+        : !enrollments?.length ? (
+          <div className="mt-5 rounded-xl border border-dashed border-border bg-background/60 p-5 text-center">
+            <p className="font-semibold text-primary">You have not joined an internship yet.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Choose a pathway that fits your discipline to start learning.</p>
+            <Button asChild className="mt-4"><Link href="/explore">Explore internships <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
+          </div>
+        ) : (
+          <ul className="mt-5 space-y-3">
+            {enrollments.map((e, i) => {
+              const tone = COURSE_TONES[i % COURSE_TONES.length]!;
+              const p = progressOf(e);
+              return (
+                <li key={e.id} className={`rounded-xl border border-border border-l-4 ${TONE[tone].edge} bg-background/60 p-4`} data-testid={`card-profile-enrollment-${e.id}`}>
+                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                    <Link href={`/courses/${e.course.id}`} className="min-w-0 font-semibold text-primary underline-offset-2 hover:underline">{e.course.title}</Link>
+                    <span className="text-xs font-semibold text-muted-foreground">{statusLabel(e.status)}</span>
+                  </div>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    {e.hours}-hour pathway{e.assignedGuide ? <> · Guide: <span className="text-foreground">{e.assignedGuide.name}</span></> : null}
+                  </p>
+                  <div className="mt-3 flex items-center gap-3">
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary" role="img" aria-label={`${p.modulePct}% of modules complete`}>
+                      <div className={`h-full origin-left rounded-full ${TONE[tone].bar} motion-safe:transition-transform motion-safe:duration-700`} style={{ transform: `scaleX(${Math.max(0, Math.min(100, p.modulePct)) / 100})` }} />
+                    </div>
+                    <span className="w-11 text-right text-sm font-bold text-primary">{Math.round(p.modulePct)}%</span>
+                  </div>
+                  <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    <span>{p.done} of {p.mods.length} modules</span>
+                    <span>{fmtHours(e.loggedHours)} of {e.hours} hours logged</span>
+                    <span className="font-semibold text-foreground">{pacingLabel(e.pacing.status, e.pacing.deltaDays)}</span>
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+    </section>
+  );
+}
+
+function LearningProfileCard() {
+  const assessment = useGetAssessment({ query: { queryKey: getGetAssessmentQueryKey() } });
+  const reports = assessment.data?.reports ?? [];
+  const latestId = reports[0]?.id ?? '';
+  const latest = useGetLearningReport(latestId, { query: { enabled: !!latestId, queryKey: getGetLearningReportQueryKey(latestId) } });
+  const wait = assessment.data?.nextRetakeAt;
+  const assessmentLabel = wait ? 'View assessment' : assessment.data?.draft ? 'Resume assessment' : reports.length ? 'Retake assessment' : 'Take assessment';
+  const report = latest.data;
+  return (
+    <section id="learning-reports" aria-labelledby="profile-learning-reports" className="ink-card rise min-w-0 scroll-mt-20 overflow-hidden [animation-delay:180ms]">
+      <div className="p-5 sm:p-7">
+        <SectionTitle id="profile-learning-reports" icon={<Sparkles className="h-5 w-5" />} tone="accent" title="Learning profile" sub="What your latest learning report suggests. It is a snapshot, not a grade." />
+        {assessment.isLoading ? <Skeleton className="mt-5 h-40 rounded-xl" /> : assessment.error ? (
+          <div className="mt-5"><ErrorPanel error={assessment.error} onRetry={() => assessment.refetch()} /></div>
+        ) : !reports.length ? (
+          <div className="relative mt-5 overflow-hidden rounded-xl bg-secondary p-5 text-center">
+            <div className="alpona-dots absolute inset-0 opacity-40" aria-hidden />
+            <div className="relative">
+              <Ring size={64} />
+              <p className="mt-3 font-semibold text-primary">No report yet</p>
+              <p className="mt-1 text-sm text-muted-foreground">Complete the assessment to see your strengths and ideas to explore here.</p>
+            </div>
+          </div>
+        ) : latest.isLoading ? <Skeleton className="mt-5 h-40 rounded-xl" /> : latest.error || !report ? (
+          <div className="mt-5"><ErrorPanel error={latest.error} onRetry={() => latest.refetch()} /></div>
+        ) : (
+          <div className="mt-5 space-y-5">
+            <p className="text-sm text-muted-foreground">Latest report · <time dateTime={report.completedAt}>{fmtDate(report.completedAt)}</time></p>
+            {report.strengths.length > 0 && (
+              <div>
+                <h3 className="text-sm font-bold text-primary">Strengths to use</h3>
+                <ul className="mt-2 space-y-2">
+                  {report.strengths.slice(0, 3).map((s, i) => (
+                    <li key={i} className="flex gap-2.5 text-sm">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--ledger))] text-primary-foreground" aria-hidden><Check className="h-3 w-3" strokeWidth={3} /></span>
+                      <span>{s}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {report.careers.length > 0 && (
+              <div>
+                <h3 className="flex items-center gap-1.5 text-sm font-bold text-primary"><Compass className="h-4 w-4 text-accent" aria-hidden />Career ideas to explore</h3>
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {report.careers.slice(0, 4).map((c, i) => (
+                    <li key={c.title} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${TONE[COURSE_TONES[i % COURSE_TONES.length]!].chip}`}>{c.title}</li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-xs text-muted-foreground">Ideas to explore. They do not decide your career.</p>
+              </div>
+            )}
+          </div>
+        )}
+        {!assessment.isLoading && !assessment.error && (
+          <div className="mt-6 flex flex-wrap gap-2">
+            {report && <Button asChild className="min-h-11"><Link href={`/profile/reports/${report.id}`} data-testid="link-profile-latest-report">Open full report <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
+            <Button asChild variant={report ? 'outline' : 'default'} className="min-h-11"><Link href="/assessment" data-testid="link-profile-assessment">{assessmentLabel}</Link></Button>
+          </div>
+        )}
+        {wait && <p className="mt-3 text-sm text-muted-foreground" data-testid="text-profile-retake-wait">Next retake: <time dateTime={wait}>{fmtRetakeTime(wait)}</time>.</p>}
+      </div>
+      {reports.length > 0 && (
+        <div className="border-t border-border bg-background/50 px-5 py-4 sm:px-7">
+          <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">All reports</h3>
+          <ul className="mt-1 divide-y divide-border">
+            {reports.map((r, index) => (
+              <li key={r.id}>
+                <Link href={`/profile/reports/${r.id}`} className="flex min-h-11 items-center gap-3 py-2 text-sm text-primary hover:underline">
+                  <FileText aria-hidden className="h-4 w-4 shrink-0 text-accent" />
+                  <span className="grow">{index === 0 ? 'Latest report' : 'Earlier report'} · {fmtDate(r.completedAt, true)}</span>
+                  <ArrowRight aria-hidden className="h-4 w-4 shrink-0" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="border-t border-border px-5 py-3 sm:px-7">
+        <Link href="/assessment/guide" className="text-sm font-medium text-primary underline underline-offset-2">How we use your answers</Link>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Guides, admins and superadmins                                      */
+/* ------------------------------------------------------------------ */
+
+function StaffProfile({ user }: { user: User }) {
+  return (
+    <section className="ink-card rise relative overflow-hidden p-5 [animation-delay:60ms] sm:p-8" aria-labelledby="profile-workspace">
+      <span className="absolute inset-y-0 left-0 w-1.5 bg-[hsl(var(--ledger))]" aria-hidden />
+      <SectionTitle
+        id="profile-workspace"
+        icon={<ShieldCheck className="h-5 w-5" />}
+        tone="ledger"
+        title={user.isSuperadmin ? 'Superadmin account' : user.isGuide ? 'Internship Guide account' : 'Administrator account'}
+        sub={user.isSuperadmin
+          ? 'Your platform operator access includes account-role controls and platform-wide internship visibility.'
+          : user.isGuide
+            ? 'Your guide access is separate from student learning records. Open your dashboard to support learners assigned to you.'
+            : 'Your admin workspace is separate from student learning records.'}
+      />
+      {user.isGuide && <Button asChild className="mt-5 min-h-11"><Link href="/guide">Open guide dashboard <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
+      {user.isSuperadmin && (
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Button asChild className="min-h-11"><Link href="/superadmin" data-testid="link-profile-superadmin">Open superadmin workspace <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
+          <Button asChild variant="outline" className="min-h-11"><Link href="/admin" data-testid="link-profile-admin">Open admin workspace</Link></Button>
+        </div>
+      )}
+      {user.isAdmin && !user.isSuperadmin && <Button asChild className="mt-5 min-h-11"><Link href="/admin">Open admin workspace <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
+    </section>
   );
 }
