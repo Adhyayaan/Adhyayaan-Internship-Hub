@@ -6320,6 +6320,16 @@ export const DownloadPortfolioFileParams = zod.object({
 export const DownloadPortfolioFileResponse = zod.unknown()
 
 
+export const listStudentProjectAssignmentsResponseLatestSubmissionOneTwoEvaluationOneOverallScoreMin = 0;
+export const listStudentProjectAssignmentsResponseLatestSubmissionOneTwoEvaluationOneOverallScoreMax = 100;
+
+export const listStudentProjectAssignmentsResponseLatestSubmissionOneTwoEvaluationOneCriteriaItemScoreMin = 0;
+export const listStudentProjectAssignmentsResponseLatestSubmissionOneTwoEvaluationOneCriteriaItemScoreMax = 100;
+
+export const listStudentProjectAssignmentsResponseLatestSubmissionOneTwoEvaluationOneCriteriaItemMaxScoreMax = 100;
+
+
+
 export const ListStudentProjectAssignmentsResponseItem = zod.object({
   "targetId": zod.string().uuid(),
   "assignmentId": zod.string().uuid(),
@@ -6345,7 +6355,23 @@ export const ListStudentProjectAssignmentsResponseItem = zod.object({
   "downloadUrl": zod.string(),
   "isArchive": zod.boolean()
 }))
+}).and(zod.object({
+  "evaluation": zod.union([zod.object({
+  "overallScore": zod.number().int().min(listStudentProjectAssignmentsResponseLatestSubmissionOneTwoEvaluationOneOverallScoreMin).max(listStudentProjectAssignmentsResponseLatestSubmissionOneTwoEvaluationOneOverallScoreMax).nullable(),
+  "summary": zod.string(),
+  "criteria": zod.array(zod.object({
+  "criterion": zod.string(),
+  "score": zod.number().int().min(listStudentProjectAssignmentsResponseLatestSubmissionOneTwoEvaluationOneCriteriaItemScoreMin).max(listStudentProjectAssignmentsResponseLatestSubmissionOneTwoEvaluationOneCriteriaItemScoreMax),
+  "maxScore": zod.number().int().min(1).max(listStudentProjectAssignmentsResponseLatestSubmissionOneTwoEvaluationOneCriteriaItemMaxScoreMax),
+  "feedback": zod.string(),
+  "evidence": zod.string()
+})),
+  "strengths": zod.array(zod.string()),
+  "improvements": zod.array(zod.string()),
+  "guideQuestions": zod.array(zod.string()),
+  "limitations": zod.array(zod.string())
 }),zod.null()])
+})).describe('A learner\'s own submission, with the AI review draft that their guide also sees. The review is not an official grade.'),zod.null()])
 })
 export const ListStudentProjectAssignmentsResponse = zod.array(ListStudentProjectAssignmentsResponseItem)
 

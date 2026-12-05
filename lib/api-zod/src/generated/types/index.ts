@@ -197,6 +197,7 @@ export * from './stats';
 export * from './studentProjectAssignment';
 export * from './studentProjectSubmission';
 export * from './studentProjectSubmissionEvaluationStatus';
+export * from './studentReviewedProjectSubmission';
 export * from './studyBook';
 export * from './studyBookBlock';
 export * from './studyBookBlockStepsItem';

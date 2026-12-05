@@ -66,3 +66,23 @@ export function isTextProjectEntry(fileName: string): boolean {
     || [".docx", ".pptx", ".xlsx"].includes(extension)
     || extension === ".pdf";
 }
+
+/**
+ * The overall AI review score is derived from the rubric criteria: total points awarded over total
+ * points possible, as a whole number out of 100. This keeps the headline score consistent with the
+ * criterion scores shown beside it. With no scored criteria (too little readable evidence), the
+ * reviewer's own value is kept, which is normally null ("not scored").
+ */
+export function overallScoreFromCriteria(
+  criteria: readonly { score: number; maxScore: number }[],
+  reported: number | null,
+): number | null {
+  const possible = criteria.reduce((sum, c) => sum + Math.max(0, c.maxScore), 0);
+  if (!criteria.length || possible <= 0) return reported;
+  const awarded = criteria.reduce((sum, c) => sum + Math.max(0, Math.min(c.score, c.maxScore)), 0);
+  return Math.max(0, Math.min(100, Math.round((awarded / possible) * 100)));
+}
+
+export function withCriteriaOverallScore<T extends { overallScore: number | null; criteria: { score: number; maxScore: number }[] }>(evaluation: T): T {
+  return { ...evaluation, overallScore: overallScoreFromCriteria(evaluation.criteria, evaluation.overallScore) };
+}

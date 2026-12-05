@@ -4,7 +4,7 @@ import type { Readable } from "node:stream";
 import { z } from "zod";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import type { GuideProjectAssignment, GuideProjectSubmission, GuideProjectSubmissionFile, ProjectAiEvaluation } from "@workspace/db";
-import { isSafeArchiveEntryName, isTextProjectEntry } from "./project-rules";
+import { isSafeArchiveEntryName, isTextProjectEntry, withCriteriaOverallScore } from "./project-rules";
 import { projectObjectFile } from "./project-storage";
 
 const MAX_TEXT_CHARS = 42_000;
@@ -259,8 +259,8 @@ export async function evaluateProjectSubmission(input: {
   const content = response.choices[0]?.message.content;
   if (!content) throw new Error("The project evaluator returned an empty result.");
   const result = evaluationSchema.parse(JSON.parse(content));
-  return {
+  return withCriteriaOverallScore({
     ...result,
     limitations: [...new Set([...result.limitations, ...extracted.limitations])].slice(0, 6),
-  };
+  });
 }
