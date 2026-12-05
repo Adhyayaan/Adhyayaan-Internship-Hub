@@ -5,7 +5,7 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
-import type { StudentProjectSubmission } from './studentProjectSubmission';
+import type { StudentReviewedProjectSubmission } from './studentReviewedProjectSubmission';
 
 export interface StudentProjectAssignment {
   targetId: string;
@@ -18,5 +18,5 @@ export interface StudentProjectAssignment {
   /** @nullable */
   dueAt: Date | null;
   assignedAt: Date;
-  latestSubmission: StudentProjectSubmission | null;
+  latestSubmission: StudentReviewedProjectSubmission | null;
 }

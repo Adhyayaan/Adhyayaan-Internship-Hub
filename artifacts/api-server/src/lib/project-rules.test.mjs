@@ -5,7 +5,9 @@ import {
   isAllowedProjectFile,
   isSafeArchiveEntryName,
   isTextProjectEntry,
+  overallScoreFromCriteria,
   sanitizeProjectFileName,
+  withCriteriaOverallScore,
 } from "./project-rules.ts";
 import {
   CreateGuideProjectAssignmentBody,
@@ -103,4 +105,23 @@ test("generated contracts bound recipients, uploads and submission tokens", () =
       deltaHours: 0, deltaDays: 0, status: "on_track", cohortPercentile: null, moduleSchedule: [],
     },
   }).success, true);
+});
+
+test("overall AI review score is derived from the rubric criteria", () => {
+  const criteria = [
+    { score: 17, maxScore: 20 }, { score: 13, maxScore: 20 }, { score: 6, maxScore: 20 },
+    { score: 13, maxScore: 15 }, { score: 12, maxScore: 15 }, { score: 2, maxScore: 10 },
+  ];
+  // 63 of 100 points possible, whatever the reviewer reported.
+  assert.equal(overallScoreFromCriteria(criteria, 22), 63);
+  // Points, not an average of percentages: 1/2 and 9/10 is 10/12.
+  assert.equal(overallScoreFromCriteria([{ score: 1, maxScore: 2 }, { score: 9, maxScore: 10 }], null), 83);
+  // No scored criteria keeps the reviewer's value ("not scored" stays null).
+  assert.equal(overallScoreFromCriteria([], null), null);
+  assert.equal(overallScoreFromCriteria([], 40), 40);
+  // Out-of-range criterion scores cannot push the total past 100.
+  assert.equal(overallScoreFromCriteria([{ score: 30, maxScore: 20 }], 0), 100);
+  const evaluation = { overallScore: 22, criteria, summary: "s" };
+  assert.deepEqual(withCriteriaOverallScore(evaluation), { ...evaluation, overallScore: 63 });
+  assert.equal(evaluation.overallScore, 22, "input is not mutated");
 });

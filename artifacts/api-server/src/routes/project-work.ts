@@ -37,6 +37,7 @@ import {
   MAX_PROJECT_SUBMISSION_BYTES,
   MAX_PROJECT_SUBMISSION_FILES,
   getProjectFileExtension,
+  withCriteriaOverallScore,
 } from "../lib/project-rules";
 import {
   createProjectUpload,
@@ -142,7 +143,8 @@ function submissionView(
     submittedAt: row.submittedAt,
     files: files.map(attachmentView),
   };
-  return includeEvaluation ? { ...base, evaluation: row.evaluation ?? null } : base;
+  // Older reviews may carry an overall score that disagrees with their criteria; derive it on the way out.
+  return includeEvaluation ? { ...base, evaluation: row.evaluation ? withCriteriaOverallScore(row.evaluation) : null } : base;
 }
 
 async function guideProjectsData(guideId: string) {
@@ -627,7 +629,8 @@ router.get("/projects/assignments", requireStudent, async (req, res): Promise<vo
       rubric: assignment.rubric,
       dueAt: assignment.dueAt,
       assignedAt: target.assignedAt,
-      latestSubmission: saved ? submissionView(saved.submission, saved.files, false) : null,
+      // Learners see the same AI review draft as their guide (labelled in the UI as not an official grade).
+      latestSubmission: saved ? submissionView(saved.submission, saved.files, true) : null,
     };
   });
   res.set("Cache-Control", "private, no-store");

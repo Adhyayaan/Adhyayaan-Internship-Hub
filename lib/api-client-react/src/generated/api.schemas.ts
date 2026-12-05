@@ -839,6 +839,13 @@ export type GuideProjectSubmission = StudentProjectSubmission & ({
   evaluation: ProjectAiEvaluation | null;
 });
 
+/**
+ * A learner's own submission, with the AI review draft that their guide also sees. The review is not an official grade.
+ */
+export type StudentReviewedProjectSubmission = StudentProjectSubmission & ({
+  evaluation: ProjectAiEvaluation | null;
+});
+
 export interface GuideProjectTarget {
   id: string;
   enrollmentId: string;
@@ -879,7 +886,7 @@ export interface StudentProjectAssignment {
   /** @nullable */
   dueAt: string | null;
   assignedAt: string;
-  latestSubmission: StudentProjectSubmission | null;
+  latestSubmission: StudentReviewedProjectSubmission | null;
 }
 
 export interface ProjectUploadInput {
