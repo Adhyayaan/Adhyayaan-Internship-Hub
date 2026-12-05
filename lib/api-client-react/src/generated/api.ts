@@ -38,6 +38,7 @@ import type {
   AssessmentDraft,
   AssessmentRetakeWaitResponse,
   AssessmentWorkspace,
+  AuthProviders,
   CareerApplication,
   CareerApplicationDirectory,
   CareerApplicationInput,
@@ -64,6 +65,7 @@ import type {
   EnrollmentUpdate,
   GetGuideDashboardParams,
   GetGuideSupportReviewParams,
+  GoogleAccount,
   GuideDashboard,
   GuideProjectAssignment,
   GuideProjectAssignmentUpdateInput,
@@ -94,6 +96,8 @@ import type {
   LogInput,
   LoginInput,
   MarkNotificationsReadResult,
+  MeetEvent,
+  MeetEventInput,
   MentorshipMessage,
   MentorshipMessageInput,
   MentorshipMessagesResponse,
@@ -113,6 +117,7 @@ import type {
   PracticeAnswers,
   PracticeAttempt,
   PracticeInput,
+  ProfileCompletionInput,
   ProjectAssignmentInput,
   ProjectSubmissionInput,
   ProjectUploadInput,
@@ -6019,6 +6024,92 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getRequestMentorshipUploadMutationOptions(options), queryClient);
     }
 
+export const getCreateMentorshipMeetEventUrl = (enrollmentId: string,) => {
+
+
+
+
+  return `/api/mentorship/threads/${enrollmentId}/meet-events`
+}
+
+/**
+ * Creates a Google Calendar event with a Meet link on the assigned guide's calendar and invites the student.
+ */
+export const createMentorshipMeetEvent = async (enrollmentId: string,
+    meetEventInput: MeetEventInput, options?: Parameters<typeof customFetch>[1]): Promise<MeetEvent> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MeetEvent>(getCreateMentorshipMeetEventUrl(enrollmentId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(meetEventInput)
+  }
+);}
+
+
+
+
+
+export const getCreateMentorshipMeetEventMutationKey = () => ['createMentorshipMeetEvent'] as const;
+
+export const getCreateMentorshipMeetEventMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMentorshipMeetEvent>>, TError,CreateMentorshipMeetEventMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createMentorshipMeetEvent>>, TError,CreateMentorshipMeetEventMutationVariables, TContext> => {
+
+const mutationKey = getCreateMentorshipMeetEventMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createMentorshipMeetEvent>>, CreateMentorshipMeetEventMutationVariables> = (props) => {
+          const {enrollmentId,data} = props ?? {};
+
+          return  createMentorshipMeetEvent(enrollmentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateMentorshipMeetEventMutationResult = NonNullable<Awaited<ReturnType<typeof createMentorshipMeetEvent>>>
+    export type CreateMentorshipMeetEventMutationBody = BodyType<MeetEventInput>
+    export type CreateMentorshipMeetEventMutationError = ErrorType<void>
+    export type CreateMentorshipMeetEventMutationVariables = {enrollmentId: string;data: BodyType<MeetEventInput>}
+
+    export const useCreateMentorshipMeetEvent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMentorshipMeetEvent>>, TError,CreateMentorshipMeetEventMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createMentorshipMeetEvent>>,
+        TError,
+        CreateMentorshipMeetEventMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateMentorshipMeetEventMutationOptions(options), queryClient);
+    }
+
 export const getDownloadMentorshipAttachmentUrl = (attachmentId: string,) => {
 
 
@@ -8602,6 +8693,358 @@ export function useGetSession<TData = Awaited<ReturnType<typeof getSession>>, TE
 
 
 
+
+export const getGetAuthProvidersUrl = () => {
+
+
+
+
+  return `/api/auth/providers`
+}
+
+/**
+ * Which social sign-in providers this server has configured.
+ */
+export const getAuthProviders = async ( options?: Parameters<typeof customFetch>[1]): Promise<AuthProviders> => {
+
+  return customFetch<AuthProviders>(getGetAuthProvidersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAuthProvidersQueryKey = () => {
+    return [
+    `/api/auth/providers`
+    ] as const;
+    }
+
+
+export const getGetAuthProvidersQueryOptions = <TData = Awaited<ReturnType<typeof getAuthProviders>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAuthProvidersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAuthProviders>>> = ({ signal }) => getAuthProviders({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAuthProviders>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAuthProvidersQueryResult = NonNullable<Awaited<ReturnType<typeof getAuthProviders>>>
+export type GetAuthProvidersQueryError = ErrorType<unknown>
+
+
+export function useGetAuthProviders<TData = Awaited<ReturnType<typeof getAuthProviders>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviders>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAuthProviders>>,
+          TError,
+          Awaited<ReturnType<typeof getAuthProviders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAuthProviders<TData = Awaited<ReturnType<typeof getAuthProviders>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviders>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAuthProviders>>,
+          TError,
+          Awaited<ReturnType<typeof getAuthProviders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAuthProviders<TData = Awaited<ReturnType<typeof getAuthProviders>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetAuthProviders<TData = Awaited<ReturnType<typeof getAuthProviders>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAuthProvidersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetGoogleAccountUrl = () => {
+
+
+
+
+  return `/api/auth/google`
+}
+
+/**
+ * The Google account linked to the signed-in user, and whether it can create Calendar events.
+ */
+export const getGoogleAccount = async ( options?: Parameters<typeof customFetch>[1]): Promise<GoogleAccount> => {
+
+  return customFetch<GoogleAccount>(getGetGoogleAccountUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGoogleAccountQueryKey = () => {
+    return [
+    `/api/auth/google`
+    ] as const;
+    }
+
+
+export const getGetGoogleAccountQueryOptions = <TData = Awaited<ReturnType<typeof getGoogleAccount>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGoogleAccount>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGoogleAccountQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGoogleAccount>>> = ({ signal }) => getGoogleAccount({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGoogleAccount>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetGoogleAccountQueryResult = NonNullable<Awaited<ReturnType<typeof getGoogleAccount>>>
+export type GetGoogleAccountQueryError = ErrorType<void>
+
+
+export function useGetGoogleAccount<TData = Awaited<ReturnType<typeof getGoogleAccount>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGoogleAccount>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGoogleAccount>>,
+          TError,
+          Awaited<ReturnType<typeof getGoogleAccount>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetGoogleAccount<TData = Awaited<ReturnType<typeof getGoogleAccount>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGoogleAccount>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGoogleAccount>>,
+          TError,
+          Awaited<ReturnType<typeof getGoogleAccount>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetGoogleAccount<TData = Awaited<ReturnType<typeof getGoogleAccount>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGoogleAccount>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetGoogleAccount<TData = Awaited<ReturnType<typeof getGoogleAccount>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGoogleAccount>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetGoogleAccountQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDisconnectGoogleAccountUrl = () => {
+
+
+
+
+  return `/api/auth/google`
+}
+
+/**
+ * Unlinks the Google account and revokes Adhyayaan's access to it. Refused when the user has no password, since they could no longer sign in.
+ */
+export const disconnectGoogleAccount = async ( options?: Parameters<typeof customFetch>[1]): Promise<GoogleAccount> => {
+
+  return customFetch<GoogleAccount>(getDisconnectGoogleAccountUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDisconnectGoogleAccountMutationKey = () => ['disconnectGoogleAccount'] as const;
+
+export const getDisconnectGoogleAccountMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectGoogleAccount>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof disconnectGoogleAccount>>, TError,void, TContext> => {
+
+const mutationKey = getDisconnectGoogleAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof disconnectGoogleAccount>>, void> = () => {
+
+
+          return  disconnectGoogleAccount(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DisconnectGoogleAccountMutationResult = NonNullable<Awaited<ReturnType<typeof disconnectGoogleAccount>>>
+
+    export type DisconnectGoogleAccountMutationError = ErrorType<void>
+
+
+    export const useDisconnectGoogleAccount = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectGoogleAccount>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof disconnectGoogleAccount>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDisconnectGoogleAccountMutationOptions(options), queryClient);
+    }
+
+export const getCompleteProfileUrl = () => {
+
+
+
+
+  return `/api/auth/profile`
+}
+
+/**
+ * Saves the college and discipline of a signed-in student, for accounts created with Google sign-in.
+ */
+export const completeProfile = async (profileCompletionInput: ProfileCompletionInput, options?: Parameters<typeof customFetch>[1]): Promise<Session> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Session>(getCompleteProfileUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(profileCompletionInput)
+  }
+);}
+
+
+
+
+
+export const getCompleteProfileMutationKey = () => ['completeProfile'] as const;
+
+export const getCompleteProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeProfile>>, TError,CompleteProfileMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof completeProfile>>, TError,CompleteProfileMutationVariables, TContext> => {
+
+const mutationKey = getCompleteProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeProfile>>, CompleteProfileMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  completeProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompleteProfileMutationResult = NonNullable<Awaited<ReturnType<typeof completeProfile>>>
+    export type CompleteProfileMutationBody = BodyType<ProfileCompletionInput>
+    export type CompleteProfileMutationError = ErrorType<void>
+    export type CompleteProfileMutationVariables = {data: BodyType<ProfileCompletionInput>}
+
+    export const useCompleteProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeProfile>>, TError,CompleteProfileMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof completeProfile>>,
+        TError,
+        CompleteProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompleteProfileMutationOptions(options), queryClient);
+    }
 
 export const getRegisterUrl = () => {
 

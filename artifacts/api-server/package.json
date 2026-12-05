@@ -14,6 +14,7 @@
     "test:support-review": "node --experimental-strip-types --test src/lib/support-review.test.mjs",
     "test:support-groups": "node --experimental-strip-types --test src/lib/support-group-rules.test.mjs",
     "test:project-work": "node --experimental-strip-types --test src/lib/project-rules.test.mjs",
+    "test:google-auth": "node --experimental-strip-types --test src/lib/google-oauth.test.mjs",
     "test:jobhunt": "node --experimental-strip-types --test src/lib/jobhunt-eligibility.test.mjs src/lib/jobhunt-source-parser.test.mjs"
   },
   "dependencies": {

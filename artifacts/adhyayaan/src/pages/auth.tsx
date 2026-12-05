@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { ArrowRight, Compass, Eye, EyeOff, Loader2 } from 'lucide-react';
-import { useLogin, useRegister } from '@workspace/api-client-react';
+import { getGetAuthProvidersQueryKey, useCompleteProfile, useGetAuthProviders, useLogin, useRegister } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { CoachMark } from '@/components/app/coach';
 import { assessmentHref, authHref, errMsg, safeNext, useAuth, useResetForSession, useTitle } from '@/lib/app';
+import { GoogleMark } from '@/components/app/google-mark';
 
 function useNext() {
   const search = useSearch();
@@ -30,7 +31,7 @@ export function AuthSplash() {
   );
 }
 
-function Frame({ mode, children }: { mode: 'login' | 'register'; children: ReactNode }) {
+function Frame({ mode, children }: { mode: 'login' | 'register' | 'profile'; children: ReactNode }) {
   const next = useNext();
   return (
     <div className="auth-frame relative min-h-[100dvh] overflow-hidden bg-[hsl(232_52%_16%)] lg:grid lg:grid-cols-[1.02fr_1fr]">
@@ -77,25 +78,25 @@ function Frame({ mode, children }: { mode: 'login' | 'register'; children: React
             <p className="absolute bottom-3 left-4 right-4 font-display text-lg leading-tight text-primary-foreground">A coach at every step of your internship.</p>
           </div>
 
-          <div role="tablist" aria-label="Account" className="auth-tabs relative mb-7 grid grid-cols-2 rounded-full bg-secondary p-1">
+          {mode !== 'profile' && <div role="tablist" aria-label="Account" className="auth-tabs relative mb-7 grid grid-cols-2 rounded-full bg-secondary p-1">
             <span aria-hidden className={`absolute inset-y-1 w-[calc(50%-4px)] rounded-full bg-card shadow-sm ring-1 ring-border transition-transform duration-300 ${mode === 'login' ? 'translate-x-1' : 'translate-x-[calc(100%+4px)]'}`} />
             <Link href={authHref('login', next)} role="tab" aria-selected={mode === 'login'} data-testid="tab-login"
               className={`relative z-10 rounded-full py-2 text-center text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${mode === 'login' ? 'text-primary' : 'text-muted-foreground hover:text-primary'}`}>Sign in</Link>
             <Link href={authHref('register', next)} role="tab" aria-selected={mode === 'register'} data-testid="tab-register"
               className={`relative z-10 rounded-full py-2 text-center text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${mode === 'register' ? 'text-primary' : 'text-muted-foreground hover:text-primary'}`}>Create account</Link>
-          </div>
+          </div>}
 
           <section className="auth-panel">
             {children}
           </section>
 
-          <div className="mt-8 flex items-center gap-3 border-t border-dashed pt-6">
+          {mode !== 'profile' && <div className="mt-8 flex items-center gap-3 border-t border-dashed pt-6">
             <Compass className="h-4 w-4 text-accent" />
             <p className="flex-1 text-sm text-muted-foreground">Just looking?</p>
             <Link href="/explore" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded" data-testid="link-browse">
               Browse internships <ArrowRight className="h-3.5 w-3.5" />
             </Link>
-          </div>
+          </div>}
         </div>
       </div>
     </div>
@@ -129,6 +130,39 @@ function PasswordField({ id, label, hint, ...p }: { id: string; label: string; h
   );
 }
 
+const GOOGLE_ERRORS: Record<string, string> = {
+  cancelled: 'Google sign-in was cancelled. You can try again, or use your email and password.',
+  expired: 'The Google sign-in took too long. Please try again.',
+  failed: 'We could not sign you in with Google. Please try again, or use your email and password.',
+  unverified: 'Your Google account email is not verified. Verify it with Google, or use your email and password.',
+  unavailable: 'Google sign-in is not available right now. Please use your email and password.',
+  signin_required: 'Please sign in first.',
+};
+
+/** The error from a failed Google sign-in, passed back by the API as ?google=… */
+function useGoogleError() {
+  const search = useSearch();
+  const code = new URLSearchParams(search).get('google');
+  return code ? GOOGLE_ERRORS[code] ?? GOOGLE_ERRORS.failed! : null;
+}
+
+/** "Continue with Google". It is a full-page link: the API redirects to Google and back. Hidden when the server has no Google client. */
+function GoogleSignIn({ next, label }: { next: string; label: string }) {
+  const providers = useGetAuthProviders({ query: { queryKey: getGetAuthProvidersQueryKey(), staleTime: 5 * 60_000 } });
+  const [leaving, setLeaving] = useState(false);
+  if (!providers.data?.google) return null;
+  const href = `${import.meta.env.BASE_URL}api/auth/google/start?${new URLSearchParams({ next: next || '/' }).toString()}`;
+  return (
+    <div className="mt-8">
+      <a href={href} onClick={() => setLeaving(true)} aria-busy={leaving} data-testid="button-google-signin"
+        className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-border bg-card text-[15px] font-semibold text-foreground shadow-sm transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {leaving ? <Loader2 className="h-5 w-5 animate-spin" /> : <GoogleMark />}{label}
+      </a>
+      <div className="mt-6 flex items-center gap-3 text-xs text-muted-foreground" aria-hidden><span className="h-px flex-1 bg-border" />or use your email<span className="h-px flex-1 bg-border" /></div>
+    </div>
+  );
+}
+
 function ErrorNote({ err }: { err: string | null }) {
   if (!err) return null;
   return <p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive" data-testid="text-auth-error">{err}</p>;
@@ -154,7 +188,8 @@ export function Login() {
   const [, nav] = useLocation();
   const { blocked, next } = useSignedInRedirect('/');
   const [f, setF] = useState({ email: '', password: '' });
-  const [err, setErr] = useState<string | null>(null);
+  const googleError = useGoogleError();
+  const [err, setErr] = useState<string | null>(googleError);
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setErr(null);
     try {
@@ -170,8 +205,9 @@ export function Login() {
     <Frame mode="login">
       <h1 className="font-display text-4xl font-semibold leading-tight text-primary">Welcome back.</h1>
       <p className="mt-2 text-muted-foreground">{next ? 'Sign in and we will take you right back to where you were.' : 'Pick up your pathway exactly where you left it.'}</p>
-      <form onSubmit={submit} className="mt-8 space-y-4" noValidate={false}>
-        <Field id="email" label="Email" type="email" autoComplete="email" inputMode="email" maxLength={254} required autoFocus value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="you@college.ac.in" />
+      <GoogleSignIn next={next} label="Continue with Google" />
+      <form onSubmit={submit} className="mt-6 space-y-4" noValidate={false}>
+        <Field id="email" label="Email" type="email" autoComplete="email" inputMode="email" maxLength={254} required autoFocus={!googleError} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="you@college.ac.in" />
         <PasswordField id="password" label="Password" autoComplete="current-password" minLength={10} maxLength={128} required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
         <ErrorNote err={err} />
         <Button type="submit" disabled={login.isPending} className="h-12 w-full rounded-xl bg-accent text-base hover:bg-accent/90" data-testid="button-login">
@@ -205,7 +241,8 @@ export function Register() {
     <Frame mode="register">
       <h1 className="font-display text-4xl font-semibold leading-tight text-primary">Create your account</h1>
       <p className="mt-2 text-muted-foreground">It’s free to join. After signup, complete a <Link href="/assessment/guide" className="font-medium text-primary underline underline-offset-2">learning assessment</Link> so we can guide your study.</p>
-      <form onSubmit={submit} className="mt-8 space-y-4">
+      <GoogleSignIn next={next} label="Sign up with Google" />
+      <form onSubmit={submit} className="mt-6 space-y-4">
         <Field id="name" label="Full name" minLength={2} maxLength={100} required autoFocus value={f.name} onChange={set('name')} autoComplete="name" />
         <Field id="email" label="Email" type="email" inputMode="email" maxLength={254} required value={f.email} onChange={set('email')} autoComplete="email" placeholder="you@college.ac.in" />
         <div>
@@ -224,6 +261,46 @@ export function Register() {
         </Button>
       </form>
       <p className="mt-6 text-sm text-muted-foreground">Already registered? <Link href={authHref('login', next)} className="font-medium text-accent underline-offset-4 hover:underline" data-testid="link-login">Sign in</Link></p>
+    </Frame>
+  );
+}
+
+/** Accounts created with Google have no college or discipline yet; students add them here before continuing. */
+export function CompleteProfile() {
+  useTitle('Complete your profile');
+  const { user, isLoading } = useAuth();
+  const save = useCompleteProfile();
+  const reset = useResetForSession();
+  const [, nav] = useLocation();
+  const next = useNext();
+  const [f, setF] = useState({ college: '', discipline: '' });
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (user) setF((current) => ({ college: current.college || user.college, discipline: current.discipline || user.discipline })); }, [user]);
+  useEffect(() => { if (!isLoading && !user) nav(authHref('login', next || '/'), { replace: true }); }, [isLoading, user, nav, next]);
+  if (isLoading || !user) return <AuthSplash />;
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); setErr(null);
+    if (f.college.trim().length < 2 || f.discipline.trim().length < 2) return setErr('Enter your college and discipline.');
+    try {
+      const s = await save.mutateAsync({ data: { college: f.college.trim(), discipline: f.discipline.trim() } });
+      reset(s);
+      const destination = next || '/';
+      nav(s.user?.assessmentRequired && !s.user.assessmentCompletedAt ? assessmentHref(destination) : destination, { replace: true });
+    } catch (x) { setErr(errMsg(x)); }
+  };
+  return (
+    <Frame mode="profile">
+      <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-accent">One more step</p>
+      <h1 className="mt-2 font-display text-4xl font-semibold leading-tight text-primary">Welcome, {user.name.split(/\s+/)[0]}.</h1>
+      <p className="mt-2 text-muted-foreground">You signed in with Google as <strong className="font-semibold text-foreground">{user.email}</strong>. Tell us where you study, so we can suggest the right internships.</p>
+      <form onSubmit={submit} className="mt-8 space-y-4" data-testid="form-complete-profile">
+        <Field id="college" label="College" minLength={2} maxLength={200} required autoFocus value={f.college} onChange={(e) => setF({ ...f, college: e.target.value })} placeholder="Jadavpur University" autoComplete="organization" />
+        <Field id="discipline" label="Discipline" minLength={2} maxLength={100} required value={f.discipline} onChange={(e) => setF({ ...f, discipline: e.target.value })} placeholder="B.Tech ECE" />
+        <ErrorNote err={err} />
+        <Button type="submit" disabled={save.isPending} className="h-12 w-full rounded-xl bg-accent text-base hover:bg-accent/90" data-testid="button-complete-profile">
+          {save.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving</> : <>Continue <ArrowRight className="ml-2 h-4 w-4" /></>}
+        </Button>
+      </form>
     </Frame>
   );
 }

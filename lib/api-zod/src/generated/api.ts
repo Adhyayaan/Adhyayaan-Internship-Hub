@@ -3465,6 +3465,33 @@ export const RequestMentorshipUploadResponse = zod.object({
 })
 
 
+/**
+ * Creates a Google Calendar event with a Meet link on the assigned guide's calendar and invites the student.
+ */
+export const CreateMentorshipMeetEventParams = zod.object({
+  "enrollmentId": zod.coerce.string().uuid()
+})
+
+export const createMentorshipMeetEventBodyDurationMinutesMin = 15;
+export const createMentorshipMeetEventBodyDurationMinutesMax = 240;
+
+export const createMentorshipMeetEventBodyAgendaMax = 1000;
+
+
+
+export const CreateMentorshipMeetEventBody = zod.object({
+  "startsAt": zod.coerce.date(),
+  "durationMinutes": zod.number().int().min(createMentorshipMeetEventBodyDurationMinutesMin).max(createMentorshipMeetEventBodyDurationMinutesMax),
+  "agenda": zod.string().max(createMentorshipMeetEventBodyAgendaMax).optional()
+})
+
+export const CreateMentorshipMeetEventResponse = zod.object({
+  "meetingUrl": zod.string().url(),
+  "eventUrl": zod.string().url(),
+  "startsAt": zod.coerce.date()
+})
+
+
 export const DownloadMentorshipAttachmentParams = zod.object({
   "attachmentId": zod.coerce.string().uuid()
 })
@@ -5729,6 +5756,71 @@ export const HealthCheckResponse = zod.object({
 
 
 export const GetSessionResponse = zod.object({
+  "user": zod.union([zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "college": zod.string(),
+  "discipline": zod.string(),
+  "assessmentRequired": zod.boolean(),
+  "assessmentCompletedAt": zod.string().nullable(),
+  "isAdmin": zod.boolean(),
+  "isGuide": zod.boolean(),
+  "isSuperadmin": zod.boolean(),
+  "mustChangePassword": zod.boolean()
+}),zod.null()])
+})
+
+
+/**
+ * Which social sign-in providers this server has configured.
+ */
+export const GetAuthProvidersResponse = zod.object({
+  "google": zod.boolean()
+})
+
+
+/**
+ * The Google account linked to the signed-in user, and whether it can create Calendar events.
+ */
+export const GetGoogleAccountResponse = zod.object({
+  "available": zod.boolean().describe('Google is configured on this server'),
+  "linked": zod.boolean().describe('A Google account is linked to this user'),
+  "email": zod.string().nullable().describe('The linked Google account'),
+  "calendarConnected": zod.boolean().describe('Calendar access was granted and can still be used'),
+  "hasPassword": zod.boolean().describe('The user can also sign in with email and password, so Google can be unlinked')
+})
+
+
+/**
+ * Unlinks the Google account and revokes Adhyayaan's access to it. Refused when the user has no password, since they could no longer sign in.
+ */
+export const DisconnectGoogleAccountResponse = zod.object({
+  "available": zod.boolean().describe('Google is configured on this server'),
+  "linked": zod.boolean().describe('A Google account is linked to this user'),
+  "email": zod.string().nullable().describe('The linked Google account'),
+  "calendarConnected": zod.boolean().describe('Calendar access was granted and can still be used'),
+  "hasPassword": zod.boolean().describe('The user can also sign in with email and password, so Google can be unlinked')
+})
+
+
+/**
+ * Saves the college and discipline of a signed-in student, for accounts created with Google sign-in.
+ */
+export const completeProfileBodyCollegeMin = 2;
+export const completeProfileBodyCollegeMax = 200;
+
+export const completeProfileBodyDisciplineMin = 2;
+export const completeProfileBodyDisciplineMax = 100;
+
+
+
+export const CompleteProfileBody = zod.object({
+  "college": zod.string().min(completeProfileBodyCollegeMin).max(completeProfileBodyCollegeMax),
+  "discipline": zod.string().min(completeProfileBodyDisciplineMin).max(completeProfileBodyDisciplineMax)
+})
+
+export const CompleteProfileResponse = zod.object({
   "user": zod.union([zod.object({
   "id": zod.string(),
   "name": zod.string(),

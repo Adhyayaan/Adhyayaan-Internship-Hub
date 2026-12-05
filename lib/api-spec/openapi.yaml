@@ -1027,6 +1027,28 @@ paths:
         "400": { description: Unsupported file type or size }
         "401": { description: Sign in first }
         "403": { description: Student or assigned guide access required }
+  /mentorship/threads/{enrollmentId}/meet-events:
+    parameters:
+      - { name: enrollmentId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: createMentorshipMeetEvent
+      description: Creates a Google Calendar event with a Meet link on the assigned guide's calendar and invites the student.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MeetEventInput" }
+      responses:
+        "201":
+          description: The created event and its Meet link
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeetEvent" }
+        "400": { description: "Invalid time, duration or agenda" }
+        "401": { description: Sign in first }
+        "403": { description: Only the assigned guide can schedule a session }
+        "409": { description: "Google Calendar is not connected, or access was revoked" }
+        "502": { description: Google Calendar could not create the event }
   /mentorship/attachments/{attachmentId}:
     parameters:
       - { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1471,6 +1493,55 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Session" }
+  /auth/providers:
+    get:
+      operationId: getAuthProviders
+      description: Which social sign-in providers this server has configured.
+      responses:
+        "200":
+          description: Configured providers
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthProviders" }
+  /auth/google:
+    get:
+      operationId: getGoogleAccount
+      description: The Google account linked to the signed-in user, and whether it can create Calendar events.
+      responses:
+        "200":
+          description: Google connection status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoogleAccount" }
+        "401": { description: Sign in first }
+    delete:
+      operationId: disconnectGoogleAccount
+      description: Unlinks the Google account and revokes Adhyayaan's access to it. Refused when the user has no password, since they could no longer sign in.
+      responses:
+        "200":
+          description: Google connection status after unlinking
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoogleAccount" }
+        "401": { description: Sign in first }
+        "409": { description: "The account has no password, so Google is its only way to sign in" }
+  /auth/profile:
+    post:
+      operationId: completeProfile
+      description: Saves the college and discipline of a signed-in student, for accounts created with Google sign-in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProfileCompletionInput" }
+      responses:
+        "200":
+          description: Profile saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { description: Invalid college or discipline }
+        "401": { description: Not signed in }
   /auth/register:
     post:
       operationId: register
@@ -3123,6 +3194,40 @@ components:
       properties:
         email: { type: string, format: email, maxLength: 254 }
         password: { type: string, minLength: 10, maxLength: 128 }
+    GoogleAccount:
+      type: object
+      required: [available, linked, email, calendarConnected, hasPassword]
+      properties:
+        available: { type: boolean, description: Google is configured on this server }
+        linked: { type: boolean, description: A Google account is linked to this user }
+        email: { type: ["string", "null"], description: The linked Google account }
+        calendarConnected: { type: boolean, description: Calendar access was granted and can still be used }
+        hasPassword: { type: boolean, description: "The user can also sign in with email and password, so Google can be unlinked" }
+    MeetEventInput:
+      type: object
+      required: [startsAt, durationMinutes]
+      properties:
+        startsAt: { type: string, format: date-time }
+        durationMinutes: { type: integer, minimum: 15, maximum: 240 }
+        agenda: { type: string, maxLength: 1000 }
+    MeetEvent:
+      type: object
+      required: [meetingUrl, eventUrl, startsAt]
+      properties:
+        meetingUrl: { type: string, format: uri }
+        eventUrl: { type: string, format: uri }
+        startsAt: { type: string, format: date-time }
+    AuthProviders:
+      type: object
+      required: [google]
+      properties:
+        google: { type: boolean }
+    ProfileCompletionInput:
+      type: object
+      required: [college, discipline]
+      properties:
+        college: { type: string, minLength: 2, maxLength: 200 }
+        discipline: { type: string, minLength: 2, maxLength: 100 }
     RegistrationInput:
       type: object
       required: [name, email, password, college, discipline]
