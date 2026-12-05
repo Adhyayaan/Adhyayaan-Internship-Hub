@@ -8,7 +8,6 @@ import {
   useSaveAssessmentAnswer,
   useSubmitAssessment,
   useGetLearningReport,
-  useLogout,
   getGetAssessmentQueryKey,
   getGetDashboardQueryKey,
   getGetLearningReportQueryKey,
@@ -19,7 +18,7 @@ import {
   type Session,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
-import { authHref, errMsg, safeNext, useAuth, useResetForSession, useTitle } from '@/lib/app';
+import { authHref, errMsg, safeNext, useAuth, useSignOut, useTitle } from '@/lib/app';
 import { EmptyPanel, ErrorPanel, FocusHeader, PageSkeleton, ReportHeading, ReportHistory, ReportView, SharingNote, fmtDate, fmtRetakeTime } from '@/components/assessment/parts';
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -47,8 +46,7 @@ export default function Assessment() {
   const { user, isLoading } = useAuth();
   const next = useNextParam();
   const [, nav] = useLocation();
-  const logout = useLogout();
-  const reset = useResetForSession();
+  const { signOut: signOutAndReload, isPending: signingOut } = useSignOut();
   const required = !!user && user.assessmentRequired && !user.assessmentCompletedAt;
 
   const q = useGetAssessment({ query: { enabled: !!user, queryKey: assessmentKey } });
@@ -66,7 +64,7 @@ export default function Assessment() {
   const signOut = async () => {
     if (pendingRef.current && !window.confirm('Some answers are not saved yet. Sign out anyway?')) return;
     setSignOutError(null);
-    try { await logout.mutateAsync(); reset({ user: null }); nav('/'); }
+    try { await signOutAndReload(); }
     catch (error) { setSignOutError(errMsg(error)); }
   };
 
@@ -79,8 +77,8 @@ export default function Assessment() {
               <ArrowLeft className="mr-1.5 h-4 w-4" />Profile
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={signOut} disabled={logout.isPending} data-testid="button-signout">
-            {logout.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <LogOut className="mr-1.5 h-4 w-4" />}Sign out
+          <Button variant="outline" size="sm" onClick={signOut} disabled={signingOut} data-testid="button-signout">
+            {signingOut ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <LogOut className="mr-1.5 h-4 w-4" />}Sign out
           </Button>
         </>
       ) : !isLoading ? (

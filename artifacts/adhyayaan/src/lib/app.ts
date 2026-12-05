@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useGetSession,
+  useLogout,
   getGetSessionQueryKey,
   getGetDashboardQueryKey,
   getListEnrollmentsQueryKey,
@@ -55,6 +56,24 @@ export function useResetForSession() {
     );
     qc.setQueryData(getGetSessionQueryKey(), session);
   };
+}
+
+/**
+ * Sign out on the server, then load the home page fresh. A full page load (not an in-app route
+ * change) drops every cached query, mounted observer and realtime connection from the signed-in
+ * session, so nothing can render or refetch signed-in pages such as the dashboard afterwards.
+ */
+export function useSignOut() {
+  const logout = useLogout();
+  const qc = useQueryClient();
+  const [leaving, setLeaving] = useState(false);
+  const signOut = async () => {
+    await logout.mutateAsync();
+    setLeaving(true);
+    await qc.cancelQueries();
+    window.location.replace(import.meta.env.BASE_URL);
+  };
+  return { signOut, isPending: logout.isPending || leaving };
 }
 
 export function applicableModules(course: Course, hours: number): Module[] {
