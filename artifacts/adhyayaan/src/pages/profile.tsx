@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link, useLocation } from 'wouter';
+import { Link } from 'wouter';
 import {
   ArrowRight, BookOpen, BookOpenCheck, Building2, Check, ClipboardCheck, Clock3, Compass, FileText, GraduationCap,
   Layers, Loader2, LogOut, Mail, ShieldCheck, Sparkles, UserRound,
@@ -7,14 +7,14 @@ import {
 import type { Enrollment, User } from '@workspace/api-client-react';
 import {
   getGetAssessmentQueryKey, getGetDashboardQueryKey, getGetLearningReportQueryKey,
-  useGetAssessment, useGetDashboard, useGetLearningReport, useLogout,
+  useGetAssessment, useGetDashboard, useGetLearningReport,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { ErrorPanel, Ring, SignInWall } from '@/components/app/bits';
 import { fmtRetakeTime } from '@/components/assessment/parts';
-import { errMsg, pacingLabel, progressOf, statusLabel, useAuth, useResetForSession, useTitle } from '@/lib/app';
+import { errMsg, pacingLabel, progressOf, statusLabel, useAuth, useSignOut, useTitle } from '@/lib/app';
 
 /* Brand tones from design.md. Turmeric is only a fill: its text partner is navy for contrast. */
 type Tone = 'primary' | 'ledger' | 'turmeric' | 'accent';
@@ -37,12 +37,10 @@ const fmtHours = (h: number) => (Number.isInteger(h) ? String(h) : h.toFixed(1))
 export default function Profile() {
   useTitle('Profile');
   const { user, isLoading } = useAuth();
-  const logout = useLogout();
-  const reset = useResetForSession();
-  const [, nav] = useLocation();
+  const { signOut, isPending: signingOut } = useSignOut();
   const { toast } = useToast();
   const out = async () => {
-    try { await logout.mutateAsync(); reset({ user: null }); nav('/'); }
+    try { await signOut(); }
     catch (e) { toast({ title: 'Could not sign out', description: errMsg(e), variant: 'destructive' }); }
   };
   if (isLoading) return <div className="space-y-6"><Skeleton className="h-64 rounded-3xl bg-secondary" /><Skeleton className="h-28 rounded-2xl bg-secondary" /></div>;
@@ -50,7 +48,7 @@ export default function Profile() {
   const isStudent = !user.isGuide && !user.isAdmin && !user.isSuperadmin;
   return (
     <div className="space-y-6">
-      <IdentityCard user={user} signOut={out} signingOut={logout.isPending} />
+      <IdentityCard user={user} signOut={out} signingOut={signingOut} />
       {isStudent ? <StudentProfile /> : <StaffProfile user={user} />}
     </div>
   );
