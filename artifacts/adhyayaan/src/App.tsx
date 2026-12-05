@@ -16,7 +16,7 @@ import Practice from '@/pages/practice';
 import AiStudio from '@/pages/ai';
 import Profile from '@/pages/profile';
 import StudyPage from '@/pages/study';
-import { AuthSplash, Login, Register, Welcome } from '@/pages/auth';
+import { AuthSplash, CompleteProfile, Login, Register, Welcome } from '@/pages/auth';
 import { assessmentHref, authHref, useAuth } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
 import Assessment, { AssessmentGuide, LearningReportPage } from '@/pages/assessment';
@@ -24,6 +24,7 @@ import { AdminDirectoryPage, AdminLearnerPage, AdminLearningReportPage } from '@
 import { AdminGuidesPanel } from '@/pages/admin-guides';
 import { GuideDashboardPage, GuideLearningReportPage } from '@/pages/guide';
 import GuideLogbookPage from '@/pages/guide-logbook';
+import GuideStudentsPage from '@/pages/guide-students';
 import GuideProjectsPage from '@/pages/guide-projects';
 import GuideCurriculumPage from '@/pages/guide-curriculum';
 import SuperadminPage from '@/pages/superadmin';
@@ -38,6 +39,7 @@ import MentorshipThreadPage from '@/pages/mentorship';
 import { GuideSupportPage, SupportGroupPage, SupportGroupsPage } from '@/pages/support-groups';
 import { JobHuntApplications, JobHuntExamDetail, JobHuntExams, JobHuntHome, JobHuntJobDetail, JobHuntJobs, JobHuntProfile, JobHuntSaved } from '@/pages/jobhunt';
 import NotificationsPage from '@/pages/notifications';
+import { CalendarConnectNotice } from '@/components/app/calendar-connect-notice';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 
@@ -46,6 +48,10 @@ function Router() {
   const here = useHere();
   const { user, isLoading } = useAuth();
   if (!isLoading && user?.mustChangePassword && loc !== '/change-password') return <Redirect to="/change-password" replace />;
+  // Students who signed up with Google add their college and discipline before anything else.
+  const needsProfile = !!user && !user.isGuide && !user.isAdmin && !user.isSuperadmin && !user.mustChangePassword && (!user.college.trim() || !user.discipline.trim());
+  if (!isLoading && needsProfile && loc !== '/complete-profile') return <Redirect to={`/complete-profile?next=${encodeURIComponent(here)}`} replace />;
+  if (loc === '/complete-profile') return <RoutedErrorBoundary><CompleteProfile /></RoutedErrorBoundary>;
   if (loc === '/login' || loc === '/register') {
     return (
       <RoutedErrorBoundary>
@@ -106,6 +112,8 @@ function Router() {
           <Route path="/mentorship" component={MentorshipListPage} />
           <Route path="/mentorship/:enrollmentId" component={MentorshipThreadPage} />
           <Route path="/guide/support" component={GuideSupportPage} />
+          <Route path="/guide/students/:learnerId" component={GuideStudentsPage} />
+          <Route path="/guide/students" component={GuideStudentsPage} />
           <Route path="/guide/logbook" component={GuideLogbookPage} />
           <Route path="/guide/projects" component={GuideProjectsPage} />
           <Route path="/guide/curriculum/:courseId/read/:lessonId" component={GuideCurriculumPage} />
@@ -155,6 +163,7 @@ function App() {
           <Router />
         </WouterRouter>
         <Toaster />
+        <CalendarConnectNotice />
       </TooltipProvider>
     </QueryClientProvider>
   );

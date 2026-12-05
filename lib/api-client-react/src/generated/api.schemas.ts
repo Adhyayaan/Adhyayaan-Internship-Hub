@@ -1793,6 +1793,56 @@ export interface LoginInput {
   password: string;
 }
 
+export interface GoogleAccount {
+  /** Google is configured on this server */
+  available: boolean;
+  /** A Google account is linked to this user */
+  linked: boolean;
+  /**
+     * The linked Google account
+     * @nullable
+     */
+  email: string | null;
+  /** Calendar access was granted and can still be used */
+  calendarConnected: boolean;
+  /** The user can also sign in with email and password, so Google can be unlinked */
+  hasPassword: boolean;
+}
+
+export interface MeetEventInput {
+  startsAt: string;
+  /**
+     * @minimum 15
+     * @maximum 240
+     */
+  durationMinutes: number;
+  /** @maxLength 1000 */
+  agenda?: string;
+}
+
+export interface MeetEvent {
+  meetingUrl: string;
+  eventUrl: string;
+  startsAt: string;
+}
+
+export interface AuthProviders {
+  google: boolean;
+}
+
+export interface ProfileCompletionInput {
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  college: string;
+  /**
+     * @minLength 2
+     * @maxLength 100
+     */
+  discipline: string;
+}
+
 export interface RegistrationInput {
   /**
      * @minLength 2

@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link, useParams } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft, ArrowUpRight, Bell, CalendarDays, CheckCheck, CheckCircle2, FileText, Image as ImageIcon,
-  LockKeyhole, MessageCircle, Paperclip, Search, Send, ShieldCheck, Video, X,
+  ArrowDown, ArrowLeft, ArrowUpRight, Bell, CalendarDays, CalendarPlus, CheckCheck, CheckCircle2, ClipboardPaste, Clock3,
+  FileText, Image as ImageIcon, LockKeyhole, MessageCircle, MessageCircleQuestion, MessagesSquare, Paperclip, Search, Send,
+  Link2, PanelRightOpen, ShieldCheck, Sparkles, Users, Video, X,
 } from 'lucide-react';
 import {
   getDownloadMentorshipAttachmentQueryKey, getGetMentorshipNotificationPreferenceQueryKey,
-  getListMentorshipMessagesQueryKey, getListMentorshipThreadsQueryKey,
+  getGetGoogleAccountQueryKey, getListMentorshipMessagesQueryKey, getListMentorshipThreadsQueryKey,
+  useCreateMentorshipMeetEvent, useGetGoogleAccount,
   useAnswerMentorshipQuestion, useDownloadMentorshipAttachment, useListMentorshipMessages, useListMentorshipThreads,
   useDeleteMentorshipMessage, useEditMentorshipMessage, useToggleMentorshipMessageReaction,
   useGetMentorshipNotificationPreference, useRequestMentorshipUpload, useSendMentorshipMessage,
@@ -23,9 +25,11 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { useAuth, errMsg, useTitle } from '@/lib/app';
 import { EmptyPanel, ErrorPanel, PageSkeleton } from '@/components/assessment/parts';
 import { MessageToolbar, ReactionPills } from '@/components/chat/message-controls';
+import { SessionTimePicker } from '@/components/chat/session-time-picker';
 import { AudioNotePlayer, VoiceNoteRecorder } from '@/components/chat/voice-note';
 import { markChatRead, sendChatTyping, subscribeChatRealtime } from '@/lib/chat-realtime';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 
 const ACCEPTED = [
   'image/jpeg',
@@ -62,16 +66,41 @@ const guideQuestionSchema = z.object({
     });
   }
 });
+const isMeetUrl = (value: string) => {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' && parsed.hostname === 'meet.google.com' && /^\/[a-z0-9-]+\/?$/i.test(parsed.pathname) && !parsed.port && !parsed.username && !parsed.password;
+  } catch { return false; }
+};
+const MEET_DURATIONS = ['30', '45', '60', '90'] as const;
+/** "create" makes the event and Meet link on the guide's Google Calendar; "link" shares a pasted Meet link. */
 const meetingSchema = z.object({
-  url: z.string().url('Enter a valid Google Meet link.').refine((value) => {
-    try {
-      const parsed = new URL(value);
-      return parsed.protocol === 'https:' && parsed.hostname === 'meet.google.com' && /^\/[a-z0-9-]+\/?$/i.test(parsed.pathname) && !parsed.port && !parsed.username && !parsed.password;
-    } catch { return false; }
-  }, 'Use a link from meet.google.com.'),
-  startsAt: z.string().refine((value) => !value || Number.isFinite(Date.parse(value)), 'Enter a valid session date and time.'),
+  mode: z.enum(['create', 'link']),
+  url: z.string(),
+  startsAt: z.string(),
+  duration: z.enum(MEET_DURATIONS),
   agenda: z.string().max(1000, 'Use no more than 1,000 characters.'),
+}).superRefine((values, context) => {
+  const issue = (path: 'url' | 'startsAt', message: string) => context.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });
+  const start = Date.parse(values.startsAt);
+  if (values.startsAt && !Number.isFinite(start)) issue('startsAt', 'Enter a valid session date and time.');
+  if (values.mode === 'link') {
+    if (!isMeetUrl(values.url.trim())) issue('url', 'Paste a link from meet.google.com, like https://meet.google.com/abc-defg-hij.');
+  } else if (!values.startsAt) {
+    issue('startsAt', 'Choose when the session starts.');
+  } else if (start < Date.now() - 5 * 60_000) {
+    issue('startsAt', 'Choose a time from now onwards.');
+  }
 });
+const MEETING_DEFAULTS = { url: '', startsAt: '', duration: '45', agenda: '' } as const;
+/** Sends the guide to Google to grant Calendar access, then back to this conversation. */
+function calendarConnectHref() {
+  return `${import.meta.env.BASE_URL}api/auth/google/start?${new URLSearchParams({ intent: 'calendar', next: window.location.pathname }).toString()}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Helpers                                                             */
+/* ------------------------------------------------------------------ */
 
 function when(date: string | null) {
   if (!date) return 'No messages yet';
@@ -80,8 +109,28 @@ function when(date: string | null) {
   return `${value.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} · ${value.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
 }
 
+function clock(date: string) {
+  const value = new Date(date);
+  return Number.isNaN(value.getTime()) ? '' : value.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+}
+
+/** Short time for the conversation list: time today, weekday this week, otherwise the date. */
+function shortWhen(date: string | null) {
+  if (!date) return '';
+  const value = new Date(date);
+  if (Number.isNaN(value.getTime())) return '';
+  const now = new Date();
+  if (value.toDateString() === now.toDateString()) return clock(date);
+  if (now.getTime() - value.getTime() < 6 * 86_400_000) return value.toLocaleDateString('en-IN', { weekday: 'short' });
+  return value.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
 function initials(name: string) {
-  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '?';
+  return name.trim().split(/\s+/).filter((part) => part && !/^(dr|prof|mr|mrs|ms|smt|shri)\.?$/i.test(part)).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '?';
+}
+
+function firstName(name: string) {
+  return name.trim().split(/\s+/).find((part) => !/^(dr|prof|mr|mrs|ms|smt|shri)\.?$/i.test(part)) ?? name;
 }
 
 function dayHeading(date: string) {
@@ -96,24 +145,104 @@ function dayHeading(date: string) {
   return value.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+/* A stable brand colour per person, so the same learner always has the same avatar colour. */
+const AVATAR_TONES = [
+  'bg-[hsl(var(--ledger))] text-primary-foreground',
+  'bg-accent text-accent-foreground',
+  'bg-primary text-primary-foreground',
+  'bg-[hsl(var(--turmeric))] text-primary',
+];
+function avatarTone(seed: string) {
+  let hash = 0;
+  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return AVATAR_TONES[hash % AVATAR_TONES.length]!;
+}
+
+function Avatar({ name, seed, size = 'md', className = '' }: { name: string; seed?: string; size?: 'sm' | 'md' | 'lg' | 'xl'; className?: string }) {
+  const sizes = { sm: 'h-8 w-8 text-[10px]', md: 'h-11 w-11 text-sm', lg: 'h-12 w-12 text-base', xl: 'h-20 w-20 text-2xl' };
+  return <span className={`grid shrink-0 place-items-center rounded-full font-black ${sizes[size]} ${avatarTone(seed ?? name)} ${className}`} aria-hidden="true">{initials(name)}</span>;
+}
+
+/** One line describing a message, for reply quotes and the conversation list. */
+function describe(message: MentorshipMessage) {
+  if (message.deletedAt) return 'This message was deleted.';
+  if (message.kind === 'meeting') return `Google Meet session${message.meetingAgenda ? ` · ${message.meetingAgenda}` : ''}`;
+  if (message.kind === 'question') return `Learning question · ${message.body}`;
+  if (message.body) return message.body;
+  const file = message.attachments[0];
+  if (file) return file.contentType.startsWith('audio/') ? 'Voice note' : `Shared ${file.fileName}`;
+  return 'Message';
+}
+
+type MeetingState = 'unscheduled' | 'upcoming' | 'soon' | 'live' | 'ended';
+const SESSION_MINUTES = 60;
+function meetingState(startsAt: string | null, now = Date.now()): MeetingState {
+  if (!startsAt) return 'unscheduled';
+  const start = Date.parse(startsAt);
+  if (!Number.isFinite(start)) return 'unscheduled';
+  if (now < start - 30 * 60_000) return 'upcoming';
+  if (now < start) return 'soon';
+  if (now < start + SESSION_MINUTES * 60_000) return 'live';
+  return 'ended';
+}
+const MEETING_LABEL: Record<MeetingState, { text: string; className: string }> = {
+  unscheduled: { text: 'Time not set', className: 'bg-secondary text-muted-foreground' },
+  upcoming: { text: 'Upcoming', className: 'bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]' },
+  soon: { text: 'Starting soon', className: 'bg-[hsl(var(--turmeric)/.25)] text-primary' },
+  live: { text: 'Live now', className: 'bg-accent text-accent-foreground' },
+  ended: { text: 'Ended', className: 'bg-secondary text-muted-foreground' },
+};
+
+/** Google Calendar "add event" link. It needs no API access: Calendar opens a prefilled event. */
+function calendarUrl(message: MentorshipMessage, title: string) {
+  if (!message.meetingStartsAt || !message.meetingUrl) return null;
+  const start = new Date(message.meetingStartsAt);
+  if (Number.isNaN(start.getTime())) return null;
+  const end = new Date(start.getTime() + SESSION_MINUTES * 60_000);
+  const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: title,
+    dates: `${stamp(start)}/${stamp(end)}`,
+    details: `${message.meetingAgenda ? `${message.meetingAgenda}\n\n` : ''}Join with Google Meet: ${message.meetingUrl}`,
+    location: message.meetingUrl,
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+/* Re-render on a timer so "Starting soon" and "Live now" stay correct while the page is open. */
+function useNow(intervalMs = 60_000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), intervalMs);
+    return () => window.clearInterval(timer);
+  }, [intervalMs]);
+  return now;
+}
+
+/* ------------------------------------------------------------------ */
+/* Conversation list                                                   */
+/* ------------------------------------------------------------------ */
+
 function ThreadRow({ thread, selected = false, isGuide = false }: { thread: MentorshipThread; selected?: boolean; isGuide?: boolean }) {
   const name = isGuide ? thread.studentName : thread.guideName || 'Guide assignment pending';
+  const unread = thread.unreadCount > 0;
   return <Link aria-current={selected ? 'page' : undefined} href={`/mentorship/${thread.enrollmentId}`}
-    className={`group flex min-w-0 gap-3 rounded-2xl border px-3 py-3 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3.5 ${selected ? 'border-[hsl(var(--ledger))]/40 bg-[hsl(var(--ledger-soft))]/55 shadow-sm' : 'border-transparent bg-card hover:border-border hover:bg-background'}`}
+    className={`group relative flex min-w-0 gap-3 rounded-2xl px-3 py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selected ? 'bg-primary text-primary-foreground shadow-[0_10px_24px_-14px_hsl(var(--primary)/.8)]' : 'hover:bg-secondary/70'}`}
     data-testid={`link-mentorship-thread-${thread.enrollmentId}`}>
-    <span className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-full text-sm font-black ${selected ? 'bg-primary text-primary-foreground' : 'bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]'}`}>
-      {initials(name)}
-      {thread.canSend && <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-card bg-[hsl(var(--ledger))]" aria-label="Guide assigned" />}
+    <span className="relative">
+      <Avatar name={name} seed={isGuide ? thread.studentId : thread.guideId ?? name} className={selected ? 'ring-2 ring-primary-foreground/70' : ''} />
+      {thread.canSend && <span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 bg-[hsl(var(--ledger))] ${selected ? 'border-primary' : 'border-card'}`} aria-label="Guide assigned" />}
     </span>
     <span className="min-w-0 flex-1">
-      <span className="flex min-w-0 items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-sm font-bold text-primary">{name}</span>
-        <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">{when(thread.lastMessageAt)}</span>
+      <span className="flex min-w-0 items-baseline justify-between gap-2">
+        <span className={`min-w-0 truncate text-sm ${unread || selected ? 'font-black' : 'font-bold'} ${selected ? '' : 'text-primary'}`}>{name}</span>
+        <span className={`shrink-0 text-[11px] tabular-nums ${selected ? 'text-primary-foreground/70' : unread ? 'font-bold text-[hsl(var(--ledger))]' : 'text-muted-foreground'}`}>{shortWhen(thread.lastMessageAt)}</span>
       </span>
-      <span className="mt-0.5 block truncate text-xs text-muted-foreground">{thread.courseTitle} · {thread.hours} hours</span>
-      <span className="mt-1.5 flex min-w-0 items-center justify-between gap-2">
-        <span className="min-w-0 flex-1 truncate text-xs text-foreground/75">{thread.lastMessagePreview || 'Start a private project conversation'}</span>
-        {thread.unreadCount > 0 && <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-[hsl(var(--ledger))] px-1.5 text-[10px] font-bold text-white" data-testid={`status-unread-${thread.enrollmentId}`}>{thread.unreadCount}</span>}
+      <span className={`mt-0.5 block truncate text-xs ${selected ? 'text-primary-foreground/75' : 'text-muted-foreground'}`}>{thread.courseTitle} · {thread.hours} h</span>
+      <span className="mt-1 flex min-w-0 items-center justify-between gap-2">
+        <span className={`min-w-0 flex-1 truncate text-xs ${selected ? 'text-primary-foreground/85' : unread ? 'font-semibold text-foreground' : 'text-foreground/65'}`}>{thread.lastMessagePreview || 'Start a private project conversation'}</span>
+        {unread && <span className={`grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[10px] font-bold ${selected ? 'bg-primary-foreground text-primary' : 'bg-accent text-accent-foreground'}`} data-testid={`status-unread-${thread.enrollmentId}`}>{thread.unreadCount}</span>}
       </span>
     </span>
   </Link>;
@@ -123,28 +252,36 @@ function ThreadList({ threads, selectedId, loading, error, onRetry, isGuide = fa
   threads?: MentorshipThread[]; selectedId?: string; loading?: boolean; error?: string; onRetry?: () => void; isGuide?: boolean; className?: string;
 }) {
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const unreadTotal = (threads ?? []).filter((thread) => thread.unreadCount > 0).length;
   const filtered = (threads ?? []).filter((thread) => {
+    if (filter === 'unread' && thread.unreadCount === 0) return false;
     const haystack = [thread.studentName, thread.guideName, thread.courseTitle, thread.lastMessagePreview].join(' ').toLowerCase();
     return haystack.includes(search.trim().toLowerCase());
   });
-  return <section className={`min-w-0 overflow-hidden rounded-2xl border border-border bg-card ${className}`} aria-label="Mentorship conversations">
-    <header className="space-y-3 border-b border-border px-4 py-4 sm:px-5">
+  return <section className={`flex min-w-0 flex-col overflow-hidden rounded-3xl border border-border bg-card ${className}`} aria-label="Mentorship conversations">
+    <header className="space-y-3 border-b border-border px-4 pb-3 pt-4">
       <div className="flex items-center justify-between gap-2">
-        <div><p className="text-[11px] font-bold uppercase tracking-[.14em] text-[hsl(var(--ledger))]">Private messages</p><h2 className="mt-1 font-display text-lg font-bold text-primary">{isGuide ? 'Learners' : 'Your guide'}</h2></div>
+        <h2 className="font-display text-xl font-black text-primary">{isGuide ? 'Learners' : 'Your guide'}</h2>
         {threads && <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-muted-foreground">{threads.length}</span>}
       </div>
-      <label className="flex min-h-10 items-center gap-2 rounded-xl border border-border bg-background px-3 focus-within:border-[hsl(var(--ledger))]/50 focus-within:ring-2 focus-within:ring-[hsl(var(--ledger))]/15">
+      <label className="flex min-h-10 items-center gap-2 rounded-full border border-border bg-background px-3.5 focus-within:border-[hsl(var(--ledger))]/50 focus-within:ring-2 focus-within:ring-[hsl(var(--ledger))]/15">
         <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
         <span className="sr-only">Search conversations</span>
         <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={isGuide ? 'Search learners or pathways' : 'Search pathways'} className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" data-testid="input-search-mentorship-threads" />
         {search && <button type="button" onClick={() => setSearch('')} aria-label="Clear conversation search" className="grid h-7 w-7 place-items-center rounded-full hover:bg-secondary" data-testid="button-clear-mentorship-search"><X className="h-3.5 w-3.5" /></button>}
       </label>
+      {(threads?.length ?? 0) > 0 && <div className="flex gap-1.5" role="group" aria-label="Filter conversations">
+        {(['all', 'unread'] as const).map((value) => <button key={value} type="button" onClick={() => setFilter(value)} aria-pressed={filter === value}
+          className={`min-h-8 rounded-full px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${filter === value ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground hover:text-primary'}`}
+          data-testid={`button-filter-threads-${value}`}>{value === 'all' ? 'All' : `Unread${unreadTotal ? ` · ${unreadTotal}` : ''}`}</button>)}
+      </div>}
     </header>
-    <div className="max-h-[calc(100dvh-19rem)] space-y-1 overflow-y-auto overscroll-contain p-2.5 sm:max-h-[calc(100dvh-20rem)] sm:p-3 lg:min-h-0 lg:flex-1 lg:max-h-none">
-      {loading ? <div className="space-y-2 p-1" aria-busy="true" aria-label="Loading conversations">{[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-xl bg-secondary/60" />)}</div>
+    <div className="max-h-[calc(100dvh-19rem)] min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-2 lg:max-h-none">
+      {loading ? <div className="space-y-2 p-1" aria-busy="true" aria-label="Loading conversations">{[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-secondary/60" />)}</div>
         : error ? <div className="rounded-xl bg-destructive/5 p-4"><p className="text-sm font-semibold text-foreground">Conversations did not load</p><p className="mt-1 text-xs text-muted-foreground">{error}</p><button type="button" onClick={onRetry} className="mt-3 min-h-10 text-sm font-bold text-primary underline underline-offset-4" data-testid="button-retry-mentorship-threads">Try again</button></div>
           : !threads?.length ? <div className="px-3 py-9 text-center"><MessageCircle className="mx-auto h-6 w-6 text-[hsl(var(--ledger))]" /><p className="mt-3 text-sm font-semibold text-primary">No conversations yet</p><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{isGuide ? 'Learner pathways assigned to you will appear here.' : 'Your guide space appears here when you join an internship pathway.'}</p></div>
-            : !filtered.length ? <p className="px-3 py-8 text-center text-sm text-muted-foreground">No conversations match “{search}”.</p>
+            : !filtered.length ? <p className="px-3 py-8 text-center text-sm text-muted-foreground">{search ? <>No conversations match “{search}”.</> : 'No unread conversations.'}</p>
               : filtered.map((thread) => <ThreadRow key={thread.enrollmentId} thread={thread} selected={selectedId === thread.enrollmentId} isGuide={isGuide} />)}
     </div>
   </section>;
@@ -190,46 +327,81 @@ export function MentorshipListPage() {
 
   if (authLoading) return <main className="mx-auto max-w-5xl p-4 sm:p-8"><PageSkeleton /></main>;
   if (!user) return <main className="mx-auto max-w-5xl p-4 sm:p-8"><EmptyPanel title="Sign in to view your conversations" icon={<LockKeyhole className="h-6 w-6" />}><p>Your private guide conversations are available after you sign in.</p><Button asChild variant="outline" className="mt-4"><Link href="/login">Sign in</Link></Button></EmptyPanel></main>;
-  return <main className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-[1440px] min-w-0 flex-col space-y-5 p-3 pb-24 sm:space-y-6 sm:p-6 lg:p-7 xl:min-h-[calc(100dvh-5.5rem)]">
-    <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card px-4 py-4 sm:px-6 sm:py-5">
-      <div className="flex min-w-0 items-center gap-3">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]"><MessageCircle className="h-6 w-6" /></span>
-        <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[.12em] text-[hsl(var(--ledger))]">One-to-one guidance</p><h1 className="mt-0.5 font-display text-2xl font-black text-primary sm:text-3xl">Mentorship</h1><p className="mt-1 max-w-xl text-sm text-muted-foreground">Talk through your project with your guide, share files, and work through questions together.</p></div>
+  const isGuide = !!user.isGuide;
+  const threads = q.data ?? [];
+  const unread = threads.reduce((sum, thread) => sum + thread.unreadCount, 0);
+  const quiet = threads.filter((thread) => !thread.lastMessageAt).length;
+  const stats: { label: string; value: number; icon: ReactNode }[] = [
+    { label: isGuide ? 'Learners' : 'Conversations', value: threads.length, icon: <Users className="h-4 w-4" /> },
+    { label: 'Unread messages', value: unread, icon: <MessagesSquare className="h-4 w-4" /> },
+    { label: isGuide ? 'Not started yet' : 'Waiting to start', value: quiet, icon: <Sparkles className="h-4 w-4" /> },
+  ];
+  const browserOn = !!notificationPreference.data?.browserNotificationsEnabled;
+  return <main className="flex min-w-0 flex-col gap-4 sm:gap-5">
+    <header className="relative overflow-hidden rounded-3xl bg-primary px-5 py-6 text-primary-foreground sm:px-8 sm:py-7">
+      <div className="absolute inset-0 opacity-40 [background-image:radial-gradient(hsl(var(--turmeric)/.6)_1.2px,transparent_1.3px)] [background-size:18px_18px]" aria-hidden />
+      <div className="absolute inset-x-0 bottom-0 flex h-1" aria-hidden><span className="flex-[3] bg-accent" /><span className="flex-[2] bg-[hsl(var(--turmeric))]" /><span className="flex-[2] bg-[hsl(var(--ledger))]" /></div>
+      <div className="relative flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+        <div className="min-w-0 max-w-xl">
+          <p className="inline-flex items-center gap-1.5 rounded-full bg-primary-foreground/10 px-3 py-1 text-xs font-semibold"><LockKeyhole className="h-3.5 w-3.5" />Private one-to-one guidance</p>
+          <h1 className="mt-3 font-display text-3xl font-black sm:text-4xl">Mentorship</h1>
+          <p className="mt-2 text-sm leading-relaxed text-primary-foreground/80">{isGuide
+            ? 'Guide each learner through their project. Share feedback and files, ask questions, and run Google Meet sessions.'
+            : 'Talk through your project with your guide, share files, and work through questions together.'}</p>
+        </div>
+        <dl className="grid grid-cols-3 gap-2 sm:gap-3">
+          {stats.map((stat) => <div key={stat.label} className="min-w-0 rounded-2xl bg-primary-foreground/10 px-3 py-3 sm:px-4">
+            <dt className="flex items-center gap-1.5 text-[11px] text-primary-foreground/75">{stat.icon}<span className="truncate">{stat.label}</span></dt>
+            <dd className="mt-1 font-display text-2xl font-black">{q.isLoading ? '–' : stat.value}</dd>
+          </div>)}
+        </dl>
       </div>
-      <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger-soft))]/45 px-3 py-2 text-xs font-semibold text-[hsl(var(--ledger))]"><LockKeyhole className="h-3.5 w-3.5" />Private conversation</span>
     </header>
-    <div className="grid min-w-0 gap-4 lg:min-h-[32rem] lg:flex-1 lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)] lg:items-stretch">
-      <ThreadList threads={q.data} loading={q.isLoading} error={q.isError ? errMsg(q.error) : undefined} onRetry={() => void q.refetch()} isGuide={!!user.isGuide} className="lg:flex lg:h-full lg:flex-col" />
-      <section className="hidden min-w-0 overflow-hidden rounded-2xl border border-border bg-card lg:flex lg:h-full lg:min-h-[32rem] lg:flex-col" aria-label="Conversation selection">
-        <div className="flex items-center justify-between border-b border-border px-5 py-4"><div><p className="text-xs font-semibold text-muted-foreground">Your workspace</p><h2 className="mt-0.5 font-display text-lg font-bold text-primary">A place to make progress</h2></div><ShieldCheck className="h-5 w-5 text-[hsl(var(--ledger))]" /></div>
-        <div className="grid flex-1 place-items-center p-8">
-          <div className="max-w-md text-center"><span className="mx-auto grid h-16 w-16 place-items-center rounded-[1.4rem] bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]"><MessageCircle className="h-7 w-7" /></span><h3 className="mt-4 font-display text-xl font-bold text-primary">Choose a conversation</h3><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Your messages, files, learning questions, and meeting details stay together in one private place.</p>
-            <div className="mt-6 grid gap-2 text-left sm:grid-cols-3">
-              <div className="rounded-xl bg-secondary/55 p-3"><Paperclip className="h-4 w-4 text-[hsl(var(--ledger))]" /><p className="mt-2 text-xs font-bold text-primary">Share work</p><p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">Send project files and images.</p></div>
-              <div className="rounded-xl bg-secondary/55 p-3"><Video className="h-4 w-4 text-[hsl(var(--ledger))]" /><p className="mt-2 text-xs font-bold text-primary">Meet together</p><p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">Keep session details close by.</p></div>
-              <div className="rounded-xl bg-secondary/55 p-3"><CheckCircle2 className="h-4 w-4 text-[hsl(var(--ledger))]" /><p className="mt-2 text-xs font-bold text-primary">Learn by doing</p><p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">Respond to useful questions.</p></div>
+    <div className="grid min-w-0 gap-4 lg:h-[calc(100dvh-22rem)] lg:min-h-[30rem] lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)]">
+      <ThreadList threads={q.data} loading={q.isLoading} error={q.isError ? errMsg(q.error) : undefined} onRetry={() => void q.refetch()} isGuide={isGuide} className="lg:h-full" />
+      <section className="relative hidden min-w-0 overflow-hidden rounded-3xl border border-border bg-card lg:flex lg:flex-col" aria-label="Conversation selection">
+        <div className="alpona-dots absolute inset-0 opacity-30" aria-hidden />
+        <div className="relative grid flex-1 place-items-center p-8">
+          <div className="max-w-lg text-center">
+            <span className="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-[hsl(var(--ledger))] text-primary-foreground shadow-lg"><MessageCircle className="h-7 w-7" /></span>
+            <h2 className="mt-5 font-display text-2xl font-black text-primary">Choose a conversation</h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Messages, files, learning questions and meeting details stay together in one private place.</p>
+            <div className="mt-6 grid gap-3 text-left sm:grid-cols-3">
+              {[
+                { icon: <Paperclip className="h-4 w-4" />, tone: 'bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]', title: 'Share work', body: 'Send project files, images and voice notes.' },
+                { icon: <Video className="h-4 w-4" />, tone: 'bg-accent/10 text-accent', title: 'Meet together', body: isGuide ? 'Schedule Google Meet sessions.' : 'Join Google Meet sessions.' },
+                { icon: <MessageCircleQuestion className="h-4 w-4" />, tone: 'bg-[hsl(var(--turmeric)/.25)] text-primary', title: 'Learn by doing', body: isGuide ? 'Ask questions that build reasoning.' : 'Answer questions from your guide.' },
+              ].map((tile) => <div key={tile.title} className="rounded-2xl border border-border bg-background/80 p-3.5">
+                <span className={`grid h-8 w-8 place-items-center rounded-xl ${tile.tone}`}>{tile.icon}</span>
+                <p className="mt-2.5 text-sm font-bold text-primary">{tile.title}</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tile.body}</p>
+              </div>)}
             </div>
           </div>
         </div>
-        <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">Only the learner and the currently assigned guide can read a one-to-one conversation.</p>
+        <p className="relative border-t border-border px-5 py-3 text-xs text-muted-foreground"><ShieldCheck className="mr-1.5 inline h-3.5 w-3.5 text-[hsl(var(--ledger))]" />Only the learner and the currently assigned guide can read a one-to-one conversation.</p>
       </section>
     </div>
-    <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5" aria-label="Notification settings">
+    <section className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5" aria-label="Notification settings">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]"><Bell className="h-5 w-5" /></span>
+        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${browserOn ? 'bg-[hsl(var(--ledger))] text-primary-foreground' : 'bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]'}`}><Bell className="h-5 w-5" /></span>
         <div>
-          <h2 className="font-display font-bold text-primary">Browser notifications</h2>
+          <h2 className="font-display font-bold text-primary">Browser notifications {browserOn && <span className="ml-1 rounded-full bg-[hsl(var(--ledger-soft))] px-2 py-0.5 align-middle text-[11px] font-bold text-[hsl(var(--ledger))]">On</span>}</h2>
           <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">Get an alert when a message arrives while Adhyayaan is open. Alerts do not show message text.</p>
           {notificationError && <p className="mt-2 text-xs text-destructive" role="alert" data-testid="status-notification-error">{notificationError}</p>}
           {typeof window !== 'undefined' && !('Notification' in window) && <p className="mt-2 text-xs text-muted-foreground">This browser does not support browser notifications.</p>}
         </div>
       </div>
-      <Button type="button" variant={notificationPreference.data?.browserNotificationsEnabled ? 'default' : 'outline'} onClick={() => void toggleBrowserNotifications()} disabled={notificationPreference.isLoading || updateNotificationPreference.isPending || (!('Notification' in window) && !notificationPreference.data?.browserNotificationsEnabled)} data-testid="button-toggle-browser-notifications">
-        {updateNotificationPreference.isPending ? 'Saving…' : notificationPreference.data?.browserNotificationsEnabled ? 'On · Turn off' : 'Turn on'}
+      <Button type="button" variant={browserOn ? 'outline' : 'default'} onClick={() => void toggleBrowserNotifications()} disabled={notificationPreference.isLoading || updateNotificationPreference.isPending || (!('Notification' in window) && !browserOn)} className="min-h-11" data-testid="button-toggle-browser-notifications">
+        {updateNotificationPreference.isPending ? 'Saving…' : browserOn ? 'Turn off' : 'Turn on'}
       </Button>
     </section>
   </main>;
 }
+
+/* ------------------------------------------------------------------ */
+/* Attachments                                                         */
+/* ------------------------------------------------------------------ */
 
 function AttachmentAction({ attachment, onPreview }: { attachment: MentorshipAttachment; onPreview: (url: string, name: string) => void }) {
   const [active, setActive] = useState(false);
@@ -260,9 +432,12 @@ function AttachmentAction({ attachment, onPreview }: { attachment: MentorshipAtt
       setActive(false);
     }
   }
+  const size = attachment.size >= 1024 * 1024 ? `${(attachment.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(attachment.size / 1024))} KB`;
   return <div className="min-w-0">
-    <button type="button" onClick={() => void openAttachment()} disabled={active || download.isFetching} data-testid={`button-download-attachment-${attachment.id}`} className="flex min-h-12 w-full min-w-0 items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-left text-xs hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
-      <Icon className="h-4 w-4 shrink-0 text-[hsl(var(--ledger))]" /><span className="min-w-0 flex-1 truncate font-semibold">{active || download.isFetching ? 'Opening…' : attachment.fileName}</span><ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+    <button type="button" onClick={() => void openAttachment()} disabled={active || download.isFetching} data-testid={`button-download-attachment-${attachment.id}`} className="flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-xl border border-border bg-card px-2.5 py-2 text-left text-xs text-foreground hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
+      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${attachment.isImage ? 'bg-[hsl(var(--turmeric)/.25)] text-primary' : 'bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]'}`}><Icon className="h-4 w-4" /></span>
+      <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{active || download.isFetching ? 'Opening…' : attachment.fileName}</span><span className="block text-[10px] text-muted-foreground">{size}</span></span>
+      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
     </button>
     {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
   </div>;
@@ -279,6 +454,10 @@ function MentorshipAudioNote({ attachment }: { attachment: MentorshipAttachment 
   }
   return <AudioNotePlayer id={attachment.id} label={attachment.fileName} load={loadAudio} />;
 }
+
+/* ------------------------------------------------------------------ */
+/* Messages                                                            */
+/* ------------------------------------------------------------------ */
 
 function QuestionCard({ message, responses, isGuide, canAnswer, enrollmentId }: {
   message: MentorshipMessage; responses: MentorshipMessage[]; isGuide: boolean; canAnswer: boolean; enrollmentId: string;
@@ -318,17 +497,18 @@ function QuestionCard({ message, responses, isGuide, canAnswer, enrollmentId }: 
     } catch (cause) { setError(errMsg(cause)); }
   }
 
-  return <article className="w-full max-w-[min(46rem,96%)] rounded-2xl border border-[hsl(var(--ledger))]/25 bg-card shadow-sm" data-testid={`question-card-${message.id}`}>
-    <div className="border-b border-[hsl(var(--ledger))]/15 bg-[hsl(var(--ledger-soft))]/55 px-4 py-3 sm:px-5">
+  const status = responses.length ? (changedExisting ? 'Updated response' : 'Answered') : isGuide ? 'Waiting for learner' : canAnswer ? 'Waiting for your response' : 'Learner response';
+  return <article className="w-full overflow-hidden rounded-3xl border border-[hsl(var(--ledger))]/25 bg-card shadow-sm" data-testid={`question-card-${message.id}`}>
+    <div className="bg-[hsl(var(--ledger))] px-4 py-4 text-primary-foreground sm:px-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-2 text-xs font-bold text-[hsl(var(--ledger))]"><MessageCircle className="h-4 w-4" />A question to think through</span>
-        <span className="rounded-full border border-[hsl(var(--ledger))]/20 bg-card px-2.5 py-1 text-[11px] font-semibold text-foreground/75">{responses.length ? (changedExisting ? 'Updated response' : 'Answered') : isGuide ? 'Waiting for learner' : canAnswer ? 'Waiting for your response' : 'Learner response'}</span>
+        <span className="inline-flex items-center gap-2 text-xs font-bold"><MessageCircleQuestion className="h-4 w-4" />A question to think through</span>
+        <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${responses.length ? 'bg-primary-foreground text-[hsl(var(--ledger))]' : 'bg-primary-foreground/15'}`}>{status}</span>
       </div>
-      <p className="mt-3 whitespace-pre-wrap break-words text-sm font-semibold leading-relaxed text-foreground">{message.body}</p>
-      <p className="mt-2 text-xs text-muted-foreground">{message.senderName} · {when(message.createdAt)}</p>
+      <p className="mt-3 whitespace-pre-wrap break-words font-display text-base font-semibold leading-relaxed">{message.body}</p>
+      <p className="mt-2 text-xs text-primary-foreground/75">{message.senderName} · {when(message.createdAt)}</p>
     </div>
     <div className="p-4 sm:p-5">
-      <p className="mb-3 text-xs leading-relaxed text-muted-foreground">Use this space to explain your thinking. This is for learning, not grading.</p>
+      <p className="text-xs leading-relaxed text-muted-foreground">Use this space to explain your thinking. This is for learning, not grading.</p>
       {canAnswer && <Form {...responseForm}><form onSubmit={responseForm.handleSubmit(submitResponse)} className="mt-4" data-testid={`form-answer-question-${message.id}`}>
         {multipleChoice
           ? <FormField control={responseForm.control} name="response" render={({ field }) => <FormItem>
@@ -352,9 +532,9 @@ function QuestionCard({ message, responses, isGuide, canAnswer, enrollmentId }: 
           <Button type="submit" disabled={answer.isPending || !responseForm.watch('response').trim()} className="min-h-11" data-testid={`button-submit-answer-${message.id}`}>{answer.isPending ? 'Saving…' : latest ? 'Update response' : 'Save response'}</Button>
         </div>
       </form></Form>}
-      {isGuide && <p className="mt-3 rounded-xl bg-background px-3 py-2.5 text-xs text-muted-foreground">The learner can respond here. Their latest response will stay with this question.</p>}
+      {isGuide && !latest && <p className="mt-3 rounded-xl bg-background px-3 py-2.5 text-xs text-muted-foreground">The learner can respond here. Their latest response will stay with this question.</p>}
       {!canAnswer && !isGuide && <p className="mt-3 rounded-xl bg-background px-3 py-2.5 text-xs text-muted-foreground">The learner can respond after a guide is assigned.</p>}
-      {latest && <div className="mt-4 rounded-xl border border-border bg-background p-3.5" data-testid={`question-response-${message.id}`}>
+      {latest && <div className="mt-4 rounded-2xl border-l-4 border-[hsl(var(--ledger))] bg-[hsl(var(--ledger-soft))]/50 p-3.5" data-testid={`question-response-${message.id}`}>
         <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-bold text-primary">{latest.senderName}{latest.senderId === message.senderId ? '' : ' · Learner response'}</p><time className="text-[11px] text-muted-foreground" dateTime={latest.createdAt}>{when(latest.createdAt)}</time></div>
         <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{latest.body}</p>
         {changedExisting && <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[hsl(var(--ledger))]"><CheckCircle2 className="h-3.5 w-3.5" />Updated response</p>}
@@ -365,9 +545,38 @@ function QuestionCard({ message, responses, isGuide, canAnswer, enrollmentId }: 
   </article>;
 }
 
-function MessageCard({ message, own, replyPreview, onPreview, onReply, onSaveEdit, onDelete, onReact, busy }: {
+/** viewerId: the person reading. Whoever scheduled the session already has it on their calendar, so only the other person gets "Add to Google Calendar". */
+function MeetingDetails({ message, title, now, viewerId, compact = false }: { message: MentorshipMessage; title: string; now: number; viewerId: string; compact?: boolean }) {
+  const state = meetingState(message.meetingStartsAt, now);
+  const start = message.meetingStartsAt ? new Date(message.meetingStartsAt) : null;
+  const calendar = message.senderId === viewerId ? null : calendarUrl(message, title);
+  const canJoin = !!message.meetingUrl && state !== 'ended';
+  return <div className="flex min-w-0 items-start gap-3">
+    <span className={`grid shrink-0 place-items-center rounded-2xl text-center ${compact ? 'h-12 w-12' : 'h-14 w-14'} ${state === 'live' ? 'bg-accent text-accent-foreground' : state === 'ended' ? 'bg-secondary text-muted-foreground' : 'bg-[hsl(var(--ledger))] text-primary-foreground'}`} aria-hidden>
+      {start && !Number.isNaN(start.getTime())
+        ? <span className="leading-none"><span className="block text-[10px] font-bold uppercase">{start.toLocaleDateString('en-IN', { month: 'short' })}</span><span className={`block font-display font-black ${compact ? 'text-lg' : 'text-xl'}`}>{start.getDate()}</span></span>
+        : <Video className="h-5 w-5" />}
+    </span>
+    <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <p className="font-display font-bold text-primary">Google Meet session</p>
+        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${MEETING_LABEL[state].className}`}>{MEETING_LABEL[state].text}</span>
+      </div>
+      {start && !Number.isNaN(start.getTime()) && <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground"><Clock3 className="h-3.5 w-3.5" />{start.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })} · {clock(message.meetingStartsAt!)}</p>}
+      {message.meetingAgenda && !compact && <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground">{message.meetingAgenda}</p>}
+      {message.meetingAgenda && compact && <p className="mt-1 truncate text-xs text-foreground/75">{message.meetingAgenda}</p>}
+      {(canJoin || calendar) && <div className={`flex flex-wrap gap-2 ${compact ? 'mt-2' : 'mt-3'}`}>
+        {canJoin && <a href={message.meetingUrl!} target="_blank" rel="noreferrer" data-testid={`link-join-meeting-${message.id}`} className={`inline-flex items-center justify-center gap-2 rounded-full font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${compact ? 'min-h-9 px-3.5 text-xs' : 'min-h-10 px-4 text-sm'} ${state === 'live' || state === 'soon' ? 'bg-accent text-accent-foreground hover:bg-accent/90' : 'bg-[hsl(var(--ledger))] text-primary-foreground hover:brightness-95'}`}><Video className="h-4 w-4" />{state === 'live' ? 'Join now' : compact ? 'Join' : 'Join session'}</a>}
+        {calendar && state !== 'ended' && <a href={calendar} target="_blank" rel="noreferrer" data-testid={`link-calendar-meeting-${message.id}`} aria-label="Add to Google Calendar" className={`inline-flex items-center justify-center gap-2 rounded-full border border-border bg-card font-semibold text-primary hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${compact ? 'min-h-9 px-3.5 text-xs' : 'min-h-10 px-4 text-sm'}`}><CalendarPlus className="h-4 w-4" />{compact ? 'Calendar' : 'Add to Google Calendar'}</a>}
+      </div>}
+    </div>
+  </div>;
+}
+
+function MessageCard({ message, own, startsGroup, replyPreview, onPreview, onReply, onSaveEdit, onDelete, onReact, busy, meetingTitle, now, highlighted }: {
   message: MentorshipMessage;
   own: boolean;
+  startsGroup: boolean;
   replyPreview?: MentorshipMessage;
   onPreview: (url: string, name: string) => void;
   onReply: () => void;
@@ -375,6 +584,9 @@ function MessageCard({ message, own, replyPreview, onPreview, onReply, onSaveEdi
   onDelete: () => Promise<void>;
   onReact: (reaction: ChatReactionInputReaction) => void;
   busy: boolean;
+  meetingTitle: string;
+  now: number;
+  highlighted: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.body);
@@ -383,55 +595,127 @@ function MessageCard({ message, own, replyPreview, onPreview, onReply, onSaveEdi
     if (!draft.trim() || draft.trim() === message.body) { setEditing(false); return; }
     try { await onSaveEdit(draft.trim()); setEditing(false); } catch { /* The thread shows the save error; keep the draft open. */ }
   }
-  return <div className={`group flex w-full items-end gap-2.5 ${own ? 'justify-end' : 'justify-start'}`} data-testid={`message-row-${message.id}`}>
-    {!own && <span className="mb-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-[10px] font-black text-primary-foreground" aria-hidden="true">{initials(message.senderName)}</span>}
-    <article className={`w-fit max-w-[min(40rem,calc(100%-2.75rem))] min-w-0 rounded-2xl px-3.5 py-3 shadow-sm transition-shadow group-hover:shadow-md sm:px-4 ${own ? 'rounded-br-md border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger-soft))]/60' : 'rounded-bl-md border border-border/80 bg-card'}`} data-testid={`message-${message.id}`}>
-      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <span className="text-xs font-bold text-primary">{own ? 'You' : message.senderName}</span>
-        <span className="flex items-center gap-2">
-          {message.editedAt && !message.deletedAt && <span className="text-[10px] text-muted-foreground">Edited</span>}
-          <time className="text-[10px] tabular-nums text-muted-foreground" dateTime={message.createdAt}>{when(message.createdAt)}</time>
-        </span>
+  const meeting = message.kind === 'meeting' && !message.deletedAt;
+  const navy = own && !meeting;
+  return <div id={`message-${message.id}`} className={`flex w-full scroll-mt-24 items-end gap-2 ${own ? 'justify-end' : 'justify-start'} ${startsGroup ? 'mt-4' : 'mt-1'}`} data-testid={`message-row-${message.id}`}>
+    {!own && (startsGroup ? <Avatar name={message.senderName} seed={message.senderId} size="sm" className="mb-5" /> : <span className="w-8 shrink-0" aria-hidden />)}
+    <div className={`flex min-w-0 max-w-[min(38rem,calc(100%-2.5rem))] flex-col ${own ? 'items-end' : 'items-start'} ${meeting ? 'w-full sm:w-[30rem]' : ''}`}>
+      {startsGroup && !own && <span className="mb-1 px-1 text-xs font-bold text-primary">{message.senderName}</span>}
+      <div className="group relative max-w-full">
+        <article className={`min-w-0 max-w-full rounded-3xl px-4 py-2.5 shadow-sm transition-shadow ${highlighted ? 'ring-4 ring-[hsl(var(--turmeric))]/70' : ''} ${meeting ? 'rounded-3xl border border-[hsl(var(--ledger))]/25 bg-card p-4' : navy ? `bg-primary text-primary-foreground ${startsGroup ? 'rounded-tr-lg' : ''}` : `border border-border bg-card ${startsGroup ? 'rounded-tl-lg' : ''}`}`} data-testid={`message-${message.id}`}>
+          {message.replyToMessageId && <div className={`mb-2 rounded-xl border-l-[3px] px-2.5 py-1.5 text-xs ${navy ? 'border-primary-foreground/60 bg-primary-foreground/10' : 'border-[hsl(var(--ledger))] bg-background/80'}`} data-testid={`quote-message-${message.id}`}>
+            <span className={`font-bold ${navy ? 'text-primary-foreground' : 'text-[hsl(var(--ledger))]'}`}>{replyPreview?.senderName ?? 'Earlier message'}</span>
+            <p className={`mt-0.5 max-w-full truncate ${navy ? 'text-primary-foreground/75' : 'text-muted-foreground'}`}>{replyPreview ? describe(replyPreview) : 'Message'}</p>
+          </div>}
+          {message.deletedAt ? <p className={`text-sm italic ${navy ? 'text-primary-foreground/70' : 'text-muted-foreground'}`} data-testid={`text-deleted-message-${message.id}`}>This message was deleted.</p>
+            : editing ? <div className="min-w-[min(20rem,70vw)] space-y-2">
+              <textarea value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={5000} rows={3} autoFocus
+                className="min-h-20 w-full resize-y rounded-xl border border-input bg-background px-3 py-2 text-sm leading-relaxed text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label="Edit message" data-testid={`input-edit-message-${message.id}`} />
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="secondary" size="sm" onClick={() => { setEditing(false); setDraft(message.body); }} disabled={busy} data-testid={`button-cancel-edit-${message.id}`}>Cancel</Button>
+                <Button type="button" size="sm" variant={navy ? 'secondary' : 'default'} onClick={() => void saveEdit()} disabled={busy || !draft.trim()} data-testid={`button-save-edit-${message.id}`}>{busy ? 'Saving…' : 'Save'}</Button>
+              </div>
+            </div>
+              : meeting ? <div data-testid={`meeting-card-${message.id}`}><MeetingDetails message={message} title={meetingTitle} now={now} viewerId={own ? message.senderId : ''} /></div>
+                : message.body && <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{message.body}</p>}
+          {!message.deletedAt && message.attachments.length > 0 && <div className="mt-2 grid gap-2 sm:min-w-[16rem] sm:grid-cols-1">{message.attachments.map((a) => a.contentType.startsWith('audio/')
+            ? <MentorshipAudioNote key={a.id} attachment={a} />
+            : <AttachmentAction key={a.id} attachment={a} onPreview={onPreview} />)}</div>}
+          <p className={`mt-1 flex items-center justify-end gap-1.5 text-[10px] tabular-nums ${navy ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
+            {message.editedAt && !message.deletedAt && <span>Edited ·</span>}
+            <time dateTime={message.createdAt} title={when(message.createdAt)}>{clock(message.createdAt)}</time>
+            {own && !message.deletedAt && <span className="inline-flex items-center gap-0.5" data-testid={`status-read-${message.id}`}>
+              {message.readByCount > 0 ? <><CheckCheck className={`h-3.5 w-3.5 ${navy ? 'text-[hsl(var(--turmeric))]' : 'text-[hsl(var(--ledger))]'}`} />Seen</> : <><CheckCircle2 className="h-3 w-3" />Sent</>}
+            </span>}
+          </p>
+        </article>
+        {!message.deletedAt && !editing && <MessageToolbar
+          floating
+          className={own ? 'right-3' : 'left-3'}
+          messageId={message.id}
+          canReply={message.kind !== 'question_response'}
+          canEdit={own && message.kind === 'text'}
+          canDelete={own && message.kind === 'text'}
+          onReply={onReply}
+          onEdit={() => { setDraft(message.body); setEditing(true); }}
+          onDelete={onDelete}
+          onReact={onReact}
+          busy={busy}
+        />}
       </div>
-      {message.replyToMessageId && <div className="mb-2 rounded-lg border-l-2 border-[hsl(var(--ledger))] bg-background/70 px-2.5 py-1.5 text-xs" data-testid={`quote-message-${message.id}`}>
-        <span className="font-bold text-[hsl(var(--ledger))]">{replyPreview?.senderName ?? 'Earlier message'}</span>
-        <p className="mt-0.5 max-w-full truncate text-muted-foreground">{replyPreview?.deletedAt ? 'This message was deleted.' : replyPreview?.body || 'Message'}</p>
-      </div>}
-      {message.deletedAt ? <p className="text-sm italic text-muted-foreground" data-testid={`text-deleted-message-${message.id}`}>This message was deleted.</p>
-        : editing ? <div className="space-y-2">
-          <textarea value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={5000} rows={3} autoFocus
-            className="min-h-20 w-full resize-y rounded-xl border border-input bg-background px-3 py-2 text-sm leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label="Edit message" data-testid={`input-edit-message-${message.id}`} />
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => { setEditing(false); setDraft(message.body); }} disabled={busy} data-testid={`button-cancel-edit-${message.id}`}>Cancel</Button>
-            <Button type="button" size="sm" onClick={() => void saveEdit()} disabled={busy || !draft.trim()} data-testid={`button-save-edit-${message.id}`}>{busy ? 'Saving…' : 'Save'}</Button>
-          </div>
-        </div>
-        : message.kind === 'meeting' ? <div className="rounded-xl border border-[hsl(var(--ledger))]/20 bg-background p-3.5" data-testid={`meeting-card-${message.id}`}>
-          <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]"><Video className="h-5 w-5" /></span><div className="min-w-0 flex-1"><p className="font-display font-bold text-primary">Google Meet session</p>{message.meetingStartsAt && <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" />{when(message.meetingStartsAt)}</p>}{message.meetingAgenda && <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">{message.meetingAgenda}</p>}</div></div>
-          {message.meetingUrl && <a href={message.meetingUrl} target="_blank" rel="noreferrer" data-testid={`link-join-meeting-${message.id}`} className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[hsl(var(--ledger))] px-4 text-sm font-bold text-white hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Join session <ArrowUpRight className="h-4 w-4" /></a>}
-        </div> : message.body && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{message.body}</p>}
-      {!message.deletedAt && message.attachments.length > 0 && <div className="mt-3 grid gap-2 sm:grid-cols-2">{message.attachments.map((a) => a.contentType.startsWith('audio/')
-        ? <MentorshipAudioNote key={a.id} attachment={a} />
-        : <AttachmentAction key={a.id} attachment={a} onPreview={onPreview} />)}</div>}
       {!message.deletedAt && <ReactionPills messageId={message.id} values={message.reactions} onToggle={onReact} disabled={busy} />}
-      {own && !message.deletedAt && <p className="mt-1.5 flex items-center justify-end gap-1 text-[10px] text-muted-foreground" data-testid={`status-read-${message.id}`}>
-        {message.readByCount > 0 ? <><CheckCheck className="h-3.5 w-3.5 text-[hsl(var(--ledger))]" />Seen</> : <><CheckCircle2 className="h-3 w-3" />Sent</>}
-      </p>}
-      {!message.deletedAt && <MessageToolbar
-        messageId={message.id}
-        canReply={message.kind !== 'question_response'}
-        canEdit={own && message.kind === 'text'}
-        canDelete={own && message.kind === 'text'}
-        onReply={onReply}
-        onEdit={() => { setDraft(message.body); setEditing(true); }}
-        onDelete={onDelete}
-        onReact={onReact}
-        busy={busy}
-      />}
-    </article>
+    </div>
   </div>;
 }
+
+/* ------------------------------------------------------------------ */
+/* Context panel                                                       */
+/* ------------------------------------------------------------------ */
+
+function PanelSection({ title, icon, count, children, action }: { title: string; icon: ReactNode; count?: number; children: ReactNode; action?: ReactNode }) {
+  return <section className="border-t border-border px-4 py-4">
+    <div className="mb-3 flex items-center justify-between gap-2">
+      <h3 className="flex items-center gap-2 text-sm font-bold text-primary">{icon}{title}{typeof count === 'number' && <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground">{count}</span>}</h3>
+      {action}
+    </div>
+    {children}
+  </section>;
+}
+
+function ContextPanel({ thread, isGuide, viewerId, messages, responsesByQuestion, onJump, onPreview, onSchedule, now, meetingTitle, className = '' }: {
+  thread: MentorshipThread; isGuide: boolean; viewerId: string; messages: MentorshipMessage[]; responsesByQuestion: Map<string, MentorshipMessage[]>;
+  onJump: (id: string) => void; onPreview: (url: string, name: string) => void; onSchedule?: () => void; now: number; meetingTitle: string; className?: string;
+}) {
+  const name = isGuide ? thread.studentName : thread.guideName || 'Guide assignment pending';
+  const live = messages.filter((message) => !message.deletedAt);
+  const meetings = live.filter((message) => message.kind === 'meeting')
+    .map((message) => ({ message, state: meetingState(message.meetingStartsAt, now) }))
+    .sort((a, b) => {
+      const rank = (s: MeetingState) => (s === 'live' ? 0 : s === 'soon' ? 1 : s === 'upcoming' ? 2 : s === 'unscheduled' ? 3 : 4);
+      return rank(a.state) - rank(b.state) || (a.message.meetingStartsAt ?? '').localeCompare(b.message.meetingStartsAt ?? '');
+    });
+  const questions = live.filter((message) => message.kind === 'question');
+  const waiting = questions.filter((question) => !(responsesByQuestion.get(question.id)?.length)).length;
+  const files = live.flatMap((message) => message.attachments.filter((a) => !a.contentType.startsWith('audio/')).map((attachment) => ({ attachment, message }))).reverse();
+  return <aside className={`flex min-h-0 flex-col overflow-hidden rounded-3xl border border-border bg-card ${className}`} aria-label="Conversation details">
+    <div className="relative overflow-hidden px-4 pb-4 pt-5 text-center">
+      <div className="alpona-dots absolute inset-x-0 top-0 h-16 opacity-40" aria-hidden />
+      <Avatar name={name} seed={isGuide ? thread.studentId : thread.guideId ?? name} size="xl" className="relative mx-auto ring-4 ring-card" />
+      <p className="mt-3 font-display text-lg font-black text-primary">{name}</p>
+      <p className="text-xs font-semibold text-muted-foreground">{isGuide ? 'Learner' : 'Your Internship Guide'}</p>
+      <p className="mx-auto mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full bg-[hsl(var(--ledger-soft))] px-3 py-1 text-xs font-semibold text-[hsl(var(--ledger))]"><span className="truncate">{thread.courseTitle}</span><span className="shrink-0">· {thread.hours} h</span></p>
+    </div>
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <PanelSection title="Sessions" icon={<Video className="h-4 w-4 text-accent" />} count={meetings.length}
+        action={isGuide && onSchedule ? <button type="button" onClick={onSchedule} className="text-xs font-bold text-primary underline-offset-2 hover:underline" data-testid="button-panel-schedule">Schedule</button> : undefined}>
+        {meetings.length ? <ul className="space-y-2">{meetings.slice(0, 4).map(({ message }) => <li key={message.id} className="rounded-2xl border border-border bg-background/60 p-3">
+          <MeetingDetails message={message} title={meetingTitle} now={now} viewerId={viewerId} compact />
+        </li>)}</ul> : <p className="text-xs leading-relaxed text-muted-foreground">{isGuide ? 'No sessions yet. Schedule a Google Meet session to talk face to face.' : 'Your guide has not scheduled a session yet.'}</p>}
+      </PanelSection>
+      <PanelSection title="Learning questions" icon={<MessageCircleQuestion className="h-4 w-4 text-[hsl(var(--ledger))]" />} count={questions.length}>
+        {questions.length ? <>
+          {waiting > 0 && <p className="mb-2 text-xs font-semibold text-accent">{waiting} waiting for {isGuide ? 'the learner' : 'your response'}</p>}
+          <ul className="space-y-1.5">{questions.slice(-4).reverse().map((question) => {
+            const answered = !!responsesByQuestion.get(question.id)?.length;
+            return <li key={question.id}><button type="button" onClick={() => onJump(question.id)} className="flex w-full items-start gap-2 rounded-xl px-2 py-2 text-left text-xs hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              {answered ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--ledger))]" aria-label="Answered" /> : <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-label="Waiting" />}
+              <span className="line-clamp-2 min-w-0 text-foreground">{question.body}</span>
+            </button></li>;
+          })}</ul>
+        </> : <p className="text-xs text-muted-foreground">No questions yet.</p>}
+      </PanelSection>
+      <PanelSection title="Shared files" icon={<Paperclip className="h-4 w-4 text-primary" />} count={files.length}>
+        {files.length ? <ul className="space-y-2">{files.slice(0, 5).map(({ attachment }) => <li key={attachment.id}><AttachmentAction attachment={attachment} onPreview={onPreview} /></li>)}</ul>
+          : <p className="text-xs text-muted-foreground">Files shared in this conversation appear here.</p>}
+      </PanelSection>
+    </div>
+  </aside>;
+}
+
+/* ------------------------------------------------------------------ */
+/* Thread page                                                         */
+/* ------------------------------------------------------------------ */
 
 export default function MentorshipThreadPage() {
   const { enrollmentId = '' } = useParams<{ enrollmentId: string }>();
@@ -446,6 +730,10 @@ export default function MentorshipThreadPage() {
   const editMessage = useEditMentorshipMessage();
   const deleteMessage = useDeleteMentorshipMessage();
   const toggleReaction = useToggleMentorshipMessageReaction();
+  const createMeet = useCreateMentorshipMeetEvent();
+  const calendarStatus = useGetGoogleAccount({ query: { queryKey: getGetGoogleAccountQueryKey(), enabled: !!user?.isGuide, staleTime: 60_000 } });
+  const calendarConnected = !!calendarStatus.data?.calendarConnected;
+  const now = useNow();
   const [meetingOpen, setMeetingOpen] = useState(false);
   const [questionOpen, setQuestionOpen] = useState(false);
   const [messageSearchOpen, setMessageSearchOpen] = useState(false);
@@ -462,9 +750,13 @@ export default function MentorshipThreadPage() {
   const [voiceNote, setVoiceNote] = useState<{ file: File; duration: number } | null>(null);
   const [sendError, setSendError] = useState('');
   const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [awayFromLatest, setAwayFromLatest] = useState(false);
+  const [pasteError, setPasteError] = useState('');
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const messageInput = useRef<HTMLTextAreaElement>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const typingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const peerTypingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typingActive = useRef(false);
@@ -474,7 +766,8 @@ export default function MentorshipThreadPage() {
     resolver: zodResolver(guideQuestionSchema),
     defaultValues: { prompt: '', type: 'open_response', optionsText: '' },
   });
-  const meetingForm = useForm<z.infer<typeof meetingSchema>>({ resolver: zodResolver(meetingSchema), defaultValues: { url: '', startsAt: '', agenda: '' } });
+  const meetingForm = useForm<z.infer<typeof meetingSchema>>({ resolver: zodResolver(meetingSchema), defaultValues: { mode: 'link', ...MEETING_DEFAULTS } });
+  const meetingMode = meetingForm.watch('mode');
   const data = q.data;
   const thread = data?.thread;
   const canSend = !!thread?.canSend && !!thread.guideId && !!user;
@@ -583,14 +876,47 @@ export default function MentorshipThreadPage() {
     };
   }, [cacheIncomingMessage, enrollmentId, key, qc, threadKey, user]);
 
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [data?.messages.length]);
+  // Keep the newest message in view. Scroll only the message list, so the page itself does not jump.
+  const scrollToLatest = useCallback((smooth = true) => {
+    const list = listRef.current;
+    if (list) list.scrollTo({ top: list.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+  }, []);
+  useEffect(() => { scrollToLatest(); }, [data?.messages.length, scrollToLatest]);
+  useEffect(() => { if (data) scrollToLatest(false); }, [enrollmentId, !!data, scrollToLatest]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (preview?.url) URL.revokeObjectURL(preview.url); }, [preview]);
+  useEffect(() => {
+    if (!highlightId) return;
+    const timer = window.setTimeout(() => setHighlightId(null), 2200);
+    return () => window.clearTimeout(timer);
+  }, [highlightId]);
 
+  function jumpTo(messageId: string) {
+    setMessageSearch('');
+    window.requestAnimationFrame(() => {
+      document.getElementById(`message-${messageId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setHighlightId(messageId);
+    });
+  }
   function startReply(message: MentorshipMessage) {
     setReplyingTo(message);
     window.setTimeout(() => messageInput.current?.focus(), 0);
+  }
+  function openMeeting() {
+    // Keep a half-filled form, but prefer creating the event whenever Calendar is connected.
+    if (!meetingForm.formState.isDirty) meetingForm.reset({ mode: calendarConnected ? 'create' : 'link', ...MEETING_DEFAULTS });
+    else if (!calendarConnected) meetingForm.setValue('mode', 'link');
+    setMeetingOpen(true); setMeetingError(''); setPasteError(''); setQuestionOpen(false);
+  }
+  function openQuestion() { setQuestionOpen(true); setQuestionError(''); setMeetingOpen(false); }
+  async function pasteMeetLink() {
+    setPasteError('');
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!isMeetUrl(text)) { setPasteError('The copied text is not a Google Meet link. Copy the link from Google Meet, then try again.'); return; }
+      meetingForm.setValue('url', text, { shouldValidate: true });
+    } catch {
+      setPasteError('The browser did not allow pasting. Paste the link into the field instead.');
+    }
   }
   async function saveMessage(messageId: string, body: string) {
     setSendError('');
@@ -645,11 +971,32 @@ export default function MentorshipThreadPage() {
   async function submitMeeting(values: z.infer<typeof meetingSchema>) {
     if (!canSend) return;
     setMeetingError('');
+    const agenda = values.agenda.trim();
+    let meetingUrl = values.url.trim();
+    let meetingStartsAt = values.startsAt ? new Date(values.startsAt).toISOString() : undefined;
+    if (values.mode === 'create') {
+      try {
+        const event = await createMeet.mutateAsync({ enrollmentId, data: { startsAt: meetingStartsAt!, durationMinutes: Number(values.duration), ...(agenda ? { agenda } : {}) } });
+        meetingUrl = event.meetingUrl;
+        meetingStartsAt = event.startsAt;
+      } catch (error) {
+        if ((error as { status?: number }).status === 409) void calendarStatus.refetch();
+        setMeetingError(errMsg(error));
+        return;
+      }
+    }
     try {
-      const saved = await send.mutateAsync({ enrollmentId, data: { kind: 'meeting', meetingUrl: values.url.trim(), ...(values.startsAt ? { meetingStartsAt: new Date(values.startsAt).toISOString() } : {}), ...(values.agenda.trim() ? { meetingAgenda: values.agenda.trim() } : {}) } });
+      const saved = await send.mutateAsync({ enrollmentId, data: { kind: 'meeting', meetingUrl, ...(meetingStartsAt ? { meetingStartsAt } : {}), ...(agenda ? { meetingAgenda: agenda } : {}) } });
       cacheIncomingMessage(saved);
-      meetingForm.reset({ url: '', startsAt: '', agenda: '' }); setMeetingOpen(false); setSendError('');
-    } catch (error) { setMeetingError(errMsg(error)); }
+      meetingForm.reset({ mode: calendarConnected ? 'create' : 'link', ...MEETING_DEFAULTS }); setMeetingOpen(false); setSendError('');
+    } catch (error) {
+      if (values.mode === 'create') {
+        // The calendar event already exists; share its link without creating a second event.
+        meetingForm.setValue('mode', 'link');
+        meetingForm.setValue('url', meetingUrl);
+        setMeetingError(`The session is on your Google Calendar and ${firstName(thread?.studentName ?? "the learner")} was invited, but it could not be posted here: ${errMsg(error)} Select “Share session” to try again.`);
+      } else setMeetingError(errMsg(error));
+    }
   }
   async function submitQuestion(values: z.infer<typeof guideQuestionSchema>) {
     const options = values.optionsText.split(/\r?\n/).map((option) => option.trim()).filter(Boolean);
@@ -704,6 +1051,7 @@ export default function MentorshipThreadPage() {
   if (authLoading || q.isLoading) return <main className="mx-auto max-w-5xl p-4 sm:p-8"><PageSkeleton /></main>;
   if (!user) return <main className="mx-auto max-w-4xl p-4 sm:p-8"><EmptyPanel title="Sign in to open this conversation" icon={<LockKeyhole className="h-6 w-6" />}><p>Your guide messages and shared files are private. Sign in to continue.</p><Button asChild variant="outline" className="mt-4"><Link href="/login">Sign in</Link></Button></EmptyPanel></main>;
   if (q.isError || !data || !thread) return <main className="mx-auto max-w-5xl space-y-4 p-4 sm:p-8"><Link href="/mentorship" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-muted-foreground"><ArrowLeft className="h-4 w-4" />All conversations</Link><ErrorPanel title="We could not open this conversation" message={errMsg(q.error)} onRetry={() => q.refetch()} /></main>;
+  const isGuide = !!user.isGuide;
   const messages = data.messages;
   const responsesByQuestion = new Map<string, MentorshipMessage[]>();
   messages.filter((message) => message.kind === 'question_response' && message.replyToMessageId).forEach((response) => {
@@ -728,153 +1076,246 @@ export default function MentorshipThreadPage() {
     messageDays.set(day, dayMessages);
   }
   const messagesById = new Map(messages.map((message) => [message.id, message]));
-  const contactName = user?.isGuide ? thread.studentName : thread.guideName || 'Guide assignment pending';
-  return <main className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-[1440px] min-w-0 flex-col space-y-3 p-3 pb-24 sm:space-y-4 sm:p-5 lg:p-6 xl:min-h-[calc(100dvh-5.5rem)]">
+  const contactName = isGuide ? thread.studentName : thread.guideName || 'Guide assignment pending';
+  const meetingTitle = `Mentorship session · ${thread.courseTitle}`;
+  const nextMeeting = messages
+    .filter((message) => message.kind === 'meeting' && !message.deletedAt)
+    .map((message) => ({ message, state: meetingState(message.meetingStartsAt, now) }))
+    .filter(({ state }) => state === 'upcoming' || state === 'soon' || state === 'live')
+    .sort((a, b) => (a.message.meetingStartsAt ?? '').localeCompare(b.message.meetingStartsAt ?? ''))[0]?.message;
+  const toolButton = 'inline-flex min-h-10 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
+
+  return <main className="flex min-w-0 flex-col gap-3">
     <Link href="/mentorship" className="inline-flex min-h-10 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-muted-foreground transition-colors hover:text-primary lg:hidden" data-testid="link-back-mentorship"><ArrowLeft className="h-4 w-4" />All conversations</Link>
-    <div className="grid min-w-0 gap-3 lg:min-h-[32rem] lg:flex-1 lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)] lg:items-stretch">
-      <aside className="hidden min-w-0 lg:block lg:min-h-0"><ThreadList threads={threadsQuery.data} selectedId={enrollmentId} loading={threadsQuery.isLoading} error={threadsQuery.isError ? errMsg(threadsQuery.error) : undefined} onRetry={() => void threadsQuery.refetch()} isGuide={!!user?.isGuide} className="lg:flex lg:h-full lg:flex-col" /></aside>
-      <div className="flex min-h-0 min-w-0 flex-col gap-3">
-    <header className="flex min-w-0 shrink-0 items-center gap-3 rounded-2xl border border-border bg-card px-3 py-3 shadow-sm sm:px-4">
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-sm font-black text-primary-foreground">{initials(contactName)}</span>
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-          <h1 className="truncate font-display text-lg font-bold text-primary sm:text-xl" data-testid="text-thread-course-title">{contactName}</h1>
-          <span className="hidden rounded-full bg-[hsl(var(--ledger-soft))]/60 px-2 py-0.5 text-[10px] font-semibold text-[hsl(var(--ledger))] sm:inline-flex">{thread.hours} hour pathway</span>
+    <div className="grid min-w-0 gap-4 lg:h-[calc(100dvh-10rem)] lg:min-h-[34rem] lg:grid-cols-[minmax(15rem,18rem)_minmax(0,1fr)]">
+      <aside className="hidden min-h-0 min-w-0 lg:block"><ThreadList threads={threadsQuery.data} selectedId={enrollmentId} loading={threadsQuery.isLoading} error={threadsQuery.isError ? errMsg(threadsQuery.error) : undefined} onRetry={() => void threadsQuery.refetch()} isGuide={isGuide} className="h-full" /></aside>
+
+      <section className="flex h-[calc(100dvh-15rem)] min-h-[28rem] min-w-0 flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-[0_18px_40px_-28px_hsl(var(--primary)/.45)] lg:h-full lg:min-h-0" aria-label={`Conversation about ${thread.courseTitle}`}>
+        <header className="flex min-w-0 shrink-0 items-center gap-3 border-b border-border px-3 py-3 sm:px-5">
+          <span className="relative">
+            <Avatar name={contactName} seed={isGuide ? thread.studentId : thread.guideId ?? contactName} size="lg" />
+            {thread.canSend && <span className="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-card bg-[hsl(var(--ledger))]" aria-hidden />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate font-display text-lg font-black text-primary sm:text-xl" data-testid="text-thread-course-title">{contactName}</h1>
+            <p className="truncate text-xs text-muted-foreground">{typingPeer
+              ? <span className="font-semibold text-[hsl(var(--ledger))]">typing…</span>
+              : <>{thread.courseTitle} · {thread.hours}-hour pathway</>}</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {isGuide && canSend && <Button type="button" onClick={openMeeting} className="hidden min-h-10 rounded-full bg-[hsl(var(--ledger))] px-4 text-primary-foreground hover:bg-[hsl(var(--ledger))]/90 md:inline-flex" data-testid="button-header-meeting"><Video className="mr-2 h-4 w-4" />Schedule Meet</Button>}
+            <button type="button" onClick={() => setDetailsOpen(true)} aria-label="Conversation details" title="Sessions, questions and files" className="grid h-10 w-10 place-items-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-open-details"><PanelRightOpen className="h-4 w-4" /></button>
+            <button type="button" onClick={() => { setMessageSearchOpen((open) => !open); setMessageSearch(''); }} aria-label={messageSearchOpen ? 'Close message search' : 'Search this conversation'} aria-expanded={messageSearchOpen} className={`grid h-10 w-10 place-items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${messageSearchOpen ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-muted-foreground hover:bg-secondary hover:text-primary'}`} data-testid="button-toggle-message-search"><Search className="h-4 w-4" /></button>
+          </div>
+        </header>
+        {!thread.guideId && <div role="status" data-testid="status-guide-pending" className="flex shrink-0 gap-3 border-b border-accent/20 bg-accent/5 px-4 py-3 text-sm"><LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-accent" /><p><strong>Guide assignment pending.</strong> The programme team will match a guide. You can read this space, but cannot send messages yet.</p></div>}
+        {nextMeeting && <div className="shrink-0 border-b border-border bg-[hsl(var(--ledger-soft))]/60 px-3 py-3 sm:px-5" data-testid="banner-next-meeting">
+          <MeetingDetails message={nextMeeting} title={meetingTitle} now={now} viewerId={user.id} compact />
+        </div>}
+        {messageSearchOpen && <label className="flex min-h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-4">
+          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <span className="sr-only">Search messages in this conversation</span>
+          <input autoFocus value={messageSearch} onChange={(event) => setMessageSearch(event.target.value)} placeholder="Search messages, people or files" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" data-testid="input-search-mentorship-messages" />
+          {messageSearch && <span className="text-xs text-muted-foreground">{visibleMessages.length} found</span>}
+          {messageSearch && <button type="button" onClick={() => setMessageSearch('')} aria-label="Clear message search" className="grid h-8 w-8 place-items-center rounded-full hover:bg-secondary" data-testid="button-clear-message-search"><X className="h-4 w-4" /></button>}
+        </label>}
+
+        <div className="relative min-h-0 flex-1">
+          <div ref={listRef} onScroll={(event) => { const el = event.currentTarget; setAwayFromLatest(el.scrollHeight - el.scrollTop - el.clientHeight > 240); }}
+            className="h-full overflow-y-auto overscroll-contain bg-background/70 px-3 pb-4 pt-2 sm:px-6 [background-image:radial-gradient(hsl(var(--primary)/.06)_1px,transparent_1.1px)] [background-size:20px_20px]" data-testid="list-mentorship-messages" aria-live="polite">
+            {messages.length === 0 ? <div className="grid h-full place-items-center py-10"><div className="max-w-sm text-center">
+              <span className="mx-auto grid h-14 w-14 place-items-center rounded-3xl bg-[hsl(var(--ledger))] text-primary-foreground shadow-lg"><MessageCircle className="h-6 w-6" /></span>
+              <p className="mt-4 font-display text-xl font-black text-primary">Start the conversation</p>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{isGuide ? `Say hello to ${firstName(contactName)}, ask how the project is going, or schedule a first Google Meet session.` : 'Ask about your project, share an update, or attach a file that will help your guide.'}</p>
+              {isGuide && canSend && <Button type="button" variant="outline" onClick={openMeeting} className="mt-4 min-h-11 rounded-full"><Video className="mr-2 h-4 w-4" />Schedule a first session</Button>}
+            </div></div>
+              : !visibleMessages.length ? <div className="grid h-full place-items-center py-12 text-center"><div><Search className="mx-auto h-6 w-6 text-muted-foreground" /><p className="mt-3 text-sm font-semibold text-primary">No messages found</p><p className="mt-1 text-xs text-muted-foreground">Try another word or file name.</p></div></div>
+                : Array.from(messageDays.entries()).map(([day, dayMessages]) => <div key={day} data-testid={`message-day-${day.toLowerCase().replace(/\s+/g, '-')}`}>
+                  <div className="mt-5 flex items-center gap-3"><span className="h-px flex-1 bg-border/70" /><span className="rounded-full border border-border bg-card px-3 py-1 text-[11px] font-semibold text-muted-foreground">{day}</span><span className="h-px flex-1 bg-border/70" /></div>
+                  {dayMessages.map((message, index) => {
+                    const previous = dayMessages[index - 1];
+                    const startsGroup = !previous || previous.senderId !== message.senderId || previous.kind !== 'text' || message.kind !== 'text'
+                      || Date.parse(message.createdAt) - Date.parse(previous.createdAt) > 5 * 60_000;
+                    if (message.kind === 'question' && message.question) {
+                      return <div key={message.id} id={`message-${message.id}`} className={`mt-4 w-full scroll-mt-24 sm:max-w-[min(44rem,92%)] ${highlightId === message.id ? 'rounded-3xl ring-4 ring-[hsl(var(--turmeric))]/70' : ''}`}>
+                        <div className="group relative">
+                          <QuestionCard message={message} responses={responsesByQuestion.get(message.id) ?? []} isGuide={isGuide} canAnswer={user.id === thread.studentId && thread.canSend} enrollmentId={enrollmentId} />
+                          {!message.deletedAt && <MessageToolbar floating className="right-4" messageId={message.id} canReply onReply={() => startReply(message)} canEdit={false} canDelete={false} onEdit={() => {}} onDelete={async () => {}} onReact={(reaction) => void reactToMessage(message.id, reaction)} busy={messageActionsBusy} />}
+                        </div>
+                        {!message.deletedAt && <ReactionPills messageId={message.id} values={message.reactions} onToggle={(reaction) => void reactToMessage(message.id, reaction)} disabled={messageActionsBusy} />}
+                      </div>;
+                    }
+                    return <MessageCard key={message.id} message={message} own={message.senderId === user.id} startsGroup={startsGroup}
+                      replyPreview={message.replyToMessageId ? messagesById.get(message.replyToMessageId) : undefined} onPreview={openPreview}
+                      onReply={() => startReply(message)} onSaveEdit={(body) => saveMessage(message.id, body)} onDelete={() => removeMessage(message.id)}
+                      onReact={(reaction) => void reactToMessage(message.id, reaction)} busy={messageActionsBusy} meetingTitle={meetingTitle} now={now} highlighted={highlightId === message.id} />;
+                  })}
+                </div>)}
+            {typingPeer && <div className="mt-4 flex items-end gap-2" role="status" data-testid="status-mentorship-typing">
+              <Avatar name={typingPeer} size="sm" />
+              <span className="flex items-center gap-1 rounded-3xl rounded-bl-lg border border-border bg-card px-4 py-3" aria-label={`${typingPeer} is typing`}>
+                <span className="h-2 w-2 animate-bounce rounded-full bg-[hsl(var(--ledger))]" /><span className="h-2 w-2 animate-bounce rounded-full bg-[hsl(var(--ledger))] [animation-delay:120ms]" /><span className="h-2 w-2 animate-bounce rounded-full bg-[hsl(var(--ledger))] [animation-delay:240ms]" />
+              </span>
+            </div>}
+          </div>
+          {awayFromLatest && <button type="button" onClick={() => scrollToLatest()} className="absolute bottom-3 left-1/2 inline-flex min-h-10 -translate-x-1/2 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-bold text-primary-foreground shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-jump-latest"><ArrowDown className="h-4 w-4" />Latest messages</button>}
         </div>
-        <p className="truncate text-xs text-muted-foreground">{thread.courseTitle}</p>
-      </div>
-      <div className="flex shrink-0 items-center gap-1.5">
-        <span className="hidden items-center gap-1.5 rounded-full bg-[hsl(var(--ledger-soft))]/55 px-2.5 py-1.5 text-[11px] font-semibold text-[hsl(var(--ledger))] sm:inline-flex"><ShieldCheck className="h-3.5 w-3.5" />Private</span>
-        <button type="button" onClick={() => { setMessageSearchOpen((open) => !open); setMessageSearch(''); }} aria-label={messageSearchOpen ? 'Close message search' : 'Search this conversation'} aria-expanded={messageSearchOpen} className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-background text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-toggle-message-search"><Search className="h-4 w-4" /></button>
-      </div>
-    </header>
-    {!thread.guideId && <div role="status" data-testid="status-guide-pending" className="flex shrink-0 gap-3 rounded-xl border border-accent/25 bg-accent/5 px-3 py-3 text-sm"><LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-accent" /><p><strong>Guide assignment pending.</strong> The programme team will match a guide. You can read this space, but cannot send messages yet.</p></div>}
-    <section className="flex h-[min(64dvh,40rem)] min-h-[20rem] max-h-[40rem] min-w-0 flex-none flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm sm:h-[min(68dvh,46rem)] sm:min-h-[22rem] sm:max-h-[46rem] lg:h-[calc(100dvh-17rem)] lg:min-h-[28rem] lg:max-h-[54rem]" aria-label={`Conversation about ${thread.courseTitle}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/65 px-3 py-2.5 sm:px-4">
-        <p className="text-xs font-semibold text-primary">{messages.length ? `${messages.length} messages` : 'Start a conversation'}</p>
-        <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><LockKeyhole className="h-3 w-3 text-[hsl(var(--ledger))]" />Only you and your guide</p>
-      </div>
-      {messageSearchOpen && <label className="flex min-h-11 items-center gap-2 border-b border-border bg-card px-3 sm:px-4">
-        <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-        <span className="sr-only">Search messages in this conversation</span>
-        <input autoFocus value={messageSearch} onChange={(event) => setMessageSearch(event.target.value)} placeholder="Search messages, people or files" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" data-testid="input-search-mentorship-messages" />
-        {messageSearch && <button type="button" onClick={() => setMessageSearch('')} aria-label="Clear message search" className="grid h-8 w-8 place-items-center rounded-full hover:bg-secondary" data-testid="button-clear-message-search"><X className="h-4 w-4" /></button>}
-      </label>}
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain bg-secondary/25 p-3 sm:gap-5 sm:p-5" data-testid="list-mentorship-messages" aria-live="polite">
-        {messages.length === 0 ? <div className="m-auto max-w-sm py-12 text-center"><span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]"><FileText className="h-5 w-5" /></span><p className="mt-4 font-display text-lg font-bold text-primary">Start with a message</p><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Ask about your project, share an update, or attach a file that will help your guide.</p></div>
-          : !visibleMessages.length ? <div className="m-auto py-12 text-center"><Search className="mx-auto h-6 w-6 text-muted-foreground" /><p className="mt-3 text-sm font-semibold text-primary">No messages found</p><p className="mt-1 text-xs text-muted-foreground">Try another word or file name.</p></div>
-            : Array.from(messageDays.entries()).map(([day, dayMessages]) => <div key={day} className="space-y-3" data-testid={`message-day-${day.toLowerCase().replace(/\s+/g, '-')}`}>
-              <div className="flex items-center gap-3 py-1"><span className="h-px flex-1 bg-border/70" /><span className="rounded-full border border-border bg-card px-3 py-1 text-[10px] font-semibold text-muted-foreground">{day}</span><span className="h-px flex-1 bg-border/70" /></div>
-               {dayMessages.map((message) => message.kind === 'question' && message.question
-                 ? <div key={message.id} className="w-full max-w-[min(46rem,96%)]">
-                   <QuestionCard message={message} responses={responsesByQuestion.get(message.id) ?? []} isGuide={!!user?.isGuide} canAnswer={user?.id === thread.studentId && thread.canSend} enrollmentId={enrollmentId} />
-                   {!message.deletedAt && <ReactionPills messageId={message.id} values={message.reactions} onToggle={(reaction) => void reactToMessage(message.id, reaction)} disabled={messageActionsBusy} />}
-                   {!message.deletedAt && <MessageToolbar messageId={message.id} canReply onReply={() => startReply(message)} canEdit={false} canDelete={false} onEdit={() => {}} onDelete={async () => {}} onReact={(reaction) => void reactToMessage(message.id, reaction)} busy={messageActionsBusy} />}
-                 </div>
-                 : <MessageCard key={message.id} message={message} own={message.senderId === user?.id} replyPreview={message.replyToMessageId ? messagesById.get(message.replyToMessageId) : undefined} onPreview={openPreview} onReply={() => startReply(message)} onSaveEdit={(body) => saveMessage(message.id, body)} onDelete={() => removeMessage(message.id)} onReact={(reaction) => void reactToMessage(message.id, reaction)} busy={messageActionsBusy} />)}
-            </div>)}
-         {typingPeer && <div className="flex items-center gap-2 rounded-xl bg-card/80 px-3 py-2 text-xs font-medium text-muted-foreground" role="status" data-testid="status-mentorship-typing"><span className="flex gap-1"><span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[hsl(var(--ledger))]" /><span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[hsl(var(--ledger))] [animation-delay:120ms]" /><span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[hsl(var(--ledger))] [animation-delay:240ms]" /></span>{typingPeer} is typing…</div>}
-        <div ref={endRef} />
-      </div>
-      {sendError && <p className="mx-3 mb-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert" data-testid="status-send-error">{sendError}</p>}
-      {canSend && <div className="max-h-[55%] shrink-0 overflow-y-auto overscroll-contain border-t border-border bg-card p-3 sm:p-4">
-        <Form {...messageForm}><form onSubmit={messageForm.handleSubmit(submitText)} className="space-y-2.5" data-testid="form-send-message">
-          {replyingTo && <div className="flex items-center gap-3 rounded-xl border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger-soft))]/45 px-3 py-2" data-testid="banner-reply-to-mentorship-message">
-            <span className="h-8 w-1 rounded-full bg-[hsl(var(--ledger))]" />
-            <div className="min-w-0 flex-1"><p className="text-xs font-bold text-[hsl(var(--ledger))]">Replying to {replyingTo.senderName}</p><p className="truncate text-xs text-muted-foreground">{replyingTo.deletedAt ? 'This message was deleted.' : replyingTo.body || 'Message'}</p></div>
-            <button type="button" onClick={() => setReplyingTo(null)} aria-label="Cancel reply" className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-card" data-testid="button-cancel-mentorship-reply"><X className="h-4 w-4" /></button>
-          </div>}
-          <div className="rounded-2xl border border-border bg-background px-3 pt-2.5 focus-within:border-[hsl(var(--ledger))]/45 focus-within:ring-2 focus-within:ring-[hsl(var(--ledger))]/10 sm:px-4">
-            <FormField control={messageForm.control} name="body" render={({ field }) => <FormItem className="space-y-1"><FormLabel className="sr-only">Write a message</FormLabel><FormControl><textarea {...field} ref={(element) => { field.ref(element); messageInput.current = element; }} onChange={(event) => { field.onChange(event); setTyping(true); }} onBlur={() => { field.onBlur(); setTyping(false); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void messageForm.handleSubmit(submitText)(); } }} maxLength={5000} rows={2} placeholder="Write a message to your guide…" disabled={!canSend || uploading} className="max-h-36 min-h-12 w-full resize-y bg-transparent py-2 text-sm leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:ring-0 disabled:opacity-60" data-testid="input-message-body" /></FormControl><FormMessage /></FormItem>} />
-            <div className="flex flex-wrap items-center gap-1 border-t border-border/70 py-1.5">
-              <button type="button" onClick={() => fileInput.current?.click()} disabled={uploading || pendingTokens.length + (voiceNote ? 1 : 0) >= MAX_FILES} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-primary disabled:opacity-50" data-testid="button-attach-file"><Paperclip className="h-4 w-4" />Attach file</button>
-              <VoiceNoteRecorder file={voiceNote?.file ?? null} duration={voiceNote?.duration ?? 0} onChange={(file, duration) => setVoiceNote(file ? { file, duration } : null)} disabled={!canSend || uploading || send.isPending || pendingTokens.length >= MAX_FILES} testId="mentorship" />
-              {user?.isGuide && <button type="button" onClick={() => { setMeetingOpen(true); setMeetingError(''); setQuestionOpen(false); }} disabled={send.isPending} aria-haspopup="dialog" aria-expanded={meetingOpen} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-primary disabled:opacity-50" data-testid="button-open-meeting"><Video className="h-4 w-4" />Meet</button>}
-              {user?.isGuide && <button type="button" onClick={() => { setQuestionOpen(true); setQuestionError(''); setMeetingOpen(false); }} disabled={send.isPending} aria-haspopup="dialog" aria-expanded={questionOpen} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-primary disabled:opacity-50" data-testid="button-open-question"><MessageCircle className="h-4 w-4" />Ask question</button>}
-              <span className={`ml-auto max-w-full text-[11px] ${uploadFailed ? 'text-destructive' : 'text-muted-foreground'}`} role={uploadFailed ? 'alert' : uploading ? 'status' : undefined} data-testid={uploadFailed ? 'status-upload-error' : undefined}>{uploadStatus}</span>
-              <Button type="submit" aria-label="Send message" disabled={send.isPending || uploading || (!messageForm.watch('body').trim() && pendingTokens.length === 0 && !voiceNote)} className="ml-auto min-h-10 min-w-10 rounded-xl px-3" data-testid="button-send-message"><Send className="h-4 w-4" /><span className="hidden sm:inline">{uploading ? 'Uploading…' : send.isPending ? 'Sending…' : 'Send'}</span><span className="sr-only sm:hidden">Send message</span></Button>
+
+        {sendError && <p className="mx-3 mt-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert" data-testid="status-send-error">{sendError}</p>}
+        {canSend && <div className="max-h-[55%] shrink-0 overflow-y-auto overscroll-contain border-t border-border bg-card px-3 pb-3 pt-2.5 sm:px-5">
+          <Form {...messageForm}><form onSubmit={messageForm.handleSubmit(submitText)} className="space-y-2" data-testid="form-send-message">
+            {replyingTo && <div className="flex items-center gap-3 rounded-2xl border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger-soft))]/50 px-3 py-2" data-testid="banner-reply-to-mentorship-message">
+              <span className="h-8 w-1 rounded-full bg-[hsl(var(--ledger))]" />
+              <div className="min-w-0 flex-1"><p className="text-xs font-bold text-[hsl(var(--ledger))]">Replying to {replyingTo.senderId === user.id ? 'yourself' : replyingTo.senderName}</p><p className="truncate text-xs text-muted-foreground">{describe(replyingTo)}</p></div>
+              <button type="button" onClick={() => setReplyingTo(null)} aria-label="Cancel reply" className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-card" data-testid="button-cancel-mentorship-reply"><X className="h-4 w-4" /></button>
+            </div>}
+            {pendingTokens.length > 0 && <div className="flex flex-wrap gap-1.5" role="status" aria-label={`${pendingTokens.length} attachment${pendingTokens.length === 1 ? '' : 's'} ready to send`} data-testid="list-pending-mentorship-attachments">
+              {pendingFileNames.map((name, index) => <span key={`${name}-${index}`} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger-soft))]/60 px-3 py-1.5 text-xs font-semibold text-[hsl(var(--ledger))]"><Paperclip className="h-3.5 w-3.5 shrink-0" /><span className="max-w-[16rem] truncate">{name}</span></span>)}
+              <span className="sr-only">{pendingTokens.length} file{pendingTokens.length === 1 ? '' : 's'} ready to send</span>
+            </div>}
+            <div className="rounded-3xl border border-border bg-background px-3 pt-1 transition-shadow focus-within:border-[hsl(var(--ledger))]/50 focus-within:shadow-[0_0_0_4px_hsl(var(--ledger)/.12)] sm:px-4">
+              <FormField control={messageForm.control} name="body" render={({ field }) => <FormItem className="space-y-1"><FormLabel className="sr-only">Write a message</FormLabel><FormControl><textarea {...field} ref={(element) => { field.ref(element); messageInput.current = element; }} onChange={(event) => { field.onChange(event); setTyping(true); }} onBlur={() => { field.onBlur(); setTyping(false); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void messageForm.handleSubmit(submitText)(); } }} maxLength={5000} rows={1} placeholder={isGuide ? `Write to ${firstName(contactName)}…` : 'Write a message to your guide…'} disabled={!canSend || uploading} className="max-h-40 min-h-11 w-full resize-none bg-transparent py-2.5 text-[15px] leading-relaxed outline-none [field-sizing:content] placeholder:text-muted-foreground focus-visible:ring-0 disabled:opacity-60" data-testid="input-message-body" /></FormControl><FormMessage /></FormItem>} />
+              <div className="flex flex-wrap items-center gap-0.5 border-t border-border/70 py-1.5">
+                <button type="button" onClick={() => fileInput.current?.click()} disabled={uploading || pendingTokens.length + (voiceNote ? 1 : 0) >= MAX_FILES} className={toolButton} aria-label="Attach file" data-testid="button-attach-file"><Paperclip className="h-4 w-4" /><span className="hidden sm:inline">Attach</span></button>
+                <VoiceNoteRecorder file={voiceNote?.file ?? null} duration={voiceNote?.duration ?? 0} onChange={(file, duration) => setVoiceNote(file ? { file, duration } : null)} disabled={!canSend || uploading || send.isPending || pendingTokens.length >= MAX_FILES} testId="mentorship" />
+                {isGuide && <button type="button" onClick={openMeeting} disabled={send.isPending} aria-haspopup="dialog" aria-expanded={meetingOpen} aria-label="Schedule a Google Meet session" className={toolButton} data-testid="button-open-meeting"><Video className="h-4 w-4" /><span className="hidden sm:inline">Meet</span></button>}
+                {isGuide && <button type="button" onClick={openQuestion} disabled={send.isPending} aria-haspopup="dialog" aria-expanded={questionOpen} aria-label="Ask a learning question" className={toolButton} data-testid="button-open-question"><MessageCircleQuestion className="h-4 w-4" /><span className="hidden sm:inline">Ask question</span></button>}
+                <span className={`ml-auto max-w-full truncate px-1 text-[11px] ${uploadFailed ? 'text-destructive' : 'text-muted-foreground'}`} role={uploadFailed ? 'alert' : uploading ? 'status' : undefined} data-testid={uploadFailed ? 'status-upload-error' : undefined}>{uploadStatus}</span>
+                <Button type="submit" aria-label="Send message" disabled={send.isPending || uploading || (!messageForm.watch('body').trim() && pendingTokens.length === 0 && !voiceNote)} className="ml-auto h-10 min-w-10 rounded-full px-3 sm:px-4" data-testid="button-send-message"><Send className="h-4 w-4" /><span className="hidden sm:ml-1.5 sm:inline">{uploading ? 'Uploading…' : send.isPending ? 'Sending…' : 'Send'}</span></Button>
+              </div>
+              <input ref={fileInput} type="file" multiple accept={ACCEPTED.join(',')} onChange={(e) => void onFiles(e.target.files)} className="sr-only" aria-label="Choose images or documents" data-testid="input-attachment-file" />
             </div>
-            <input ref={fileInput} type="file" multiple accept={ACCEPTED.join(',')} onChange={(e) => void onFiles(e.target.files)} className="sr-only" aria-label="Choose images or documents" data-testid="input-attachment-file" />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-[10px] text-muted-foreground">
-            <span>Private to this pathway · Voice notes, images and common documents</span>
-            <span>Up to {MAX_FILES} files · 10 MB each</span>
-          </div>
-          {pendingTokens.length > 0 && <div className="flex flex-wrap gap-1.5" role="status" aria-label={`${pendingTokens.length} attachment${pendingTokens.length === 1 ? '' : 's'} ready to send`} data-testid="list-pending-mentorship-attachments">
-            {pendingFileNames.map((name, index) => <span key={`${name}-${index}`} className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger-soft))]/45 px-2.5 py-1.5 text-xs font-semibold text-[hsl(var(--ledger))]"><Paperclip className="h-3.5 w-3.5 shrink-0" /><span className="max-w-[16rem] truncate">{name}</span></span>)}
-            <span className="sr-only">{pendingTokens.length} file{pendingTokens.length === 1 ? '' : 's'} ready to send</span>
-          </div>}
-        </form></Form>
-      </div>}
-    </section>
-      </div>
-      {user?.isGuide && <Dialog open={meetingOpen} onOpenChange={(open) => { setMeetingOpen(open); if (!open) setMeetingError(''); }}>
-        <DialogContent className="flex max-h-[calc(100dvh-1rem)] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-3rem)]" data-testid="dialog-create-meeting">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-2 text-[10px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1"><LockKeyhole className="h-3 w-3" />Private to this pathway · Enter to send, Shift + Enter for a new line</span>
+              <span>Up to {MAX_FILES} files · 10 MB each</span>
+            </div>
+          </form></Form>
+        </div>}
+      </section>
+
+      <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
+        <SheetContent side="right" className="w-[min(22rem,92vw)] overflow-hidden border-l-0 bg-transparent p-3 shadow-none sm:max-w-none" data-testid="sheet-conversation-details">
+          <SheetTitle className="sr-only">Conversation details</SheetTitle>
+          <SheetDescription className="sr-only">Sessions, learning questions and shared files in this conversation.</SheetDescription>
+          <ContextPanel thread={thread} isGuide={isGuide} viewerId={user.id} messages={messages} responsesByQuestion={responsesByQuestion}
+            onJump={(id) => { setDetailsOpen(false); jumpTo(id); }} onPreview={openPreview}
+            onSchedule={isGuide && canSend ? () => { setDetailsOpen(false); openMeeting(); } : undefined} now={now} meetingTitle={meetingTitle} className="h-full shadow-xl" />
+        </SheetContent>
+      </Sheet>
+
+      {isGuide && <Dialog open={meetingOpen} onOpenChange={(open) => { setMeetingOpen(open); if (!open) { setMeetingError(''); setPasteError(''); } }}>
+        <DialogContent className="flex max-h-[calc(100dvh-1rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-h-[calc(100dvh-3rem)]" data-testid="dialog-create-meeting">
           <DialogHeader className="shrink-0 border-b border-border bg-background px-4 py-4 pr-12 sm:px-6 sm:py-5">
-            <DialogTitle className="font-display text-xl font-bold text-primary">Share a Google Meet session</DialogTitle>
-            <DialogDescription className="leading-relaxed">Create the meeting in Google Meet, then paste its link here.</DialogDescription>
+            <DialogTitle className="flex items-center gap-2.5 font-display text-xl font-bold text-primary"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[hsl(var(--ledger))] text-primary-foreground"><Video className="h-5 w-5" /></span>Schedule a Google Meet session</DialogTitle>
+            <DialogDescription className="leading-relaxed">{meetingMode === 'create'
+              ? <>The session goes on your Google Calendar with a Meet link, and {firstName(contactName)} gets an email invite.</>
+              : <>Share a Meet link with {firstName(contactName)}. They can join from the chat and add it to Google Calendar.</>}</DialogDescription>
           </DialogHeader>
-          <Form {...meetingForm}><form onSubmit={meetingForm.handleSubmit(submitMeeting)} className="flex min-h-0 flex-1 flex-col" data-testid="form-meeting">
+          <Form {...meetingForm}><form onSubmit={meetingForm.handleSubmit(submitMeeting)} noValidate className="flex min-h-0 flex-1 flex-col" data-testid="form-meeting">
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
-              <FormField control={meetingForm.control} name="url" render={({ field }) => <FormItem>
-                <FormLabel className="text-sm font-semibold">Google Meet link</FormLabel>
-                <FormControl><input {...field} required type="url" placeholder="https://meet.google.com/…" className="mt-1 h-11 w-full rounded-lg border border-input bg-card px-3 text-sm" data-testid="input-meeting-url" /></FormControl>
+              {calendarStatus.data?.available && <div role="radiogroup" aria-label="How to add the Meet link" className="grid gap-2 sm:grid-cols-2">
+                {calendarConnected
+                  ? <button type="button" role="radio" aria-checked={meetingMode === 'create'} onClick={() => { meetingForm.setValue('mode', 'create'); meetingForm.clearErrors(); }} className={`flex items-start gap-3 rounded-2xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${meetingMode === 'create' ? 'border-[hsl(var(--ledger))] bg-[hsl(var(--ledger-soft))]/70 ring-1 ring-[hsl(var(--ledger))]' : 'border-border bg-background hover:border-primary/30'}`} data-testid="option-meet-create">
+                      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${meetingMode === 'create' ? 'bg-[hsl(var(--ledger))] text-primary-foreground' : 'bg-muted text-primary'}`}><CalendarPlus className="h-4 w-4" /></span>
+                      <span className="min-w-0"><span className="block text-sm font-bold text-primary">Create with Google Calendar</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">Meet link and invite from {calendarStatus.data.email}</span></span>
+                    </button>
+                  : <a href={calendarConnectHref()} className="flex items-start gap-3 rounded-2xl border border-dashed border-[hsl(var(--ledger))]/50 bg-[hsl(var(--ledger-soft))]/40 p-3 text-left hover:border-[hsl(var(--ledger))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="link-connect-calendar">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-card text-[hsl(var(--ledger))] shadow-sm"><CalendarPlus className="h-4 w-4" /></span>
+                      <span className="min-w-0"><span className="flex items-center gap-1 text-sm font-bold text-primary">Connect Google Calendar <ArrowUpRight className="h-3.5 w-3.5" /></span><span className="mt-0.5 block text-xs text-muted-foreground">Create Meet links and email invites in one step.</span></span>
+                    </a>}
+                <button type="button" role="radio" aria-checked={meetingMode === 'link'} onClick={() => { meetingForm.setValue('mode', 'link'); meetingForm.clearErrors(); }} className={`flex items-start gap-3 rounded-2xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${meetingMode === 'link' ? 'border-[hsl(var(--ledger))] bg-[hsl(var(--ledger-soft))]/70 ring-1 ring-[hsl(var(--ledger))]' : 'border-border bg-background hover:border-primary/30'}`} data-testid="option-meet-link">
+                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${meetingMode === 'link' ? 'bg-[hsl(var(--ledger))] text-primary-foreground' : 'bg-muted text-primary'}`}><Link2 className="h-4 w-4" /></span>
+                  <span className="min-w-0"><span className="block text-sm font-bold text-primary">Paste a Meet link</span><span className="mt-0.5 block text-xs text-muted-foreground">Use a meeting you made in Google Meet.</span></span>
+                </button>
+              </div>}
+              {meetingMode === 'link' && <>
+                <ol className="grid gap-2 sm:grid-cols-2">
+                  <li className="rounded-2xl border border-border bg-background p-3">
+                    <p className="text-xs font-bold text-primary">1. Create a meeting</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Opens Google Meet in a new tab with a new meeting.</p>
+                    <a href="https://meet.google.com/new" target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-full bg-[hsl(var(--ledger))] px-4 text-sm font-bold text-primary-foreground hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="link-create-meet">Create a Meet link <ArrowUpRight className="h-4 w-4" /></a>
+                  </li>
+                  <li className="rounded-2xl border border-border bg-background p-3">
+                    <p className="text-xs font-bold text-primary">2. Copy the link, then paste it here</p>
+                    <p className="mt-1 text-xs text-muted-foreground">In Meet, choose <strong>Copy joining info</strong> or copy the address bar.</p>
+                    <button type="button" onClick={() => void pasteMeetLink()} className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-primary hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-paste-meet"><ClipboardPaste className="h-4 w-4" />Paste link</button>
+                  </li>
+                </ol>
+                {pasteError && <p className="text-xs text-destructive" role="alert">{pasteError}</p>}
+                <FormField control={meetingForm.control} name="url" render={({ field }) => <FormItem>
+                  <FormLabel className="text-sm font-semibold">Google Meet link</FormLabel>
+                  <FormControl><input {...field} type="url" placeholder="https://meet.google.com/abc-defg-hij" className="mt-1 h-11 w-full rounded-xl border border-input bg-card px-3 text-sm" data-testid="input-meeting-url" /></FormControl>
+                  <FormMessage />
+                </FormItem>} />
+              </>}
+              <FormField control={meetingForm.control} name="startsAt" render={({ field, fieldState }) => <FormItem>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <FormLabel className="text-sm font-semibold">When {meetingMode === 'link' && <span className="font-normal text-muted-foreground">(optional)</span>}</FormLabel>
+                  <FormDescription className="text-[11px]">{meetingMode === 'create' ? `Times in ${Intl.DateTimeFormat().resolvedOptions().timeZone.replace('Calcutta', 'Kolkata')}` : 'With a time, the learner can add it to Google Calendar.'}</FormDescription>
+                </div>
+                <FormControl><SessionTimePicker value={field.value} onChange={(next) => field.onChange(next)} optional={meetingMode === 'link'} invalid={!!fieldState.error}
+                  durationMinutes={meetingMode === 'create' ? Number(meetingForm.watch('duration')) : undefined} /></FormControl>
                 <FormMessage />
               </FormItem>} />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormField control={meetingForm.control} name="startsAt" render={({ field }) => <FormItem>
-                  <FormLabel className="text-sm font-semibold">Date and time <span className="font-normal text-muted-foreground">(optional)</span></FormLabel>
-                  <FormControl><input {...field} type="datetime-local" className="mt-1 h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm" data-testid="input-meeting-time" /></FormControl>
-                  <FormMessage />
-                </FormItem>} />
-                <FormField control={meetingForm.control} name="agenda" render={({ field }) => <FormItem>
-                  <FormLabel className="text-sm font-semibold">Agenda <span className="font-normal text-muted-foreground">(optional)</span></FormLabel>
-                  <FormControl><textarea {...field} maxLength={1000} rows={3} placeholder="What will you discuss?" className="mt-1 w-full resize-y rounded-lg border border-input bg-card px-3 py-2 text-sm" data-testid="input-meeting-agenda" /></FormControl>
-                  <FormMessage />
-                </FormItem>} />
-              </div>
-              <p className="rounded-lg bg-secondary/55 p-3 text-xs leading-5 text-muted-foreground">Adhyayaan shares the link you provide. It does not create the meeting.</p>
-              {meetingError && <p className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive" role="alert" data-testid="status-meeting-error">{meetingError}</p>}
+              {meetingMode === 'create' && <FormField control={meetingForm.control} name="duration" render={({ field }) => <FormItem>
+                <FormLabel className="text-sm font-semibold">Length</FormLabel>
+                <FormControl><div role="radiogroup" aria-label="Session length" className="mt-1 grid grid-cols-4 gap-1 rounded-2xl border border-border bg-background/60 p-1" data-testid="select-meeting-duration">
+                  {MEET_DURATIONS.map((minutes) => <button key={minutes} type="button" role="radio" aria-checked={field.value === minutes} onClick={() => field.onChange(minutes)}
+                    className={`min-h-10 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${field.value === minutes ? 'bg-primary text-primary-foreground shadow-sm' : 'text-foreground hover:bg-card'}`}
+                    data-testid={`duration-${minutes}`}>{minutes} min</button>)}
+                </div></FormControl>
+                <FormMessage />
+              </FormItem>} />}
+              <FormField control={meetingForm.control} name="agenda" render={({ field }) => <FormItem>
+                <FormLabel className="text-sm font-semibold">Agenda <span className="font-normal text-muted-foreground">(optional)</span></FormLabel>
+                <FormControl><textarea {...field} maxLength={1000} rows={3} placeholder="What will you discuss?" className="mt-1 w-full resize-y rounded-xl border border-input bg-card px-3 py-2 text-sm" data-testid="input-meeting-agenda" /></FormControl>
+                <FormMessage />
+              </FormItem>} />
+              {meetingError && <p className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive" role="alert" data-testid="status-meeting-error">{meetingError}</p>}
             </div>
             <DialogFooter className="shrink-0 gap-2 border-t border-border bg-background px-4 py-3 sm:px-6">
-              <Button type="button" variant="outline" onClick={() => setMeetingOpen(false)} className="min-h-11" data-testid="button-cancel-meeting">Cancel</Button>
-              <Button type="submit" disabled={send.isPending} className="min-h-11" data-testid="button-post-meeting">{send.isPending ? 'Posting…' : 'Post session'}</Button>
+              <Button type="button" variant="outline" onClick={() => setMeetingOpen(false)} className="min-h-11 rounded-full" data-testid="button-cancel-meeting">Cancel</Button>
+              <Button type="submit" disabled={send.isPending || createMeet.isPending} className="min-h-11 rounded-full" data-testid="button-post-meeting">
+                {meetingMode === 'create'
+                  ? <><Video className="mr-2 h-4 w-4" />{createMeet.isPending ? 'Creating…' : send.isPending ? 'Posting…' : 'Create Meet & invite'}</>
+                  : <><CalendarDays className="mr-2 h-4 w-4" />{send.isPending ? 'Posting…' : 'Share session'}</>}
+              </Button>
             </DialogFooter>
           </form></Form>
         </DialogContent>
       </Dialog>}
-      {user?.isGuide && <Dialog open={questionOpen} onOpenChange={(open) => { setQuestionOpen(open); if (!open) setQuestionError(''); }}>
-        <DialogContent className="flex max-h-[calc(100dvh-1rem)] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-3rem)]" data-testid="dialog-create-question">
+      {isGuide && <Dialog open={questionOpen} onOpenChange={(open) => { setQuestionOpen(open); if (!open) setQuestionError(''); }}>
+        <DialogContent className="flex max-h-[calc(100dvh-1rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-h-[calc(100dvh-3rem)]" data-testid="dialog-create-question">
           <DialogHeader className="shrink-0 border-b border-border bg-background px-4 py-4 pr-12 sm:px-6 sm:py-5">
-            <DialogTitle className="font-display text-xl font-bold text-primary">Ask a learning question</DialogTitle>
+            <DialogTitle className="flex items-center gap-2.5 font-display text-xl font-bold text-primary"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[hsl(var(--turmeric))] text-primary"><MessageCircleQuestion className="h-5 w-5" /></span>Ask a learning question</DialogTitle>
             <DialogDescription className="leading-relaxed">Invite the learner to explain, apply or reason through an idea.</DialogDescription>
           </DialogHeader>
           <Form {...questionForm}><form onSubmit={questionForm.handleSubmit(submitQuestion)} className="flex min-h-0 flex-1 flex-col" data-testid="form-create-question">
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
               <FormField control={questionForm.control} name="prompt" render={({ field }) => <FormItem>
                 <FormLabel className="text-sm font-semibold">Question prompt</FormLabel>
-                <FormControl><textarea {...field} maxLength={1200} rows={4} className="mt-1 min-h-28 w-full resize-y rounded-lg border border-input bg-card px-3 py-2.5 text-sm leading-relaxed" placeholder="How would you apply this idea to your project?" data-testid="input-question-prompt" /></FormControl>
+                <FormControl><textarea {...field} maxLength={1200} rows={4} className="mt-1 min-h-28 w-full resize-y rounded-xl border border-input bg-card px-3 py-2.5 text-sm leading-relaxed" placeholder="How would you apply this idea to your project?" data-testid="input-question-prompt" /></FormControl>
                 <FormDescription>Use a short prompt. Maximum 1,200 characters.</FormDescription>
                 <FormMessage />
               </FormItem>} />
               <div className="grid gap-4 sm:grid-cols-[minmax(0,12rem)_1fr] sm:items-start">
                 <FormField control={questionForm.control} name="type" render={({ field }) => <FormItem>
                   <FormLabel className="text-sm font-semibold">Response format</FormLabel>
-                  <FormControl><select {...field} className="block h-11 w-full rounded-lg border border-input bg-card px-3 text-sm" data-testid="select-question-type"><option value="open_response">Written response</option><option value="multiple_choice">Choose an option</option></select></FormControl>
+                  <FormControl><select {...field} className="block h-11 w-full rounded-xl border border-input bg-card px-3 text-sm" data-testid="select-question-type"><option value="open_response">Written response</option><option value="multiple_choice">Choose an option</option></select></FormControl>
                   <FormMessage />
                 </FormItem>} />
                 {questionForm.watch('type') === 'multiple_choice' && <FormField control={questionForm.control} name="optionsText" render={({ field }) => <FormItem>
                   <FormLabel className="text-sm font-semibold">Options <span className="font-normal text-muted-foreground">(2–6, one per line)</span></FormLabel>
-                  <FormControl><textarea {...field} rows={4} className="block w-full resize-y rounded-lg border border-input bg-card px-3 py-2.5 text-sm" placeholder={'Explain the evidence\nTest a different approach'} data-testid="input-question-options" /></FormControl>
+                  <FormControl><textarea {...field} rows={4} className="block w-full resize-y rounded-xl border border-input bg-card px-3 py-2.5 text-sm" placeholder={'Explain the evidence\nTest a different approach'} data-testid="input-question-options" /></FormControl>
                   <FormDescription>Keep each choice within 200 characters. There is no correct answer or score.</FormDescription>
                   <FormMessage />
                 </FormItem>} />}
               </div>
-              {questionError && <p className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive" role="alert" data-testid="status-question-error">{questionError}</p>}
+              {questionError && <p className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive" role="alert" data-testid="status-question-error">{questionError}</p>}
             </div>
             <DialogFooter className="shrink-0 gap-2 border-t border-border bg-background px-4 py-3 sm:px-6">
-              <Button type="button" variant="outline" onClick={() => setQuestionOpen(false)} className="min-h-11" data-testid="button-cancel-question">Cancel</Button>
-              <Button type="submit" disabled={send.isPending} className="min-h-11" data-testid="button-post-question">{send.isPending ? 'Posting…' : 'Post question'}</Button>
+              <Button type="button" variant="outline" onClick={() => setQuestionOpen(false)} className="min-h-11 rounded-full" data-testid="button-cancel-question">Cancel</Button>
+              <Button type="submit" disabled={send.isPending} className="min-h-11 rounded-full" data-testid="button-post-question">{send.isPending ? 'Posting…' : 'Post question'}</Button>
             </DialogFooter>
           </form></Form>
         </DialogContent>

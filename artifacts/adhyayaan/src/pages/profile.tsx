@@ -1,19 +1,21 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import {
-  ArrowRight, BookOpen, BookOpenCheck, Building2, Check, ClipboardCheck, Clock3, Compass, FileText, GraduationCap,
-  Layers, Loader2, LogOut, Mail, ShieldCheck, Sparkles, UserRound,
+  ArrowRight, BookOpen, BookOpenCheck, Building2, CalendarDays, Check, CheckCircle2, ClipboardCheck, Clock3, Compass, FileText, GraduationCap,
+  KeyRound, Layers, Loader2, LogOut, Mail, ShieldCheck, Sparkles, UserRound,
 } from 'lucide-react';
 import type { Enrollment, User } from '@workspace/api-client-react';
 import {
-  getGetAssessmentQueryKey, getGetDashboardQueryKey, getGetLearningReportQueryKey,
-  useGetAssessment, useGetDashboard, useGetLearningReport,
+  getGetAssessmentQueryKey, getGetDashboardQueryKey, getGetGoogleAccountQueryKey, getGetLearningReportQueryKey,
+  useDisconnectGoogleAccount, useGetAssessment, useGetDashboard, useGetGoogleAccount, useGetLearningReport,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { ErrorPanel, Ring, SignInWall } from '@/components/app/bits';
 import { fmtRetakeTime } from '@/components/assessment/parts';
+import { GoogleMark } from '@/components/app/google-mark';
 import { errMsg, pacingLabel, progressOf, statusLabel, useAuth, useSignOut, useTitle } from '@/lib/app';
 
 /* Brand tones from design.md. Turmeric is only a fill: its text partner is navy for contrast. */
@@ -50,6 +52,7 @@ export default function Profile() {
     <div className="space-y-6">
       <IdentityCard user={user} signOut={out} signingOut={signingOut} />
       {isStudent ? <StudentProfile /> : <StaffProfile user={user} />}
+      <SignInMethods user={user} />
     </div>
   );
 }
@@ -325,6 +328,110 @@ function StaffProfile({ user }: { user: User }) {
         </div>
       )}
       {user.isAdmin && !user.isSuperadmin && <Button asChild className="mt-5 min-h-11"><Link href="/admin">Open admin workspace <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Sign-in methods                                                     */
+/* ------------------------------------------------------------------ */
+
+/** Full-page link: the API sends the user to Google and back to this page with the outcome. */
+const googleHref = (intent: 'link' | 'calendar') =>
+  `${import.meta.env.BASE_URL}api/auth/google/start?${new URLSearchParams({ intent, next: window.location.pathname }).toString()}`;
+
+function StatusChip({ on, children }: { on: boolean; children: ReactNode }) {
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${on ? 'bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]' : 'bg-secondary text-muted-foreground'}`}>
+      {on && <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />}{children}
+    </span>
+  );
+}
+
+function MethodRow({ icon, title, chip, detail, action, testid }: { icon: ReactNode; title: string; chip: ReactNode; detail: ReactNode; action?: ReactNode; testid: string }) {
+  return (
+    <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center" data-testid={testid}>
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-card shadow-sm" aria-hidden>{icon}</span>
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-2 font-semibold text-foreground">{title}{chip}</p>
+          <div className="mt-0.5 break-words text-sm text-muted-foreground">{detail}</div>
+        </div>
+      </div>
+      {action && <div className="flex shrink-0 flex-wrap gap-2 pl-[3.25rem] sm:pl-0">{action}</div>}
+    </li>
+  );
+}
+
+function SignInMethods({ user }: { user: User }) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const key = getGetGoogleAccountQueryKey();
+  const google = useGetGoogleAccount({ query: { queryKey: key } });
+  const disconnect = useDisconnectGoogleAccount();
+  const [confirming, setConfirming] = useState(false);
+  const g = google.data;
+  // Nothing to show or do when the server has no Google client and nothing is linked.
+  if (google.isError || (g && !g.available && !g.linked)) return null;
+  const linkClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-primary shadow-sm hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+  async function unlink() {
+    try {
+      const result = await disconnect.mutateAsync();
+      qc.setQueryData(key, result);
+      setConfirming(false);
+      toast({ title: 'Google account disconnected', description: 'Sign in with your email and password from now on.' });
+    } catch (e) {
+      toast({ title: 'Could not disconnect Google', description: errMsg(e), variant: 'destructive' });
+    }
+  }
+
+  return (
+    <section className="ink-card rise p-5 [animation-delay:240ms] sm:p-7" aria-labelledby="profile-signin">
+      <SectionTitle id="profile-signin" icon={<KeyRound className="h-5 w-5" />} tone="primary" title="Sign-in methods" sub="The ways you can get into your Adhyayaan account." />
+      {!g ? <Skeleton className="mt-5 h-32 rounded-2xl bg-secondary" /> : (
+        <ul className="mt-5 divide-y divide-border">
+          <MethodRow
+            testid="method-password"
+            icon={<Mail className="h-5 w-5 text-primary" />}
+            title="Email and password"
+            chip={<StatusChip on={g.hasPassword}>{g.hasPassword ? 'On' : 'Not set'}</StatusChip>}
+            detail={g.hasPassword ? <>Sign in with <span className="font-medium text-foreground">{user.email}</span>.</> : 'You created this account with Google, so there is no password.'}
+          />
+          <MethodRow
+            testid="method-google"
+            icon={<GoogleMark />}
+            title="Google"
+            chip={<StatusChip on={g.linked}>{g.linked ? 'Connected' : 'Not connected'}</StatusChip>}
+            detail={g.linked
+              ? <>Signed in as <span className="font-medium text-foreground" data-testid="text-google-email">{g.email}</span>.{!g.hasPassword && ' This is your only way to sign in, so it cannot be disconnected.'}</>
+              : 'Sign in with one click, without typing a password.'}
+            action={g.linked
+              ? g.hasPassword && (confirming
+                ? <>
+                    <Button variant="destructive" onClick={() => void unlink()} disabled={disconnect.isPending} className="min-h-11 rounded-full" data-testid="button-confirm-disconnect-google">
+                      {disconnect.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Disconnect
+                    </Button>
+                    <Button variant="outline" onClick={() => setConfirming(false)} disabled={disconnect.isPending} className="min-h-11 rounded-full">Keep</Button>
+                  </>
+                : <Button variant="outline" onClick={() => setConfirming(true)} className="min-h-11 rounded-full" data-testid="button-disconnect-google">Disconnect</Button>)
+              : g.available && <a href={googleHref('link')} className={linkClass} data-testid="link-connect-google"><GoogleMark />Connect Google</a>}
+          />
+          {user.isGuide && g.available && (
+            <MethodRow
+              testid="method-calendar"
+              icon={<CalendarDays className="h-5 w-5 text-[hsl(var(--ledger))]" />}
+              title="Google Calendar"
+              chip={<StatusChip on={g.calendarConnected}>{g.calendarConnected ? 'Connected' : 'Not connected'}</StatusChip>}
+              detail={g.calendarConnected
+                ? 'Mentorship sessions you schedule get a Meet link and an email invite for the learner.'
+                : 'Connect it to create Google Meet sessions and invites from Mentorship.'}
+              action={!g.calendarConnected && <a href={googleHref('calendar')} className={linkClass} data-testid="link-connect-calendar"><CalendarDays className="h-4 w-4 text-[hsl(var(--ledger))]" />Connect Calendar</a>}
+            />
+          )}
+        </ul>
+      )}
+      {confirming && <p className="mt-3 rounded-xl bg-secondary p-3 text-sm text-foreground" role="status">Disconnecting removes Adhyayaan’s access to your Google account{user.isGuide ? ', including your calendar,' : ''} and you will sign in with your email and password.</p>}
     </section>
   );
 }

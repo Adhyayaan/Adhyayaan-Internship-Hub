@@ -17,6 +17,9 @@ import {
   type MentorshipMessage,
 } from "@workspace/db";
 import {
+  CreateMentorshipMeetEventBody,
+  CreateMentorshipMeetEventParams,
+  CreateMentorshipMeetEventResponse,
   DeleteMentorshipMessageParams,
   DeleteMentorshipMessageResponse,
   EditMentorshipMessageBody,
@@ -40,6 +43,8 @@ import {
 } from "@workspace/api-zod";
 import { checkAssessment, requireLearner } from "../lib/auth";
 import { findCourse } from "../lib/catalog";
+import { CalendarNotConnectedError, createMeetEvent } from "../lib/google-calendar";
+import { logger } from "../lib/logger";
 import { getBrowserNotificationPreference, notifyUser } from "../lib/notifications";
 import {
   publishMentorshipMessage,
@@ -512,6 +517,66 @@ router.post("/mentorship/threads/:enrollmentId/uploads", async (req, res): Promi
   } catch (error) {
     req.log.error({ err: error }, "Could not create mentorship attachment upload");
     res.status(503).json({ error: "File uploads are temporarily unavailable. Please try again." });
+  }
+});
+
+/** Sessions can be booked from a few minutes ago (a meeting starting now) up to a year ahead. */
+const MEET_EARLIEST_MS = 5 * 60_000;
+const MEET_LATEST_MS = 366 * 24 * 60 * 60_000;
+
+router.post("/mentorship/threads/:enrollmentId/meet-events", async (req, res): Promise<void> => {
+  const params = CreateMentorshipMeetEventParams.safeParse(req.params);
+  const parsed = CreateMentorshipMeetEventBody.safeParse(req.body);
+  if (!params.success || !parsed.success) {
+    res.status(400).json({ error: "Choose a start time and a length between 15 and 240 minutes." });
+    return;
+  }
+  const user = req.learner!;
+  const access = await loadEnrollmentAccess(params.data.enrollmentId, user);
+  if (!access || user.role !== "guide" || access.guide?.id !== user.id) {
+    res.status(403).json({ error: "Only the assigned guide can schedule a session." });
+    return;
+  }
+  const startsAt = new Date(parsed.data.startsAt);
+  const offset = startsAt.getTime() - Date.now();
+  if (Number.isNaN(offset) || offset < -MEET_EARLIEST_MS || offset > MEET_LATEST_MS) {
+    res.status(400).json({ error: "Choose a start time from now up to a year ahead." });
+    return;
+  }
+  const [student] = await db.select({ email: learners.email, name: learners.name })
+    .from(learners).where(eq(learners.id, access.student.id)).limit(1);
+  if (!student) {
+    res.status(403).json({ error: "You are not part of this conversation." });
+    return;
+  }
+  const agenda = (parsed.data.agenda ?? "").trim();
+  const courseTitle = findCourse(access.enrollment.courseId)?.title ?? "Internship";
+  const origin = (process.env.PUBLIC_APP_ORIGIN ?? "").replace(/\/$/, "");
+  try {
+    const event = await createMeetEvent(user.id, {
+      summary: `${courseTitle} · mentorship with ${student.name}`,
+      description: [
+        agenda ? `Agenda: ${agenda}` : "",
+        `Guide: ${user.name}`,
+        origin ? `Conversation: ${origin}/mentorship/${access.enrollment.id}` : "",
+        "Scheduled from Adhyayaan.",
+      ].filter(Boolean).join("\n\n"),
+      startsAt,
+      durationMinutes: parsed.data.durationMinutes,
+      attendees: [{ email: student.email, displayName: student.name }],
+    });
+    res.status(201).json(CreateMentorshipMeetEventResponse.parse({
+      meetingUrl: event.meetingUrl,
+      eventUrl: event.eventUrl,
+      startsAt: startsAt.toISOString(),
+    }));
+  } catch (error) {
+    if (error instanceof CalendarNotConnectedError) {
+      res.status(409).json({ error: error.message });
+      return;
+    }
+    logger.warn({ err: error instanceof Error ? error.message : String(error) }, "Google Meet event creation failed");
+    res.status(502).json({ error: "Google Calendar could not create the session. Try again, or paste a Meet link instead." });
   }
 });
 

@@ -19,6 +19,26 @@ export const learnerSessions = pgTable("learner_sessions", {
   userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
+/**
+ * A social sign-in account (currently Google) linked to an Adhyayaan account. Tokens are stored
+ * encrypted by the API (see api-server lib/google-oauth.ts); never store them in plain text.
+ */
+export const oauthAccounts = pgTable("oauth_accounts", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  provider: text("provider", { enum: ["google"] }).notNull(),
+  providerUserId: text("provider_user_id").notNull(),
+  email: text("email").notNull(),
+  scopes: text("scopes").notNull().default(""),
+  accessTokenEncrypted: text("access_token_encrypted"),
+  accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
+  refreshTokenEncrypted: text("refresh_token_encrypted"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("oauth_account_provider_user").on(t.provider, t.providerUserId),
+  uniqueIndex("oauth_account_user_provider").on(t.userId, t.provider),
+]);
 export const enrollments = pgTable("learning_enrollments", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
