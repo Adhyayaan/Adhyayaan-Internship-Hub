@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
-import { Coach, CoachMark, CoachToggle } from '@/components/app/coach';
+import { Coach, CoachMark, CoachToggle, type CoachMove } from '@/components/app/coach';
 import type { Dashboard as DashboardData } from '@workspace/api-client-react';
-import { AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, ClipboardList, Clock, TrendingUp, Sparkles } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, RotateCw, CalendarClock, CheckCircle2, ClipboardList, Clock, TrendingUp, Sparkles } from 'lucide-react';
 import { useGetDashboard } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -103,12 +103,45 @@ export default function Dashboard() {
   );
 }
 
+type NextMove = CoachMove & { hint: string };
+type WizardStep = 1 | 2 | 3;
+
+const NEXT_MOVES: NextMove[] = [
+  { id: 'plan', level: 'Plan', label: 'Plan my next 5 hours', hint: 'Small blocks starting from your next unfinished module, each ending with a self-check.', request: 'Using my actual progress, plan my next 5 hours as small concrete blocks, starting with the next unfinished module. Include one self-check at the end of each block.' },
+  { id: 'gap', level: 'Analyse', label: 'Where am I falling behind?', hint: 'An honest look at modules against hours, and what to put first this week.', request: 'Compare my module progress with my logged hours and tell me honestly where the imbalance is and what to prioritise this week.' },
+  { id: 'ready', level: 'Reflect', label: 'Am I ready for the project?', hint: 'What you should be able to explain before the final deliverable, with two questions for you.', request: 'Based on what is done and not done, what should I be able to explain before I start the final deliverable? Ask me two readiness questions.' },
+];
+const CHOOSE_MOVE: NextMove = { id: 'choose', level: 'Plan', label: 'Help me choose', hint: 'Two questions about your interests and time, then how to choose between internships.', request: 'I have not enrolled in any pathway yet. Ask me two questions about my interests and time, then suggest how to choose between internships for my discipline.' };
+const OWN_ID = 'own';
+
 function NextStep({ d, focus, onFocus: setFocus }: { d: DashboardData; focus: string; onFocus: (id: string) => void }) {
   const [open, setOpen] = useState(false);
+  const many = d.enrollments.length > 1;
+  const firstStep: WizardStep = many ? 1 : 2;
+  const [step, setStep] = useState<WizardStep>(firstStep);
+  const [moveId, setMoveId] = useState<string>('');
+  const [askKey, setAskKey] = useState(0);
   const e = d.enrollments.find((x) => x.id === focus) ?? d.enrollments[0];
   const p = e ? progressOf(e) : null;
   const remaining = p && e ? p.mods.filter((m) => !e.completedModules.includes(m.id)) : [];
   const scheduledHours = new Map(e?.pacing.moduleSchedule.map((item) => [item.moduleId, item.estimatedHours]) ?? []);
+  const moves = e ? NEXT_MOVES : [CHOOSE_MOVE];
+  const move = moves.find((m) => m.id === moveId);
+  const own = moveId === OWN_ID;
+
+  const toggle = () => {
+    setOpen((o) => !o);
+    setStep(firstStep);
+    setMoveId('');
+  };
+  const ask = () => { if (!moveId) return; setAskKey((k) => k + 1); setStep(3); };
+  const steps: { n: WizardStep; label: string; value?: string }[] = [
+    { n: 1, label: 'Pathway', value: e?.course.title ?? 'Not enrolled yet' },
+    { n: 2, label: 'Focus', value: own ? 'Your own question' : move?.label },
+    { n: 3, label: 'Coach' },
+  ];
+  const canVisit = (n: WizardStep) => n < step ? (n !== 1 || many) : n === step;
+
   return (
     <section className="ink-card rise mt-6 overflow-hidden" data-testid="section-next-step">
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 p-4 sm:gap-4 sm:p-5 xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:items-center">
@@ -120,46 +153,117 @@ function NextStep({ d, focus, onFocus: setFocus }: { d: DashboardData; focus: st
           </p>
         </div>
         <div className="col-span-2 min-w-0 xl:col-span-1">
-          <CoachToggle open={open} onClick={() => setOpen((o) => !o)} label="Plan it with the coach" testId="button-coach-next" />
+          <CoachToggle open={open} onClick={toggle} label="Plan it with the coach" testId="button-coach-next" />
         </div>
       </div>
       {open && (
-        <div className="space-y-3 border-t bg-secondary/30 p-4">
-          {d.enrollments.length > 1 && (
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Pathway to plan">
-              {d.enrollments.map((x) => (
-                <button key={x.id} type="button" role="radio" aria-checked={x.id === e?.id} onClick={() => setFocus(x.id)} data-testid={`button-focus-${x.id}`}
-                  className={`rounded-full px-3 py-1 text-xs ring-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${x.id === e?.id ? 'bg-primary text-primary-foreground ring-primary' : 'bg-card ring-border hover:ring-accent'}`}>
-                  {x.course.title}
-                </button>
-              ))}
-            </div>
-          )}
-          <Coach
-            contextKey={`next:${e?.id ?? 'none'}`}
-            contextLabel={e ? `Next step · ${e.course.title}` : 'Choosing a first pathway'}
-            courseId={e?.course.id}
-            tool="planner"
-            moves={e ? [
-              { id: 'plan', level: 'Plan', label: 'Plan my next 5 hours', request: 'Using my actual progress, plan my next 5 hours as small concrete blocks, starting with the next unfinished module. Include one self-check at the end of each block.' },
-              { id: 'gap', level: 'Analyse', label: 'Where am I falling behind?', request: 'Compare my module progress with my logged hours and tell me honestly where the imbalance is and what to prioritise this week.' },
-              { id: 'ready', level: 'Reflect', label: 'Am I ready for the project?', request: 'Based on what is done and not done, what should I be able to explain before I start the final deliverable? Ask me two readiness questions.' },
-            ] : [
-              { id: 'choose', level: 'Plan', label: 'Help me choose', request: 'I have not enrolled in any pathway yet. Ask me two questions about my interests and time, then suggest how to choose between internships for my discipline.' },
-            ]}
-            getContext={() => e && p ? [
-              `Student: ${d.user?.discipline ?? ''} at ${d.user?.college ?? ''}`,
-              `Internship: ${e.course.title} (${e.hours}-hour pathway, status ${statusLabel(e.status)})`,
-              `Modules done ${p.done}/${p.mods.length}. Hours logged ${e.loggedHours}/${e.hours}.`,
-              `Done: ${p.mods.filter((m) => e.completedModules.includes(m.id)).map((m) => m.title).join('; ') || 'none'}`,
-              `Remaining: ${remaining.map((m) => `${m.title} (${scheduledHours.get(m.id) ?? 0}h planned)`).join('; ') || 'none'}`,
-              `Deliverable: ${e.course.deliverable}`,
-              `Other pathways: ${d.enrollments.filter((x) => x.id !== e.id).map((x) => x.course.title).join('; ') || 'none'}`,
-            ].join('\n') : `Student: ${d.user?.discipline ?? ''} at ${d.user?.college ?? ''}. No enrollments yet.`}
-            intro="Built from your real progress. It suggests; you decide and tick modules yourself."
-            onClose={() => setOpen(false)}
-            testId="coach-next"
-          />
+        <div className="border-t bg-secondary/30" data-testid="wizard-next-step">
+          <ol className="flex items-stretch border-b border-border/70 bg-card/60 px-2 sm:px-4" aria-label="Plan with the coach">
+            {steps.map((s, i) => {
+              const done = s.n < step;
+              const current = s.n === step;
+              const clickable = canVisit(s.n) && !current;
+              const body = <>
+                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold transition-colors ${current ? 'bg-primary text-primary-foreground ring-4 ring-primary/15' : done ? 'bg-[hsl(var(--ledger))] text-white' : 'bg-secondary text-muted-foreground ring-1 ring-border'}`}>
+                  {done ? <CheckCircle2 className="h-4 w-4" /> : s.n}
+                </span>
+                <span className="min-w-0 text-left">
+                  <span className={`block whitespace-nowrap text-[11px] font-bold uppercase tracking-wider ${current ? 'text-primary' : 'text-muted-foreground'}`}><span className="hidden sm:inline">Step {s.n} · </span>{s.label}</span>
+                  {s.value && (done || current) && s.n !== 3 && <span className="hidden truncate text-xs text-muted-foreground sm:block">{s.value}</span>}
+                </span>
+              </>;
+              return (
+                <li key={s.n} className="flex min-w-0 flex-1 items-center last:flex-none" aria-current={current ? 'step' : undefined}>
+                  {clickable
+                    ? <button type="button" onClick={() => setStep(s.n)} className="flex min-w-0 max-w-[16rem] shrink items-center gap-2.5 rounded-xl px-2 py-3 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`wizard-step-${s.n}`}>{body}</button>
+                    : <div className={`flex min-w-0 max-w-[16rem] shrink items-center gap-2.5 px-2 py-3 ${!current && !done ? 'opacity-60' : ''}`} data-testid={`wizard-step-${s.n}`}>{body}</div>}
+                  {i < steps.length - 1 && <span aria-hidden className={`mx-1 h-px min-w-3 flex-1 ${done ? 'bg-[hsl(var(--ledger))]' : 'bg-border'}`} />}
+                </li>
+              );
+            })}
+          </ol>
+
+          <div className="p-4 sm:p-5">
+            {step === 1 && (
+              <fieldset>
+                <legend className="font-display text-base font-semibold text-primary">Which pathway do you want to plan?</legend>
+                <p className="mt-0.5 text-sm text-muted-foreground">The coach reads this pathway’s modules, hours and deliverable.</p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label="Pathway to plan">
+                  {d.enrollments.map((x) => {
+                    const xp = progressOf(x);
+                    const next = xp.mods.find((m) => !x.completedModules.includes(m.id));
+                    const on = x.id === e?.id;
+                    return (
+                      <button key={x.id} type="button" role="radio" aria-checked={on} onClick={() => setFocus(x.id)} data-testid={`button-focus-${x.id}`}
+                        className={`relative rounded-2xl border bg-card p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${on ? 'border-primary shadow-md ring-1 ring-primary' : 'border-border hover:-translate-y-0.5 hover:border-accent/50'}`}>
+                        <span className={`absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full border-2 ${on ? 'border-primary bg-primary' : 'border-border'}`}>{on && <span className="h-1.5 w-1.5 rounded-full bg-primary-foreground" />}</span>
+                        <span className="block pr-7 font-semibold leading-snug text-primary">{x.course.title}</span>
+                        <span className="mt-1 block truncate text-xs text-muted-foreground">{next ? <>Next: {next.title}</> : 'All modules done'}</span>
+                        <span className="mt-3 block h-1.5 overflow-hidden rounded-full bg-primary/10"><span className="block h-full rounded-full bg-primary" style={{ width: `${xp.mods.length ? Math.round((xp.done / xp.mods.length) * 100) : 0}%` }} /></span>
+                        <span className="mt-1.5 block text-[11px] tabular-nums text-muted-foreground">{xp.done}/{xp.mods.length} modules · {formatHours(x.loggedHours)}/{formatHours(x.hours)} h</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
+
+            {step === 2 && (
+              <fieldset>
+                <legend className="font-display text-base font-semibold text-primary">What would help most right now?</legend>
+                <p className="mt-0.5 text-sm text-muted-foreground">Built from your real progress. It suggests; you decide and tick modules yourself.</p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="What to ask the coach">
+                  {[...moves, { id: OWN_ID, level: 'Ask', label: 'I have my own question', hint: 'Write it in English or Bangla on the next step.', request: '' } as NextMove].map((m) => {
+                    const on = m.id === moveId;
+                    return (
+                      <button key={m.id} type="button" role="radio" aria-checked={on} onClick={() => setMoveId(m.id)} data-testid={`wizard-move-${m.id}`}
+                        className={`relative flex gap-3 rounded-2xl border bg-card p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${on ? 'border-primary shadow-md ring-1 ring-primary' : 'border-border hover:-translate-y-0.5 hover:border-accent/50'}`}>
+                        <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${on ? 'border-primary bg-primary' : 'border-border'}`}>{on && <span className="h-1.5 w-1.5 rounded-full bg-primary-foreground" />}</span>
+                        <span className="min-w-0">
+                          <span className="inline-flex rounded-md bg-primary/8 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-primary/70">{m.level}</span>
+                          <span className="mt-1.5 block font-semibold text-primary">{m.label}</span>
+                          <span className="mt-0.5 block text-sm text-muted-foreground">{m.hint}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
+
+            {step === 3 && (
+              <Coach
+                contextKey={`next:${e?.id ?? 'none'}`}
+                contextLabel={e ? `${own ? 'Your question' : move?.label ?? 'Next step'} · ${e.course.title}` : 'Choosing a first pathway'}
+                courseId={e?.course.id}
+                tool="planner"
+                moves={moves}
+                showMoves={false}
+                start={move ? { move, key: askKey } : null}
+                focusInput={own}
+                getContext={() => e && p ? [
+                  `Student: ${d.user?.discipline ?? ''} at ${d.user?.college ?? ''}`,
+                  `Internship: ${e.course.title} (${e.hours}-hour pathway, status ${statusLabel(e.status)})`,
+                  `Modules done ${p.done}/${p.mods.length}. Hours logged ${e.loggedHours}/${e.hours}.`,
+                  `Done: ${p.mods.filter((m) => e.completedModules.includes(m.id)).map((m) => m.title).join('; ') || 'none'}`,
+                  `Remaining: ${remaining.map((m) => `${m.title} (${scheduledHours.get(m.id) ?? 0}h planned)`).join('; ') || 'none'}`,
+                  `Deliverable: ${e.course.deliverable}`,
+                  `Other pathways: ${d.enrollments.filter((x) => x.id !== e.id).map((x) => x.course.title).join('; ') || 'none'}`,
+                ].join('\n') : `Student: ${d.user?.discipline ?? ''} at ${d.user?.college ?? ''}. No enrollments yet.`}
+                onClose={toggle}
+                testId="coach-next"
+              />
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 bg-card/50 px-4 py-3 sm:px-5">
+            {step > firstStep
+              ? <Button type="button" variant="ghost" onClick={() => setStep((s) => (s - 1) as WizardStep)} data-testid="wizard-back"><ArrowLeft className="mr-1.5 h-4 w-4" />{step === 3 ? 'Change focus' : 'Back'}</Button>
+              : <span className="text-xs text-muted-foreground">Step {step} of 3</span>}
+            {step === 1 && <Button type="button" onClick={() => setStep(2)} data-testid="wizard-next">Next: choose a focus<ArrowRight className="ml-1.5 h-4 w-4" /></Button>}
+            {step === 2 && <Button type="button" onClick={ask} disabled={!moveId} data-testid="wizard-ask">{own ? 'Write my question' : 'Ask the coach'}<ArrowRight className="ml-1.5 h-4 w-4" /></Button>}
+            {step === 3 && move && <Button type="button" variant="outline" onClick={() => setAskKey((k) => k + 1)} data-testid="wizard-ask-again"><RotateCw className="mr-1.5 h-4 w-4" />Ask again</Button>}
+          </div>
         </div>
       )}
     </section>

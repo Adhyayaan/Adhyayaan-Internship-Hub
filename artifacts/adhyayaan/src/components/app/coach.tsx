@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowUp, Loader2, Lock, RotateCw, X } from 'lucide-react';
-import { useAskAi, getListAiMessagesQueryKey, type AiInputTool } from '@workspace/api-client-react';
+import { ArrowUp, Loader2, Lock, RotateCw, Square, X } from 'lucide-react';
+import { getListAiMessagesQueryKey, type AiInputTool } from '@workspace/api-client-react';
+import { isAbort, streamAi } from '@/lib/ai-stream';
+import { VoiceButton, voiceSupported } from '@/components/app/voice-input';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Md } from '@/components/app/bits';
@@ -11,7 +13,7 @@ import { useHere } from '@/lib/use-here';
 
 export type CoachMove = { id: string; label: string; level?: string; request: string; tool?: AiInputTool };
 
-type Turn = { q: string; a: string };
+type Turn = { q: string; a: string; stopped?: boolean };
 
 const MAX = 11800;
 
@@ -62,6 +64,9 @@ export function Coach({
   intro,
   onClose,
   testId = 'coach',
+  showMoves = true,
+  start,
+  focusInput = false,
 }: {
   contextKey: string;
   contextLabel: string;
@@ -72,19 +77,24 @@ export function Coach({
   intro?: string;
   onClose?: () => void;
   testId?: string;
+  /** Show the move buttons. A wizard that chooses the move itself turns this off. */
+  showMoves?: boolean;
+  /** Ask this move as soon as the coach is shown (and again whenever `key` changes). */
+  start?: { move: CoachMove; key: number } | null;
+  /** Put the cursor in the question box when the coach opens. */
+  focusInput?: boolean;
 }) {
   const { user, isLoading } = useAuth();
   const here = useHere();
   const qc = useQueryClient();
-  const ask = useAskAi();
-  const askRef = useRef(ask.mutateAsync);
-  askRef.current = ask.mutateAsync;
+  const controller = useRef<AbortController | null>(null);
   const ctxRef = useRef(getContext);
   ctxRef.current = getContext;
 
   const [lang, setLang] = useState<'en' | 'bn'>('en');
   const [turns, setTurns] = useState<Turn[]>([]);
   const [pending, setPending] = useState<string | null>(null);
+  const [live, setLive] = useState('');
   const [err, setErr] = useState<{ msg: string; retry: { q: string; req: string; tool: AiInputTool } } | null>(null);
   const [follow, setFollow] = useState('');
   const seq = useRef(0);
@@ -92,13 +102,27 @@ export function Coach({
 
   useEffect(() => {
     seq.current++;
+    controller.current?.abort();
     setTurns([]);
     setPending(null);
+    setLive('');
     setErr(null);
     setFollow('');
   }, [contextKey, uid]);
 
-  useEffect(() => () => { seq.current++; }, []);
+  useEffect(() => () => { seq.current++; controller.current?.abort(); }, []);
+
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const startKey = start ? `${contextKey}:${start.move.id}:${start.key}` : '';
+  const started = useRef('');
+  // Runs after the reset above, so the first answer belongs to the current context.
+  useEffect(() => {
+    if (!start || !uid || started.current === startKey) return;
+    started.current = startKey;
+    void run(start.move.label, start.move.request, start.move.tool ?? tool);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startKey, uid]);
+  useEffect(() => { if (focusInput && uid) inputRef.current?.focus(); }, [focusInput, uid]);
 
   const run = async (q: string, req: string, t: AiInputTool) => {
     if (!uid || pending) return;
@@ -119,18 +143,29 @@ export function Coach({
     const message = clip(parts.join('\n'), MAX);
     setErr(null);
     setPending(q);
+    setLive('');
+    const abort = new AbortController();
+    controller.current = abort;
+    let written = '';
     try {
-      const r = await askRef.current({ data: { tool: t, message, language: lang, ...(courseId ? { courseId } : {}) } });
+      const r = await streamAi({ tool: t, message, language: lang, ...(courseId ? { courseId } : {}) }, {
+        signal: abort.signal,
+        onText: (text) => { written = text; if (id === seq.current) setLive(text); },
+      });
       if (id !== seq.current) return;
       setTurns((p) => [...p, { q, a: r.content }]);
       qc.invalidateQueries({ queryKey: getListAiMessagesQueryKey() });
     } catch (e) {
       if (id !== seq.current) return;
-      setErr({ msg: errMsg(e), retry: { q, req, tool: t } });
+      if (isAbort(e)) {
+        // Keep what was written so far on screen; it is not saved.
+        if (written) setTurns((p) => [...p, { q, a: written, stopped: true }]);
+      } else setErr({ msg: errMsg(e), retry: { q, req, tool: t } });
     } finally {
-      if (id === seq.current) setPending(null);
+      if (id === seq.current) { setPending(null); setLive(''); controller.current = null; }
     }
   };
+  const stopAnswer = () => controller.current?.abort();
 
   const sendFollow = (ev: FormEvent) => {
     ev.preventDefault();
@@ -181,7 +216,7 @@ export function Coach({
         ) : (
           <>
             {intro && turns.length === 0 && !pending && <p className="text-sm text-muted-foreground">{intro}</p>}
-            <div className="flex flex-wrap gap-2">
+            {showMoves && <div className="flex flex-wrap gap-2">
               {moves.map((m) => (
                 <button key={m.id} type="button" disabled={!!pending} onClick={() => run(m.label, m.request, m.tool ?? tool)} data-testid={`${testId}-move-${m.id}`}
                   className="group inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-left text-sm transition-all hover:-translate-y-0.5 hover:border-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50">
@@ -189,23 +224,34 @@ export function Coach({
                   <span>{m.label}</span>
                 </button>
               ))}
-            </div>
+            </div>}
 
             {turns.map((t, i) => (
               <div key={i} className="space-y-2" data-testid={`${testId}-turn-${i}`}>
                 <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-3 py-1.5 text-sm text-primary-foreground">{t.q}</p>
-                <div className="rounded-2xl rounded-tl-sm bg-card p-4 ring-1 ring-border"><Md text={t.a} /></div>
+                <div className="rounded-2xl rounded-tl-sm bg-card p-4 ring-1 ring-border"><Md text={t.a} />{t.stopped && <p className="mt-2 text-xs italic text-muted-foreground">Stopped. This partial answer is not saved.</p>}</div>
               </div>
             ))}
 
             {pending && (
-              <div className="space-y-2" aria-live="polite" data-testid={`${testId}-pending`}>
+              <div className="space-y-2" aria-live="polite" aria-busy="true" data-testid={`${testId}-pending`}>
                 <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-primary/80 px-3 py-1.5 text-sm text-primary-foreground">{pending}</p>
-                <div className="space-y-2 rounded-2xl bg-card p-4 ring-1 ring-border">
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Thinking about {contextLabel}</div>
-                  <div className="h-2.5 w-11/12 animate-pulse rounded bg-secondary" />
-                  <div className="h-2.5 w-3/4 animate-pulse rounded bg-secondary" />
-                  <div className="h-2.5 w-5/6 animate-pulse rounded bg-secondary" />
+                <div className="rounded-2xl rounded-tl-sm bg-card p-4 ring-1 ring-border">
+                  {live ? (
+                    <div data-testid={`${testId}-stream`}><Md text={live} /></div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Thinking about {contextLabel}</div>
+                      <div className="h-2.5 w-11/12 animate-pulse rounded bg-secondary" />
+                      <div className="h-2.5 w-3/4 animate-pulse rounded bg-secondary" />
+                    </div>
+                  )}
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />{live ? 'Writing…' : 'Starting…'}</span>
+                    <button type="button" onClick={stopAnswer} className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs font-semibold text-primary hover:border-accent/50 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`${testId}-stop`}>
+                      <Square className="h-3 w-3 fill-current" />Stop
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -219,10 +265,11 @@ export function Coach({
 
             <form onSubmit={sendFollow} className="flex items-end gap-2">
               <label htmlFor={`${testId}-q`} className="sr-only">Ask your own question</label>
-              <Textarea id={`${testId}-q`} value={follow} onChange={(e) => setFollow(e.target.value)} rows={1} maxLength={2000}
+              <Textarea ref={inputRef} id={`${testId}-q`} value={follow} onChange={(e) => setFollow(e.target.value)} rows={1} maxLength={2000}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendFollow(e as unknown as FormEvent); } }}
-                placeholder={turns.length ? 'Ask a follow-up in Bangla or English' : 'Or ask your own question about this'}
+                placeholder={turns.length ? `${voiceSupported ? 'Type or speak' : 'Ask'} a follow-up in Bangla or English` : `Or ${voiceSupported ? 'type or speak' : 'ask'} your own question about this`}
                 className="min-h-[42px] resize-none bg-card" data-testid={`${testId}-input`} />
+              <VoiceButton value={follow} onChange={setFollow} lang={lang} disabled={!!pending} className="h-[42px] w-[42px]" testid={`${testId}-voice`} />
               <Button type="submit" size="icon" disabled={!follow.trim() || !!pending} className="h-[42px] w-[42px] shrink-0 bg-accent hover:bg-accent/90" aria-label="Send question" data-testid={`${testId}-send`}>
                 <ArrowUp className="h-4 w-4" />
               </Button>
