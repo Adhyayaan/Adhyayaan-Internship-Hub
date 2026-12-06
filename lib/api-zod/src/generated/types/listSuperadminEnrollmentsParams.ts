@@ -5,6 +5,7 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
+import type { ListSuperadminEnrollmentsFilter } from './listSuperadminEnrollmentsFilter';
 
 export type ListSuperadminEnrollmentsParams = {
 /**
@@ -15,4 +16,8 @@ search?: string;
  * @minimum 1
  */
 page?: number;
+/**
+ * Keep students with at least one enrolment in this state. quiet: active, older than 14 days and no logbook entry in the last 14 days.
+ */
+filter?: ListSuperadminEnrollmentsFilter;
 };

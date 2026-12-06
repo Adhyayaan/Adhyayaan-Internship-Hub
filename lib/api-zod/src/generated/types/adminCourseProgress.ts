@@ -5,8 +5,22 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
+import type { AdminModuleProgress } from './adminModuleProgress';
+import type { EnrollmentPacing } from './enrollmentPacing';
 
 export interface AdminCourseProgress {
+  enrollmentId: string;
+  enrolledAt: Date;
+  /** @nullable */
+  guideName: string | null;
+  /**
+     * Date of the latest logbook entry (YYYY-MM-DD)
+     * @nullable
+     */
+  lastLogDate: string | null;
+  /** Plan pacing; null for an archived course */
+  pacing: EnrollmentPacing | null;
+  modules: AdminModuleProgress[];
   courseId: string;
   title: string;
   completedModules: number;

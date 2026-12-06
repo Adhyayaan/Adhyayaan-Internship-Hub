@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'wouter';
-import { useAskAi, useGetCourse, getGetCourseQueryKey, useGetStudyBook, getGetStudyBookQueryKey, useListEnrollments, getListEnrollmentsQueryKey } from '@workspace/api-client-react';
-import { ArrowUp, MessageCircle, Minimize2, RotateCcw, X } from 'lucide-react';
+import { useGetCourse, getGetCourseQueryKey, useGetStudyBook, getGetStudyBookQueryKey, useListEnrollments, getListEnrollmentsQueryKey } from '@workspace/api-client-react';
+import { ArrowUp, MessageCircle, Minimize2, RotateCcw, Square, X } from 'lucide-react';
 import { Md } from '@/components/app/bits';
+import { VoiceButton } from '@/components/app/voice-input';
+import { isAbort, streamAi } from '@/lib/ai-stream';
+import { errMsg } from '@/lib/app';
 
 type Level = 'understand' | 'analyze';
+/** What Adhya is writing right now: the check-in question or the feedback on the learner's answer. */
+type Phase = 'idle' | 'asking' | 'feedback';
 
 function routeCourseId(path: string) {
   const study = path.match(/^\/study\/([^/]+)/);
@@ -37,15 +42,17 @@ export function AdhyaGuide() {
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
   const [feedback, setFeedback] = useState('');
-  const [error, setError] = useState('');
-  const ask = useAskAi();
+  const [error, setError] = useState<{ message: string; retry: () => void } | null>(null);
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [stopped, setStopped] = useState(false);
+  const busy = phase !== 'idle';
+  const controller = useRef<AbortController | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const answerRef = useRef<HTMLTextAreaElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const inviteRef = useRef<HTMLButtonElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
-  const askMutation = useRef(ask.mutateAsync);
-  askMutation.current = ask.mutateAsync;
   const course = courseQuery.data ?? enrollments.data?.find((e) => e.course.id === courseId)?.course;
   const lessonMatch = location.match(/^\/study\/[^/]+\/([^/?]+)/);
   const contextual = useMemo(() => {
@@ -73,16 +80,30 @@ export function AdhyaGuide() {
   const contextLabel = bookQuery.data?.modules.find((m) => m.lessons.some((l) => l.id === lessonMatch?.[1]))?.title
     ?? course?.title ?? (location.startsWith('/my-learning') ? 'your learning pathway' : 'your internship learning');
 
-  useEffect(() => {
+  const reset = () => {
+    controller.current?.abort();
     setLevel(null);
     setQuestion('');
     setAnswer('');
     setFeedback('');
-    setError('');
-  }, [location]);
+    setError(null);
+    setStopped(false);
+  };
+  useEffect(reset, [location]);
+  useEffect(() => () => controller.current?.abort(), []);
+  // Jump to the new reply when Adhya starts writing, then follow it unless the learner scrolled up to reread.
   useEffect(() => {
-    if (question && !feedback) answerRef.current?.focus();
-  }, [feedback, question]);
+    const el = scrollRef.current;
+    if (el && phase === 'feedback') el.scrollTop = el.scrollHeight;
+  }, [phase]);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el && busy && el.scrollHeight - el.scrollTop - el.clientHeight < 140) el.scrollTop = el.scrollHeight;
+  }, [busy, question, feedback]);
+  // Focus the answer box once the question has finished arriving, not on every streamed word.
+  useEffect(() => {
+    if (question && !feedback && !busy) answerRef.current?.focus();
+  }, [busy, feedback, question]);
   useEffect(() => {
     if (open) {
       wasOpen.current = true;
@@ -104,10 +125,16 @@ export function AdhyaGuide() {
     return () => window.removeEventListener('keydown', keydown);
   }, [open]);
 
-  const run = async (message: string) => {
-    setError('');
+  /** Streams Adhya's reply into `onText`. Returns the full reply, or '' when it failed or was stopped. */
+  const run = async (message: string, next: Exclude<Phase, 'idle'>, onText: (text: string) => void, retry: () => void) => {
+    controller.current?.abort();
+    const abort = new AbortController();
+    controller.current = abort;
+    setError(null);
+    setStopped(false);
+    setPhase(next);
     try {
-      const result = await askMutation.current({ data: {
+      const result = await streamAi({
         tool: 'tutor',
         language,
         ...(courseId ? { courseId } : {}),
@@ -119,12 +146,27 @@ export function AdhyaGuide() {
           `Context:\n${contextual.slice(0, 6500)}`,
           message,
         ].join('\n\n'),
-      } });
+      }, { signal: abort.signal, onText });
+      onText(result.content);
       return result.content;
-    } catch {
-      setError('I could not reach the mentor service just now. You can try again.');
+    } catch (cause) {
+      if (abort.signal.aborted) return '';
+      onText('');
+      setError({ message: isAbort(cause) ? '' : `I could not reach the mentor service just now. ${errMsg(cause)}`, retry });
       return '';
+    } finally {
+      if (controller.current === abort) { controller.current = null; setPhase('idle'); }
     }
+  };
+
+  /** Stop writing. A half-asked question is dropped; half-written feedback stays, marked as stopped. */
+  const stop = () => {
+    const wasAsking = phase === 'asking';
+    controller.current?.abort();
+    controller.current = null;
+    setPhase('idle');
+    if (wasAsking) { setLevel(null); setQuestion(''); }
+    else setStopped(true);
   };
 
   const startCheckIn = async (selected: Level) => {
@@ -135,19 +177,21 @@ export function AdhyaGuide() {
     const prompt = selected === 'understand'
       ? 'Start a gentle check-in: ask one easy understanding question about the most relevant current lesson or internship context. Do not include the answer.'
       : 'Start a more challenging analysis check-in: ask one realistic scenario question that requires reasoning about trade-offs in this context. Do not include the answer.';
-    const result = await run(prompt);
-    if (result) setQuestion(result);
+    await run(prompt, 'asking', setQuestion, () => startCheckIn(selected));
   };
 
-  const submitAnswer = async (event: FormEvent) => {
-    event.preventDefault();
-    const text = answer.trim();
-    if (!text || ask.isPending) return;
-    const result = await run([
+  const sendAnswer = async (text: string) => {
+    await run([
       `The learner answered: ${text}`,
       'Give concise formative feedback grounded in this context. First notice one useful part of their reasoning, then ask one Socratic follow-up or offer a small hint. If their answer is off track, guide them with a question instead of simply giving the full solution.',
-    ].join('\n'));
-    if (result) setFeedback(result);
+    ].join('\n'), 'feedback', setFeedback, () => sendAnswer(text));
+  };
+
+  const submitAnswer = (event: FormEvent) => {
+    event.preventDefault();
+    const text = answer.trim();
+    if (!text || busy) return;
+    void sendAnswer(text);
   };
 
   if (minimized) {
@@ -182,22 +226,30 @@ export function AdhyaGuide() {
               {(['en', 'bn'] as const).map((lang) => <button key={lang} type="button" onClick={() => setLanguage(lang)} aria-pressed={language === lang} className={`rounded-full px-2.5 py-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${language === lang ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}>{lang === 'en' ? 'English' : 'বাংলা'}</button>)}
             </div>
           </div>
-          <div className="max-h-[min(60dvh,30rem)] space-y-3 overflow-y-auto px-4 py-3">
+          <div ref={scrollRef} className="max-h-[min(60dvh,30rem)] space-y-3 overflow-y-auto px-4 py-3">
             {!level && <div className="rounded-2xl rounded-tl-sm bg-secondary/70 p-3 text-sm leading-relaxed text-foreground">Hi, I’m Adhya. Want to pause and test an idea together? I’ll ask first—nothing starts until you choose.</div>}
-            {question && <div className="rounded-2xl rounded-tl-sm bg-secondary/70 p-3 text-sm leading-relaxed" aria-live="polite"><p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-accent">{level === 'understand' ? 'A gentle check' : 'Think it through'}</p><Md text={question} /></div>}
-            {feedback && <div className="rounded-2xl rounded-tl-sm border border-[hsl(var(--ledger))]/25 bg-[hsl(var(--ledger-soft))] p-3 text-sm leading-relaxed" aria-live="polite"><p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-[hsl(var(--ledger))]">Let’s reason it out</p><Md text={feedback} /></div>}
-            {ask.isPending && <div className="space-y-2 rounded-2xl bg-secondary/60 p-3" aria-live="polite" aria-label="Adhya is thinking"><div className="h-3 w-2/3 animate-pulse rounded bg-muted" /><div className="h-3 w-full animate-pulse rounded bg-muted" /><div className="h-3 w-4/5 animate-pulse rounded bg-muted" /></div>}
-            {error && <div role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}<button type="button" onClick={() => level ? startCheckIn(level) : undefined} className="ml-2 inline-flex items-center gap-1 font-semibold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><RotateCcw className="h-3 w-3" />Try again</button></div>}
-            {!level && <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => startCheckIn('understand')} disabled={ask.isPending} className="rounded-xl border border-[hsl(var(--ledger))]/30 bg-card p-3 text-left text-sm font-semibold text-primary hover:border-[hsl(var(--ledger))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" data-testid="button-adhya-easy"><span className="block font-mono text-[9px] uppercase tracking-widest text-[hsl(var(--ledger))]">Start a check-in</span>Easy question</button>
-              <button type="button" onClick={() => startCheckIn('analyze')} disabled={ask.isPending} className="rounded-xl border border-accent/35 bg-card p-3 text-left text-sm font-semibold text-primary hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" data-testid="button-adhya-challenge"><span className="block font-mono text-[9px] uppercase tracking-widest text-accent">Start a check-in</span>Trickier question</button>
+            {question && <div className="rounded-2xl rounded-tl-sm bg-secondary/70 p-3 text-sm leading-relaxed" aria-live="polite" aria-busy={phase === 'asking'} data-testid="text-adhya-question"><p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-accent">{level === 'understand' ? 'A gentle check' : 'Think it through'}</p><Md text={question} /></div>}
+            {answer.trim() && (feedback || phase === 'feedback') && <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-sm text-primary-foreground" data-testid="text-adhya-answer">{answer.trim()}</p>}
+            {feedback && <div className="rounded-2xl rounded-tl-sm border border-[hsl(var(--ledger))]/25 bg-[hsl(var(--ledger-soft))] p-3 text-sm leading-relaxed" aria-live="polite" aria-busy={phase === 'feedback'} data-testid="text-adhya-feedback"><p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-[hsl(var(--ledger))]">Let’s reason it out</p><Md text={feedback} />{stopped && <p className="mt-2 text-xs italic text-muted-foreground">Stopped here.</p>}</div>}
+            {((phase === 'asking' && !question) || (phase === 'feedback' && !feedback)) && <div className="space-y-2 rounded-2xl bg-secondary/60 p-3" aria-live="polite" aria-label="Adhya is thinking"><div className="h-3 w-2/3 animate-pulse rounded bg-muted" /><div className="h-3 w-full animate-pulse rounded bg-muted" /><div className="h-3 w-4/5 animate-pulse rounded bg-muted" /></div>}
+            {busy && <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />{(phase === 'asking' ? question : feedback) ? 'Adhya is writing…' : 'Adhya is thinking…'}</span>
+              <button type="button" onClick={stop} className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-semibold text-primary hover:border-accent/50 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-adhya-stop"><Square className="h-3 w-3 fill-current" />Stop</button>
             </div>}
-            {question && !feedback && <form onSubmit={submitAnswer} className="space-y-2">
+            {error && <div role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error.message}<button type="button" onClick={error.retry} className="ml-2 inline-flex items-center gap-1 font-semibold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-adhya-retry"><RotateCcw className="h-3 w-3" />Try again</button></div>}
+            {!level && !busy && <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => startCheckIn('understand')} disabled={busy} className="rounded-xl border border-[hsl(var(--ledger))]/30 bg-card p-3 text-left text-sm font-semibold text-primary hover:border-[hsl(var(--ledger))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" data-testid="button-adhya-easy"><span className="block font-mono text-[9px] uppercase tracking-widest text-[hsl(var(--ledger))]">Start a check-in</span>Easy question</button>
+              <button type="button" onClick={() => startCheckIn('analyze')} disabled={busy} className="rounded-xl border border-accent/35 bg-card p-3 text-left text-sm font-semibold text-primary hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" data-testid="button-adhya-challenge"><span className="block font-mono text-[9px] uppercase tracking-widest text-accent">Start a check-in</span>Trickier question</button>
+            </div>}
+            {question && !feedback && !busy && !error && <form onSubmit={submitAnswer} className="space-y-2">
               <label htmlFor="adhya-answer" className="text-xs font-medium text-primary">Your thinking</label>
-              <textarea ref={answerRef} id="adhya-answer" value={answer} onChange={(e) => setAnswer(e.target.value)} maxLength={2500} rows={3} placeholder="Tell me how you reasoned it out…" className="w-full resize-y rounded-xl border border-input bg-card px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="input-adhya-answer" />
-              <button type="submit" disabled={!answer.trim() || ask.isPending} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-foreground hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" data-testid="button-adhya-submit">Share my thinking <ArrowUp className="h-4 w-4" /></button>
+              <textarea ref={answerRef} id="adhya-answer" value={answer} onChange={(e) => setAnswer(e.target.value)} maxLength={2500} rows={3} placeholder="Type or say how you reasoned it out…" className="w-full resize-y rounded-xl border border-input bg-card px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="input-adhya-answer" />
+              <div className="flex gap-2">
+                <VoiceButton value={answer} onChange={setAnswer} lang={language} disabled={busy} className="h-[42px] w-[42px]" testid="button-adhya-voice" />
+                <button type="submit" disabled={!answer.trim() || busy} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-foreground hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" data-testid="button-adhya-submit">Share my thinking <ArrowUp className="h-4 w-4" /></button>
+              </div>
             </form>}
-            {feedback && <button type="button" onClick={() => { setLevel(null); setQuestion(''); setAnswer(''); setFeedback(''); setError(''); }} className="w-full rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold text-primary hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-adhya-new-checkin">Try another check-in</button>}
+            {feedback && !busy && <button type="button" onClick={reset} className="w-full rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold text-primary hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-adhya-new-checkin">Try another check-in</button>}
             <p className="text-[10px] leading-relaxed text-muted-foreground">Your check-in is formative. It does not mark modules complete or change your study record.</p>
           </div>
         </section>

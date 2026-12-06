@@ -1,258 +1,239 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, BookOpenCheck, ChartNoAxesCombined, ChevronLeft, ChevronRight, GraduationCap, Search, ShieldCheck, UserRoundCheck, UsersRound } from 'lucide-react';
-import { getListSuperadminGuidesQueryKey, useListSuperadminGuides } from '@workspace/api-client-react';
-import type { SuperadminGuideAnalytics } from '@workspace/api-client-react';
 import { Link } from 'wouter';
-import { Button } from '@/components/ui/button';
+import { ArrowRight, BookOpenCheck, ChevronDown, CircleAlert, GraduationCap, Network, Search, Scale, UserRoundCheck, UsersRound } from 'lucide-react';
+import { getListSuperadminGuidesQueryKey, useListSuperadminGuides } from '@workspace/api-client-react';
+import type { ListSuperadminGuidesAvailability, SuperadminCourseCoverage, SuperadminGuideAnalytics, SuperadminGuideOverview } from '@workspace/api-client-react';
 import { Input } from '@/components/ui/input';
 import { EmptyPanel, ErrorPanel, SkeletonBlock, fmtDate } from '@/components/assessment/parts';
 import { errMsg, useAuth, useTitle } from '@/lib/app';
+import { Avatar, Kpi, Panel } from '@/components/guide/insights';
+import { CourseChips } from '@/components/app/course-picker';
+import { FilterChips, HeroLink, Legend, OpsHero, Pager, SectionHead, SplitBar, SuperadminGate, num, plural, share } from '@/components/superadmin/parts';
 import { GuideProvisioning } from '@/pages/guide-provisioning';
 
 function AssignmentBadge({ available }: { available: boolean }) {
-  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${available ? 'ledger-chip' : 'bg-secondary text-muted-foreground'}`}>
-    <span className={`h-1.5 w-1.5 rounded-full ${available ? 'bg-[hsl(var(--ledger))]' : 'bg-muted-foreground'}`} />
+  return <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${available ? 'ledger-chip' : 'bg-secondary text-muted-foreground'}`}>
+    <span className={`h-1.5 w-1.5 rounded-full ${available ? 'bg-[hsl(var(--ledger))]' : 'bg-muted-foreground'}`} aria-hidden />
     {available ? 'Available' : 'Not accepting'}
   </span>;
 }
 
-function CourseCoverage({ guideId, courses }: { guideId: string; courses: Array<{ courseId: string; courseTitle: string; isSupported: boolean; enrollmentCount: number; activeEnrollmentCount: number; completedEnrollmentCount: number; activeLearnerCount: number }> }) {
-  if (!courses.length) return <span className="text-sm text-muted-foreground">No course coverage set</span>;
-  const coveredCount = courses.filter((course) => course.isSupported).length;
-  const assignedCount = courses.filter((course) => course.enrollmentCount > 0).length;
-  return <details className="max-w-md">
-    <summary className="cursor-pointer list-inside rounded-lg px-1 py-1 text-sm font-semibold text-primary hover:text-accent" data-testid={`summary-guide-courses-${guideId}`}>
-      {coveredCount} covered · {assignedCount} with learners
-    </summary>
-    <ul className="mt-2 space-y-2 border-l border-border pl-3">
-      {courses.map((course) => <li key={course.courseId} className="min-w-0">
-        <p className="break-words text-sm font-semibold text-primary">{course.courseTitle}</p>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          {course.isSupported ? 'Current coverage' : 'Assigned outside current coverage'} · {course.activeLearnerCount} active {course.activeLearnerCount === 1 ? 'learner' : 'learners'} · {course.activeEnrollmentCount} active / {course.completedEnrollmentCount} completed enrolments
+/** Active learners per available guide for one course; null when no guide is available. */
+const loadOf = (course: SuperadminCourseCoverage) => (course.availableGuideCount ? course.activeEnrollmentCount / course.availableGuideCount : null);
+
+function CoverageRow({ course, maxActive }: { course: SuperadminCourseCoverage; maxActive: number }) {
+  const load = loadOf(course);
+  const gap = course.activeEnrollmentCount > 0 && course.availableGuideCount === 0;
+  return (
+    <li className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_7rem] sm:items-center sm:px-5" data-testid={`row-coverage-${course.courseId}`}>
+      <div className="min-w-0">
+        <p className="font-bold text-primary">{course.title}</p>
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1" aria-label={`${course.availableGuideCount} of ${course.guideCount} guides available`}>
+            {Array.from({ length: Math.min(course.guideCount, 8) }, (_, i) => <span key={i} className={`h-2.5 w-2.5 rounded-full ${i < course.availableGuideCount ? 'bg-[hsl(var(--ledger))]' : 'border border-muted-foreground/50'}`} aria-hidden />)}
+            {course.guideCount > 8 && <span>+{course.guideCount - 8}</span>}
+          </span>
+          {course.guideCount ? `${course.availableGuideCount} of ${plural(course.guideCount, 'guide')} available` : 'No guide covers this course'}
         </p>
-      </li>)}
-    </ul>
-  </details>;
+      </div>
+      <div className="min-w-0">
+        <div className="flex items-baseline justify-between text-xs"><span className="text-muted-foreground">Active learners</span><span className="font-semibold tabular-nums text-primary">{num(course.activeEnrollmentCount)}</span></div>
+        <div className="mt-1.5 flex h-2 gap-0.5 overflow-hidden rounded-full bg-secondary" role="img" aria-label={`${course.activeEnrollmentCount} active, ${course.unassignedActiveCount} without a guide`}>
+          {course.activeEnrollmentCount - course.unassignedActiveCount > 0 && <span className="h-full rounded-full bg-primary" style={{ width: `${((course.activeEnrollmentCount - course.unassignedActiveCount) / maxActive) * 100}%` }} />}
+          {course.unassignedActiveCount > 0 && <span className="h-full rounded-full bg-accent" style={{ width: `${Math.max(2, (course.unassignedActiveCount / maxActive) * 100)}%` }} />}
+        </div>
+        {course.unassignedActiveCount > 0 && <p className="mt-1 text-[11px] font-semibold text-accent">{course.unassignedActiveCount} without a guide</p>}
+      </div>
+      <div className="sm:text-right">
+        {gap ? <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2.5 py-1 text-xs font-bold text-accent"><CircleAlert className="h-3.5 w-3.5" />No guide free</span>
+          : <><p className="font-display text-xl font-black tabular-nums text-primary">{load === null ? '—' : num(Math.round(load * 10) / 10)}</p><p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">per free guide</p></>}
+      </div>
+    </li>
+  );
 }
 
+const COVERAGE_PREVIEW = 6;
+/** Courses with no free guide first, then the most learners waiting, then the busiest. */
+const byNeed = (a: SuperadminCourseCoverage, b: SuperadminCourseCoverage) =>
+  Number(b.activeEnrollmentCount > 0 && b.availableGuideCount === 0) - Number(a.activeEnrollmentCount > 0 && a.availableGuideCount === 0)
+  || b.unassignedActiveCount - a.unassignedActiveCount
+  || b.activeEnrollmentCount - a.activeEnrollmentCount
+  || a.title.localeCompare(b.title);
+
 function GuideAnalytics({ overview }: { overview: SuperadminGuideAnalytics }) {
-  const totalEnrolments = overview.activeEnrollmentCount + overview.completedEnrollmentCount;
-  const completedShare = totalEnrolments ? Math.round((overview.completedEnrollmentCount / totalEnrolments) * 100) : 0;
-  const activeShare = totalEnrolments ? 100 - completedShare : 0;
-  const maxActive = Math.max(1, ...overview.topGuidesByActiveEnrolments.map((guide) => guide.activeEnrollmentCount));
+  const [showAll, setShowAll] = useState(false);
+  const [courseQuery, setCourseQuery] = useState('');
+  const coverage = [...overview.courseCoverage].sort(byNeed);
+  const term = courseQuery.trim().toLowerCase();
+  const matching = term ? coverage.filter((c) => c.title.toLowerCase().includes(term)) : coverage;
+  const visible = showAll || term ? matching : matching.slice(0, COVERAGE_PREVIEW);
+  const maxActive = Math.max(1, ...coverage.map((c) => c.activeEnrollmentCount));
+  const maxWorkload = Math.max(1, ...overview.topGuidesByActiveEnrolments.map((g) => g.activeEnrollmentCount));
+  const gaps = coverage.filter((c) => c.activeEnrollmentCount > 0 && c.availableGuideCount === 0).length;
+  const total = overview.activeEnrollmentCount + overview.completedEnrollmentCount;
 
-  return <section className="space-y-4" aria-labelledby="guide-analytics-heading" data-testid="panel-superadmin-guide-analytics">
-    <div className="flex flex-wrap items-end justify-between gap-2">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-[.14em] text-[hsl(var(--ledger))]">Programme signals</p>
-        <h2 id="guide-analytics-heading" className="mt-1 font-display text-xl font-black text-primary sm:text-2xl">Guide capacity and assigned work</h2>
-        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">Pool-wide totals include every guide, not only the current search results or page.</p>
+  return <>
+    <section className="space-y-4" aria-labelledby="guide-analytics-heading" data-testid="panel-superadmin-guide-analytics">
+      <SectionHead index="01" kicker="Capacity" title="Guide supply and learner demand" id="guide-analytics-heading" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi tone="navy" icon={<UsersRound className="h-4 w-4" />} label="Guide accounts" value={num(overview.guideCount)} detail={`${num(overview.availableGuideCount)} available · ${num(overview.unavailableGuideCount)} paused`} />
+        <Kpi tone="teal" icon={<BookOpenCheck className="h-4 w-4" />} label="Courses covered" value={num(overview.supportedCourseCount)} detail={gaps ? `${plural(gaps, 'course')} with no free guide` : 'Every busy course has a free guide'} />
+        <Kpi tone="turmeric" icon={<GraduationCap className="h-4 w-4" />} label="Guided enrolments" value={num(overview.activeEnrollmentCount)} detail={`${num(overview.completedEnrollmentCount)} completed with a guide`} />
+        <Kpi tone="coral" icon={<CircleAlert className="h-4 w-4" />} label="Waiting for a guide" value={num(overview.unassignedActiveEnrollmentCount)} detail={overview.unassignedActiveEnrollmentCount ? <Link href="/admin#guide-pool" className="font-semibold text-accent hover:underline">Assign from the guide pool</Link> : 'Nobody is waiting'} />
       </div>
-      <ChartNoAxesCombined className="hidden h-5 w-5 text-[hsl(var(--ledger))] sm:block" aria-hidden="true" />
-    </div>
 
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      {[
-        { label: 'Guide accounts', value: overview.guideCount, note: 'Platform total', icon: UsersRound },
-        { label: 'Available to match', value: overview.availableGuideCount, note: `${overview.unavailableGuideCount} not accepting`, icon: UserRoundCheck },
-        { label: 'Courses covered', value: overview.supportedCourseCount, note: 'Across the guide pool', icon: BookOpenCheck },
-        { label: 'Active enrolments', value: overview.activeEnrollmentCount, note: `${overview.completedEnrollmentCount.toLocaleString('en-IN')} completed`, icon: GraduationCap },
-      ].map((metric) => (
-        <article key={metric.label} className="ink-card min-w-0 p-3.5 sm:p-4" data-testid={`card-guide-analytics-${metric.label.toLowerCase().replaceAll(' ', '-')}`}>
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-[11px] font-bold uppercase leading-snug tracking-wide text-muted-foreground sm:text-xs">{metric.label}</p>
-            <metric.icon className="h-4 w-4 shrink-0 text-[hsl(var(--ledger))]" aria-hidden="true" />
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] xl:items-start">
+        <div className="grid min-w-0 gap-4">
+        <section className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card" aria-labelledby="coverage-heading" data-testid="panel-coverage">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-4 sm:px-5">
+            <div className="flex items-start gap-2.5"><span className="mt-0.5 grid h-8 w-8 place-items-center rounded-lg bg-secondary text-primary" aria-hidden><Network className="h-4 w-4" /></span>
+              <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[hsl(var(--ledger))]">By course</p><h3 id="coverage-heading" className="font-display text-base font-bold text-primary sm:text-lg">Coverage</h3></div></div>
+            <Legend items={[{ label: 'Guide available', className: 'rounded-full bg-[hsl(var(--ledger))]' }, { label: 'With a guide', className: 'bg-primary' }, { label: 'No guide yet', className: 'bg-accent' }]} />
           </div>
-          <p className="mt-2 font-display text-2xl font-black tabular-nums text-primary sm:text-3xl">{metric.value.toLocaleString('en-IN')}</p>
-          <p className="mt-1 text-[10px] leading-snug text-muted-foreground sm:text-xs">{metric.note}</p>
-        </article>
-      ))}
-    </div>
+          {coverage.length > COVERAGE_PREVIEW && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 sm:px-5">
+            <p className="text-xs text-muted-foreground">{plural(coverage.length, 'course')} · sorted by need: courses with no free guide first</p>
+            <label className="relative block w-full sm:w-56"><span className="sr-only">Find a course</span><Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <input value={courseQuery} onChange={(e) => setCourseQuery(e.target.value)} placeholder="Find a course" className="h-9 w-full rounded-full border border-input bg-card pl-8 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="input-coverage-search" /></label>
+          </div>}
+          {visible.length ? <ol className="divide-y divide-border">{visible.map((course) => <CoverageRow key={course.courseId} course={course} maxActive={maxActive} />)}</ol>
+            : <p className="p-5 text-sm text-muted-foreground">{term ? `No course matches “${courseQuery}”.` : 'Coverage appears once guides are given courses or learners enrol.'}</p>}
+          {!term && matching.length > COVERAGE_PREVIEW && <button type="button" onClick={() => setShowAll((v) => !v)} className="flex w-full items-center justify-center gap-1.5 border-t border-border px-4 py-3 text-sm font-semibold text-primary hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" aria-expanded={showAll} data-testid="button-coverage-toggle">
+            {showAll ? 'Show fewer courses' : `Show all ${matching.length} courses`}<ChevronDown className={`h-4 w-4 transition-transform ${showAll ? 'rotate-180' : ''}`} />
+          </button>}
+        </section>
+          <Panel kicker="Assigned pathways" title="Active and completed" icon={<GraduationCap className="h-4 w-4" />} action={<span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-bold tabular-nums text-primary">{num(total)}</span>}>
+            {total ? <>
+              <SplitBar active={overview.activeEnrollmentCount} completed={overview.completedEnrollmentCount} label={`${overview.activeEnrollmentCount} active and ${overview.completedEnrollmentCount} completed`} />
+              <dl className="mt-3 grid grid-cols-2 gap-2">
+                <div className="rounded-xl bg-secondary/50 p-3"><dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="h-2.5 w-2.5 rounded-sm bg-primary" aria-hidden />Active</dt><dd className="mt-1 font-display text-xl font-black tabular-nums text-primary">{num(overview.activeEnrollmentCount)} <span className="text-xs font-semibold text-muted-foreground">{share(overview.activeEnrollmentCount, total)}%</span></dd></div>
+                <div className="rounded-xl bg-secondary/50 p-3"><dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="h-2.5 w-2.5 rounded-sm bg-[hsl(var(--ledger))]" aria-hidden />Completed</dt><dd className="mt-1 font-display text-xl font-black tabular-nums text-primary">{num(overview.completedEnrollmentCount)} <span className="text-xs font-semibold text-muted-foreground">{share(overview.completedEnrollmentCount, total)}%</span></dd></div>
+              </dl>
+            </> : <p className="rounded-xl bg-secondary/40 p-4 text-sm text-muted-foreground">No enrolments are assigned to guides yet.</p>}
+          </Panel>
+        </div>
 
-    <div className="grid gap-4 xl:grid-cols-[.85fr_1.15fr]">
-      <article className="ink-card min-w-0 p-4 sm:p-5" aria-labelledby="guide-enrolment-status-heading">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[.14em] text-accent">Assigned pathways</p>
-            <h3 id="guide-enrolment-status-heading" className="mt-1 font-bold text-primary">Active and completed</h3>
-          </div>
-          <span className="rounded-lg bg-secondary px-2.5 py-1.5 text-xs font-bold tabular-nums text-primary">{totalEnrolments.toLocaleString('en-IN')} total</span>
-        </div>
-        <div className="mt-5 flex h-3 overflow-hidden rounded-full bg-secondary" role="img" aria-label={`${overview.activeEnrollmentCount} active and ${overview.completedEnrollmentCount} completed enrolments`}>
-          {overview.activeEnrollmentCount > 0 && <span className="bg-accent" style={{ width: `${activeShare}%` }} />}
-          {overview.completedEnrollmentCount > 0 && <span className="bg-[hsl(var(--ledger))]" style={{ width: `${completedShare}%` }} />}
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <div className="rounded-xl bg-accent/[.07] p-3">
-            <p className="text-xs font-semibold text-muted-foreground">Active</p>
-            <p className="mt-1 font-display text-2xl font-black tabular-nums text-primary">{overview.activeEnrollmentCount.toLocaleString('en-IN')}</p>
-            <p className="text-xs text-muted-foreground">{activeShare}% of guide-assigned enrolments</p>
-          </div>
-          <div className="rounded-xl bg-[hsl(var(--ledger-soft))]/70 p-3">
-            <p className="text-xs font-semibold text-muted-foreground">Completed</p>
-            <p className="mt-1 font-display text-2xl font-black tabular-nums text-primary">{overview.completedEnrollmentCount.toLocaleString('en-IN')}</p>
-            <p className="text-xs text-muted-foreground">{completedShare}% of guide-assigned enrolments</p>
-          </div>
-        </div>
-      </article>
-
-      <article className="ink-card min-w-0 p-4 sm:p-5" aria-labelledby="guide-workload-heading">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[.14em] text-[hsl(var(--ledger))]">Current assignments</p>
-            <h3 id="guide-workload-heading" className="mt-1 font-bold text-primary">Guides with the most active enrolments</h3>
-          </div>
-          <span className="text-xs text-muted-foreground">Top {overview.topGuidesByActiveEnrolments.length}</span>
-        </div>
-        {overview.topGuidesByActiveEnrolments.length ? (
-          <ol className="mt-4 space-y-3" data-testid="list-guide-workload">
-            {overview.topGuidesByActiveEnrolments.map((guide, index) => (
-              <li key={guide.guideId} className="grid min-w-0 grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-2.5" data-testid={`row-guide-workload-${guide.guideId}`}>
-                <span className="font-mono text-xs font-bold text-muted-foreground">{String(index + 1).padStart(2, '0')}</span>
+        <div className="grid gap-4">
+          <Panel kicker="Current assignments" title="Workload by guide" icon={<Scale className="h-4 w-4" />} action={<span className="text-xs text-muted-foreground">Top {overview.topGuidesByActiveEnrolments.length}</span>}>
+            {overview.topGuidesByActiveEnrolments.length ? <ol className="space-y-3" data-testid="list-guide-workload">
+              {overview.topGuidesByActiveEnrolments.map((guide) => <li key={guide.guideId} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3" data-testid={`row-guide-workload-${guide.guideId}`}>
                 <div className="min-w-0">
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <p className="min-w-0 max-w-full truncate text-sm font-semibold text-primary">{guide.guideName}</p>
-                    <AssignmentBadge available={guide.availableForAssignments} />
-                  </div>
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary" role="img" aria-label={`${guide.activeEnrollmentCount} active enrolments`}>
-                    <div className="h-full rounded-full bg-[hsl(var(--ledger))]" style={{ width: `${guide.activeEnrollmentCount / maxActive * 100}%` }} />
+                  <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-primary"><span className="truncate">{guide.guideName}</span>{!guide.availableForAssignments && <span className="shrink-0 text-[10px] font-bold uppercase text-muted-foreground">· paused</span>}</p>
+                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-secondary" role="img" aria-label={`${guide.activeEnrollmentCount} active enrolments`}>
+                    <div className={`h-full rounded-full ${guide.availableForAssignments ? 'bg-primary' : 'bg-primary/40'}`} style={{ width: `${(guide.activeEnrollmentCount / maxWorkload) * 100}%` }} />
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className="font-display text-lg font-black tabular-nums text-primary">{guide.activeEnrollmentCount}</p>
-                  <p className="text-[10px] text-muted-foreground">active · {guide.activeLearnerCount} learners</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="mt-4 rounded-xl bg-secondary/40 p-4 text-sm leading-relaxed text-muted-foreground">No active enrolments are assigned to guides yet. New assignments will appear here.</p>
-        )}
-        <p className="mt-4 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">This compares current assignment counts. It does not set a workload limit or indicate guide performance.</p>
-      </article>
-    </div>
-  </section>;
+                <p className="text-right"><span className="font-display text-lg font-black tabular-nums text-primary">{guide.activeEnrollmentCount}</span><span className="block text-[10px] text-muted-foreground">{plural(guide.activeLearnerCount, 'learner')}</span></p>
+              </li>)}
+            </ol> : <p className="rounded-xl bg-secondary/40 p-4 text-sm text-muted-foreground">No active enrolments are assigned to guides yet.</p>}
+            <p className="mt-4 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">Compares current assignment counts only. It is not a workload limit or a measure of guide performance.</p>
+          </Panel>
+        </div>
+      </div>
+    </section>
+  </>;
+}
+
+function GuideRow({ guide }: { guide: SuperadminGuideOverview }) {
+  const chips = [
+    ...guide.courses.filter((c) => c.isSupported).map((c) => ({ id: c.courseId, title: c.courseTitle, badge: c.activeLearnerCount })),
+    ...guide.courses.filter((c) => !c.isSupported).map((c) => ({ id: c.courseId, title: c.courseTitle, badge: c.activeLearnerCount, outside: true })),
+  ];
+  return (
+    <li className="grid gap-3 p-4 lg:grid-cols-[minmax(0,1.1fr)_7.75rem_11.5rem_minmax(0,1.8fr)_5.5rem] lg:items-center lg:gap-4 lg:px-5 lg:py-3.5" data-testid={`card-superadmin-guide-${guide.id}`}>
+      <div className="flex min-w-0 items-center gap-3">
+        <Avatar name={guide.name} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-bold text-primary">{guide.name}</p>
+          <p className="truncate text-xs text-muted-foreground">{guide.email}</p>
+        </div>
+        <span className="lg:hidden"><AssignmentBadge available={guide.availableForAssignments} /></span>
+      </div>
+      <div className="hidden lg:block"><AssignmentBadge available={guide.availableForAssignments} /></div>
+      <dl className="grid grid-cols-3 gap-1.5 text-center">
+        {[{ label: 'Learners', value: guide.activeLearnerCount }, { label: 'Active', value: guide.activeEnrollmentCount }, { label: 'Done', value: guide.completedEnrollmentCount }].map((m) => <div key={m.label} className="rounded-lg bg-secondary/50 px-1 py-1.5">
+          <dt className="text-[9px] font-bold uppercase tracking-wide text-muted-foreground">{m.label}</dt><dd className="font-display text-base font-black tabular-nums text-primary">{num(m.value)}</dd>
+        </div>)}
+      </dl>
+      <div className="min-w-0"><CourseChips items={chips} max={2} testid={`list-guide-courses-${guide.id}`} /></div>
+      <p className="text-xs text-muted-foreground lg:text-right"><span className="lg:sr-only">Joined </span>{fmtDate(guide.createdAt)}</p>
+    </li>
+  );
 }
 
 export default function SuperadminGuidesPage() {
   useTitle('Guide overview');
-  const { user, isLoading: sessionLoading } = useAuth();
+  const { user } = useAuth();
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [availability, setAvailability] = useState<ListSuperadminGuidesAvailability>('all');
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const updateSearch = (value: string) => {
     setDraft(value);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      setSearch(value.trim().slice(0, 120));
-      setPage(1);
-    }, 300);
+    timer.current = window.setTimeout(() => { setSearch(value.trim().slice(0, 120)); setPage(1); }, 300);
   };
-  const query = useListSuperadminGuides({ search: search || undefined, page }, {
-    query: { enabled: !!user?.isSuperadmin, queryKey: getListSuperadminGuidesQueryKey({ search: search || undefined, page }), placeholderData: (previous) => previous },
+  const params = { search: search || undefined, page, availability: availability === 'all' ? undefined : availability };
+  const query = useListSuperadminGuides(params, {
+    query: { enabled: !!user?.isSuperadmin, queryKey: getListSuperadminGuidesQueryKey(params), placeholderData: (previous) => previous },
   });
 
-  if (sessionLoading) return <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-8" aria-busy="true">{[0, 1, 2].map((n) => <SkeletonBlock key={n} className="h-32" />)}</div>;
-  if (!user?.isSuperadmin) return <div className="mx-auto max-w-xl p-4 sm:p-8"><EmptyPanel title="Superadmin access required" icon={<ShieldCheck className="h-6 w-6" />}><p>The guide overview is limited to platform Superadmins.</p></EmptyPanel></div>;
+  const gate = SuperadminGate({ next: '/superadmin/guides' });
+  if (gate) return gate;
 
   const data = query.data;
+  const o = data?.overview;
   const pages = data ? Math.max(1, Math.ceil(data.matchCount / Math.max(1, data.pageSize))) : 1;
-  return <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8" data-testid="page-superadmin-guides">
-    <header className="rise flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.18em] text-accent"><span className="h-px w-6 bg-accent" />Guide oversight</p>
-        <h1 className="mt-2 font-display text-3xl font-black leading-tight text-primary sm:text-4xl">Guide overview</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">Review each guide’s account, assignment availability, course coverage and learner activity. Expand course coverage for course-by-course enrolment counts.</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button asChild variant="outline" className="min-h-11 bg-card" data-testid="link-back-superadmin">
-          <Link href="/superadmin"><ArrowLeft className="mr-2 h-4 w-4" />Platform overview</Link>
-        </Button>
-        <div className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-primary">
-          <UsersRound className="h-4 w-4 text-[hsl(var(--ledger))]" />
-          {data ? `${data.matchCount.toLocaleString('en-IN')} ${data.matchCount === 1 ? 'guide' : 'guides'}` : 'Guide records'}
-        </div>
-      </div>
-    </header>
+  const perGuide = o && o.availableGuideCount ? Math.round((o.activeEnrollmentCount / o.availableGuideCount) * 10) / 10 : null;
 
-    {data?.overview && <GuideAnalytics overview={data.overview} />}
+  return <main className="mx-auto max-w-7xl space-y-8 p-4 sm:p-8" data-testid="page-superadmin-guides">
+    <OpsHero
+      kicker="Guide oversight" icon={<UserRoundCheck className="h-4 w-4" />} title="Guide overview" testid="text-guides-title"
+      summary={o ? <>{plural(o.guideCount, 'guide')}, {num(o.availableGuideCount)} taking new learners · {o.unassignedActiveEnrollmentCount ? `${plural(o.unassignedActiveEnrollmentCount, 'enrolment')} waiting for a guide` : 'nobody is waiting for a guide'}.</> : 'Guide accounts, assignment availability, course coverage and learner activity.'}
+      stats={o ? [
+        { label: 'Guides', value: num(o.guideCount) },
+        { label: 'Available', value: num(o.availableGuideCount) },
+        { label: 'Learners per free guide', short: 'Per guide', value: perGuide === null ? '—' : num(perGuide) },
+      ] : undefined}
+      actions={<>
+        <HeroLink href="/superadmin" icon={<ArrowRight className="h-4 w-4 rotate-180" />} testid="link-back-superadmin">Platform overview</HeroLink>
+        <HeroLink href="/admin#guide-pool" icon={<UsersRound className="h-4 w-4" />} testid="link-hero-guide-pool">Guide pool</HeroLink>
+      </>}
+    />
 
-    <GuideProvisioning />
+    {query.isLoading ? <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-busy="true">{[0, 1, 2, 3].map((n) => <SkeletonBlock key={n} className="h-32" />)}</div>
+      : o ? <GuideAnalytics overview={o} /> : null}
 
-    <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" aria-label="Search guides">
-      <label className="relative block w-full sm:max-w-md">
+    <section className="space-y-4" aria-labelledby="guide-directory-heading">
+      <SectionHead index="02" kicker="Directory" title="Every guide" id="guide-directory-heading"
+        aside={data && <span className="text-xs font-semibold text-muted-foreground">{plural(data.matchCount, 'guide')}{search || availability !== 'all' ? ' match' : ''}</span>} />
+      <GuideProvisioning />
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <label className="relative block w-full lg:max-w-sm">
         <span className="sr-only">Search guide name or email</span>
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input value={draft} onChange={(event) => updateSearch(event.target.value)} maxLength={120} placeholder="Search guide name or email" className="h-11 pl-9" data-testid="input-superadmin-guide-search" />
+        <Input value={draft} onChange={(event) => updateSearch(event.target.value)} maxLength={120} placeholder="Search guide name or email" className="h-11 rounded-full bg-card pl-9" data-testid="input-superadmin-guide-search" />
       </label>
-      <p className="text-xs text-muted-foreground">Guide totals are based on learner enrolments assigned to each guide.</p>
-    </section>
+      <FilterChips label="Availability" value={availability} onChange={(next) => { setAvailability(next); setPage(1); }} options={[
+        { value: 'all', label: 'All guides', count: o?.guideCount },
+        { value: 'available', label: 'Available', count: o?.availableGuideCount },
+        { value: 'paused', label: 'Not accepting', count: o?.unavailableGuideCount },
+      ]} />
+      </div>
 
-    {query.isLoading ? <div className="space-y-3" aria-label="Loading guide overview" aria-busy="true">{[0, 1, 2].map((n) => <SkeletonBlock key={n} className="h-40" />)}</div>
-      : query.isError || !data ? <ErrorPanel title="Guide overview is unavailable" message={errMsg(query.error)} onRetry={() => query.refetch()} />
-        : data.guides.length === 0 ? <EmptyPanel title={search ? 'No guides match this search' : 'No guides yet'} icon={<UsersRound className="h-6 w-6" />}><p>{search ? 'Try another guide name or email address.' : 'Guide accounts will appear here after they are created and added to the guide pool.'}</p></EmptyPanel>
-          : <>
-            <div className={`hidden overflow-x-auto rounded-2xl border border-border bg-card md:block ${query.isFetching ? 'opacity-60' : ''}`} aria-live="polite">
-              <table className="w-full min-w-[980px] border-collapse text-left" data-testid="table-superadmin-guides">
-                <thead className="bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground">
-                  <tr>
-                    <th scope="col" className="px-4 py-3 font-bold">Guide</th>
-                    <th scope="col" className="px-4 py-3 font-bold">Assignment status</th>
-                    <th scope="col" className="px-4 py-3 font-bold">Course coverage</th>
-                    <th scope="col" className="px-4 py-3 font-bold">Active learners</th>
-                    <th scope="col" className="px-4 py-3 font-bold">Enrolments</th>
-                    <th scope="col" className="px-4 py-3 font-bold">Joined</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {data.guides.map((guide) => <tr key={guide.id} className="align-top hover:bg-secondary/20" data-testid={`row-superadmin-guide-${guide.id}`}>
-                    <td className="min-w-56 px-4 py-4">
-                      <p className="font-semibold text-primary">{guide.name}</p>
-                      <p className="mt-1 break-all text-sm text-muted-foreground">{guide.email}</p>
-                    </td>
-                    <td className="px-4 py-4"><AssignmentBadge available={guide.availableForAssignments} /></td>
-                    <td className="max-w-md px-4 py-4"><CourseCoverage guideId={guide.id} courses={guide.courses} /></td>
-                    <td className="px-4 py-4"><p className="font-display text-xl font-black text-primary">{guide.activeLearnerCount}</p><p className="text-xs text-muted-foreground">learners with active enrolments</p></td>
-                    <td className="min-w-40 px-4 py-4">
-                      <p className="font-semibold text-primary">{guide.enrollmentCount} total</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{guide.activeEnrollmentCount} active · {guide.completedEnrollmentCount} completed</p>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-4 text-sm text-muted-foreground">{fmtDate(guide.createdAt)}</td>
-                  </tr>)}
-                </tbody>
-              </table>
-            </div>
-
-            <div className={`space-y-3 md:hidden ${query.isFetching ? 'opacity-60' : ''}`} aria-live="polite">
-              {data.guides.map((guide) => <article key={guide.id} className="ink-card min-w-0 p-4" data-testid={`card-superadmin-guide-${guide.id}`}>
-                <header className="flex min-w-0 items-start justify-between gap-3 border-b border-border pb-3">
-                  <div className="min-w-0">
-                    <h2 className="break-words font-display text-lg font-bold text-primary">{guide.name}</h2>
-                    <p className="mt-1 break-all text-sm text-muted-foreground">{guide.email}</p>
-                  </div>
-                  <AssignmentBadge available={guide.availableForAssignments} />
-                </header>
-                <div className="grid grid-cols-3 gap-2 py-3 text-center">
-                  <div className="rounded-lg bg-secondary/50 p-2"><p className="text-lg font-black text-primary">{guide.activeLearnerCount}</p><p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Learners</p></div>
-                  <div className="rounded-lg bg-secondary/50 p-2"><p className="text-lg font-black text-primary">{guide.activeEnrollmentCount}</p><p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Active</p></div>
-                  <div className="rounded-lg bg-secondary/50 p-2"><p className="text-lg font-black text-primary">{guide.completedEnrollmentCount}</p><p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Completed</p></div>
+      {query.isLoading ? <div className="space-y-2" aria-label="Loading guides" aria-busy="true">{[0, 1, 2, 3].map((n) => <SkeletonBlock key={n} className="h-20" />)}</div>
+        : query.isError || !data ? <ErrorPanel title="Guide overview is unavailable" message={errMsg(query.error)} onRetry={() => query.refetch()} />
+          : data.guides.length === 0 ? <EmptyPanel title={search || availability !== 'all' ? 'No guides match' : 'No guides yet'} icon={<UsersRound className="h-6 w-6" />}><p>{search || availability !== 'all' ? 'Try another name or email, or change the availability filter.' : 'Guide accounts appear here once they are created.'}</p></EmptyPanel>
+            : <>
+              <div className={`overflow-hidden rounded-2xl border border-border bg-card transition-opacity ${query.isFetching ? 'opacity-60' : ''}`} aria-live="polite">
+                <div className="hidden grid-cols-[minmax(0,1.1fr)_7.75rem_11.5rem_minmax(0,1.8fr)_5.5rem] gap-4 border-b border-border bg-secondary/50 px-5 py-2.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground lg:grid" aria-hidden>
+                  <span>Guide</span><span>Status</span><span>Current load</span><span>Courses covered</span><span className="text-right">Joined</span>
                 </div>
-                <div className="flex items-center justify-between gap-3 border-t border-border pt-3 text-xs text-muted-foreground">
-                  <span>{guide.enrollmentCount} total enrolments</span><span>Joined {fmtDate(guide.createdAt)}</span>
-                </div>
-                <div className="mt-3 rounded-lg border border-border px-3 py-2"><CourseCoverage guideId={`${guide.id}-mobile`} courses={guide.courses} /></div>
-              </article>)}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-              <span className="text-sm text-muted-foreground" data-testid="text-superadmin-guide-page">Page {data.page} of {pages}</span>
-              <div className="flex gap-2">
-                <Button variant="outline" className="min-h-11" disabled={page <= 1 || query.isFetching} onClick={() => setPage((value) => value - 1)} data-testid="button-superadmin-guides-prev"><ChevronLeft className="mr-1 h-4 w-4" />Previous</Button>
-                <Button variant="outline" className="min-h-11" disabled={page >= pages || query.isFetching} onClick={() => setPage((value) => value + 1)} data-testid="button-superadmin-guides-next">Next<ChevronRight className="ml-1 h-4 w-4" /></Button>
+                <ul className="divide-y divide-border" data-testid="table-superadmin-guides">{data.guides.map((guide) => <GuideRow key={guide.id} guide={guide} />)}</ul>
               </div>
-            </div>
-          </>}
+              <Pager page={data.page} pages={pages} onPage={setPage} busy={query.isFetching} testid="superadmin-guides" />
+            </>}
+    </section>
   </main>;
 }

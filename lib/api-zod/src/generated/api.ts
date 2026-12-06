@@ -233,6 +233,8 @@ export const listAdminLearnersQueryPageMax = 100000;
 export const ListAdminLearnersQueryParams = zod.object({
   "search": zod.coerce.string().max(listAdminLearnersQuerySearchMax).optional(),
   "assessment": zod.enum(['all', 'completed', 'pending']).optional(),
+  "sort": zod.enum(['joined', 'name', 'college', 'courses', 'report']).optional(),
+  "dir": zod.enum(['asc', 'desc']).optional(),
   "page": zod.coerce.number().int().min(1).max(listAdminLearnersQueryPageMax).optional()
 })
 
@@ -260,6 +262,17 @@ export const GetAdminLearnerParams = zod.object({
   "id": zod.coerce.string().uuid()
 })
 
+export const getAdminLearnerResponseCoursesItemPacingOneCompletedPercentMin = 0;
+export const getAdminLearnerResponseCoursesItemPacingOneCompletedPercentMax = 100;
+
+export const getAdminLearnerResponseCoursesItemPacingOneExpectedPercentMin = 0;
+export const getAdminLearnerResponseCoursesItemPacingOneExpectedPercentMax = 100;
+
+export const getAdminLearnerResponseCoursesItemPacingOneCohortPercentileMin = 0;
+export const getAdminLearnerResponseCoursesItemPacingOneCohortPercentileMax = 100;
+
+
+
 export const GetAdminLearnerResponse = zod.object({
   "student": zod.object({
   "id": zod.string(),
@@ -272,6 +285,38 @@ export const GetAdminLearnerResponse = zod.object({
   "enrollmentCount": zod.number().int()
 }),
   "courses": zod.array(zod.object({
+  "enrollmentId": zod.string(),
+  "enrolledAt": zod.coerce.date(),
+  "guideName": zod.string().nullable(),
+  "lastLogDate": zod.string().nullable().describe('Date of the latest logbook entry (YYYY-MM-DD)'),
+  "pacing": zod.union([zod.object({
+  "totalHours": zod.union([zod.literal(60),zod.literal(120)]),
+  "durationWeeks": zod.union([zod.literal(8),zod.literal(16)]),
+  "startDate": zod.coerce.date(),
+  "targetDate": zod.coerce.date(),
+  "completedHours": zod.number(),
+  "completedPercent": zod.number().int().min(getAdminLearnerResponseCoursesItemPacingOneCompletedPercentMin).max(getAdminLearnerResponseCoursesItemPacingOneCompletedPercentMax),
+  "expectedHours": zod.number(),
+  "expectedPercent": zod.number().int().min(getAdminLearnerResponseCoursesItemPacingOneExpectedPercentMin).max(getAdminLearnerResponseCoursesItemPacingOneExpectedPercentMax),
+  "deltaHours": zod.number(),
+  "deltaDays": zod.number(),
+  "status": zod.enum(['ahead', 'on_track', 'behind', 'complete']),
+  "cohortPercentile": zod.number().int().min(getAdminLearnerResponseCoursesItemPacingOneCohortPercentileMin).max(getAdminLearnerResponseCoursesItemPacingOneCohortPercentileMax).nullable(),
+  "moduleSchedule": zod.array(zod.object({
+  "moduleId": zod.string(),
+  "estimatedHours": zod.number(),
+  "startWeek": zod.number().int(),
+  "endWeek": zod.number().int(),
+  "startDate": zod.coerce.date(),
+  "endDate": zod.coerce.date()
+}))
+}),zod.null()]).describe('Plan pacing; null for an archived course'),
+  "modules": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "done": zod.boolean(),
+  "endDate": zod.string().nullable().describe('When the plan expects this module to be finished (YYYY-MM-DD)')
+})),
   "courseId": zod.string(),
   "title": zod.string(),
   "completedModules": zod.number().int(),
@@ -289,7 +334,11 @@ export const GetAdminLearnerResponse = zod.object({
   "id": zod.string(),
   "version": zod.number().int(),
   "completedAt": zod.string()
-}))
+})),
+  "dailyHours": zod.array(zod.object({
+  "date": zod.string().describe('YYYY-MM-DD'),
+  "hours": zod.number()
+})).describe('Logbook hours per day over the last 12 weeks (days with entries only)')
 })
 
 
@@ -515,7 +564,9 @@ export const GetSuperadminAnalyticsResponse = zod.object({
   "title": zod.string(),
   "enrollmentCount": zod.number().int(),
   "activeEnrollmentCount": zod.number().int(),
-  "completedEnrollmentCount": zod.number().int()
+  "completedEnrollmentCount": zod.number().int(),
+  "unassignedActiveCount": zod.number().int().describe('Active enrolments with no guide'),
+  "loggedHours": zod.number()
 })),
   "recentRoleChanges": zod.array(zod.object({
   "id": zod.string(),
@@ -524,7 +575,16 @@ export const GetSuperadminAnalyticsResponse = zod.object({
   "previousRole": zod.enum(['student', 'admin', 'guide', 'superadmin']),
   "newRole": zod.enum(['student', 'admin', 'guide', 'superadmin']),
   "createdAt": zod.coerce.date()
-}))
+})),
+  "unassignedActiveEnrollmentCount": zod.number().int(),
+  "activeLearnersLast7Days": zod.number().int(),
+  "weeklyTrend": zod.array(zod.object({
+  "weekStart": zod.coerce.date().describe('Monday of the week'),
+  "newStudents": zod.number().int(),
+  "newEnrollments": zod.number().int(),
+  "loggedHours": zod.number(),
+  "activeLearners": zod.number().int().describe('Students with at least one logbook entry that week')
+})).describe('The last 12 weeks')
 })
 
 
@@ -532,11 +592,12 @@ export const listSuperadminEnrollmentsQuerySearchMax = 120;
 
 export const listSuperadminEnrollmentsQueryPageDefault = 1;
 
-
+export const listSuperadminEnrollmentsQueryFilterDefault = `all`;
 
 export const ListSuperadminEnrollmentsQueryParams = zod.object({
   "search": zod.coerce.string().max(listSuperadminEnrollmentsQuerySearchMax).optional(),
-  "page": zod.coerce.number().int().min(1).default(listSuperadminEnrollmentsQueryPageDefault)
+  "page": zod.coerce.number().int().min(1).default(listSuperadminEnrollmentsQueryPageDefault),
+  "filter": zod.enum(['all', 'active', 'completed', 'unassigned', 'quiet']).default(listSuperadminEnrollmentsQueryFilterDefault).describe('Keep students with at least one enrolment in this state. quiet: active, older than 14 days and no logbook entry in the last 14 days.')
 })
 
 export const listSuperadminEnrollmentsResponseStudentsItemEnrollmentsItemCompletedModulesMin = 0;
@@ -544,6 +605,12 @@ export const listSuperadminEnrollmentsResponseStudentsItemEnrollmentsItemComplet
 export const listSuperadminEnrollmentsResponseStudentsItemEnrollmentsItemTotalModulesMin = 0;
 
 export const listSuperadminEnrollmentsResponseStudentsItemEnrollmentsItemLoggedHoursMin = 0;
+
+export const listSuperadminEnrollmentsResponseSummaryAverageModuleCompletionMin = 0;
+export const listSuperadminEnrollmentsResponseSummaryAverageModuleCompletionMax = 100;
+
+export const listSuperadminEnrollmentsResponseSummaryCoursesItemAverageModuleCompletionMin = 0;
+export const listSuperadminEnrollmentsResponseSummaryCoursesItemAverageModuleCompletionMax = 100;
 
 
 
@@ -564,12 +631,30 @@ export const ListSuperadminEnrollmentsResponse = zod.object({
   "totalModules": zod.number().int().min(listSuperadminEnrollmentsResponseStudentsItemEnrollmentsItemTotalModulesMin),
   "loggedHours": zod.number().min(listSuperadminEnrollmentsResponseStudentsItemEnrollmentsItemLoggedHoursMin),
   "status": zod.string(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "lastLogDate": zod.coerce.date().nullable()
 }))
 })),
   "page": zod.number().int(),
   "pageSize": zod.number().int(),
-  "matchCount": zod.number().int()
+  "matchCount": zod.number().int(),
+  "summary": zod.object({
+  "studentCount": zod.number().int(),
+  "enrollmentCount": zod.number().int(),
+  "activeCount": zod.number().int(),
+  "completedCount": zod.number().int(),
+  "unassignedCount": zod.number().int().describe('Active enrolments with no guide'),
+  "quietCount": zod.number().int().describe('Active enrolments older than 14 days with no logbook entry in the last 14 days'),
+  "averageModuleCompletion": zod.number().min(listSuperadminEnrollmentsResponseSummaryAverageModuleCompletionMin).max(listSuperadminEnrollmentsResponseSummaryAverageModuleCompletionMax),
+  "loggedHours": zod.number(),
+  "courses": zod.array(zod.object({
+  "courseId": zod.string(),
+  "title": zod.string(),
+  "activeCount": zod.number().int(),
+  "completedCount": zod.number().int(),
+  "averageModuleCompletion": zod.number().min(listSuperadminEnrollmentsResponseSummaryCoursesItemAverageModuleCompletionMin).max(listSuperadminEnrollmentsResponseSummaryCoursesItemAverageModuleCompletionMax)
+}))
+}).describe('Platform-wide enrolment totals, not limited by the search or filter')
 })
 
 
@@ -577,11 +662,12 @@ export const listSuperadminGuidesQuerySearchMax = 120;
 
 export const listSuperadminGuidesQueryPageDefault = 1;
 
-
+export const listSuperadminGuidesQueryAvailabilityDefault = `all`;
 
 export const ListSuperadminGuidesQueryParams = zod.object({
   "search": zod.coerce.string().max(listSuperadminGuidesQuerySearchMax).optional(),
-  "page": zod.coerce.number().int().min(1).default(listSuperadminGuidesQueryPageDefault)
+  "page": zod.coerce.number().int().min(1).default(listSuperadminGuidesQueryPageDefault),
+  "availability": zod.enum(['all', 'available', 'paused']).default(listSuperadminGuidesQueryAvailabilityDefault)
 })
 
 export const ListSuperadminGuidesResponse = zod.object({
@@ -624,7 +710,16 @@ export const ListSuperadminGuidesResponse = zod.object({
   "activeEnrollmentCount": zod.number().int(),
   "completedEnrollmentCount": zod.number().int(),
   "enrollmentCount": zod.number().int()
-}))
+})),
+  "unassignedActiveEnrollmentCount": zod.number().int(),
+  "courseCoverage": zod.array(zod.object({
+  "courseId": zod.string(),
+  "title": zod.string(),
+  "guideCount": zod.number().int(),
+  "availableGuideCount": zod.number().int(),
+  "activeEnrollmentCount": zod.number().int(),
+  "unassignedActiveCount": zod.number().int()
+})).describe('Guide supply and learner demand for each course that has guides or enrolments')
 })
 })
 
@@ -686,6 +781,8 @@ export const listSuperadminAccountsQueryPageMax = 100000;
 export const ListSuperadminAccountsQueryParams = zod.object({
   "search": zod.coerce.string().max(listSuperadminAccountsQuerySearchMax).optional(),
   "role": zod.enum(['all', 'student', 'admin', 'guide', 'superadmin']).optional(),
+  "sort": zod.enum(['joined', 'name', 'college', 'courses', 'role']).optional(),
+  "dir": zod.enum(['asc', 'desc']).optional(),
   "page": zod.coerce.number().int().min(1).max(listSuperadminAccountsQueryPageMax).optional()
 })
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowUp, Loader2 } from 'lucide-react';
-import { useAskAi, useListAiMessages, useListEnrollments, getListAiMessagesQueryKey, getListEnrollmentsQueryKey, type AiInputTool } from '@workspace/api-client-react';
+import { ArrowUp, Loader2, Square } from 'lucide-react';
+import { useListAiMessages, useListEnrollments, getListAiMessagesQueryKey, getListEnrollmentsQueryKey, type AiInputTool } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -9,6 +9,8 @@ import { useToast } from '@/hooks/use-toast';
 import { ErrorPanel, Md, PageHeader, SignInWall } from '@/components/app/bits';
 import { Skeleton } from '@/components/ui/skeleton';
 import { errMsg, useAuth, useTitle } from '@/lib/app';
+import { isAbort, streamAi } from '@/lib/ai-stream';
+import { VoiceButton } from '@/components/app/voice-input';
 
 const TOOLS: { k: AiInputTool; l: string; hint: string }[] = [
   { k: 'tutor', l: 'Tutor', hint: 'Explain PWM like I am new to electronics' },
@@ -23,7 +25,6 @@ export default function AiStudio() {
   const { user, isLoading } = useAuth();
   const msgs = useListAiMessages({ query: { enabled: !!user, queryKey: getListAiMessagesQueryKey() } });
   const enr = useListEnrollments({ query: { enabled: !!user, queryKey: getListEnrollmentsQueryKey() } });
-  const ask = useAskAi();
   const qc = useQueryClient();
   const { toast } = useToast();
   const [tool, setTool] = useState<AiInputTool>('tutor');
@@ -31,23 +32,34 @@ export default function AiStudio() {
   const [course, setCourse] = useState('none');
   const [text, setText] = useState('');
   const [pending, setPending] = useState<string | null>(null);
+  const [live, setLive] = useState('');
+  const controller = useRef<AbortController | null>(null);
+  const stoppedByUser = useRef(false);
+  useEffect(() => () => controller.current?.abort(), []);
   const end = useRef<HTMLDivElement>(null);
   const list = useMemo(() => [...(msgs.data ?? [])].sort((a, b) => a.createdAt.localeCompare(b.createdAt)), [msgs.data]);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [list.length, pending]);
+  // While an answer streams in, keep its newest line in view without smooth-scroll jitter.
+  useEffect(() => { if (live) end.current?.scrollIntoView({ block: 'end' }); }, [live]);
   const t = TOOLS.find((x) => x.k === tool)!;
 
   const send = async (ev?: FormEvent) => {
     ev?.preventDefault();
     const m = text.trim();
-    if (!m || ask.isPending) return;
-    setPending(m); setText('');
+    if (!m || pending) return;
+    setPending(m); setText(''); setLive('');
+    const abort = new AbortController();
+    controller.current = abort;
+    stoppedByUser.current = false;
     try {
-      await ask.mutateAsync({ data: { tool, message: m, language: lang, ...(course !== 'none' ? { courseId: course } : {}) } });
+      await streamAi({ tool, message: m, language: lang, ...(course !== 'none' ? { courseId: course } : {}) }, { signal: abort.signal, onText: setLive });
+      // Keep the streamed answer on screen until the saved copy arrives, so nothing flickers.
       await qc.invalidateQueries({ queryKey: getListAiMessagesQueryKey() });
     } catch (e) {
+      if (isAbort(e)) { if (stoppedByUser.current) toast({ title: 'Answer stopped', description: 'The partial answer was not saved. Your question is back in the box.' }); }
+      else toast({ title: 'The studio could not answer', description: errMsg(e), variant: 'destructive' });
       setText(m);
-      toast({ title: 'The studio could not answer', description: errMsg(e), variant: 'destructive' });
-    } finally { setPending(null); }
+    } finally { setPending(null); setLive(''); controller.current = null; }
   };
 
   return (
@@ -95,9 +107,18 @@ export default function AiStudio() {
             {pending && (
               <>
                 <div className="flex justify-end"><div className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary/80 px-4 py-3 text-primary-foreground whitespace-pre-wrap">{pending}</div></div>
-                <div className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="status-ai-thinking">
-                  <Loader2 className="h-4 w-4 animate-spin text-accent" /> Thinking it through — this can take a little while
-                </div>
+                {live ? (
+                  <div className="flex" aria-live="polite" aria-busy="true" data-testid="status-ai-streaming">
+                    <div className="max-w-[85%] rounded-2xl rounded-bl-sm border bg-background px-4 py-3">
+                      <p className="mb-1 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] opacity-60"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />Adhyayaan · writing</p>
+                      <Md text={live} />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="status-ai-thinking">
+                    <Loader2 className="h-4 w-4 animate-spin text-accent" /> Thinking it through…
+                  </div>
+                )}
               </>
             )}
             <div ref={end} />
@@ -107,9 +128,16 @@ export default function AiStudio() {
               <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={12000} rows={2} placeholder={t.hint}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
                 className="min-h-0 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0" data-testid="input-ai-message" />
-              <Button type="submit" size="icon" disabled={!text.trim() || ask.isPending} className="h-10 w-10 shrink-0 rounded-xl bg-accent hover:bg-accent/90" aria-label="Send" data-testid="button-send-ai">
-                {ask.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
-              </Button>
+              <VoiceButton value={text} onChange={setText} lang={lang} disabled={!!pending} className="h-10 w-10" testid="button-voice-ai" />
+              {pending ? (
+                <Button type="button" size="icon" onClick={() => { stoppedByUser.current = true; controller.current?.abort(); }} className="h-10 w-10 shrink-0 rounded-xl bg-primary hover:bg-primary/90" aria-label="Stop the answer" data-testid="button-stop-ai">
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                </Button>
+              ) : (
+                <Button type="submit" size="icon" disabled={!text.trim()} className="h-10 w-10 shrink-0 rounded-xl bg-accent hover:bg-accent/90" aria-label="Send" data-testid="button-send-ai">
+                  <ArrowUp className="h-4 w-4" />
+                </Button>
+              )}
             </div>
           </form>
         </div>

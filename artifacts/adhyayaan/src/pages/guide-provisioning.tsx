@@ -17,6 +17,7 @@ import { useAuth, errMsg } from '@/lib/app';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { CoursePicker } from '@/components/app/course-picker';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ErrorPanel, SkeletonBlock } from '@/components/assessment/parts';
 
@@ -100,7 +101,7 @@ export function GuideProvisioning() {
     </section>
 
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-4xl overflow-y-auto p-0 sm:rounded-2xl" data-testid="dialog-create-guide">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-2xl overflow-y-auto gap-0 p-0 sm:rounded-2xl sm:p-0" data-testid="dialog-create-guide">
         <section className="ink-card overflow-hidden border-0 shadow-none" aria-labelledby="dialog-create-guide-heading">
           <DialogHeader className="border-b border-border bg-secondary/40 p-4 pr-14 sm:p-5 sm:pr-16">
             <p className="font-mono text-[10px] uppercase tracking-[.16em] text-accent">Guide provisioning</p>
@@ -131,9 +132,7 @@ export function GuideProvisioning() {
                     <FormField control={form.control} name="email" render={({ field }) => <FormItem><FormLabel className="text-sm font-semibold text-primary">Guide email address</FormLabel><FormControl><Input {...field} required type="email" maxLength={254} autoComplete="email" placeholder="guide@college.ac.in" className="h-11" data-testid="input-create-guide-email" /></FormControl><FormDescription>This will be the guide’s sign-in email.</FormDescription><FormMessage /></FormItem>} />
                   </div>
                   <FormField control={form.control} name="supportedCourseIds" render={({ field, fieldState }) => <FormItem><fieldset className="space-y-2" aria-invalid={!!fieldState.error}><legend className="text-sm font-bold text-primary">Supported internships <span className="font-normal text-muted-foreground">(choose at least one)</span></legend>
-                    {courses.data?.length ? <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{courses.data.map((course) => <label key={course.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border bg-background/50 px-3 py-2 text-sm transition-colors hover:bg-secondary/50">
-                      <FormControl><input type="checkbox" checked={field.value.includes(course.id)} onChange={() => field.onChange(field.value.includes(course.id) ? field.value.filter((id) => id !== course.id) : [...field.value, course.id])} className="h-4 w-4 accent-[hsl(var(--ledger))]" data-testid={`checkbox-create-guide-course-${course.id}`} /></FormControl><span className="min-w-0">{course.title}</span>
-                    </label>)}</div> : <p className="text-sm text-muted-foreground">No internship pathways are available yet.</p>}
+                    {courses.data?.length ? <CoursePicker courses={courses.data} value={field.value} onChange={field.onChange} testid="checkbox-create-guide-course" label="Cover" invalid={!!fieldState.error} /> : <p className="text-sm text-muted-foreground">No internship pathways are available yet.</p>}
                   </fieldset><FormDescription>This controls which unassigned enrolments the guide is eligible to support.</FormDescription><FormMessage /></FormItem>} />
                   <FormField control={form.control} name="availableForAssignments" render={({ field }) => <FormItem><div className="flex min-h-11 items-center gap-3 rounded-xl border border-border bg-background/50 px-3 py-2.5 text-sm" data-testid="label-guide-availability">
                     <FormControl><input id="guide-availability" type="checkbox" checked={field.value} onChange={field.onChange} className="h-4 w-4 accent-[hsl(var(--ledger))]" data-testid="checkbox-guide-availability" /></FormControl>

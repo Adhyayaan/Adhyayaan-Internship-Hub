@@ -89,6 +89,8 @@ paths:
       parameters:
         - { name: search, in: query, schema: { type: string, maxLength: 120 } }
         - { name: assessment, in: query, schema: { type: string, enum: [all, completed, pending] } }
+        - { name: sort, in: query, schema: { type: string, enum: [joined, name, college, courses, report] } }
+        - { name: dir, in: query, schema: { type: string, enum: [asc, desc] } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100000 } }
       responses:
         "200":
@@ -208,6 +210,7 @@ paths:
       parameters:
         - { name: search, in: query, required: false, schema: { type: string, maxLength: 120 } }
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: filter, in: query, required: false, description: "Keep students with at least one enrolment in this state. quiet: active, older than 14 days and no logbook entry in the last 14 days.", schema: { type: string, enum: [all, active, completed, unassigned, quiet], default: all } }
       responses:
         "200":
           description: Students with their course registrations, assigned guides and progress summaries
@@ -222,6 +225,7 @@ paths:
       parameters:
         - { name: search, in: query, required: false, schema: { type: string, maxLength: 120 } }
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: availability, in: query, required: false, schema: { type: string, enum: [all, available, paused], default: all } }
       responses:
         "200":
           description: Paginated guide directory with platform-wide guide and assignment analytics
@@ -268,6 +272,8 @@ paths:
       parameters:
         - { name: search, in: query, schema: { type: string, maxLength: 120 } }
         - { name: role, in: query, schema: { type: string, enum: [all, student, admin, guide, superadmin] } }
+        - { name: sort, in: query, schema: { type: string, enum: [joined, name, college, courses, role] } }
+        - { name: dir, in: query, schema: { type: string, enum: [asc, desc] } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100000 } }
       responses:
         "200":
@@ -2078,8 +2084,18 @@ components:
         enrollmentCount: { type: integer }
     AdminCourseProgress:
       type: object
-      required: [courseId, title, completedModules, totalModules, loggedHours, targetHours, projectStatus, practiceCount, practiceAverage, lessonsRead, studyChecks, secureChecks]
+      required: [courseId, title, completedModules, totalModules, loggedHours, targetHours, projectStatus, practiceCount, practiceAverage, lessonsRead, studyChecks, secureChecks, enrollmentId, enrolledAt, guideName, lastLogDate, pacing, modules]
       properties:
+        enrollmentId: { type: string }
+        enrolledAt: { type: string, format: date-time }
+        guideName: { type: ["string", "null"] }
+        lastLogDate: { type: ["string", "null"], description: Date of the latest logbook entry (YYYY-MM-DD) }
+        pacing:
+          description: Plan pacing; null for an archived course
+          anyOf:
+            - { $ref: "#/components/schemas/EnrollmentPacing" }
+            - { type: "null" }
+        modules: { type: array, items: { $ref: "#/components/schemas/AdminModuleProgress" } }
         courseId: { type: string }
         title: { type: string }
         completedModules: { type: integer }
@@ -2092,13 +2108,28 @@ components:
         lessonsRead: { type: integer }
         studyChecks: { type: integer }
         secureChecks: { type: integer }
+    AdminModuleProgress:
+      type: object
+      required: [id, title, done, endDate]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        done: { type: boolean }
+        endDate: { type: ["string", "null"], description: When the plan expects this module to be finished (YYYY-MM-DD) }
+    AdminDailyHours:
+      type: object
+      required: [date, hours]
+      properties:
+        date: { type: string, description: YYYY-MM-DD }
+        hours: { type: number }
     AdminLearnerDetail:
       type: object
-      required: [student, courses, reports]
+      required: [student, courses, reports, dailyHours]
       properties:
         student: { $ref: "#/components/schemas/AdminLearnerRow" }
         courses: { type: array, items: { $ref: "#/components/schemas/AdminCourseProgress" } }
         reports: { type: array, items: { $ref: "#/components/schemas/LearningReportSummary" } }
+        dailyHours: { type: array, description: Logbook hours per day over the last 12 weeks (days with entries only), items: { $ref: "#/components/schemas/AdminDailyHours" } }
     GuidePublic:
       type: object
       required: [id, name, email]
@@ -2156,13 +2187,24 @@ components:
         availableForAssignments: { type: boolean }
     SuperadminCourseTotal:
       type: object
-      required: [courseId, title, enrollmentCount, activeEnrollmentCount, completedEnrollmentCount]
+      required: [courseId, title, enrollmentCount, activeEnrollmentCount, completedEnrollmentCount, unassignedActiveCount, loggedHours]
       properties:
         courseId: { type: string }
         title: { type: string }
         enrollmentCount: { type: integer }
         activeEnrollmentCount: { type: integer }
         completedEnrollmentCount: { type: integer }
+        unassignedActiveCount: { type: integer, description: Active enrolments with no guide }
+        loggedHours: { type: number }
+    SuperadminWeek:
+      type: object
+      required: [weekStart, newStudents, newEnrollments, loggedHours, activeLearners]
+      properties:
+        weekStart: { type: string, format: date, description: Monday of the week }
+        newStudents: { type: integer }
+        newEnrollments: { type: integer }
+        loggedHours: { type: number }
+        activeLearners: { type: integer, description: Students with at least one logbook entry that week }
     SuperadminRoleAuditEntry:
       type: object
       required: [id, actorName, targetName, previousRole, newRole, createdAt]
@@ -2175,7 +2217,7 @@ components:
         createdAt: { type: string, format: date-time }
     SuperadminAnalytics:
       type: object
-      required: [totalAccounts, studentCount, adminCount, guideCount, superadminCount, enrollmentCount, activeEnrollmentCount, completedEnrollmentCount, loggedPracticalHours, savedReportCount, adminReportViews, guideReportViews, courseTotals, recentRoleChanges]
+      required: [totalAccounts, studentCount, adminCount, guideCount, superadminCount, enrollmentCount, activeEnrollmentCount, completedEnrollmentCount, loggedPracticalHours, savedReportCount, adminReportViews, guideReportViews, courseTotals, recentRoleChanges, unassignedActiveEnrollmentCount, activeLearnersLast7Days, weeklyTrend]
       properties:
         totalAccounts: { type: integer }
         studentCount: { type: integer }
@@ -2191,6 +2233,9 @@ components:
         guideReportViews: { type: integer }
         courseTotals: { type: array, items: { $ref: "#/components/schemas/SuperadminCourseTotal" } }
         recentRoleChanges: { type: array, items: { $ref: "#/components/schemas/SuperadminRoleAuditEntry" } }
+        unassignedActiveEnrollmentCount: { type: integer }
+        activeLearnersLast7Days: { type: integer }
+        weeklyTrend: { type: array, description: The last 12 weeks, oldest first, items: { $ref: "#/components/schemas/SuperadminWeek" } }
     SuperadminAccount:
       type: object
       required: [id, name, email, college, discipline, role, createdAt, enrollmentCount]
@@ -2213,7 +2258,7 @@ components:
         matchCount: { type: integer }
     SuperadminStudentCourse:
       type: object
-      required: [enrollmentId, courseId, courseTitle, guideName, hours, completedModules, totalModules, loggedHours, status, createdAt]
+      required: [enrollmentId, courseId, courseTitle, guideName, hours, completedModules, totalModules, loggedHours, status, createdAt, lastLogDate]
       properties:
         enrollmentId: { type: string }
         courseId: { type: string }
@@ -2225,6 +2270,7 @@ components:
         loggedHours: { type: number, minimum: 0 }
         status: { type: string }
         createdAt: { type: string, format: date-time }
+        lastLogDate: { type: ["string", "null"], format: date }
     SuperadminStudentSummary:
       type: object
       required: [studentId, studentName, studentEmail, college, discipline, enrollments]
@@ -2237,12 +2283,36 @@ components:
         enrollments: { type: array, items: { $ref: "#/components/schemas/SuperadminStudentCourse" } }
     SuperadminStudentDirectory:
       type: object
-      required: [students, page, pageSize, matchCount]
+      required: [students, page, pageSize, matchCount, summary]
       properties:
         students: { type: array, items: { $ref: "#/components/schemas/SuperadminStudentSummary" } }
         page: { type: integer }
         pageSize: { type: integer }
         matchCount: { type: integer }
+        summary: { $ref: "#/components/schemas/SuperadminEnrollmentSummary" }
+    SuperadminEnrollmentSummary:
+      type: object
+      description: Platform-wide enrolment totals, not limited by the search or filter
+      required: [studentCount, enrollmentCount, activeCount, completedCount, unassignedCount, quietCount, averageModuleCompletion, loggedHours, courses]
+      properties:
+        studentCount: { type: integer }
+        enrollmentCount: { type: integer }
+        activeCount: { type: integer }
+        completedCount: { type: integer }
+        unassignedCount: { type: integer, description: Active enrolments with no guide }
+        quietCount: { type: integer, description: "Active enrolments older than 14 days with no logbook entry in the last 14 days" }
+        averageModuleCompletion: { type: number, minimum: 0, maximum: 100 }
+        loggedHours: { type: number }
+        courses: { type: array, items: { $ref: "#/components/schemas/SuperadminEnrollmentCourse" } }
+    SuperadminEnrollmentCourse:
+      type: object
+      required: [courseId, title, activeCount, completedCount, averageModuleCompletion]
+      properties:
+        courseId: { type: string }
+        title: { type: string }
+        activeCount: { type: integer }
+        completedCount: { type: integer }
+        averageModuleCompletion: { type: number, minimum: 0, maximum: 100 }
     SuperadminRoleUpdateInput:
       type: object
       required: [role]
@@ -2297,7 +2367,7 @@ components:
         overview: { $ref: "#/components/schemas/SuperadminGuideAnalytics" }
     SuperadminGuideAnalytics:
       type: object
-      required: [guideCount, availableGuideCount, unavailableGuideCount, supportedCourseCount, activeEnrollmentCount, completedEnrollmentCount, topGuidesByActiveEnrolments]
+      required: [guideCount, availableGuideCount, unavailableGuideCount, supportedCourseCount, activeEnrollmentCount, completedEnrollmentCount, topGuidesByActiveEnrolments, unassignedActiveEnrollmentCount, courseCoverage]
       properties:
         guideCount: { type: integer }
         availableGuideCount: { type: integer }
@@ -2308,6 +2378,21 @@ components:
         topGuidesByActiveEnrolments:
           type: array
           items: { $ref: "#/components/schemas/SuperadminGuideWorkload" }
+        unassignedActiveEnrollmentCount: { type: integer }
+        courseCoverage:
+          type: array
+          description: Guide supply and learner demand for each course that has guides or enrolments
+          items: { $ref: "#/components/schemas/SuperadminCourseCoverage" }
+    SuperadminCourseCoverage:
+      type: object
+      required: [courseId, title, guideCount, availableGuideCount, activeEnrollmentCount, unassignedActiveCount]
+      properties:
+        courseId: { type: string }
+        title: { type: string }
+        guideCount: { type: integer }
+        availableGuideCount: { type: integer }
+        activeEnrollmentCount: { type: integer }
+        unassignedActiveCount: { type: integer }
     SuperadminGuideWorkload:
       type: object
       required: [guideId, guideName, availableForAssignments, activeLearnerCount, activeEnrollmentCount, completedEnrollmentCount, enrollmentCount]

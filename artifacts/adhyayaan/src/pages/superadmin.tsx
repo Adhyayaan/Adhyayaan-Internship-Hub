@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
-import { Activity, ArrowRight, BookOpenCheck, Check, ChevronLeft, ChevronRight, Clock3, Copy, GraduationCap, Search, ShieldAlert, ShieldCheck, Users, UserCog, UserRoundCheck, X } from 'lucide-react';
+import { ArrowRight, BookOpenCheck, ChartNoAxesCombined, Check, ChevronDown, CircleAlert, Clock3, Copy, FileText, GraduationCap, History, KeyRound, Lock, Search, ShieldAlert, ShieldCheck, Sprout, Users, UserCog, UserRoundCheck, X } from 'lucide-react';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
   getGetSuperadminAnalyticsQueryKey,
   getListSuperadminAccountsQueryKey,
@@ -9,12 +10,17 @@ import {
   useListSuperadminAccounts,
   useResetSuperadminGuidePassword,
   useUpdateSuperadminAccountRole,
+  type ListSuperadminAccountsSort as AccountSort,
   type SuperadminAccount,
+  type SuperadminAnalytics,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { EmptyPanel, ErrorPanel, SkeletonBlock } from '@/components/assessment/parts';
-import { authHref, errMsg, useAuth, useTitle } from '@/lib/app';
+import { errMsg, useAuth, useTitle } from '@/lib/app';
+import { CHART, ChartTip, Kpi, Panel, fromKey, shortDay } from '@/components/guide/insights';
+import { PeopleTable, PersonCell, TwoLine, type SortState } from '@/components/app/people-table';
+import { FilterChips, HeroLink, Legend, Meter, OpsHero, SectionHead, SplitBar, SuperadminGate, num, plural, share } from '@/components/superadmin/parts';
 
 type RoleFilter = 'all' | 'student' | 'admin' | 'guide' | 'superadmin';
 type EditableRole = 'student' | 'admin' | 'superadmin';
@@ -26,9 +32,7 @@ const roles: { value: RoleFilter; label: string }[] = [
   { value: 'superadmin', label: 'Superadmins' },
 ];
 
-function formatCount(value: number) {
-  return new Intl.NumberFormat('en-IN').format(value);
-}
+const formatCount = num;
 
 function formatDate(value: string) {
   const date = new Date(value);
@@ -50,30 +54,54 @@ function RoleBadge({ role, testId }: { role: string; testId: string }) {
   return <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold ${style}`} data-testid={testId}>{roleLabel(role)}</span>;
 }
 
-function Gate({ loading, isSuperadmin }: { loading: boolean; isSuperadmin: boolean }) {
-  const { user } = useAuth();
-  if (loading) return <div className="mx-auto max-w-6xl space-y-4 p-4 sm:p-8" aria-busy="true" data-testid="status-superadmin-loading"><SkeletonBlock className="h-10 w-1/3" /><SkeletonBlock className="h-44" /><SkeletonBlock className="h-64" /></div>;
-  if (!user) return <div className="mx-auto max-w-xl p-4 sm:p-8"><EmptyPanel title="Sign in to continue" icon={<ShieldCheck className="h-6 w-6" />}><p>This workspace is restricted to trusted platform operators.</p><Button asChild className="mt-3"><Link href={authHref('login', '/superadmin')} data-testid="link-superadmin-login">Sign in</Link></Button></EmptyPanel></div>;
-  if (!isSuperadmin) return <div className="mx-auto max-w-xl p-4 sm:p-8"><EmptyPanel title="Superadmin access required" icon={<ShieldCheck className="h-6 w-6" />}><p>Your account does not have platform operator access. Superadmin controls are not available to ordinary admins.</p><Button asChild variant="outline" className="mt-3"><Link href={user.isGuide ? '/guide' : user.isAdmin ? '/admin' : '/'} data-testid="link-superadmin-home">Return to your workspace</Link></Button></EmptyPanel></div>;
-  return null;
+const ROLE_TONE: Record<string, string> = {
+  superadmin: 'border-primary bg-primary text-primary-foreground',
+  admin: 'border-accent/30 bg-accent/10 text-accent',
+  guide: 'border-[hsl(var(--ledger)/.3)] bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]',
+  student: 'border-border bg-secondary text-secondary-foreground',
+};
+
+function YouTag() {
+  return <span className="shrink-0 rounded-full bg-[hsl(var(--turmeric)/.25)] px-1.5 py-px text-[10px] font-bold uppercase tracking-wider text-primary">You</span>;
 }
 
-function Metric({ label, value, icon: Icon, note, testId }: { label: string; value: number | string; icon: typeof Users; note: string; testId: string }) {
-  return <article className="ink-card flex min-w-0 items-start gap-3 p-4 sm:p-5" data-testid={`card-${testId}`}>
-    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary"><Icon className="h-5 w-5" /></span>
-    <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[.12em] text-muted-foreground">{label}</p><p className="mt-1 font-display text-2xl font-black leading-none text-primary sm:text-3xl" data-testid={`text-${testId}`}>{formatCount(Number(value))}</p><p className="mt-1 text-xs text-muted-foreground">{note}</p></div>
-  </article>;
+/** The role shown as a coloured pill that is also the control to change it. */
+function RoleSelect({ account, self, saving, onChange, testid }: { account: SuperadminAccount; self: boolean; saving: boolean; onChange: (role: EditableRole) => void; testid: string }) {
+  const locked = self || saving;
+  return (
+    <span className="relative inline-flex" title={self ? 'You cannot change your own role' : undefined}>
+      <select aria-label={`Role for ${account.name}`} value={account.role} disabled={locked} onChange={(e) => onChange(e.target.value as EditableRole)}
+        className={`h-8 cursor-pointer appearance-none rounded-full border pl-3 pr-7 text-xs font-bold outline-none transition-shadow hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-70 ${ROLE_TONE[account.role] ?? ROLE_TONE.student}`} data-testid={testid}>
+        {account.role === 'guide' && <option value="guide" disabled>Guide</option>}
+        {(['student', 'admin', 'superadmin'] as EditableRole[]).map((r) => <option key={r} value={r} className="bg-card text-foreground">{roleLabel(r)}</option>)}
+      </select>
+      {saving ? <span className="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden />
+        : self ? <Lock className="pointer-events-none absolute right-2.5 top-1/2 h-3 w-3 -translate-y-1/2" aria-hidden />
+          : <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2" aria-hidden />}
+      {saving && <span className="sr-only" role="status">Saving role</span>}
+    </span>
+  );
+}
+
+function GuidePasswordButton({ account, busy, issuing, onIssue, testid }: { account: SuperadminAccount; busy: boolean; issuing: boolean; onIssue: () => void; testid: string }) {
+  return (
+    <button type="button" onClick={onIssue} disabled={busy} aria-label={`Issue a new temporary password for ${account.name}`}
+      className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card px-3 text-xs font-semibold text-primary transition-colors hover:border-accent/40 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" data-testid={testid}>
+      <KeyRound className="h-3.5 w-3.5" />{issuing ? 'Issuing…' : 'New password'}
+    </button>
+  );
 }
 
 export default function SuperadminPage() {
   useTitle('Superadmin workspace');
-  const { user, isLoading: sessionLoading } = useAuth();
+  const { user } = useAuth();
   const allowed = !!user?.isSuperadmin;
   const qc = useQueryClient();
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
   const [role, setRole] = useState<RoleFilter>('all');
   const [page, setPage] = useState(1);
+  const [sort, setSort] = useState<SortState<AccountSort>>({ key: 'joined', dir: 'desc' });
   const [notice, setNotice] = useState('');
   const [savingId, setSavingId] = useState<string | null>(null);
   const [resettingGuideId, setResettingGuideId] = useState<string | null>(null);
@@ -81,13 +109,14 @@ export default function SuperadminPage() {
   const [resetError, setResetError] = useState('');
   const [resetPasswordCopied, setResetPasswordCopied] = useState(false);
   const timer = useRef<number | undefined>(undefined);
-  const params = { search: search || undefined, role, page };
+  const params = { search: search || undefined, role, sort: sort.key, dir: sort.dir, page };
   const analytics = useGetSuperadminAnalytics({ query: { enabled: allowed, queryKey: getGetSuperadminAnalyticsQueryKey() } });
   const directory = useListSuperadminAccounts(params, { query: { enabled: allowed, queryKey: getListSuperadminAccountsQueryKey(params), placeholderData: (previous) => previous } });
   const updateRole = useUpdateSuperadminAccountRole();
   const resetGuidePassword = useResetSuperadminGuidePassword();
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  const clearFilters = () => { setDraft(''); setSearch(''); setRole('all'); setPage(1); };
   const onSearch = (value: string) => {
     setDraft(value);
     window.clearTimeout(timer.current);
@@ -145,134 +174,36 @@ export default function SuperadminPage() {
     }
   };
 
-  if (sessionLoading) return <Gate loading isSuperadmin={false} />;
-  if (!user) return <Gate loading={false} isSuperadmin={false} />;
-  if (!allowed) return <Gate loading={false} isSuperadmin={false} />;
+  const gate = SuperadminGate({ next: '/superadmin' });
+  if (gate || !allowed) return gate;
   const a = analytics.data;
   const d = directory.data;
-  const totalPages = d ? Math.max(1, Math.ceil(d.matchCount / Math.max(1, d.pageSize))) : 1;
-  const completionRate = a?.enrollmentCount ? Math.round((a.completedEnrollmentCount / a.enrollmentCount) * 100) : 0;
+  const roleCounts: Record<RoleFilter, number | undefined> = { all: a?.totalAccounts, student: a?.studentCount, admin: a?.adminCount, guide: a?.guideCount, superadmin: a?.superadminCount };
 
-  return <div className="mx-auto max-w-6xl space-y-7 p-4 sm:p-8">
-    <header className="rise flex flex-col gap-5 border-b border-border pb-6 md:flex-row md:items-end md:justify-between">
-      <div className="min-w-0">
-        <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.18em] text-accent"><span className="h-px w-6 bg-accent" />Platform operations</p>
-        <h1 className="font-display mt-2 text-3xl font-black leading-tight text-primary sm:text-4xl" data-testid="text-superadmin-title">Superadmin workspace</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">A platform-wide view of internship progress, account access and the people supporting each pathway.</p>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline" className="min-h-11 bg-card" data-testid="link-superadmin-enrollments">
-          <Link href="/superadmin/enrollments"><GraduationCap className="mr-2 h-4 w-4 text-[hsl(var(--ledger))]" />Students</Link>
-        </Button>
-        <Button asChild variant="outline" className="min-h-11 bg-card" data-testid="link-superadmin-courses">
-          <Link href="/superadmin/courses"><BookOpenCheck className="mr-2 h-4 w-4 text-accent" />Course library</Link>
-        </Button>
-        <Button asChild variant="outline" className="min-h-11 bg-card" data-testid="link-superadmin-guides">
-          <Link href="/superadmin/guides"><UserRoundCheck className="mr-2 h-4 w-4 text-[hsl(var(--ledger))]" />Guide overview</Link>
-        </Button>
-        <Button asChild variant="outline" className="min-h-11 bg-card" data-testid="link-guide-pool">
-          <Link href="/admin#guide-pool"><UserRoundCheck className="mr-2 h-4 w-4 text-[hsl(var(--ledger))]" />Guide pool workflow<ArrowRight className="ml-2 h-4 w-4" /></Link>
-        </Button>
-      </div>
-    </header>
+  return <div className="mx-auto max-w-7xl space-y-8 p-4 sm:p-8">
+    <OpsHero
+      kicker="Platform operations" icon={<KeyRound className="h-4 w-4" />} title="Platform overview" testid="text-superadmin-title"
+      summary={a ? <>{plural(a.studentCount, 'student')} · {plural(a.activeEnrollmentCount, 'active enrolment')} · {a.unassignedActiveEnrollmentCount ? `${plural(a.unassignedActiveEnrollmentCount, 'enrolment')} waiting for a guide` : 'every active enrolment has a guide'}.</> : 'Internship progress, account access and the people supporting each pathway.'}
+      stats={a ? [
+        { label: 'Accounts', value: num(a.totalAccounts), testid: 'hero-accounts' },
+        { label: 'Learning this week', short: 'Active 7d', value: num(a.activeLearnersLast7Days), testid: 'hero-active' },
+        { label: 'Hours logged', short: 'Hours', value: num(a.loggedPracticalHours), testid: 'hero-hours' },
+      ] : undefined}
+      actions={<>
+        <HeroLink href="/superadmin/enrollments" icon={<GraduationCap className="h-4 w-4" />} testid="link-superadmin-enrollments">Student enrolments</HeroLink>
+        <HeroLink href="/superadmin/guides" icon={<UserRoundCheck className="h-4 w-4" />} testid="link-superadmin-guides">Guide overview</HeroLink>
+        <HeroLink href="/superadmin/courses" icon={<BookOpenCheck className="h-4 w-4" />} testid="link-superadmin-courses">Course library</HeroLink>
+      </>}
+    />
 
-    {analytics.isLoading ? <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Loading platform overview" aria-busy="true">{[0, 1, 2, 3].map((i) => <SkeletonBlock key={i} className="h-28" />)}</section>
+    {analytics.isLoading ? <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Loading platform overview" aria-busy="true">{[0, 1, 2, 3].map((i) => <SkeletonBlock key={i} className="h-32" />)}</section>
       : analytics.isError || !a ? <ErrorPanel title="Platform overview is unavailable" message={errMsg(analytics.error)} onRetry={() => analytics.refetch()} />
-        : <section aria-label="Platform overview" className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Metric label="Accounts" value={a.totalAccounts} icon={Users} note={`${formatCount(a.studentCount)} student accounts`} testId="accounts-total" />
-            <Metric label="Enrolments" value={a.enrollmentCount} icon={GraduationCap} note={`${formatCount(a.activeEnrollmentCount)} currently active`} testId="enrollments-total" />
-            <Metric label="Practical hours" value={a.loggedPracticalHours} icon={Clock3} note="Recorded across internship work" testId="hours-total" />
-            <Metric label="Saved reports" value={a.savedReportCount} icon={BookOpenCheck} note={`${formatCount(a.adminReportViews + a.guideReportViews)} staff views recorded`} testId="reports-total" />
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-[1.2fr_.8fr]">
-            <section className="ink-card p-5 sm:p-6" aria-labelledby="account-mix-heading">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div><p className="font-mono text-[10px] uppercase tracking-[.16em] text-accent">Access map</p><h2 id="account-mix-heading" className="mt-1 text-xl font-black text-primary">Accounts by role</h2></div>
-                <span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-bold text-primary" data-testid="text-role-count-total">{formatCount(a.totalAccounts)} total accounts</span>
-              </div>
-              <div className="mt-5 space-y-4">
-                {[
-                  { title: 'Students', count: a.studentCount, tone: 'bg-primary', icon: GraduationCap },
-                  { title: 'Admins', count: a.adminCount, tone: 'bg-accent', icon: UserCog },
-                  { title: 'Guides', count: a.guideCount, tone: 'bg-[hsl(var(--ledger))]', icon: UserRoundCheck },
-                  { title: 'Superadmins', count: a.superadminCount, tone: 'bg-[hsl(var(--turmeric))]', icon: ShieldCheck },
-                ].map((item) => {
-                  const pct = a.totalAccounts ? Math.max(2, (item.count / a.totalAccounts) * 100) : 0;
-                  const share = a.totalAccounts ? Math.round((item.count / a.totalAccounts) * 100) : 0;
-                  return <div key={item.title} className="grid grid-cols-[minmax(96px,.65fr)_minmax(0,2fr)_4.5rem] items-center gap-3" data-testid={`row-role-total-${item.title.toLowerCase()}`}>
-                    <span className="flex items-center gap-2 text-sm font-semibold"><item.icon className="h-4 w-4 text-muted-foreground" />{item.title}</span>
-                    <div className="h-2 overflow-hidden rounded-full bg-secondary" role="img" aria-label={`${item.title}: ${item.count} accounts`}>
-                      <div className={`h-full origin-left rounded-full ${item.tone} transition-transform duration-700`} style={{ transform: `scaleX(${pct / 100})` }} />
-                    </div>
-                    <span className="text-right"><strong className="block font-mono text-sm font-bold text-primary">{formatCount(item.count)}</strong><span className="text-[10px] tabular-nums text-muted-foreground">{share}%</span></span>
-                  </div>;
-                })}
-              </div>
-            </section>
-
-            <section className="ink-card p-5 sm:p-6" aria-labelledby="internship-health-heading">
-              <div className="flex items-start justify-between gap-3">
-                <div><p className="font-mono text-[10px] uppercase tracking-[.16em] text-accent">Learning delivery</p><h2 id="internship-health-heading" className="mt-1 text-xl font-black text-primary">Internship health</h2></div>
-                <Activity className="h-5 w-5 text-[hsl(var(--ledger))]" />
-              </div>
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                {[
-                  { label: 'Completed', value: a.completedEnrollmentCount, rate: completionRate, testId: 'completion-rate', tone: 'bg-[hsl(var(--ledger))]' },
-                  { label: 'Active', value: a.activeEnrollmentCount, rate: a.enrollmentCount ? Math.round((a.activeEnrollmentCount / a.enrollmentCount) * 100) : 0, testId: 'active-rate', tone: 'bg-accent' },
-                ].map((signal) => <div key={signal.testId} className="rounded-xl border border-border bg-background/55 p-3.5" data-testid={`signal-${signal.testId}`}>
-                  <div className="flex items-end justify-between gap-3">
-                    <div><p className="font-display text-3xl font-black tabular-nums text-primary" data-testid={`text-${signal.testId}`}>{signal.rate}<span className="text-base">%</span></p><p className="text-sm font-semibold text-primary">{signal.label}</p></div>
-                    <p className="text-right text-xs text-muted-foreground">{formatCount(signal.value)} of<br />{formatCount(a.enrollmentCount)} enrolments</p>
-                  </div>
-                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-secondary" role="img" aria-label={`${signal.rate}% of enrolments ${signal.label.toLowerCase()}`}>
-                    <div className={`h-full origin-left rounded-full ${signal.tone} transition-transform duration-700`} style={{ transform: `scaleX(${signal.rate / 100})` }} />
-                  </div>
-                </div>)}
-              </div>
-              <div className="mt-5 grid grid-cols-2 gap-3 border-t border-border pt-4">
-                <div><p className="text-xs text-muted-foreground">Admin report views</p><p className="mt-1 text-lg font-black text-primary" data-testid="text-admin-report-views">{formatCount(a.adminReportViews)}</p></div>
-                <div><p className="text-xs text-muted-foreground">Guide report views</p><p className="mt-1 text-lg font-black text-primary" data-testid="text-guide-report-views">{formatCount(a.guideReportViews)}</p></div>
-              </div>
-            </section>
-          </div>
-          <section className="ink-card overflow-hidden" aria-labelledby="course-overview-heading">
-            <div className="flex flex-wrap items-end justify-between gap-3 p-5 sm:px-6">
-              <div><p className="font-mono text-[10px] uppercase tracking-[.16em] text-accent">Pathway pulse</p><h2 id="course-overview-heading" className="mt-1 text-xl font-black text-primary">Course enrolments</h2></div>
-              <p className="text-xs text-muted-foreground">Active and completed pathways at a glance</p>
-            </div>
-            {a.courseTotals.length ? <div className="divide-y divide-border border-t border-border">
-              {a.courseTotals.map((course) => {
-                const completedPct = course.enrollmentCount ? Math.round((course.completedEnrollmentCount / course.enrollmentCount) * 100) : 0;
-                const activePct = course.enrollmentCount ? Math.round((course.activeEnrollmentCount / course.enrollmentCount) * 100) : 0;
-                return <div key={course.courseId} className="grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-6" data-testid={`row-course-${course.courseId}`}>
-                  <div className="min-w-0">
-                    <h3 className="font-bold text-primary">{course.title}</h3>
-                    <div className="mt-3 grid max-w-lg gap-2 sm:grid-cols-2">
-                      {[
-                        { label: 'Active', value: course.activeEnrollmentCount, pct: activePct, tone: 'bg-accent' },
-                        { label: 'Complete', value: course.completedEnrollmentCount, pct: completedPct, tone: 'bg-[hsl(var(--ledger))]' },
-                      ].map((item) => <div key={item.label}>
-                        <div className="mb-1 flex justify-between gap-2 text-[11px]"><span className="text-muted-foreground">{item.label}</span><span className="font-semibold tabular-nums text-primary">{formatCount(item.value)} · {item.pct}%</span></div>
-                        <div className="h-1.5 overflow-hidden rounded-full bg-secondary" role="img" aria-label={`${item.value} ${item.label.toLowerCase()} of ${course.enrollmentCount} enrolments, ${item.pct}%`}>
-                          <div className={`h-full origin-left rounded-full ${item.tone} transition-transform duration-700`} style={{ transform: `scaleX(${item.pct / 100})` }} />
-                        </div>
-                      </div>)}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground"><span><strong className="text-primary">{formatCount(course.enrollmentCount)}</strong> total</span></div>
-                </div>;
-              })}
-            </div> : <div className="p-5"><EmptyPanel title="No course activity yet"><p>Course totals will appear when learners enrol in a pathway.</p></EmptyPanel></div>}
-          </section>
-        </section>}
+        : <PlatformInsights a={a} />}
 
     <section aria-labelledby="accounts-heading" className="space-y-4">
-      <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div><p className="font-mono text-[10px] uppercase tracking-[.16em] text-accent">Trusted access</p><h2 id="accounts-heading" className="mt-1 text-2xl font-black text-primary">Account roles</h2><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Search the platform directory and carefully grant or remove admin access. Guide account creation and coverage are managed from Guide overview.</p></div>
-        <div className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground"><ShieldCheck className="mr-1.5 inline h-4 w-4 text-accent" />Role changes are recorded</div>
-      </div>
+      <SectionHead index="03" kicker="Access" title="Account roles" id="accounts-heading"
+        aside={<span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5 text-accent" />Every role change is recorded</span>} />
+      <p className="-mt-2 max-w-2xl text-sm text-muted-foreground">Search the directory and grant or remove admin access with care. Guide accounts are created from Guide overview.</p>
       {notice && <p role="status" className={`rounded-xl border px-4 py-3 text-sm ${notice.startsWith('Role could not') ? 'border-destructive/30 bg-destructive/10 text-destructive' : 'border-[hsl(var(--ledger)/.25)] bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]'}`} data-testid="status-role-change">{notice}</p>}
       {resetError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" data-testid="text-guide-password-reset-error">{resetError}</p>}
       {resetCredential && <section className="ink-card space-y-4 border-accent/30 p-4 sm:p-5" aria-label="New guide temporary password" data-testid="panel-guide-password-reset">
@@ -290,65 +221,166 @@ export default function SuperadminPage() {
         </div>
         <Button type="button" variant="outline" onClick={() => { setResetCredential(null); setResetPasswordCopied(false); }} className="min-h-11" data-testid="button-dismiss-reset-guide-password"><X className="mr-2 h-4 w-4" />Dismiss and clear password</Button>
       </section>}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <label className="relative block md:w-80"><span className="sr-only">Search accounts</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={draft} onChange={(event) => onSearch(event.target.value)} maxLength={120} placeholder="Name, email or college" className="h-11 pl-9" data-testid="input-account-search" /></label>
-        <label className="flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground"><span>Role</span><select value={role} onChange={(event) => { setRole(event.target.value as RoleFilter); setPage(1); }} className="h-11 min-w-40 rounded-lg border border-input bg-card px-3 text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="select-account-role">{roles.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <label className="relative block lg:w-80"><span className="sr-only">Search accounts</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={draft} onChange={(event) => onSearch(event.target.value)} maxLength={120} placeholder="Name, email or college" className="h-11 rounded-full bg-card pl-9" data-testid="input-account-search" /></label>
+        <FilterChips label="Role" value={role} onChange={(value) => { setRole(value); setPage(1); }} options={roles.map((item) => ({ value: item.value, label: item.label, count: roleCounts[item.value] }))} />
       </div>
-      {directory.isLoading ? <div className="space-y-2" aria-busy="true" aria-label="Loading account directory">{[0, 1, 2, 3].map((item) => <SkeletonBlock key={item} className="h-16" />)}</div>
-        : directory.isError || !d ? <ErrorPanel title="Account directory is unavailable" message={errMsg(directory.error)} onRetry={() => directory.refetch()} />
-          : d.accounts.length === 0 ? <EmptyPanel title={search || role !== 'all' ? 'No accounts match this search' : 'No accounts yet'} icon={<Users className="h-6 w-6" />}><p>Try another name, college or role filter.</p></EmptyPanel>
-            : <>
-              <p className="text-sm text-muted-foreground" data-testid="text-account-match-count">{formatCount(d.matchCount)} {d.matchCount === 1 ? 'account' : 'accounts'} found</p>
-              <div className={`ink-card overflow-hidden transition-opacity ${directory.isFetching ? 'opacity-60' : ''}`}>
-                <div className="hidden overflow-x-auto sm:block">
-                  <table className="w-full min-w-[760px] text-sm">
-                    <thead className="bg-secondary/70 text-left text-xs uppercase tracking-wider text-muted-foreground"><tr><th className="px-5 py-3">Account</th><th className="px-4 py-3">College / discipline</th><th className="px-4 py-3">Enrolments</th><th className="px-4 py-3">Joined</th><th className="px-4 py-3">Role access</th><th className="px-4 py-3">Guide access</th></tr></thead>
-                    <tbody className="divide-y divide-border">
-                      {d.accounts.map((account) => <tr key={account.id} className="transition-colors hover:bg-secondary/30" data-testid={`row-account-${account.id}`}>
-                        <td className="max-w-[240px] px-5 py-3"><p className="truncate font-bold text-primary" data-testid={`text-account-name-${account.id}`}>{account.name}</p><p className="truncate text-xs text-muted-foreground">{account.email}</p></td>
-                        <td className="max-w-[220px] px-4 py-3"><p className="truncate">{account.college || '—'}</p><p className="truncate text-xs text-muted-foreground">{account.discipline || '—'}</p></td>
-                        <td className="px-4 py-3 font-semibold">{formatCount(account.enrollmentCount)}</td><td className="px-4 py-3 text-muted-foreground">{formatDate(account.createdAt)}</td>
-                        <td className="px-4 py-3"><div className="flex items-center gap-2">
-                          <RoleBadge role={account.role} testId={`badge-role-desktop-${account.id}`} />
-                          <select aria-label={`Change role for ${account.name}`} value={account.role} disabled={account.id === user?.id || savingId === account.id} onChange={(event) => changeRole(account, event.target.value as EditableRole)} className="h-9 max-w-32 rounded-lg border border-input bg-card px-2 text-xs font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" data-testid={`select-role-${account.id}`}>
-                            {account.role === 'guide' && <option value="guide" disabled>Guide</option>}
-                            {(['student', 'admin', 'superadmin'] as EditableRole[]).map((item) => <option key={item} value={item}>{roleLabel(item)}</option>)}
-                          </select>
-                        </div></td>
-                        <td className="px-4 py-3">{account.role === 'guide' && <Button type="button" variant="outline" size="sm" disabled={!!resettingGuideId || savingId === account.id} onClick={() => issueGuideTemporaryPassword(account)} data-testid={`button-reset-guide-password-${account.id}`}>{resettingGuideId === account.id ? 'Issuing…' : 'Issue new password'}</Button>}</td>
-                      </tr>)}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="divide-y divide-border sm:hidden">
-                  {d.accounts.map((account) => <article key={account.id} className="space-y-3 p-4" data-testid={`card-account-${account.id}`}>
-                     <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words font-bold text-primary">{account.name}</p><p className="break-all text-xs text-muted-foreground">{account.email}</p></div><RoleBadge role={account.role} testId={`badge-role-mobile-${account.id}`} /></div>
-                    <p className="text-xs text-muted-foreground">{account.college || '—'} · {account.discipline || '—'}<br />{formatCount(account.enrollmentCount)} enrolments · joined {formatDate(account.createdAt)}</p>
-                      <label className="flex items-center justify-between gap-3 text-sm font-semibold"><span>Role access</span><select aria-label={`Change role for ${account.name}`} value={account.role} disabled={account.id === user?.id || savingId === account.id} onChange={(event) => changeRole(account, event.target.value as EditableRole)} className="h-10 rounded-lg border border-input bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" data-testid={`select-role-mobile-${account.id}`}>{account.role === 'guide' && <option value="guide" disabled>Guide</option>}{(['student', 'admin', 'superadmin'] as EditableRole[]).map((item) => <option key={item} value={item}>{roleLabel(item)}</option>)}</select></label>
-                    {account.role === 'guide' && <Button type="button" variant="outline" className="min-h-11 w-full" disabled={!!resettingGuideId || savingId === account.id} onClick={() => issueGuideTemporaryPassword(account)} data-testid={`button-reset-guide-password-mobile-${account.id}`}>{resettingGuideId === account.id ? 'Issuing temporary password…' : 'Issue new temporary password'}</Button>}
-                  </article>)}
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="text-sm text-muted-foreground" data-testid="text-account-page">Page {d.page} of {totalPages}</span>
-                <div className="flex gap-2"><Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} data-testid="button-account-prev"><ChevronLeft className="mr-1 h-4 w-4" />Previous</Button><Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)} data-testid="button-account-next">Next<ChevronRight className="ml-1 h-4 w-4" /></Button></div>
-              </div>
-            </>}
+      {directory.isError && !d ? <ErrorPanel title="Account directory is unavailable" message={errMsg(directory.error)} onRetry={() => directory.refetch()} />
+        : <PeopleTable<SuperadminAccount, AccountSort>
+          label="Accounts" testid="table-accounts" noun={['account', 'accounts']}
+          rows={d?.accounts} rowKey={(acc) => acc.id} loading={directory.isLoading} busy={directory.isFetching}
+          sort={sort} onSort={(next) => { setSort(next); setPage(1); }}
+          page={d?.page ?? page} pageSize={d?.pageSize ?? 25} total={d?.matchCount ?? 0} onPage={setPage}
+          empty={<EmptyPanel title={search || role !== 'all' ? 'No accounts match this search' : 'No accounts yet'} icon={<Users className="h-6 w-6" />}>
+            <p>Try another name, college or role. {(search || role !== 'all') && <button type="button" onClick={clearFilters} className="font-semibold text-accent hover:underline" data-testid="button-clear-account-filters">Clear filters</button>}</p>
+          </EmptyPanel>}
+          columns={[
+            { id: 'account', header: 'Account', sort: 'name', className: 'w-[40%] lg:w-[30%]', cell: (acc) => <PersonCell name={acc.name} email={acc.email} testid={`text-account-name-${acc.id}`} tag={acc.id === user?.id ? <YouTag /> : null} /> },
+            { id: 'college', header: 'College', sort: 'college', from: 'lg', className: 'w-[24%]', cell: (acc) => <TwoLine top={acc.college} bottom={acc.discipline} /> },
+            { id: 'courses', header: 'Enrolments', sort: 'courses', kind: 'number', from: 'xl', className: 'w-28', cell: (acc) => acc.enrollmentCount ? <span className="font-display text-base font-black tabular-nums text-primary">{formatCount(acc.enrollmentCount)}</span> : <span className="text-xs text-muted-foreground">None</span> },
+            { id: 'joined', header: 'Joined', sort: 'joined', kind: 'date', from: 'xl', className: 'w-32', cell: (acc) => <span className="whitespace-nowrap text-muted-foreground">{formatDate(acc.createdAt)}</span> },
+            { id: 'role', header: 'Role', sort: 'role', kind: 'rank', className: 'w-40', cell: (acc) => <RoleSelect account={acc} self={acc.id === user?.id} saving={savingId === acc.id} onChange={(r) => changeRole(acc, r)} testid={`select-role-${acc.id}`} /> },
+            { id: 'actions', header: <span className="sr-only">Actions</span>, className: 'w-44 text-right', cell: (acc) => acc.role === 'guide' ? <GuidePasswordButton account={acc} busy={!!resettingGuideId || savingId === acc.id} issuing={resettingGuideId === acc.id} onIssue={() => issueGuideTemporaryPassword(acc)} testid={`button-reset-guide-password-${acc.id}`} /> : null },
+          ]}
+          card={(acc) => <article className="space-y-3 p-4" data-testid={`card-account-${acc.id}`}>
+            <PersonCell name={acc.name} email={acc.email} tag={acc.id === user?.id ? <YouTag /> : null} />
+            <p className="text-xs text-muted-foreground">{[acc.college, acc.discipline].filter(Boolean).join(' · ') || 'No college on file'}<br />{plural(acc.enrollmentCount, 'enrolment')} · joined {formatDate(acc.createdAt)}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <RoleSelect account={acc} self={acc.id === user?.id} saving={savingId === acc.id} onChange={(r) => changeRole(acc, r)} testid={`select-role-mobile-${acc.id}`} />
+              {acc.role === 'guide' && <GuidePasswordButton account={acc} busy={!!resettingGuideId || savingId === acc.id} issuing={resettingGuideId === acc.id} onIssue={() => issueGuideTemporaryPassword(acc)} testid={`button-reset-guide-password-mobile-${acc.id}`} />}
+            </div>
+          </article>}
+        />}
     </section>
 
-    {a?.recentRoleChanges && <section className="space-y-3" aria-labelledby="audit-heading">
-      <div className="flex items-end justify-between gap-3"><div><p className="font-mono text-[10px] uppercase tracking-[.16em] text-accent">Recent activity</p><h2 id="audit-heading" className="mt-1 text-xl font-black text-primary">Role change record</h2></div><span className="text-xs text-muted-foreground">Most recent first</span></div>
-      {a.recentRoleChanges.length ? <ol className="ink-card divide-y divide-border overflow-hidden" data-testid="list-role-audit">
-        {a.recentRoleChanges.map((change) => <li key={change.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5" data-testid={`row-role-audit-${change.id}`}>
-          <div className="flex min-w-0 items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-primary"><UserCog className="h-4 w-4" /></span><p className="min-w-0 text-sm"><span className="font-bold text-primary">{change.actorName || 'Platform operator'}</span><span className="text-muted-foreground"> changed </span><span className="font-semibold">{change.targetName || 'an account'}</span><span className="ml-1 inline-flex items-center gap-1 text-muted-foreground"><span className="line-through">{roleLabel(change.previousRole)}</span><ArrowRight className="h-3 w-3" /><span className="font-semibold text-primary no-underline">{roleLabel(change.newRole)}</span></span></p></div>
-          <time dateTime={change.createdAt} className="pl-12 text-xs text-muted-foreground sm:pl-0">{new Date(change.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</time>
-        </li>)}
-      </ol> : <EmptyPanel title="No role changes recorded"><p>Account role updates will appear here.</p></EmptyPanel>}
-    </section>}
-
-    <aside className="flex flex-col gap-3 rounded-2xl border border-border bg-secondary/50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5" data-testid="panel-guide-workflow">
-      <div className="flex items-start gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-card text-[hsl(var(--ledger))]"><UserRoundCheck className="h-5 w-5" /></span><div><h2 className="font-bold text-primary">Guide access has its own workflow</h2><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Provision guides from existing accounts, set supported internship coverage and assign eligible learners in the Admin guide pool.</p></div></div>
-      <Button asChild variant="outline" className="min-h-11 shrink-0"><Link href="/admin#guide-pool" data-testid="link-open-guide-pool">Open guide pool <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
-    </aside>
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
+      <Panel kicker="Audit" title="Role change record" icon={<History className="h-4 w-4" />} action={<span className="text-xs text-muted-foreground">Most recent first</span>}>
+        {!a ? <SkeletonBlock className="h-24" /> : a.recentRoleChanges.length ? <ol className="relative space-y-3 before:absolute before:bottom-2 before:left-[17px] before:top-2 before:w-px before:bg-border" data-testid="list-role-audit">
+          {a.recentRoleChanges.map((change) => <li key={change.id} className="relative flex gap-3" data-testid={`row-role-audit-${change.id}`}>
+            <span className="relative z-[1] grid h-9 w-9 shrink-0 place-items-center rounded-full border-4 border-card bg-secondary text-primary"><UserCog className="h-3.5 w-3.5" /></span>
+            <div className="min-w-0 flex-1 rounded-xl bg-secondary/40 px-3 py-2">
+              <p className="text-sm"><span className="font-bold text-primary">{change.actorName || 'Platform operator'}</span><span className="text-muted-foreground"> changed </span><span className="font-semibold text-primary">{change.targetName || 'an account'}</span></p>
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs"><RoleBadge role={change.previousRole} testId={`audit-from-${change.id}`} /><ArrowRight className="h-3 w-3 text-muted-foreground" /><RoleBadge role={change.newRole} testId={`audit-to-${change.id}`} /></span>
+                <time dateTime={change.createdAt} className="text-[11px] text-muted-foreground">{new Date(change.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</time>
+              </div>
+            </div>
+          </li>)}
+        </ol> : <p className="rounded-xl bg-secondary/40 p-4 text-sm text-muted-foreground">No role changes yet. Updates made above will be listed here.</p>}
+      </Panel>
+      <aside className="relative overflow-hidden rounded-2xl border border-[hsl(var(--ledger)/.25)] bg-[hsl(var(--ledger-soft))] p-5" data-testid="panel-guide-workflow">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-card text-[hsl(var(--ledger))]"><UserRoundCheck className="h-5 w-5" /></span>
+        <h2 className="mt-3 font-display text-lg font-bold text-primary">Guide access has its own workflow</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Create guides, set the internships they cover and assign eligible learners from the guide pool.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button asChild className="min-h-11"><Link href="/admin#guide-pool" data-testid="link-open-guide-pool">Open guide pool <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
+          <Button asChild variant="outline" className="min-h-11 bg-card"><Link href="/superadmin/guides" data-testid="link-workflow-guides">Guide overview</Link></Button>
+        </div>
+      </aside>
+    </div>
   </div>;
+}
+
+const weekLabel = (iso: string) => shortDay(fromKey(iso.slice(0, 10)));
+
+function PlatformInsights({ a }: { a: SuperadminAnalytics }) {
+  const weeks = a.weeklyTrend.map((w) => ({ ...w, label: weekLabel(w.weekStart) }));
+  const anyGrowth = weeks.some((w) => w.newStudents || w.newEnrollments);
+  const anyPractice = weeks.some((w) => w.loggedHours > 0);
+  const lastFour = weeks.slice(-4);
+  const roleRows = [
+    { title: 'Students', count: a.studentCount, icon: GraduationCap },
+    { title: 'Guides', count: a.guideCount, icon: UserRoundCheck },
+    { title: 'Admins', count: a.adminCount, icon: UserCog },
+    { title: 'Superadmins', count: a.superadminCount, icon: ShieldCheck },
+  ];
+  const maxCourse = Math.max(1, ...a.courseTotals.map((c) => c.enrollmentCount));
+
+  return <>
+    {a.unassignedActiveEnrollmentCount > 0 && <Link href="/admin#guide-pool" className="group flex items-center gap-3 rounded-2xl border border-accent/30 bg-accent/[.06] p-4 transition-colors hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="alert-unassigned">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"><CircleAlert className="h-5 w-5" /></span>
+      <span className="min-w-0 flex-1"><span className="block font-bold text-primary">{plural(a.unassignedActiveEnrollmentCount, 'active enrolment')} {a.unassignedActiveEnrollmentCount === 1 ? 'has' : 'have'} no guide</span><span className="block text-sm text-muted-foreground">Assign a guide from the guide pool so these learners get feedback.</span></span>
+      <ArrowRight className="h-5 w-5 shrink-0 text-accent transition-transform group-hover:translate-x-0.5" />
+    </Link>}
+
+    <section aria-labelledby="pulse-heading" className="space-y-4">
+      <SectionHead index="01" kicker="Pulse" title="How the platform is doing" id="pulse-heading" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div data-testid="card-accounts-total"><Kpi tone="navy" icon={<Users className="h-4 w-4" />} label="Students" value={<span data-testid="text-accounts-total">{num(a.studentCount)}</span>} detail={`${plural(a.totalAccounts, 'account')} in all`} /></div>
+        <div data-testid="card-enrollments-total"><Kpi tone="turmeric" icon={<GraduationCap className="h-4 w-4" />} label="Active enrolments" value={<span data-testid="text-enrollments-total">{num(a.activeEnrollmentCount)}</span>} detail={`of ${num(a.enrollmentCount)} enrolments`} /></div>
+        <div data-testid="signal-completion-rate"><Kpi tone="teal" icon={<Sprout className="h-4 w-4" />} label="Completion rate" value={<span data-testid="text-completion-rate">{share(a.completedEnrollmentCount, a.enrollmentCount)}%</span>} detail={`${plural(a.completedEnrollmentCount, 'pathway')} completed`} /></div>
+        <div data-testid="card-hours-total"><Kpi tone="coral" icon={<Clock3 className="h-4 w-4" />} label="Practical hours" value={<span data-testid="text-hours-total">{num(a.loggedPracticalHours)}</span>} detail={`${plural(a.activeLearnersLast7Days, 'learner')} logged this week`} /></div>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel kicker="Last 12 weeks" title="Growth" icon={<ChartNoAxesCombined className="h-4 w-4" />}
+          action={<span className="text-right text-xs text-muted-foreground"><strong className="block font-display text-base text-primary">+{num(lastFour.reduce((t, w) => t + w.newEnrollments, 0))}</strong>enrolments in 4 weeks</span>}>
+          <Legend items={[{ label: 'New students', className: 'bg-[#3a4aa8]' }, { label: 'New enrolments', className: 'bg-[#009486]' }]} />
+          {anyGrowth ? <div className="mt-3 h-52" data-testid="chart-growth">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={weeks} margin={{ top: 4, right: 4, bottom: 0, left: -24 }} barGap={2} barCategoryGap="22%">
+                <CartesianGrid vertical={false} stroke={CHART.grid} strokeDasharray="3 3" />
+                <XAxis dataKey="label" tick={{ fontSize: 10, fill: CHART.ink }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={18} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: CHART.ink }} tickLine={false} axisLine={false} />
+                <Tooltip cursor={{ fill: 'hsl(var(--secondary))' }} content={({ active, payload }) => active && payload?.length ? <ChartTip><p className="font-bold text-primary">Week of {payload[0]!.payload.label}</p><p>{payload[0]!.payload.newStudents} new students</p><p>{payload[0]!.payload.newEnrollments} new enrolments</p></ChartTip> : null} />
+                <Bar dataKey="newStudents" name="New students" fill={CHART.navy} radius={[4, 4, 0, 0]} maxBarSize={14} />
+                <Bar dataKey="newEnrollments" name="New enrolments" fill={CHART.teal} radius={[4, 4, 0, 0]} maxBarSize={14} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div> : <p className="mt-3 grid h-52 place-items-center rounded-xl bg-secondary/40 p-4 text-center text-sm text-muted-foreground">No new students or enrolments in the last 12 weeks.</p>}
+        </Panel>
+        <Panel kicker="Last 12 weeks" title="Practical work" icon={<Clock3 className="h-4 w-4" />}
+          action={<span className="text-right text-xs text-muted-foreground"><strong className="block font-display text-base text-primary">{num(lastFour.reduce((t, w) => t + w.loggedHours, 0))} h</strong>logged in 4 weeks</span>}>
+          <p className="text-xs text-muted-foreground">Logbook hours per week. Hover a week for the number of learners who logged.</p>
+          {anyPractice ? <div className="mt-3 h-52" data-testid="chart-practice">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={weeks} margin={{ top: 4, right: 4, bottom: 0, left: -24 }} barCategoryGap="22%">
+                <CartesianGrid vertical={false} stroke={CHART.grid} strokeDasharray="3 3" />
+                <XAxis dataKey="label" tick={{ fontSize: 10, fill: CHART.ink }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={18} />
+                <YAxis tick={{ fontSize: 10, fill: CHART.ink }} tickLine={false} axisLine={false} />
+                <Tooltip cursor={{ fill: 'hsl(var(--secondary))' }} content={({ active, payload }) => active && payload?.length ? <ChartTip><p className="font-bold text-primary">Week of {payload[0]!.payload.label}</p><p>{num(payload[0]!.payload.loggedHours)} hours logged</p><p>{plural(payload[0]!.payload.activeLearners, 'learner')}</p></ChartTip> : null} />
+                <Bar dataKey="loggedHours" name="Hours" fill={CHART.teal} radius={[4, 4, 0, 0]} maxBarSize={22} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div> : <p className="mt-3 grid h-52 place-items-center rounded-xl bg-secondary/40 p-4 text-center text-sm text-muted-foreground">No logbook hours in the last 12 weeks yet. Weekly practice will chart here as learners log their work.</p>}
+        </Panel>
+      </div>
+    </section>
+
+    <section aria-labelledby="course-overview-heading" className="space-y-4">
+      <SectionHead index="02" kicker="Pathways" title="Where learners are" id="course-overview-heading"
+        aside={<Legend items={[{ label: 'Active', className: 'bg-primary' }, { label: 'Completed', className: 'bg-[hsl(var(--ledger))]' }]} />} />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
+        <section className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card" aria-label="Course enrolments">
+          {a.courseTotals.length ? <ol className="divide-y divide-border">
+            {a.courseTotals.map((course, index) => <li key={course.courseId} className="grid gap-2 px-4 py-4 sm:grid-cols-[2rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5" data-testid={`row-course-${course.courseId}`}>
+              <span className="hidden font-mono text-xs font-bold text-muted-foreground sm:block">{String(index + 1).padStart(2, '0')}</span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2"><h3 className="min-w-0 font-bold text-primary">{course.title}</h3>
+                  {course.unassignedActiveCount > 0 && <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-bold text-accent">{course.unassignedActiveCount} need a guide</span>}</div>
+                <div className="mt-2" style={{ width: `${Math.max(18, (course.enrollmentCount / maxCourse) * 100)}%` }}>
+                  <SplitBar active={course.activeEnrollmentCount} completed={course.completedEnrollmentCount} label={`${course.activeEnrollmentCount} active and ${course.completedEnrollmentCount} completed of ${course.enrollmentCount}`} />
+                </div>
+                <p className="mt-1.5 text-xs text-muted-foreground">{num(course.activeEnrollmentCount)} active · {num(course.completedEnrollmentCount)} completed · {num(course.loggedHours)} h logged</p>
+              </div>
+              <p className="text-left sm:text-right"><span className="font-display text-2xl font-black tabular-nums text-primary">{num(course.enrollmentCount)}</span><span className="block text-[10px] font-bold uppercase tracking-wide text-muted-foreground">enrolled</span></p>
+            </li>)}
+          </ol> : <p className="p-6 text-sm text-muted-foreground">Course totals will appear when learners enrol in a pathway.</p>}
+        </section>
+        <div className="grid gap-4">
+          <Panel kicker="Access map" title="Accounts by role" icon={<Users className="h-4 w-4" />} action={<span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-bold text-primary" data-testid="text-role-count-total">{num(a.totalAccounts)}</span>}>
+            <div className="space-y-3">{roleRows.map((row) => <div key={row.title} data-testid={`row-role-total-${row.title.toLowerCase()}`}>
+              <Meter label={<span className="inline-flex items-center gap-1.5"><row.icon className="h-3.5 w-3.5" />{row.title}</span>} value={`${num(row.count)} · ${share(row.count, a.totalAccounts)}%`} percent={share(row.count, a.totalAccounts)} />
+            </div>)}</div>
+          </Panel>
+          <Panel kicker="Reports" title="Learning reports" icon={<FileText className="h-4 w-4" />}>
+            <dl className="grid grid-cols-3 gap-2 text-center">
+              {[{ label: 'Saved', value: a.savedReportCount, testid: 'reports-total' }, { label: 'Admin views', value: a.adminReportViews, testid: 'admin-report-views' }, { label: 'Guide views', value: a.guideReportViews, testid: 'guide-report-views' }].map((m) => <div key={m.label} className="rounded-xl bg-secondary/50 px-2 py-3">
+                <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{m.label}</dt><dd className="mt-1 font-display text-xl font-black tabular-nums text-primary" data-testid={`text-${m.testid}`}>{num(m.value)}</dd>
+              </div>)}
+            </dl>
+          </Panel>
+        </div>
+      </div>
+    </section>
+  </>;
 }
