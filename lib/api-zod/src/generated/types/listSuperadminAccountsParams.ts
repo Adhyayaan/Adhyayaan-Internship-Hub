@@ -5,7 +5,9 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
+import type { ListSuperadminAccountsDir } from './listSuperadminAccountsDir';
 import type { ListSuperadminAccountsRole } from './listSuperadminAccountsRole';
+import type { ListSuperadminAccountsSort } from './listSuperadminAccountsSort';
 
 export type ListSuperadminAccountsParams = {
 /**
@@ -13,6 +15,8 @@ export type ListSuperadminAccountsParams = {
  */
 search?: string;
 role?: ListSuperadminAccountsRole;
+sort?: ListSuperadminAccountsSort;
+dir?: ListSuperadminAccountsDir;
 /**
  * @minimum 1
  * @maximum 100000

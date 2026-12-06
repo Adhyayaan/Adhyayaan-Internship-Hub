@@ -16,8 +16,8 @@ import {
 import { useAuth, errMsg, formatHours, ordinal, pacingLabel, useTitle } from '@/lib/app';
 import { EmptyPanel, ErrorPanel, PageSkeleton, fmtDate } from '@/components/assessment/parts';
 import {
-  Avatar, ChartTip, CHART, DAY, Kpi, PACE, PaceChip, Panel, PlanBar, ago, average, dayKey, daysBetween, fromKey, pct, shortDay, startOfToday,
-  summarise, weeklyHours, WEEKS, type Pace, type ProjectRow, type Summary,
+  ActivityHeatmap, Avatar, ChartTip, CHART, Kpi, PACE, PaceChip, Panel, PlanBar, ago, average, daysBetween, fromKey, pct, startOfToday,
+  streaks, summarise, weeklyHours, WEEKS, type Pace, type ProjectRow, type Summary,
 } from '@/components/guide/insights';
 
 /* ------------------------------------------------------------------ */
@@ -186,53 +186,6 @@ function Roster({ summaries, selectedId, onSelect, className = '' }: { summaries
 /* ------------------------------------------------------------------ */
 /* Student detail                                                      */
 /* ------------------------------------------------------------------ */
-
-const HEAT_WEEKS = 12;
-/** Twelve weeks of logbook days, Monday rows first, oldest week on the left. */
-function ActivityHeatmap({ logs }: { logs: { date: string; hours: number }[] }) {
-  const today = startOfToday();
-  const byDay = new Map<string, number>();
-  for (const log of logs) byDay.set(log.date.slice(0, 10), (byDay.get(log.date.slice(0, 10)) ?? 0) + log.hours);
-  const lastMonday = new Date(today.getTime() - ((today.getDay() + 6) % 7) * DAY);
-  const firstMonday = new Date(lastMonday.getTime() - (HEAT_WEEKS - 1) * 7 * DAY);
-  const shade = (h: number) => (h <= 0 ? 'bg-secondary' : h < 1.5 ? 'bg-[hsl(var(--ledger))]/30' : h < 3 ? 'bg-[hsl(var(--ledger))]/60' : 'bg-[hsl(var(--ledger))]');
-  return (
-    <div>
-      <div className="flex gap-1" role="img" aria-label={`Logbook activity over the last ${HEAT_WEEKS} weeks: ${byDay.size} days with entries.`}>
-        <div className="mr-1 grid grid-rows-7 gap-1 text-[9px] font-semibold leading-none text-muted-foreground" aria-hidden>
-          {['M', '', 'W', '', 'F', '', ''].map((d, i) => <span key={i} className="flex h-3.5 items-center sm:h-4">{d}</span>)}
-        </div>
-        {Array.from({ length: HEAT_WEEKS }, (_, w) => (
-          <div key={w} className="grid flex-1 grid-rows-7 gap-1">
-            {Array.from({ length: 7 }, (_, d) => {
-              const date = new Date(firstMonday.getTime() + (w * 7 + d) * DAY);
-              const future = date > today;
-              const hours = byDay.get(dayKey(date)) ?? 0;
-              return <span key={d} className={`h-3.5 rounded-[4px] sm:h-4 ${future ? 'bg-transparent' : shade(hours)}`} title={future ? undefined : `${shortDay(date)}: ${hours ? `${formatHours(hours)} h` : 'no entry'}`} />;
-            })}
-          </div>
-        ))}
-      </div>
-      <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground">
-        <span>{shortDay(firstMonday)}</span>
-        <span className="inline-flex items-center gap-1" aria-hidden>Less {['bg-secondary', 'bg-[hsl(var(--ledger))]/30', 'bg-[hsl(var(--ledger))]/60', 'bg-[hsl(var(--ledger))]'].map((c) => <i key={c} className={`h-2.5 w-2.5 rounded-[3px] ${c}`} />)} More</span>
-        <span>Today</span>
-      </div>
-    </div>
-  );
-}
-
-function streaks(logs: { date: string }[]) {
-  const days = [...new Set(logs.map((l) => l.date.slice(0, 10)))].sort();
-  let longest = 0; let run = 0; let prev: Date | null = null;
-  for (const key of days) {
-    const d = fromKey(key);
-    run = prev && daysBetween(prev, d) === 1 ? run + 1 : 1;
-    longest = Math.max(longest, run);
-    prev = d;
-  }
-  return { activeDays: days.length, longest };
-}
 
 /** Modules as a track: filled for completed, a marker for where the plan expects the learner to be. */
 function ModuleTrack({ course }: { course: GuideCourseProgress }) {

@@ -12,4 +12,7 @@ export interface SuperadminCourseTotal {
   enrollmentCount: number;
   activeEnrollmentCount: number;
   completedEnrollmentCount: number;
+  /** Active enrolments with no guide */
+  unassignedActiveCount: number;
+  loggedHours: number;
 }

@@ -221,7 +221,94 @@ export interface AdminDirectory {
   enrollmentCount: number;
 }
 
+export type EnrollmentPacingTotalHours = typeof EnrollmentPacingTotalHours[keyof typeof EnrollmentPacingTotalHours];
+
+
+export const EnrollmentPacingTotalHours = {
+  NUMBER_60: 60,
+  NUMBER_120: 120,
+} as const;
+
+export type EnrollmentPacingDurationWeeks = typeof EnrollmentPacingDurationWeeks[keyof typeof EnrollmentPacingDurationWeeks];
+
+
+export const EnrollmentPacingDurationWeeks = {
+  NUMBER_8: 8,
+  NUMBER_16: 16,
+} as const;
+
+export type EnrollmentPacingStatus = typeof EnrollmentPacingStatus[keyof typeof EnrollmentPacingStatus];
+
+
+export const EnrollmentPacingStatus = {
+  ahead: 'ahead',
+  on_track: 'on_track',
+  behind: 'behind',
+  complete: 'complete',
+} as const;
+
+export interface PacingModule {
+  moduleId: string;
+  estimatedHours: number;
+  startWeek: number;
+  endWeek: number;
+  startDate: string;
+  endDate: string;
+}
+
+export interface EnrollmentPacing {
+  totalHours: EnrollmentPacingTotalHours;
+  durationWeeks: EnrollmentPacingDurationWeeks;
+  startDate: string;
+  targetDate: string;
+  completedHours: number;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  completedPercent: number;
+  expectedHours: number;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  expectedPercent: number;
+  deltaHours: number;
+  deltaDays: number;
+  status: EnrollmentPacingStatus;
+  /**
+     * @minimum 0
+     * @maximum 100
+     * @nullable
+     */
+  cohortPercentile: number | null;
+  moduleSchedule: PacingModule[];
+}
+
+export interface AdminModuleProgress {
+  id: string;
+  title: string;
+  done: boolean;
+  /**
+     * When the plan expects this module to be finished (YYYY-MM-DD)
+     * @nullable
+     */
+  endDate: string | null;
+}
+
 export interface AdminCourseProgress {
+  enrollmentId: string;
+  enrolledAt: string;
+  /** @nullable */
+  guideName: string | null;
+  /**
+     * Date of the latest logbook entry (YYYY-MM-DD)
+     * @nullable
+     */
+  lastLogDate: string | null;
+  /** Plan pacing; null for an archived course */
+  pacing: EnrollmentPacing | null;
+  modules: AdminModuleProgress[];
   courseId: string;
   title: string;
   completedModules: number;
@@ -237,10 +324,18 @@ export interface AdminCourseProgress {
   secureChecks: number;
 }
 
+export interface AdminDailyHours {
+  /** YYYY-MM-DD */
+  date: string;
+  hours: number;
+}
+
 export interface AdminLearnerDetail {
   student: AdminLearnerRow;
   courses: AdminCourseProgress[];
   reports: LearningReportSummary[];
+  /** Logbook hours per day over the last 12 weeks (days with entries only) */
+  dailyHours: AdminDailyHours[];
 }
 
 export interface GuidePublic {
@@ -306,6 +401,19 @@ export interface SuperadminCourseTotal {
   enrollmentCount: number;
   activeEnrollmentCount: number;
   completedEnrollmentCount: number;
+  /** Active enrolments with no guide */
+  unassignedActiveCount: number;
+  loggedHours: number;
+}
+
+export interface SuperadminWeek {
+  /** Monday of the week */
+  weekStart: string;
+  newStudents: number;
+  newEnrollments: number;
+  loggedHours: number;
+  /** Students with at least one logbook entry that week */
+  activeLearners: number;
 }
 
 export type SuperadminRoleAuditEntryPreviousRole = typeof SuperadminRoleAuditEntryPreviousRole[keyof typeof SuperadminRoleAuditEntryPreviousRole];
@@ -354,6 +462,10 @@ export interface SuperadminAnalytics {
   guideReportViews: number;
   courseTotals: SuperadminCourseTotal[];
   recentRoleChanges: SuperadminRoleAuditEntry[];
+  unassignedActiveEnrollmentCount: number;
+  activeLearnersLast7Days: number;
+  /** The last 12 weeks */
+  weeklyTrend: SuperadminWeek[];
 }
 
 export type SuperadminAccountRole = typeof SuperadminAccountRole[keyof typeof SuperadminAccountRole];
@@ -407,6 +519,8 @@ export interface SuperadminStudentCourse {
   loggedHours: number;
   status: string;
   createdAt: string;
+  /** @nullable */
+  lastLogDate: string | null;
 }
 
 export interface SuperadminStudentSummary {
@@ -418,11 +532,45 @@ export interface SuperadminStudentSummary {
   enrollments: SuperadminStudentCourse[];
 }
 
+export interface SuperadminEnrollmentCourse {
+  courseId: string;
+  title: string;
+  activeCount: number;
+  completedCount: number;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  averageModuleCompletion: number;
+}
+
+/**
+ * Platform-wide enrolment totals, not limited by the search or filter
+ */
+export interface SuperadminEnrollmentSummary {
+  studentCount: number;
+  enrollmentCount: number;
+  activeCount: number;
+  completedCount: number;
+  /** Active enrolments with no guide */
+  unassignedCount: number;
+  /** Active enrolments older than 14 days with no logbook entry in the last 14 days */
+  quietCount: number;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  averageModuleCompletion: number;
+  loggedHours: number;
+  courses: SuperadminEnrollmentCourse[];
+}
+
 export interface SuperadminStudentDirectory {
   students: SuperadminStudentSummary[];
   page: number;
   pageSize: number;
   matchCount: number;
+  summary: SuperadminEnrollmentSummary;
 }
 
 export type SuperadminRoleUpdateInputRole = typeof SuperadminRoleUpdateInputRole[keyof typeof SuperadminRoleUpdateInputRole];
@@ -488,6 +636,15 @@ export interface SuperadminGuideWorkload {
   enrollmentCount: number;
 }
 
+export interface SuperadminCourseCoverage {
+  courseId: string;
+  title: string;
+  guideCount: number;
+  availableGuideCount: number;
+  activeEnrollmentCount: number;
+  unassignedActiveCount: number;
+}
+
 export interface SuperadminGuideAnalytics {
   guideCount: number;
   availableGuideCount: number;
@@ -496,6 +653,9 @@ export interface SuperadminGuideAnalytics {
   activeEnrollmentCount: number;
   completedEnrollmentCount: number;
   topGuidesByActiveEnrolments: SuperadminGuideWorkload[];
+  unassignedActiveEnrollmentCount: number;
+  /** Guide supply and learner demand for each course that has guides or enrolments */
+  courseCoverage: SuperadminCourseCoverage[];
 }
 
 export interface SuperadminGuideDirectory {
@@ -553,70 +713,6 @@ export const GuideCourseProgressHours = {
   NUMBER_60: 60,
   NUMBER_120: 120,
 } as const;
-
-export type EnrollmentPacingTotalHours = typeof EnrollmentPacingTotalHours[keyof typeof EnrollmentPacingTotalHours];
-
-
-export const EnrollmentPacingTotalHours = {
-  NUMBER_60: 60,
-  NUMBER_120: 120,
-} as const;
-
-export type EnrollmentPacingDurationWeeks = typeof EnrollmentPacingDurationWeeks[keyof typeof EnrollmentPacingDurationWeeks];
-
-
-export const EnrollmentPacingDurationWeeks = {
-  NUMBER_8: 8,
-  NUMBER_16: 16,
-} as const;
-
-export type EnrollmentPacingStatus = typeof EnrollmentPacingStatus[keyof typeof EnrollmentPacingStatus];
-
-
-export const EnrollmentPacingStatus = {
-  ahead: 'ahead',
-  on_track: 'on_track',
-  behind: 'behind',
-  complete: 'complete',
-} as const;
-
-export interface PacingModule {
-  moduleId: string;
-  estimatedHours: number;
-  startWeek: number;
-  endWeek: number;
-  startDate: string;
-  endDate: string;
-}
-
-export interface EnrollmentPacing {
-  totalHours: EnrollmentPacingTotalHours;
-  durationWeeks: EnrollmentPacingDurationWeeks;
-  startDate: string;
-  targetDate: string;
-  completedHours: number;
-  /**
-     * @minimum 0
-     * @maximum 100
-     */
-  completedPercent: number;
-  expectedHours: number;
-  /**
-     * @minimum 0
-     * @maximum 100
-     */
-  expectedPercent: number;
-  deltaHours: number;
-  deltaDays: number;
-  status: EnrollmentPacingStatus;
-  /**
-     * @minimum 0
-     * @maximum 100
-     * @nullable
-     */
-  cohortPercentile: number | null;
-  moduleSchedule: PacingModule[];
-}
 
 export interface ProjectAttachment {
   id: string;
@@ -3230,6 +3326,8 @@ export type ListAdminLearnersParams = {
  */
 search?: string;
 assessment?: ListAdminLearnersAssessment;
+sort?: ListAdminLearnersSort;
+dir?: ListAdminLearnersDir;
 /**
  * @minimum 1
  * @maximum 100000
@@ -3246,6 +3344,25 @@ export const ListAdminLearnersAssessment = {
   pending: 'pending',
 } as const;
 
+export type ListAdminLearnersSort = typeof ListAdminLearnersSort[keyof typeof ListAdminLearnersSort];
+
+
+export const ListAdminLearnersSort = {
+  joined: 'joined',
+  name: 'name',
+  college: 'college',
+  courses: 'courses',
+  report: 'report',
+} as const;
+
+export type ListAdminLearnersDir = typeof ListAdminLearnersDir[keyof typeof ListAdminLearnersDir];
+
+
+export const ListAdminLearnersDir = {
+  asc: 'asc',
+  desc: 'desc',
+} as const;
+
 export type ListSuperadminEnrollmentsParams = {
 /**
  * @maxLength 120
@@ -3255,7 +3372,22 @@ search?: string;
  * @minimum 1
  */
 page?: number;
+/**
+ * Keep students with at least one enrolment in this state. quiet: active, older than 14 days and no logbook entry in the last 14 days.
+ */
+filter?: ListSuperadminEnrollmentsFilter;
 };
+
+export type ListSuperadminEnrollmentsFilter = typeof ListSuperadminEnrollmentsFilter[keyof typeof ListSuperadminEnrollmentsFilter];
+
+
+export const ListSuperadminEnrollmentsFilter = {
+  all: 'all',
+  active: 'active',
+  completed: 'completed',
+  unassigned: 'unassigned',
+  quiet: 'quiet',
+} as const;
 
 export type ListSuperadminGuidesParams = {
 /**
@@ -3266,7 +3398,17 @@ search?: string;
  * @minimum 1
  */
 page?: number;
+availability?: ListSuperadminGuidesAvailability;
 };
+
+export type ListSuperadminGuidesAvailability = typeof ListSuperadminGuidesAvailability[keyof typeof ListSuperadminGuidesAvailability];
+
+
+export const ListSuperadminGuidesAvailability = {
+  all: 'all',
+  available: 'available',
+  paused: 'paused',
+} as const;
 
 export type ListSuperadminAccountsParams = {
 /**
@@ -3274,6 +3416,8 @@ export type ListSuperadminAccountsParams = {
  */
 search?: string;
 role?: ListSuperadminAccountsRole;
+sort?: ListSuperadminAccountsSort;
+dir?: ListSuperadminAccountsDir;
 /**
  * @minimum 1
  * @maximum 100000
@@ -3290,6 +3434,25 @@ export const ListSuperadminAccountsRole = {
   admin: 'admin',
   guide: 'guide',
   superadmin: 'superadmin',
+} as const;
+
+export type ListSuperadminAccountsSort = typeof ListSuperadminAccountsSort[keyof typeof ListSuperadminAccountsSort];
+
+
+export const ListSuperadminAccountsSort = {
+  joined: 'joined',
+  name: 'name',
+  college: 'college',
+  courses: 'courses',
+  role: 'role',
+} as const;
+
+export type ListSuperadminAccountsDir = typeof ListSuperadminAccountsDir[keyof typeof ListSuperadminAccountsDir];
+
+
+export const ListSuperadminAccountsDir = {
+  asc: 'asc',
+  desc: 'desc',
 } as const;
 
 export type ListSuperadminJobhuntNoticesParams = {

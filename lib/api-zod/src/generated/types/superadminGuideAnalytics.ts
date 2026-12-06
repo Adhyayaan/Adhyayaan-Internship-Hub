@@ -5,6 +5,7 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
+import type { SuperadminCourseCoverage } from './superadminCourseCoverage';
 import type { SuperadminGuideWorkload } from './superadminGuideWorkload';
 
 export interface SuperadminGuideAnalytics {
@@ -15,4 +16,7 @@ export interface SuperadminGuideAnalytics {
   activeEnrollmentCount: number;
   completedEnrollmentCount: number;
   topGuidesByActiveEnrolments: SuperadminGuideWorkload[];
+  unassignedActiveEnrollmentCount: number;
+  /** Guide supply and learner demand for each course that has guides or enrolments */
+  courseCoverage: SuperadminCourseCoverage[];
 }

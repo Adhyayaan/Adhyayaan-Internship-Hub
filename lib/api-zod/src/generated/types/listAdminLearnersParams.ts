@@ -6,6 +6,8 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { ListAdminLearnersAssessment } from './listAdminLearnersAssessment';
+import type { ListAdminLearnersDir } from './listAdminLearnersDir';
+import type { ListAdminLearnersSort } from './listAdminLearnersSort';
 
 export type ListAdminLearnersParams = {
 /**
@@ -13,6 +15,8 @@ export type ListAdminLearnersParams = {
  */
 search?: string;
 assessment?: ListAdminLearnersAssessment;
+sort?: ListAdminLearnersSort;
+dir?: ListAdminLearnersDir;
 /**
  * @minimum 1
  * @maximum 100000

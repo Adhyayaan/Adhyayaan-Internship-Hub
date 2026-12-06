@@ -5,6 +5,7 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
+import type { SuperadminEnrollmentSummary } from './superadminEnrollmentSummary';
 import type { SuperadminStudentSummary } from './superadminStudentSummary';
 
 export interface SuperadminStudentDirectory {
@@ -12,4 +13,5 @@ export interface SuperadminStudentDirectory {
   page: number;
   pageSize: number;
   matchCount: number;
+  summary: SuperadminEnrollmentSummary;
 }

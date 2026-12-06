@@ -1,135 +1,202 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
-import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, GraduationCap, Search, ShieldCheck, Users } from 'lucide-react';
-import { useListSuperadminEnrollments, type SuperadminStudentCourse } from '@workspace/api-client-react';
-import { Button } from '@/components/ui/button';
+import { ArrowRight, BookOpen, CircleAlert, GraduationCap, Hourglass, Layers3, Search, Sprout, UserRoundCheck, UserRoundX, Users } from 'lucide-react';
+import { useListSuperadminEnrollments, type ListSuperadminEnrollmentsFilter, type SuperadminEnrollmentSummary, type SuperadminStudentCourse } from '@workspace/api-client-react';
 import { Input } from '@/components/ui/input';
-import { EmptyPanel, ErrorPanel, SkeletonBlock } from '@/components/assessment/parts';
+import { EmptyPanel, ErrorPanel, SkeletonBlock, fmtDate } from '@/components/assessment/parts';
 import { errMsg, useAuth, useTitle } from '@/lib/app';
-import { fmtDate } from '@/components/assessment/parts';
+import { Avatar, DAY, Kpi, Panel, daysBetween, fromKey, startOfToday } from '@/components/guide/insights';
+import { FilterChips, HeroLink, Legend, Meter, OpsHero, Pager, SectionHead, SplitBar, SuperadminGate, num, plural, share } from '@/components/superadmin/parts';
 
-function modulePercent(course: SuperadminStudentCourse) {
-  return course.totalModules ? Math.round((course.completedModules / course.totalModules) * 100) : 0;
+const QUIET_DAYS = 14;
+
+/** Mirrors the server's quiet rule: active, older than 14 days, no logbook entry in the last 14 days. */
+function quietDays(course: SuperadminStudentCourse) {
+  if (course.status === 'completed') return null;
+  const today = startOfToday();
+  if (today.getTime() - new Date(course.createdAt).getTime() < QUIET_DAYS * DAY) return null;
+  const since = course.lastLogDate ? daysBetween(fromKey(course.lastLogDate), today) : daysBetween(new Date(new Date(course.createdAt).setHours(0, 0, 0, 0)), today);
+  return since >= QUIET_DAYS ? since : null;
 }
 
-function hoursPercent(course: SuperadminStudentCourse) {
-  return course.hours ? Math.min(100, Math.round((course.loggedHours / course.hours) * 100)) : 0;
+function lastLogText(course: SuperadminStudentCourse) {
+  if (!course.lastLogDate) return 'No logbook entry yet';
+  const days = daysBetween(fromKey(course.lastLogDate), startOfToday());
+  return `Last logbook ${days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}`;
+}
+
+function StatusChip({ course }: { course: SuperadminStudentCourse }) {
+  if (course.status === 'completed') return <span className="ledger-chip rounded-full px-2.5 py-1 text-[11px] font-bold">Completed</span>;
+  const quiet = quietDays(course);
+  if (quiet !== null) return <span className="inline-flex items-center gap-1 rounded-full bg-[hsl(var(--turmeric)/.25)] px-2.5 py-1 text-[11px] font-bold text-primary"><Hourglass className="h-3 w-3" />Quiet {quiet} days</span>;
+  return <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold capitalize text-primary">{course.status.replace(/_/g, ' ')}</span>;
+}
+
+function EnrolmentRow({ course }: { course: SuperadminStudentCourse }) {
+  const modules = share(course.completedModules, course.totalModules);
+  const hours = Math.min(100, share(course.loggedHours, course.hours));
+  return (
+    <section className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_auto] lg:items-center" data-testid={`row-superadmin-enrollment-${course.enrollmentId}`}>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2"><h3 className="min-w-0 font-bold text-primary">{course.courseTitle}</h3><StatusChip course={course} /></div>
+        <p className="mt-1 text-xs text-muted-foreground">{course.hours}-hour pathway · enrolled {fmtDate(course.createdAt)} · {lastLogText(course)}</p>
+        <p className="mt-2 inline-flex items-center gap-1.5 text-xs">
+          {course.guideName
+            ? <><span className="text-muted-foreground">Guide</span><span className="font-semibold text-primary">{course.guideName}</span></>
+            : course.status === 'completed' ? <span className="text-muted-foreground">No guide was assigned</span>
+              : <span className="inline-flex items-center gap-1 font-semibold text-accent"><UserRoundX className="h-3.5 w-3.5" />Needs a guide</span>}
+        </p>
+      </div>
+      <div className="grid gap-2.5">
+        <Meter label="Modules" value={`${course.completedModules}/${course.totalModules} · ${modules}%`} percent={modules} tone="navy" size="sm" />
+        <Meter label="Practical hours" value={`${num(course.loggedHours)}/${course.hours} h`} percent={hours} tone="teal" size="sm" />
+      </div>
+      <Link href={`/superadmin/courses/${course.courseId}`} className="inline-flex min-h-10 items-center gap-1.5 justify-self-start rounded-full px-3 text-xs font-semibold text-primary hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:justify-self-end" data-testid={`link-course-book-${course.enrollmentId}`}>
+        <BookOpen className="h-4 w-4 text-accent" />Course book
+      </Link>
+    </section>
+  );
+}
+
+function Overview({ summary, onFilter }: { summary: SuperadminEnrollmentSummary; onFilter: (filter: ListSuperadminEnrollmentsFilter) => void }) {
+  const maxCourse = Math.max(1, ...summary.courses.map((c) => c.activeCount + c.completedCount));
+  return (
+    <section className="space-y-4" aria-labelledby="enrolment-overview-heading">
+      <SectionHead index="01" kicker="Overview" title="Enrolment health" id="enrolment-overview-heading" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi tone="navy" icon={<GraduationCap className="h-4 w-4" />} label="Active enrolments" value={num(summary.activeCount)} detail={`${plural(summary.studentCount, 'student')} enrolled`} />
+        <Kpi tone="teal" icon={<Sprout className="h-4 w-4" />} label="Completed" value={num(summary.completedCount)} detail={`${share(summary.completedCount, summary.enrollmentCount)}% of ${num(summary.enrollmentCount)} enrolments`} />
+        <Kpi tone="turmeric" icon={<Layers3 className="h-4 w-4" />} label="Average modules done" value={`${Math.round(summary.averageModuleCompletion)}%`} detail={`${num(summary.loggedHours)} practical hours logged`} />
+        <Kpi tone="coral" icon={<CircleAlert className="h-4 w-4" />} label="Need attention" value={num(summary.unassignedCount + summary.quietCount)} detail={`${num(summary.unassignedCount)} need a guide · ${num(summary.quietCount)} quiet`} />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
+        <Panel kicker="By course" title="Enrolments and progress" icon={<Layers3 className="h-4 w-4" />} action={<Legend items={[{ label: 'Active', className: 'bg-primary' }, { label: 'Completed', className: 'bg-[hsl(var(--ledger))]' }]} />}>
+          {summary.courses.length ? <ol className="space-y-4" data-testid="list-enrolment-courses">
+            {summary.courses.map((course) => <li key={course.courseId} className="grid gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_6.5rem] sm:items-end" data-testid={`row-enrolment-course-${course.courseId}`}>
+              <div className="min-w-0">
+                <p className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 truncate font-semibold text-primary">{course.title}</span><span className="shrink-0 text-xs tabular-nums text-muted-foreground">{num(course.activeCount)} active · {num(course.completedCount)} done</span></p>
+                <div className="mt-1.5" style={{ width: `${Math.max(14, ((course.activeCount + course.completedCount) / maxCourse) * 100)}%` }}>
+                  <SplitBar active={course.activeCount} completed={course.completedCount} label={`${course.activeCount} active and ${course.completedCount} completed`} />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground sm:text-right"><span className="font-display text-lg font-black tabular-nums text-primary">{Math.round(course.averageModuleCompletion)}%</span> <span className="sm:block">modules done</span></p>
+            </li>)}
+          </ol> : <p className="rounded-xl bg-secondary/40 p-4 text-sm text-muted-foreground">Courses appear here once students enrol.</p>}
+        </Panel>
+        <Panel kicker="Follow up" title="Who needs attention" icon={<CircleAlert className="h-4 w-4" />}>
+          <div className="grid gap-2">
+            {[
+              { filter: 'unassigned' as const, icon: UserRoundX, label: 'Need a guide', detail: 'Active enrolments with no guide assigned', count: summary.unassignedCount },
+              { filter: 'quiet' as const, icon: Hourglass, label: `Quiet for ${QUIET_DAYS}+ days`, detail: `No logbook entry in the last ${QUIET_DAYS} days`, count: summary.quietCount },
+            ].map((item) => <button key={item.filter} type="button" onClick={() => onFilter(item.filter)} disabled={!item.count}
+              className="group flex items-center gap-3 rounded-xl border border-border bg-background/60 p-3 text-left transition-colors hover:border-accent/40 hover:bg-accent/[.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:border-border disabled:hover:bg-background/60" data-testid={`attention-${item.filter}`}>
+              <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${item.count ? 'bg-accent/10 text-accent' : 'bg-secondary text-muted-foreground'}`}><item.icon className="h-4 w-4" /></span>
+              <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-primary">{item.label}</span><span className="block text-xs text-muted-foreground">{item.detail}</span></span>
+              <span className="font-display text-xl font-black tabular-nums text-primary">{num(item.count)}</span>
+              {item.count > 0 && <ArrowRight className="h-4 w-4 shrink-0 text-accent transition-transform group-hover:translate-x-0.5" />}
+            </button>)}
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">Select a row to list those students below.</p>
+        </Panel>
+      </div>
+    </section>
+  );
 }
 
 export default function SuperadminStudentsPage() {
   useTitle('Student enrolments');
-  const { user, isLoading: sessionLoading } = useAuth();
+  const { user } = useAuth();
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<ListSuperadminEnrollmentsFilter>('all');
   const [page, setPage] = useState(1);
   const timer = useRef<number | undefined>(undefined);
+  const listRef = useRef<HTMLElement>(null);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const updateSearch = (value: string) => {
     setDraft(value);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      setSearch(value.trim().slice(0, 120));
-      setPage(1);
-    }, 300);
+    timer.current = window.setTimeout(() => { setSearch(value.trim().slice(0, 120)); setPage(1); }, 300);
   };
-  const params = { search: search || undefined, page };
-  const query = useListSuperadminEnrollments(params, {
-    query: { enabled: !!user?.isSuperadmin, placeholderData: (previous) => previous },
-  });
-  if (sessionLoading) return <div className="mx-auto max-w-6xl space-y-4 p-4 sm:p-8" aria-busy="true">{[0, 1, 2, 3].map((n) => <SkeletonBlock key={n} className="h-36" />)}</div>;
-  if (!user?.isSuperadmin) return <EmptyPanel title="Superadmin access required" icon={<ShieldCheck className="h-6 w-6" />}><p>This student directory is limited to platform Superadmins.</p></EmptyPanel>;
+  const chooseFilter = (next: ListSuperadminEnrollmentsFilter, scroll = false) => {
+    setFilter(next);
+    setPage(1);
+    if (scroll) listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const params = { search: search || undefined, page, filter: filter === 'all' ? undefined : filter };
+  const query = useListSuperadminEnrollments(params, { query: { enabled: !!user?.isSuperadmin, placeholderData: (previous) => previous } });
+
+  const gate = SuperadminGate({ next: '/superadmin/enrollments' });
+  if (gate) return gate;
 
   const data = query.data;
+  const s = data?.summary;
   const pages = data ? Math.max(1, Math.ceil(data.matchCount / Math.max(1, data.pageSize))) : 1;
-  return <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
-    <header className="rise flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.18em] text-accent"><span className="h-px w-6 bg-accent" />Learner oversight</p>
-        <h1 className="font-display mt-2 text-3xl font-black leading-tight text-primary sm:text-4xl">Student enrolments</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">See each learner’s courses, assigned guides and progress. Open the learner record for detailed activity and saved reports.</p>
+  const narrowed = !!search || filter !== 'all';
+
+  return <div className="mx-auto max-w-7xl space-y-8 p-4 sm:p-8" data-testid="page-superadmin-students">
+    <OpsHero
+      kicker="Learner oversight" icon={<Users className="h-4 w-4" />} title="Student enrolments" testid="text-students-title"
+      summary={s ? <>{plural(s.studentCount, 'student')} in {plural(s.enrollmentCount, 'enrolment')} · on average {Math.round(s.averageModuleCompletion)}% of modules done{s.unassignedCount + s.quietCount ? ` · ${num(s.unassignedCount + s.quietCount)} need attention` : ''}.</> : 'Each learner’s courses, assigned guides and progress.'}
+      stats={s ? [
+        { label: 'Students', value: num(s.studentCount) },
+        { label: 'Active', value: num(s.activeCount) },
+        { label: 'Hours logged', short: 'Hours', value: num(s.loggedHours) },
+      ] : undefined}
+      actions={<>
+        <HeroLink href="/superadmin" icon={<ArrowRight className="h-4 w-4 rotate-180" />} testid="link-back-superadmin">Platform overview</HeroLink>
+        <HeroLink href="/superadmin/guides" icon={<UserRoundCheck className="h-4 w-4" />} testid="link-hero-guides">Guide overview</HeroLink>
+      </>}
+    />
+
+    {query.isLoading && !data ? <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-busy="true">{[0, 1, 2, 3].map((n) => <SkeletonBlock key={n} className="h-32" />)}</div>
+      : s ? <Overview summary={s} onFilter={(next) => chooseFilter(next, true)} /> : null}
+
+    <section ref={listRef} className="scroll-mt-6 space-y-4" aria-labelledby="student-directory-heading">
+      <SectionHead index="02" kicker="Directory" title="Students and their pathways" id="student-directory-heading"
+        aside={data && <span className="text-xs font-semibold text-muted-foreground" data-testid="text-student-match-count">{plural(data.matchCount, 'student')}{narrowed ? ' match' : ''}</span>} />
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <label className="relative block w-full lg:max-w-sm">
+          <span className="sr-only">Search students, courses or guides</span>
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={draft} onChange={(event) => updateSearch(event.target.value)} maxLength={120} placeholder="Search learner, course or guide" className="h-11 rounded-full bg-card pl-9" data-testid="input-superadmin-student-search" />
+        </label>
+        <FilterChips label="Enrolment state" value={filter} onChange={(next) => chooseFilter(next)} options={[
+          { value: 'all', label: 'All' },
+          { value: 'active', label: 'Active', count: s?.activeCount },
+          { value: 'completed', label: 'Completed', count: s?.completedCount },
+          { value: 'unassigned', label: 'Needs a guide', count: s?.unassignedCount, tone: 'coral' },
+          { value: 'quiet', label: `Quiet ${QUIET_DAYS}+ days`, count: s?.quietCount, tone: 'coral' },
+        ]} />
       </div>
-      <div className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-primary">
-        <Users className="h-4 w-4 text-[hsl(var(--ledger))]" />
-        {data ? `${data.matchCount} ${data.matchCount === 1 ? 'student' : 'students'}` : 'Student records'}
-      </div>
-    </header>
 
-    <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" aria-label="Search enrolled students">
-      <label className="relative block w-full sm:max-w-md">
-        <span className="sr-only">Search students, courses or guides</span>
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input value={draft} onChange={(event) => updateSearch(event.target.value)} maxLength={120} placeholder="Search learner, course or guide" className="h-11 pl-9" data-testid="input-superadmin-student-search" />
-      </label>
-      <p className="text-xs text-muted-foreground">Each card groups all course enrolments for one student.</p>
-    </section>
-
-    {query.isLoading ? <div className="space-y-4" aria-label="Loading student enrolments" aria-busy="true">{[0, 1, 2].map((n) => <SkeletonBlock key={n} className="h-52" />)}</div>
-      : query.isError || !data ? <ErrorPanel title="Student enrolments are unavailable" message={errMsg(query.error)} onRetry={() => query.refetch()} />
-        : data.students.length === 0 ? <EmptyPanel title={search ? 'No enrolled students match' : 'No enrolments yet'} icon={<GraduationCap className="h-6 w-6" />}><p>Try another learner, course or guide name. Students appear here after they enrol.</p></EmptyPanel>
-          : <>
-            <div className={`space-y-4 transition-opacity ${query.isFetching ? 'opacity-60' : ''}`} aria-live="polite">
-              {data.students.map((student) => <article key={student.studentId} className="ink-card overflow-hidden" data-testid={`card-superadmin-student-${student.studentId}`}>
-                <header className="flex flex-col gap-4 border-b border-border bg-secondary/30 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-sm font-black text-primary-foreground" aria-hidden>{student.studentName.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</span>
-                    <div className="min-w-0">
-                      <h2 className="break-words font-display text-lg font-bold text-primary">{student.studentName}</h2>
-                      <p className="break-all text-sm text-muted-foreground">{student.studentEmail}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{student.college || 'College not added'}{student.discipline ? ` · ${student.discipline}` : ''}</p>
-                    </div>
-                  </div>
-                  <Button asChild variant="outline" className="min-h-11 w-full shrink-0 sm:w-auto" data-testid={`link-superadmin-student-detail-${student.studentId}`}>
-                    <Link href={`/admin/learners/${student.studentId}`}>View progress &amp; reports<ArrowRight className="ml-2 h-4 w-4" /></Link>
-                  </Button>
-                </header>
-
-                <div className="divide-y divide-border">
-                  {student.enrollments.map((course) => {
-                    const modules = modulePercent(course);
-                    const hours = hoursPercent(course);
-                    const status = course.status.replace(/_/g, ' ');
-                    return <section key={course.enrollmentId} className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(250px,.9fr)]" data-testid={`row-superadmin-enrollment-${course.enrollmentId}`}>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <h3 className="break-words font-bold text-primary">{course.courseTitle}</h3>
-                            <p className="mt-1 text-xs text-muted-foreground">{course.hours}-hour pathway · enrolled {fmtDate(course.createdAt)}</p>
-                          </div>
-                          <span className={`rounded-full px-2.5 py-1 text-xs font-bold capitalize ${course.status === 'completed' ? 'ledger-chip' : 'bg-secondary text-primary'}`}>{status}</span>
-                        </div>
-                        <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-background/60 px-3 py-2 text-sm">
-                          <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Assigned guide</span>
-                          <span className={course.guideName ? 'font-semibold text-primary' : 'font-semibold text-accent'}>{course.guideName ?? 'Awaiting assignment'}</span>
+      {query.isLoading && !data ? <div className="space-y-4" aria-label="Loading student enrolments" aria-busy="true">{[0, 1, 2].map((n) => <SkeletonBlock key={n} className="h-52" />)}</div>
+        : query.isError || !data ? <ErrorPanel title="Student enrolments are unavailable" message={errMsg(query.error)} onRetry={() => query.refetch()} />
+          : data.students.length === 0 ? <EmptyPanel title={narrowed ? 'No students match' : 'No enrolments yet'} icon={<GraduationCap className="h-6 w-6" />}><p>{narrowed ? 'Try another name, course or guide, or clear the filter.' : 'Students appear here after they enrol.'}</p></EmptyPanel>
+            : <>
+              <div className={`space-y-4 transition-opacity ${query.isFetching ? 'opacity-60' : ''}`} aria-live="polite">
+                {data.students.map((student) => {
+                  const needs = student.enrollments.filter((c) => (c.status !== 'completed' && !c.guideName) || quietDays(c) !== null).length;
+                  return <article key={student.studentId} className="overflow-hidden rounded-2xl border border-border bg-card" data-testid={`card-superadmin-student-${student.studentId}`}>
+                    <header className="flex flex-col gap-3 border-b border-border bg-secondary/30 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Avatar name={student.studentName} />
+                        <div className="min-w-0">
+                          <h3 className="flex flex-wrap items-center gap-2 font-display text-lg font-bold text-primary"><span className="min-w-0 break-words">{student.studentName}</span>{needs > 0 && <span className="rounded-full bg-accent/10 px-2 py-0.5 font-sans text-[10px] font-bold text-accent">{needs} to follow up</span>}</h3>
+                          <p className="truncate text-sm text-muted-foreground">{student.studentEmail}</p>
+                          <p className="text-xs text-muted-foreground">{student.college || 'College not added'}{student.discipline ? ` · ${student.discipline}` : ''} · {plural(student.enrollments.length, 'pathway')}</p>
                         </div>
                       </div>
-                      <div className="space-y-3">
-                        <ProgressLine label="Modules completed" value={`${course.completedModules} / ${course.totalModules}`} percent={modules} />
-                        <ProgressLine label="Practical hours" value={`${course.loggedHours.toFixed(1)} / ${course.hours} h`} percent={hours} />
-                        <Button asChild variant="ghost" size="sm" className="min-h-10 px-2 text-primary">
-                          <Link href={`/superadmin/courses/${course.courseId}`}><BookOpen className="mr-2 h-4 w-4 text-accent" />Open this course book<ArrowRight className="ml-2 h-4 w-4" /></Link>
-                        </Button>
-                      </div>
-                    </section>;
-                  })}
-                </div>
-              </article>)}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-              <span className="text-sm text-muted-foreground" data-testid="text-superadmin-student-page">Page {data.page} of {pages}</span>
-              <div className="flex gap-2">
-                <Button variant="outline" className="min-h-11" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} data-testid="button-superadmin-students-prev"><ChevronLeft className="mr-1 h-4 w-4" />Previous</Button>
-                <Button variant="outline" className="min-h-11" disabled={page >= pages} onClick={() => setPage((value) => value + 1)} data-testid="button-superadmin-students-next">Next<ChevronRight className="ml-1 h-4 w-4" /></Button>
+                      <Link href={`/admin/learners/${student.studentId}`} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-primary transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`link-superadmin-student-detail-${student.studentId}`}>
+                        Progress &amp; reports<ArrowRight className="h-4 w-4" />
+                      </Link>
+                    </header>
+                    <div className="divide-y divide-border">{student.enrollments.map((course) => <EnrolmentRow key={course.enrollmentId} course={course} />)}</div>
+                  </article>;
+                })}
               </div>
-            </div>
-          </>}
-  </div>;
-}
-
-function ProgressLine({ label, value, percent }: { label: string; value: string; percent: number }) {
-  return <div>
-    <div className="flex items-center justify-between gap-3 text-xs"><span className="text-muted-foreground">{label}</span><span className="shrink-0 font-semibold text-primary">{value} · {percent}%</span></div>
-    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-secondary" role="img" aria-label={`${label}: ${value}, ${percent}%`}>
-      <div className="h-full origin-left rounded-full bg-[hsl(var(--ledger))] transition-transform duration-500" style={{ transform: `scaleX(${percent / 100})` }} />
-    </div>
+              <Pager page={data.page} pages={pages} onPage={setPage} busy={query.isFetching} testid="superadmin-students" />
+            </>}
+    </section>
   </div>;
 }

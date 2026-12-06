@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { AdminCourseProgress } from './adminCourseProgress';
+import type { AdminDailyHours } from './adminDailyHours';
 import type { AdminLearnerRow } from './adminLearnerRow';
 import type { LearningReportSummary } from './learningReportSummary';
 
@@ -13,4 +14,6 @@ export interface AdminLearnerDetail {
   student: AdminLearnerRow;
   courses: AdminCourseProgress[];
   reports: LearningReportSummary[];
+  /** Logbook hours per day over the last 12 weeks (days with entries only) */
+  dailyHours: AdminDailyHours[];
 }

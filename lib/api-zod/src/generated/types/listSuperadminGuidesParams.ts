@@ -5,6 +5,7 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
+import type { ListSuperadminGuidesAvailability } from './listSuperadminGuidesAvailability';
 
 export type ListSuperadminGuidesParams = {
 /**
@@ -15,4 +16,5 @@ search?: string;
  * @minimum 1
  */
 page?: number;
+availability?: ListSuperadminGuidesAvailability;
 };

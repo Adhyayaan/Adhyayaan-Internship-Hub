@@ -22,4 +22,6 @@ export interface SuperadminStudentCourse {
   loggedHours: number;
   status: string;
   createdAt: Date;
+  /** @nullable */
+  lastLogDate: Date | null;
 }

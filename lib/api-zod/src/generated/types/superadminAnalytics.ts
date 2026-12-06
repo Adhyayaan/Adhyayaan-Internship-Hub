@@ -7,6 +7,7 @@
  */
 import type { SuperadminCourseTotal } from './superadminCourseTotal';
 import type { SuperadminRoleAuditEntry } from './superadminRoleAuditEntry';
+import type { SuperadminWeek } from './superadminWeek';
 
 export interface SuperadminAnalytics {
   totalAccounts: number;
@@ -23,4 +24,8 @@ export interface SuperadminAnalytics {
   guideReportViews: number;
   courseTotals: SuperadminCourseTotal[];
   recentRoleChanges: SuperadminRoleAuditEntry[];
+  unassignedActiveEnrollmentCount: number;
+  activeLearnersLast7Days: number;
+  /** The last 12 weeks */
+  weeklyTrend: SuperadminWeek[];
 }
