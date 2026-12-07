@@ -32,11 +32,12 @@ export function MentorshipNotifications() {
       const message = { enrollmentId: event.enrollmentId, messageId: event.messageId };
       if (locationRef.current !== `/mentorship/${message.enrollmentId}`) {
         const detail = event.message as MentorshipMessage;
+        // Messages are end-to-end encrypted, so the preview names the kind of message only.
         const preview = detail.deletedAt ? 'Message deleted'
-          : detail.kind === 'meeting' ? `Google Meet session${detail.meetingAgenda ? ` · ${detail.meetingAgenda}` : ''}`
-            : detail.kind === 'question' ? `Learning question · ${detail.body.trim().replace(/\s+/g, ' ').slice(0, 130)}`
-              : detail.kind === 'question_response' ? `Question response · ${detail.body.trim().replace(/\s+/g, ' ').slice(0, 130)}`
-                : detail.body.trim().replace(/\s+/g, ' ').slice(0, 160) || 'Shared an attachment';
+          : detail.kind === 'meeting' ? 'Google Meet session'
+            : detail.kind === 'question' ? 'Learning question'
+              : detail.kind === 'question_response' ? 'Question response'
+                : 'Encrypted message';
         queryClient.setQueryData<MentorshipThread[]>(getListMentorshipThreadsQueryKey(), (threads) => threads?.map((thread) => {
           if (thread.enrollmentId !== message.enrollmentId) return thread;
           const isLatest = !thread.lastMessageAt || detail.createdAt >= thread.lastMessageAt;

@@ -1,4 +1,5 @@
 import {
+  publishMentorshipRealtimeKeys,
   publishMentorshipRealtimeMessage,
   publishMentorshipRealtimeNotification,
   publishMentorshipRealtimeRead,
@@ -14,4 +15,8 @@ export function publishMentorshipRead(enrollmentId: string, userId: string): voi
 
 export function publishMentorshipNotification(userId: string, enrollmentId: string, messageId: string): void {
   publishMentorshipRealtimeNotification(userId, enrollmentId, messageId);
+}
+
+export function publishMentorshipKeys(enrollmentId: string): void {
+  publishMentorshipRealtimeKeys(enrollmentId);
 }

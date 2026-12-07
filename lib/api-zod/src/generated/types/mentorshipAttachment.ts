@@ -13,4 +13,6 @@ export interface MentorshipAttachment {
   size: number;
   downloadUrl: string;
   isImage: boolean;
+  /** The file is encrypted; its name, type and key are in the message ciphertext */
+  encrypted: boolean;
 }

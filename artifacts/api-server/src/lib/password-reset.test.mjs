@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { appOrigin, hashResetToken, isWellFormedResetToken, maskEmail, newResetToken, resetEmail, resetLink } from "./password-reset.ts";
+
+test("tokens are random, 43 characters, and only their hash is kept", () => {
+  const a = newResetToken(); const b = newResetToken();
+  assert.notEqual(a.token, b.token);
+  assert.equal(isWellFormedResetToken(a.token), true);
+  assert.equal(a.tokenHash, hashResetToken(a.token));
+  assert.ok(!a.tokenHash.includes(a.token));
+  assert.equal(isWellFormedResetToken("short"), false);
+  assert.equal(isWellFormedResetToken(`${a.token}'--`), false);
+});
+
+test("reset links come from the configured origin, never the request, and keep the token out of the path", () => {
+  assert.equal(appOrigin({ PUBLIC_APP_ORIGIN: "https://app.example.in/", NODE_ENV: "production" }), "https://app.example.in");
+  assert.equal(appOrigin({ NODE_ENV: "production" }), null);
+  assert.equal(appOrigin({ PUBLIC_APP_ORIGIN: "http://app.example.in", NODE_ENV: "production" }), null);
+  assert.equal(appOrigin({ NODE_ENV: "development" }), "http://localhost:5173");
+  assert.equal(resetLink("https://app.example.in", "abc"), "https://app.example.in/reset-password#token=abc");
+});
+
+test("emails are masked and messages escape names", () => {
+  assert.equal(maskEmail("priya.sen@gmail.com"), "pr•••••••@gmail.com");
+  assert.equal(maskEmail("a@b.in"), "a•••@b.in");
+  const mail = resetEmail("<b>Ravi</b> Das", "https://app.example.in/reset-password#token=x");
+  assert.ok(mail.html.includes("&lt;b&gt;Ravi&lt;/b&gt;"));
+  assert.ok(mail.text.includes("https://app.example.in/reset-password#token=x"));
+});

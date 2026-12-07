@@ -1205,6 +1205,8 @@ export interface MentorshipAttachment {
   size: number;
   downloadUrl: string;
   isImage: boolean;
+  /** The file is encrypted; its name, type and key are in the message ciphertext */
+  encrypted: boolean;
 }
 
 export type ChatReactionReaction = typeof ChatReactionReaction[keyof typeof ChatReactionReaction];
@@ -1346,6 +1348,13 @@ export interface MentorshipMessage {
   /** @nullable */
   deletedAt: string | null;
   createdAt: string;
+  /**
+     * End-to-end encrypted content. When set, body, meeting fields and question options are empty.
+     * @nullable
+     */
+  ciphertext: string | null;
+  /** @nullable */
+  encryptionVersion: number | null;
 }
 
 export interface MentorshipQuestionResponseInput {
@@ -1423,6 +1432,174 @@ export interface MentorshipMessageInput {
      * @items.maxLength 4096
      */
   uploadTokens?: string[];
+}
+
+export type MentorshipEncryptedMessageInputKind = typeof MentorshipEncryptedMessageInputKind[keyof typeof MentorshipEncryptedMessageInputKind];
+
+
+export const MentorshipEncryptedMessageInputKind = {
+  text: 'text',
+  meeting: 'meeting',
+  question: 'question',
+} as const;
+
+export interface MentorshipEncryptedMessageInput {
+  /** Chosen by the sender because it is part of the encrypted data */
+  id: string;
+  kind: MentorshipEncryptedMessageInputKind;
+  /**
+     * @minLength 60
+     * @maxLength 65536
+     */
+  ciphertext: string;
+  replyToMessageId?: string;
+  /**
+     * @maxItems 5
+     * @items.maxLength 4096
+     */
+  uploadTokens?: string[];
+}
+
+export interface MentorshipEncryptedEditInput {
+  /**
+     * @minLength 60
+     * @maxLength 65536
+     */
+  ciphertext: string;
+}
+
+export interface MentorshipEncryptedResponseInput {
+  id: string;
+  /**
+     * @minLength 60
+     * @maxLength 65536
+     */
+  ciphertext: string;
+}
+
+export interface MentorshipEncryptedUploadInput {
+  /**
+     * @minimum 17
+     * @maximum 10485776
+     */
+  size: number;
+}
+
+export interface MentorshipEncryptedUploadResponse {
+  uploadUrl: string;
+  uploadToken: string;
+  expiresAt: string;
+  attachmentId: string;
+}
+
+export interface ChatIdentityKey {
+  keyId: string;
+  publicKey: string;
+  encryptedPrivateKey: string;
+  iv: string;
+  salt: string;
+  iterations: number;
+  createdAt: string;
+  replacedEarlierKey: boolean;
+}
+
+export interface ChatKeyStatus {
+  key: ChatIdentityKey | null;
+}
+
+export interface ChatIdentityKeyInput {
+  keyId: string;
+  /**
+     * @minLength 80
+     * @maxLength 200
+     */
+  publicKey: string;
+  /**
+     * @minLength 100
+     * @maxLength 400
+     */
+  encryptedPrivateKey: string;
+  /**
+     * @minLength 16
+     * @maxLength 16
+     */
+  iv: string;
+  /**
+     * @minLength 22
+     * @maxLength 22
+     */
+  salt: string;
+  /**
+     * @minimum 100000
+     * @maximum 5000000
+     */
+  iterations: number;
+}
+
+export type MentorshipThreadParticipantKeyRole = typeof MentorshipThreadParticipantKeyRole[keyof typeof MentorshipThreadParticipantKeyRole];
+
+
+export const MentorshipThreadParticipantKeyRole = {
+  student: 'student',
+  guide: 'guide',
+} as const;
+
+export interface MentorshipThreadParticipantKey {
+  userId: string;
+  name: string;
+  role: MentorshipThreadParticipantKeyRole;
+  /** @nullable */
+  keyId: string | null;
+  /** @nullable */
+  publicKey: string | null;
+  /** @nullable */
+  keyCreatedAt: string | null;
+  keyReplacedEarlierKey: boolean;
+  hasThreadKey: boolean;
+}
+
+export interface MentorshipThreadKeyWrap {
+  threadKeyId: string;
+  recipientKeyId: string;
+  ephemeralPublicKey: string;
+  iv: string;
+  wrappedKey: string;
+}
+
+export interface MentorshipThreadKeys {
+  /** @nullable */
+  threadKeyId: string | null;
+  participants: MentorshipThreadParticipantKey[];
+  myWrap: MentorshipThreadKeyWrap | null;
+}
+
+export interface MentorshipThreadKeyWrapInput {
+  userId: string;
+  threadKeyId: string;
+  recipientKeyId: string;
+  /**
+     * @minLength 80
+     * @maxLength 200
+     */
+  ephemeralPublicKey: string;
+  /**
+     * @minLength 16
+     * @maxLength 16
+     */
+  iv: string;
+  /**
+     * @minLength 40
+     * @maxLength 80
+     */
+  wrappedKey: string;
+}
+
+export interface MentorshipThreadKeysInput {
+  /**
+     * @minItems 1
+     * @maxItems 4
+     */
+  wraps: MentorshipThreadKeyWrapInput[];
 }
 
 export type ChatReactionInputReaction = typeof ChatReactionInputReaction[keyof typeof ChatReactionInputReaction];
@@ -1877,6 +2054,45 @@ export interface User {
 
 export interface Session {
   user: User | null;
+}
+
+export interface PasswordResetRequestInput {
+  /** @maxLength 254 */
+  email: string;
+}
+
+export interface PasswordResetRequested {
+  message: string;
+}
+
+export interface PasswordResetTokenInput {
+  /**
+     * @minLength 20
+     * @maxLength 128
+     */
+  token: string;
+}
+
+export interface PasswordResetTokenStatus {
+  valid: boolean;
+  /**
+     * The account email, partly hidden
+     * @nullable
+     */
+  email: string | null;
+}
+
+export interface PasswordResetInput {
+  /**
+     * @minLength 20
+     * @maxLength 128
+     */
+  token: string;
+  /**
+     * @minLength 10
+     * @maxLength 128
+     */
+  newPassword: string;
 }
 
 export interface LoginInput {

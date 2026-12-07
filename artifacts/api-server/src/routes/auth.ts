@@ -2,9 +2,9 @@ import { Router, type IRouter } from "express";
 import { rateLimit } from "express-rate-limit";
 import { randomUUID } from "node:crypto";
 import type { Request, Response } from "express";
-import { db, learnerSessions, learners, oauthAccounts, type Learner } from "@workspace/db";
-import { and, eq } from "drizzle-orm";
-import { RegisterBody, LoginBody, GetSessionResponse, CompleteInitialPasswordChangeBody, CompleteProfileBody, GetAuthProvidersResponse, GetGoogleAccountResponse, DisconnectGoogleAccountResponse } from "@workspace/api-zod";
+import { db, learnerSessions, learners, oauthAccounts, passwordResetTokens, type Learner } from "@workspace/db";
+import { and, count, eq, gt, isNull, ne } from "drizzle-orm";
+import { RegisterBody, LoginBody, GetSessionResponse, CompleteInitialPasswordChangeBody, CompleteProfileBody, RequestPasswordResetBody, CheckPasswordResetTokenBody, CheckPasswordResetTokenResponse, ResetPasswordBody, GetAuthProvidersResponse, GetGoogleAccountResponse, DisconnectGoogleAccountResponse } from "@workspace/api-zod";
 import { publicUser, hashPassword, verifyPassword, createSession, clearSession } from "../lib/auth";
 import {
   OAUTH_STATE_COOKIE, OAUTH_STATE_MAX_AGE_MS, createOAuthState, encryptSecret, exchangeGoogleCode, fetchGoogleProfile,
@@ -13,6 +13,11 @@ import {
 } from "../lib/google-oauth";
 import { logger } from "../lib/logger";
 import { googleAccountStatus, unlinkGoogleAccount } from "../lib/google-calendar";
+import { sendMail } from "../lib/mailer";
+import {
+  RESET_REQUESTED_MESSAGE, RESET_REQUESTS_PER_HOUR, RESET_TOKEN_TTL_MS, appOrigin, hashResetToken, isWellFormedResetToken,
+  maskEmail, newResetToken, passwordChangedEmail, resetEmail, resetLink,
+} from "../lib/password-reset";
 
 const router: IRouter = Router();
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many attempts. Please try again in 15 minutes." } });
@@ -66,6 +71,90 @@ router.post("/auth/initial-password", limiter, async (req, res): Promise<void> =
   await createSession(req, res, user.id);
   res.json(GetSessionResponse.parse({ user: publicUser(user) }));
 });
+/* ------------------------------------------------------------------ */
+/* Forgotten password                                                  */
+/* ------------------------------------------------------------------ */
+
+const resetLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many reset requests. Please try again in 15 minutes." } });
+
+/** Looks up the account and emails a link. Runs after the reply, so its timing says nothing about the account. */
+async function sendResetLink(email: string, requestedIp: string | undefined): Promise<void> {
+  const origin = appOrigin();
+  if (!origin) {
+    logger.error("PUBLIC_APP_ORIGIN is not set to an https origin, so password reset links cannot be sent");
+    return;
+  }
+  const { token, tokenHash } = newResetToken();
+  // Count and insert under a lock on the account row, so a burst of requests cannot pass the cap together.
+  const user = await db.transaction(async (tx) => {
+    const [found] = await tx.select().from(learners).where(eq(learners.email, email)).for("update").limit(1);
+    if (!found) return null;
+    const [recent] = await tx.select({ total: count() }).from(passwordResetTokens)
+      .where(and(eq(passwordResetTokens.userId, found.id), gt(passwordResetTokens.createdAt, new Date(Date.now() - 60 * 60 * 1000))));
+    if ((recent?.total ?? 0) >= RESET_REQUESTS_PER_HOUR) {
+      logger.warn({ userId: found.id }, "Password reset limit reached for this account; no email sent");
+      return null;
+    }
+    await tx.insert(passwordResetTokens).values({
+      id: randomUUID(), userId: found.id, tokenHash, expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS), requestedIp: requestedIp ?? null,
+    });
+    return found;
+  });
+  if (!user) return;
+  await sendMail({ to: user.email, ...resetEmail(user.name, resetLink(origin, token)) });
+}
+
+router.post("/auth/password/forgot", resetLimiter, async (req, res): Promise<void> => {
+  const parsed = RequestPasswordResetBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "Enter the email address you use to sign in." }); return; }
+  res.status(202).json({ message: RESET_REQUESTED_MESSAGE });
+  void sendResetLink(parsed.data.email.toLowerCase().trim(), req.ip).catch((error) => {
+    logger.error({ err: error instanceof Error ? error.message : String(error) }, "Could not create a password reset link");
+  });
+});
+
+async function usableResetToken(token: string) {
+  if (!isWellFormedResetToken(token)) return null;
+  const [row] = await db.select({ token: passwordResetTokens, email: learners.email }).from(passwordResetTokens)
+    .innerJoin(learners, eq(learners.id, passwordResetTokens.userId))
+    .where(and(eq(passwordResetTokens.tokenHash, hashResetToken(token)), isNull(passwordResetTokens.usedAt), gt(passwordResetTokens.expiresAt, new Date())))
+    .limit(1);
+  return row ?? null;
+}
+
+router.post("/auth/password/reset/check", limiter, async (req, res): Promise<void> => {
+  const parsed = CheckPasswordResetTokenBody.safeParse(req.body);
+  const row = parsed.success ? await usableResetToken(parsed.data.token) : null;
+  res.set("Cache-Control", "no-store").json(CheckPasswordResetTokenResponse.parse({ valid: !!row, email: row ? maskEmail(row.email) : null }));
+});
+
+router.post("/auth/password/reset", limiter, async (req, res): Promise<void> => {
+  const parsed = ResetPasswordBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "Use a new password of 10–128 characters." }); return; }
+  const invalid = "This reset link has expired or was already used. Ask for a new link.";
+  if (!isWellFormedResetToken(parsed.data.token)) { res.status(400).json({ error: invalid }); return; }
+  const passwordHash = await hashPassword(parsed.data.newPassword);
+  const tokenHash = hashResetToken(parsed.data.token);
+  const user = await db.transaction(async (tx) => {
+    // Marking the token used in the same statement that checks it lets only one request win.
+    const [claimed] = await tx.update(passwordResetTokens).set({ usedAt: new Date() })
+      .where(and(eq(passwordResetTokens.tokenHash, tokenHash), isNull(passwordResetTokens.usedAt), gt(passwordResetTokens.expiresAt, new Date())))
+      .returning();
+    if (!claimed) return null;
+    const [updated] = await tx.update(learners).set({ passwordHash, mustChangePassword: false })
+      .where(eq(learners.id, claimed.userId)).returning();
+    if (!updated) return null;
+    await tx.delete(passwordResetTokens).where(and(eq(passwordResetTokens.userId, updated.id), ne(passwordResetTokens.id, claimed.id)));
+    await tx.delete(learnerSessions).where(eq(learnerSessions.userId, updated.id));
+    return updated;
+  });
+  if (!user) { res.status(400).json({ error: invalid }); return; }
+  await createSession(req, res, user.id);
+  const origin = appOrigin();
+  if (origin) void sendMail({ to: user.email, ...passwordChangedEmail(user.name, `${origin}/forgot-password`) });
+  res.set("Cache-Control", "no-store").json(GetSessionResponse.parse({ user: publicUser(user) }));
+});
+
 /* ------------------------------------------------------------------ */
 /* Google sign-in                                                      */
 /* ------------------------------------------------------------------ */

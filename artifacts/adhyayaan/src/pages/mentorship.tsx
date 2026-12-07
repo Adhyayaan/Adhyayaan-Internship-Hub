@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -16,7 +16,7 @@ import {
   useAnswerMentorshipQuestion, useDownloadMentorshipAttachment, useListMentorshipMessages, useListMentorshipThreads,
   useDeleteMentorshipMessage, useEditMentorshipMessage, useToggleMentorshipMessageReaction,
   useGetMentorshipNotificationPreference, useRequestMentorshipUpload, useSendMentorshipMessage,
-  useUpdateMentorshipNotificationPreference,
+  useUpdateMentorshipNotificationPreference, encryptLegacyMentorshipMessage,
   type ChatReactionInputReaction,
   type MentorshipAttachment, type MentorshipMessage, type MentorshipMessagesResponse, type MentorshipThread,
 } from '@workspace/api-client-react';
@@ -30,6 +30,9 @@ import { AudioNotePlayer, VoiceNoteRecorder } from '@/components/chat/voice-note
 import { markChatRead, sendChatTyping, subscribeChatRealtime } from '@/lib/chat-realtime';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { SecureChatGate, SecureChatNotice } from '@/components/chat/secure-chat-gate';
+import { ciphertextKeyId, decryptFile, decryptPayload, encryptFile, type SecureAttachment, type SecurePayload } from '@/lib/chat-crypto';
+import { useSecureThread, type SecureThread } from '@/lib/secure-chat';
 
 const ACCEPTED = [
   'image/jpeg',
@@ -73,6 +76,69 @@ const isMeetUrl = (value: string) => {
   } catch { return false; }
 };
 const MEET_DURATIONS = ['30', '45', '60', '90'] as const;
+
+/* ------------------------------------------------------------------ */
+/* End-to-end encryption                                               */
+/* ------------------------------------------------------------------ */
+
+const RASTER_IMAGES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const UNREADABLE = 'This message could not be decrypted on this device. It may have been sent with a secure chat key that was later reset.';
+
+/** What the page needs from secure chat below the page component. */
+const SecureChatContext = createContext<{ encrypt: SecureThread['encrypt']; files: Map<string, SecureAttachment>; viewerId: string } | null>(null);
+
+type Opened = { ciphertext: string; payload: SecurePayload | null };
+
+/** A message as the server sent it, with its decrypted content filled in. */
+function present(message: MentorshipMessage, opened: Opened | undefined): MentorshipMessage {
+  if (message.deletedAt || !message.ciphertext) return message;
+  if (!opened || opened.ciphertext !== message.ciphertext) return { ...message, body: '', attachments: [] };
+  const payload = opened.payload;
+  if (!payload) return { ...message, body: UNREADABLE, attachments: [], question: null };
+  const files = new Map((payload.attachments ?? []).map((file) => [file.id, file]));
+  return {
+    ...message,
+    body: payload.body,
+    meetingUrl: payload.meetingUrl ?? null,
+    meetingStartsAt: payload.meetingStartsAt ?? null,
+    meetingAgenda: payload.meetingAgenda ?? '',
+    question: payload.question ?? null,
+    attachments: message.attachments.flatMap((attachment) => {
+      const file = files.get(attachment.id);
+      return file ? [{ ...attachment, fileName: file.name, contentType: file.type, size: file.size, isImage: RASTER_IMAGES.has(file.type) }] : [];
+    }),
+  };
+}
+
+/** The readable content of a message saved before secure chat, ready to encrypt. */
+function legacyPayload(message: MentorshipMessage): SecurePayload {
+  return {
+    v: 1,
+    body: message.body,
+    meetingUrl: message.meetingUrl,
+    meetingStartsAt: message.meetingStartsAt,
+    meetingAgenda: message.meetingAgenda,
+    question: message.question ? { type: message.question.type, options: message.question.options } : null,
+    attachments: message.attachments.map((file) => ({ id: file.id, name: file.fileName, type: file.contentType, size: file.size })),
+  };
+}
+
+/** Preview for the conversation list. The server never sees content, so this names the kind only. */
+function kindPreview(message: MentorshipMessage) {
+  if (message.deletedAt) return 'Message deleted';
+  if (message.kind === 'meeting') return 'Google Meet session';
+  if (message.kind === 'question') return 'Learning question';
+  if (message.kind === 'question_response') return 'Question response';
+  return 'Encrypted message';
+}
+
+/** Decrypts a downloaded file in the browser. Files shared before secure chat are returned as they are. */
+async function readSecureFile(attachment: MentorshipAttachment, blob: Blob, files: Map<string, SecureAttachment> | undefined): Promise<Blob> {
+  if (!attachment.encrypted) return blob;
+  const file = files?.get(attachment.id);
+  if (!file?.key || !file.iv) throw new Error('This file cannot be opened on this device.');
+  return new Blob([await decryptFile(await blob.arrayBuffer(), file.key, file.iv)], { type: file.type });
+}
 /** "create" makes the event and Meet link on the guide's Google Calendar; "link" shares a pasted Meet link. */
 const meetingSchema = z.object({
   mode: z.enum(['create', 'link']),
@@ -195,7 +261,7 @@ const MEETING_LABEL: Record<MeetingState, { text: string; className: string }> =
 
 /** Google Calendar "add event" link. It needs no API access: Calendar opens a prefilled event. */
 function calendarUrl(message: MentorshipMessage, title: string) {
-  if (!message.meetingStartsAt || !message.meetingUrl) return null;
+  if (!message.meetingStartsAt || !message.meetingUrl || !isMeetUrl(message.meetingUrl)) return null;
   const start = new Date(message.meetingStartsAt);
   if (Number.isNaN(start.getTime())) return null;
   const end = new Date(start.getTime() + SESSION_MINUTES * 60_000);
@@ -404,6 +470,7 @@ export function MentorshipListPage() {
 /* ------------------------------------------------------------------ */
 
 function AttachmentAction({ attachment, onPreview }: { attachment: MentorshipAttachment; onPreview: (url: string, name: string) => void }) {
+  const secure = useContext(SecureChatContext);
   const [active, setActive] = useState(false);
   const [error, setError] = useState('');
   const download = useDownloadMentorshipAttachment(attachment.id, {
@@ -416,7 +483,7 @@ function AttachmentAction({ attachment, onPreview }: { attachment: MentorshipAtt
     try {
       const result = await download.refetch();
       if (!result.data) throw new Error('This file could not be opened. Please try again.');
-      const url = URL.createObjectURL(result.data);
+      const url = URL.createObjectURL(await readSecureFile(attachment, result.data, secure?.files));
       if (attachment.isImage) onPreview(url, attachment.fileName);
       else {
         const link = document.createElement('a');
@@ -444,13 +511,14 @@ function AttachmentAction({ attachment, onPreview }: { attachment: MentorshipAtt
 }
 
 function MentorshipAudioNote({ attachment }: { attachment: MentorshipAttachment }) {
+  const secure = useContext(SecureChatContext);
   const download = useDownloadMentorshipAttachment(attachment.id, {
     query: { enabled: false, queryKey: getDownloadMentorshipAttachmentQueryKey(attachment.id) },
   });
   async function loadAudio() {
     const result = await download.refetch();
     if (!result.data) throw new Error('This voice note could not be loaded.');
-    return result.data;
+    return readSecureFile(attachment, result.data, secure?.files);
   }
   return <AudioNotePlayer id={attachment.id} label={attachment.fileName} load={loadAudio} />;
 }
@@ -463,6 +531,7 @@ function QuestionCard({ message, responses, isGuide, canAnswer, enrollmentId }: 
   message: MentorshipMessage; responses: MentorshipMessage[]; isGuide: boolean; canAnswer: boolean; enrollmentId: string;
 }) {
   const qc = useQueryClient();
+  const secure = useContext(SecureChatContext);
   const answer = useAnswerMentorshipQuestion();
   const latest = responses.at(-1);
   const responseForm = useForm<z.infer<typeof questionResponseSchema>>({
@@ -482,8 +551,12 @@ function QuestionCard({ message, responses, isGuide, canAnswer, enrollmentId }: 
     const clean = values.response.trim();
     setError('');
     setSavedNotice('');
+    if (multipleChoice && !options.includes(clean)) { setError('Choose one of the options shown.'); return; }
+    if (!secure) { setError('Unlock secure chat before answering.'); return; }
     try {
-      const saved = await answer.mutateAsync({ enrollmentId, questionId: message.id, data: { response: clean } });
+      const id = crypto.randomUUID();
+      const ciphertext = await secure.encrypt({ messageId: id, senderId: secure.viewerId, kind: 'question_response' }, { v: 1, body: clean });
+      const saved = await answer.mutateAsync({ enrollmentId, questionId: message.id, data: { id, ciphertext } });
       const key = getListMentorshipMessagesQueryKey(enrollmentId);
       qc.setQueryData<MentorshipMessagesResponse>(key, (current) => {
         if (!current) return current;
@@ -550,7 +623,8 @@ function MeetingDetails({ message, title, now, viewerId, compact = false }: { me
   const state = meetingState(message.meetingStartsAt, now);
   const start = message.meetingStartsAt ? new Date(message.meetingStartsAt) : null;
   const calendar = message.senderId === viewerId ? null : calendarUrl(message, title);
-  const canJoin = !!message.meetingUrl && state !== 'ended';
+  // The link was checked by the sender's app; check it again here, because the server cannot.
+  const canJoin = !!message.meetingUrl && isMeetUrl(message.meetingUrl) && state !== 'ended';
   return <div className="flex min-w-0 items-start gap-3">
     <span className={`grid shrink-0 place-items-center rounded-2xl text-center ${compact ? 'h-12 w-12' : 'h-14 w-14'} ${state === 'live' ? 'bg-accent text-accent-foreground' : state === 'ended' ? 'bg-secondary text-muted-foreground' : 'bg-[hsl(var(--ledger))] text-primary-foreground'}`} aria-hidden>
       {start && !Number.isNaN(start.getTime())
@@ -731,6 +805,9 @@ export default function MentorshipThreadPage() {
   const deleteMessage = useDeleteMentorshipMessage();
   const toggleReaction = useToggleMentorshipMessageReaction();
   const createMeet = useCreateMentorshipMeetEvent();
+  const secure = useSecureThread(enrollmentId, user?.id);
+  const [opened, setOpened] = useState<Map<string, Opened>>(() => new Map());
+  const migrating = useRef(new Set<string>());
   const calendarStatus = useGetGoogleAccount({ query: { queryKey: getGetGoogleAccountQueryKey(), enabled: !!user?.isGuide, staleTime: 60_000 } });
   const calendarConnected = !!calendarStatus.data?.calendarConnected;
   const now = useNow();
@@ -740,8 +817,9 @@ export default function MentorshipThreadPage() {
   const [messageSearch, setMessageSearch] = useState('');
   const [questionError, setQuestionError] = useState('');
   const [meetingError, setMeetingError] = useState('');
-  const [pendingTokens, setPendingTokens] = useState<string[]>([]);
-  const [pendingFileNames, setPendingFileNames] = useState<string[]>([]);
+  const [pendingFiles, setPendingFiles] = useState<{ token: string; file: SecureAttachment }[]>([]);
+  const pendingTokens = pendingFiles.map((item) => item.token);
+  const pendingFileNames = pendingFiles.map((item) => item.file.name);
   const [replyingTo, setReplyingTo] = useState<MentorshipMessage | null>(null);
   const [typingPeer, setTypingPeer] = useState('');
   const [uploadStatus, setUploadStatus] = useState('');
@@ -789,11 +867,7 @@ export default function MentorshipThreadPage() {
     qc.setQueryData<MentorshipThread[]>(threadKey, (current) => current?.map((item) => {
       if (item.enrollmentId !== enrollmentId) return item;
       const messageIsLatest = !item.lastMessageAt || message.createdAt >= item.lastMessageAt;
-      const preview = message.deletedAt ? 'Message deleted'
-        : message.kind === 'meeting' ? `Google Meet session${message.meetingAgenda ? ` · ${message.meetingAgenda}` : ''}`
-          : message.kind === 'question' ? `Learning question · ${message.body.trim().replace(/\s+/g, ' ').slice(0, 130)}`
-            : message.kind === 'question_response' ? `Question response · ${message.body.trim().replace(/\s+/g, ' ').slice(0, 130)}`
-              : message.body.trim().replace(/\s+/g, ' ').slice(0, 160) || 'Shared an attachment';
+      const preview = kindPreview(message);
       return {
         ...item,
         ...(messageIsLatest ? { lastMessagePreview: preview, lastMessageAt: message.createdAt } : {}),
@@ -802,6 +876,63 @@ export default function MentorshipThreadPage() {
       };
     }));
   }, [enrollmentId, key, qc, threadKey, user]);
+
+  const refreshKeys = secure.refresh;
+
+  // Decrypt new and edited messages with the conversation key.
+  useEffect(() => { setOpened(new Map()); }, [enrollmentId, secure.threadKey]);
+  useEffect(() => {
+    const threadKey = secure.threadKey;
+    if (!threadKey || !data) return;
+    const pending = data.messages.filter((message) => message.ciphertext && !message.deletedAt && opened.get(message.id)?.ciphertext !== message.ciphertext);
+    if (!pending.length) return;
+    let cancelled = false;
+    void Promise.all(pending.map(async (message) => {
+      const ciphertext = message.ciphertext!;
+      if (ciphertextKeyId(ciphertext) !== secure.threadKeyId) return [message.id, { ciphertext, payload: null }] as const;
+      try {
+        const payload = await decryptPayload(threadKey, { enrollmentId, messageId: message.id, senderId: message.senderId, kind: message.kind }, ciphertext);
+        return [message.id, { ciphertext, payload }] as const;
+      } catch { return [message.id, { ciphertext, payload: null }] as const; }
+    })).then((entries) => {
+      if (cancelled) return;
+      setOpened((current) => { const next = new Map(current); for (const [id, value] of entries) next.set(id, value); return next; });
+    });
+    return () => { cancelled = true; };
+  }, [data, enrollmentId, opened, secure.threadKey, secure.threadKeyId]);
+
+  // Messages saved before secure chat: encrypt them, after which the server deletes the readable copy.
+  useEffect(() => {
+    if (secure.status !== 'ready' || !data) return;
+    const legacy = data.messages.filter((message) => !message.ciphertext && !message.deletedAt && !migrating.current.has(message.id));
+    if (!legacy.length) return;
+    void (async () => {
+      for (const message of legacy) {
+        migrating.current.add(message.id);
+        try {
+          const ciphertext = await secure.encrypt({ messageId: message.id, senderId: message.senderId, kind: message.kind }, legacyPayload(message));
+          cacheIncomingMessage(await encryptLegacyMentorshipMessage(enrollmentId, message.id, { ciphertext }));
+        } catch { /* Already encrypted by the other participant, or offline: the next visit tries again. */ }
+      }
+    })();
+  }, [cacheIncomingMessage, data, enrollmentId, secure]);
+
+  const shownMessages = useMemo(() => (data?.messages ?? []).map((message) => present(message, opened.get(message.id))), [data, opened]);
+  const secureFiles = useMemo(() => {
+    const files = new Map<string, SecureAttachment>();
+    for (const value of opened.values()) for (const file of value.payload?.attachments ?? []) files.set(file.id, file);
+    return files;
+  }, [opened]);
+  const secureContext = useMemo(() => user ? { encrypt: secure.encrypt, files: secureFiles, viewerId: user.id } : null, [secure.encrypt, secureFiles, user]);
+
+  /** Encrypts a file in the browser and uploads only the encrypted bytes. */
+  async function uploadSecureFile(file: File): Promise<{ token: string; file: SecureAttachment }> {
+    const sealed = await encryptFile(await file.arrayBuffer());
+    const signed = await uploadRequest.mutateAsync({ enrollmentId, data: { size: sealed.bytes.byteLength } });
+    const result = await fetch(signed.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: sealed.bytes });
+    if (!result.ok) throw new Error(`Upload failed for ${file.name}. Please try again.`);
+    return { token: signed.uploadToken, file: { id: signed.attachmentId, name: file.name, type: file.type, size: file.size, key: sealed.key, iv: sealed.iv } };
+  }
 
   function setTyping(typing: boolean) {
     if (!enrollmentId || !canSend) return;
@@ -844,6 +975,10 @@ export default function MentorshipThreadPage() {
         cacheIncomingMessage(event.message as MentorshipMessage);
         return;
       }
+      if (event.type === 'mentorship.keys' && event.enrollmentId === enrollmentId) {
+        refreshKeys();
+        return;
+      }
       if (event.type === 'mentorship.read' && event.enrollmentId === enrollmentId && typeof event.userId === 'string') {
         const readerId = event.userId;
         qc.setQueryData<MentorshipMessagesResponse>(key, (current) => current ? ({
@@ -874,7 +1009,7 @@ export default function MentorshipThreadPage() {
       if (typingTimeout.current) clearTimeout(typingTimeout.current);
       if (peerTypingTimeout.current) clearTimeout(peerTypingTimeout.current);
     };
-  }, [cacheIncomingMessage, enrollmentId, key, qc, threadKey, user]);
+  }, [cacheIncomingMessage, enrollmentId, key, qc, refreshKeys, threadKey, user]);
 
   // Keep the newest message in view. Scroll only the message list, so the page itself does not jump.
   const scrollToLatest = useCallback((smooth = true) => {
@@ -921,7 +1056,10 @@ export default function MentorshipThreadPage() {
   async function saveMessage(messageId: string, body: string) {
     setSendError('');
     try {
-      const message = await editMessage.mutateAsync({ enrollmentId, messageId, data: { body } });
+      const original = opened.get(messageId)?.payload;
+      if (!original || !user) throw new Error('This message cannot be edited on this device.');
+      const ciphertext = await secure.encrypt({ messageId, senderId: user.id, kind: 'text' }, { ...original, body: body.trim() });
+      const message = await editMessage.mutateAsync({ enrollmentId, messageId, data: { ciphertext } });
       cacheIncomingMessage(message);
     } catch (error) { setSendError(errMsg(error)); throw error; }
   }
@@ -948,23 +1086,22 @@ export default function MentorshipThreadPage() {
       messageForm.setError('body', { message: 'Write a message, attach a file or record a voice note.' });
       return;
     }
-    if (!canSend || send.isPending || uploading) return;
+    if (!canSend || send.isPending || uploading || !user) return;
     setSendError('');
     try {
       setTyping(false);
-      const uploadTokens = [...pendingTokens];
+      const files = [...pendingFiles];
       if (voiceNote) {
         setUploading(true);
-        setUploadStatus('Uploading voice note…');
-        const file = voiceNote.file;
-        const signed = await uploadRequest.mutateAsync({ enrollmentId, data: { fileName: file.name, contentType: file.type, size: file.size } });
-        const result = await fetch(signed.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
-        if (!result.ok) throw new Error('Voice note upload failed. Please try again.');
-        uploadTokens.push(signed.uploadToken);
+        setUploadStatus('Encrypting and uploading voice note…');
+        files.push(await uploadSecureFile(voiceNote.file));
       }
-      const saved = await send.mutateAsync({ enrollmentId, data: { kind: 'text', ...(clean ? { body: clean } : {}), ...(uploadTokens.length ? { uploadTokens } : {}), ...(replyingTo ? { replyToMessageId: replyingTo.id } : {}) } });
+      const id = crypto.randomUUID();
+      const ciphertext = await secure.encrypt({ messageId: id, senderId: user.id, kind: 'text' }, { v: 1, body: clean, attachments: files.map((item) => item.file) });
+      const uploadTokens = files.map((item) => item.token);
+      const saved = await send.mutateAsync({ enrollmentId, data: { id, kind: 'text', ciphertext, ...(uploadTokens.length ? { uploadTokens } : {}), ...(replyingTo ? { replyToMessageId: replyingTo.id } : {}) } });
       cacheIncomingMessage(saved);
-      messageForm.reset({ body: '' }); setReplyingTo(null); setPendingTokens([]); setPendingFileNames([]); setVoiceNote(null); setUploadStatus(''); setUploadFailed(false);
+      messageForm.reset({ body: '' }); setReplyingTo(null); setPendingFiles([]); setVoiceNote(null); setUploadStatus(''); setUploadFailed(false);
     } catch (error) { setSendError(errMsg(error)); }
     finally { setUploading(false); }
   }
@@ -986,7 +1123,11 @@ export default function MentorshipThreadPage() {
       }
     }
     try {
-      const saved = await send.mutateAsync({ enrollmentId, data: { kind: 'meeting', meetingUrl, ...(meetingStartsAt ? { meetingStartsAt } : {}), ...(agenda ? { meetingAgenda: agenda } : {}) } });
+      if (!isMeetUrl(meetingUrl)) throw new Error('Paste a valid Google Meet link.');
+      if (!user) throw new Error('Sign in first.');
+      const id = crypto.randomUUID();
+      const ciphertext = await secure.encrypt({ messageId: id, senderId: user.id, kind: 'meeting' }, { v: 1, body: '', meetingUrl, meetingStartsAt: meetingStartsAt ?? null, meetingAgenda: agenda });
+      const saved = await send.mutateAsync({ enrollmentId, data: { id, kind: 'meeting', ciphertext } });
       cacheIncomingMessage(saved);
       meetingForm.reset({ mode: calendarConnected ? 'create' : 'link', ...MEETING_DEFAULTS }); setMeetingOpen(false); setSendError('');
     } catch (error) {
@@ -1003,14 +1144,14 @@ export default function MentorshipThreadPage() {
     setQuestionError('');
     setSendError('');
     try {
-      const saved = await send.mutateAsync({
-        enrollmentId,
-        data: {
-          kind: 'question',
-          body: values.prompt,
-          question: { type: values.type, ...(values.type === 'multiple_choice' ? { options } : {}) },
-        },
+      if (!user) throw new Error('Sign in first.');
+      const id = crypto.randomUUID();
+      const ciphertext = await secure.encrypt({ messageId: id, senderId: user.id, kind: 'question' }, {
+        v: 1,
+        body: values.prompt.trim(),
+        question: { type: values.type, options: values.type === 'multiple_choice' ? options : [] },
       });
+      const saved = await send.mutateAsync({ enrollmentId, data: { id, kind: 'question', ciphertext } });
       cacheIncomingMessage(saved);
       questionForm.reset({ prompt: '', type: 'open_response', optionsText: '' });
       setQuestionOpen(false);
@@ -1025,12 +1166,9 @@ export default function MentorshipThreadPage() {
     try {
       for (const file of selected) {
         if (!ACCEPTED.includes(file.type) || file.size > MAX_FILE_SIZE || file.size < 1) throw new Error(`${file.name} is not supported. Use an image or document under 10 MB.`);
-        setUploadStatus(`Uploading ${file.name}…`);
-        const signed = await uploadRequest.mutateAsync({ enrollmentId, data: { fileName: file.name, contentType: file.type, size: file.size } });
-        const result = await fetch(signed.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
-        if (!result.ok) throw new Error(`Upload failed for ${file.name}. Please try again.`);
-        setPendingTokens((current) => [...current, signed.uploadToken]);
-        setPendingFileNames((current) => [...current, file.name]);
+        setUploadStatus(`Encrypting and uploading ${file.name}…`);
+        const uploaded = await uploadSecureFile(file);
+        setPendingFiles((current) => [...current, uploaded]);
         messageForm.clearErrors('body');
         uploadedCount += 1;
         setUploadStatus(`${uploadedCount} ${uploadedCount === 1 ? 'file is' : 'files are'} ready. Uploading remaining files…`);
@@ -1052,7 +1190,7 @@ export default function MentorshipThreadPage() {
   if (!user) return <main className="mx-auto max-w-4xl p-4 sm:p-8"><EmptyPanel title="Sign in to open this conversation" icon={<LockKeyhole className="h-6 w-6" />}><p>Your guide messages and shared files are private. Sign in to continue.</p><Button asChild variant="outline" className="mt-4"><Link href="/login">Sign in</Link></Button></EmptyPanel></main>;
   if (q.isError || !data || !thread) return <main className="mx-auto max-w-5xl space-y-4 p-4 sm:p-8"><Link href="/mentorship" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-muted-foreground"><ArrowLeft className="h-4 w-4" />All conversations</Link><ErrorPanel title="We could not open this conversation" message={errMsg(q.error)} onRetry={() => q.refetch()} /></main>;
   const isGuide = !!user.isGuide;
-  const messages = data.messages;
+  const messages = shownMessages;
   const responsesByQuestion = new Map<string, MentorshipMessage[]>();
   messages.filter((message) => message.kind === 'question_response' && message.replyToMessageId).forEach((response) => {
     const group = responsesByQuestion.get(response.replyToMessageId!) ?? [];
@@ -1085,10 +1223,19 @@ export default function MentorshipThreadPage() {
     .sort((a, b) => (a.message.meetingStartsAt ?? '').localeCompare(b.message.meetingStartsAt ?? ''))[0]?.message;
   const toolButton = 'inline-flex min-h-10 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
 
-  return <main className="flex min-w-0 flex-col gap-3">
+  const threadAside = <aside className="hidden min-h-0 min-w-0 lg:block"><ThreadList threads={threadsQuery.data} selectedId={enrollmentId} loading={threadsQuery.isLoading} error={threadsQuery.isError ? errMsg(threadsQuery.error) : undefined} onRetry={() => void threadsQuery.refetch()} isGuide={isGuide} className="h-full" /></aside>;
+  if (secure.status !== 'ready' || !secureContext) return <main className="flex min-w-0 flex-col gap-3">
     <Link href="/mentorship" className="inline-flex min-h-10 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-muted-foreground transition-colors hover:text-primary lg:hidden" data-testid="link-back-mentorship"><ArrowLeft className="h-4 w-4" />All conversations</Link>
     <div className="grid min-w-0 gap-4 lg:h-[calc(100dvh-10rem)] lg:min-h-[34rem] lg:grid-cols-[minmax(15rem,18rem)_minmax(0,1fr)]">
-      <aside className="hidden min-h-0 min-w-0 lg:block"><ThreadList threads={threadsQuery.data} selectedId={enrollmentId} loading={threadsQuery.isLoading} error={threadsQuery.isError ? errMsg(threadsQuery.error) : undefined} onRetry={() => void threadsQuery.refetch()} isGuide={isGuide} className="h-full" /></aside>
+      {threadAside}
+      <SecureChatGate secure={secure} contactName={contactName} courseTitle={thread.courseTitle} />
+    </div>
+  </main>;
+
+  return <SecureChatContext.Provider value={secureContext}><main className="flex min-w-0 flex-col gap-3">
+    <Link href="/mentorship" className="inline-flex min-h-10 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-muted-foreground transition-colors hover:text-primary lg:hidden" data-testid="link-back-mentorship"><ArrowLeft className="h-4 w-4" />All conversations</Link>
+    <div className="grid min-w-0 gap-4 lg:h-[calc(100dvh-10rem)] lg:min-h-[34rem] lg:grid-cols-[minmax(15rem,18rem)_minmax(0,1fr)]">
+      {threadAside}
 
       <section className="flex h-[calc(100dvh-15rem)] min-h-[28rem] min-w-0 flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-[0_18px_40px_-28px_hsl(var(--primary)/.45)] lg:h-full lg:min-h-0" aria-label={`Conversation about ${thread.courseTitle}`}>
         <header className="flex min-w-0 shrink-0 items-center gap-3 border-b border-border px-3 py-3 sm:px-5">
@@ -1108,6 +1255,7 @@ export default function MentorshipThreadPage() {
             <button type="button" onClick={() => { setMessageSearchOpen((open) => !open); setMessageSearch(''); }} aria-label={messageSearchOpen ? 'Close message search' : 'Search this conversation'} aria-expanded={messageSearchOpen} className={`grid h-10 w-10 place-items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${messageSearchOpen ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-muted-foreground hover:bg-secondary hover:text-primary'}`} data-testid="button-toggle-message-search"><Search className="h-4 w-4" /></button>
           </div>
         </header>
+        <SecureChatNotice secure={secure} />
         {!thread.guideId && <div role="status" data-testid="status-guide-pending" className="flex shrink-0 gap-3 border-b border-accent/20 bg-accent/5 px-4 py-3 text-sm"><LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-accent" /><p><strong>Guide assignment pending.</strong> The programme team will match a guide. You can read this space, but cannot send messages yet.</p></div>}
         {nextMeeting && <div className="shrink-0 border-b border-border bg-[hsl(var(--ledger-soft))]/60 px-3 py-3 sm:px-5" data-testid="banner-next-meeting">
           <MeetingDetails message={nextMeeting} title={meetingTitle} now={now} viewerId={user.id} compact />
@@ -1322,5 +1470,5 @@ export default function MentorshipThreadPage() {
       </Dialog>}
     </div>
     {preview && <div className="fixed inset-0 z-[70] grid place-items-center bg-primary/85 p-4" role="dialog" aria-modal="true" aria-label={`Preview ${preview.name}`} onClick={() => setPreview(null)} data-testid="dialog-image-preview"><div className="relative max-h-[88dvh] max-w-full" onClick={(e) => e.stopPropagation()}><button type="button" onClick={() => setPreview(null)} aria-label="Close image preview" data-testid="button-close-image-preview" className="absolute -right-3 -top-3 grid h-10 w-10 place-items-center rounded-full bg-card text-primary shadow-lg"><X className="h-5 w-5" /></button><img src={preview.url} alt={preview.name} className="max-h-[82dvh] max-w-full rounded-xl object-contain" /><p className="mt-2 text-center text-sm text-primary-foreground">{preview.name}</p></div></div>}
-  </main>;
+  </main></SecureChatContext.Provider>;
 }

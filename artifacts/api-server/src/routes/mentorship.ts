@@ -12,7 +12,9 @@ import {
   mentorshipNotificationPreferences,
   userNotificationPreferences,
   mentorshipQuestions,
+  mentorshipThreadKeys,
   mentorshipThreadReads,
+  userChatKeys,
   type Learner,
   type MentorshipMessage,
 } from "@workspace/db";
@@ -29,6 +31,17 @@ import {
   AnswerMentorshipQuestionParams,
   AnswerMentorshipQuestionResponse,
   DownloadMentorshipAttachmentParams,
+  EncryptLegacyMentorshipMessageBody,
+  EncryptLegacyMentorshipMessageParams,
+  EncryptLegacyMentorshipMessageResponse,
+  GetMentorshipThreadKeysParams,
+  GetMentorshipThreadKeysResponse,
+  GetMyChatKeyResponse,
+  SaveMyChatKeyBody,
+  SaveMyChatKeyResponse,
+  ShareMentorshipThreadKeysBody,
+  ShareMentorshipThreadKeysParams,
+  ShareMentorshipThreadKeysResponse,
   ListMentorshipMessagesParams,
   ListMentorshipMessagesResponse,
   ListMentorshipThreadsResponse,
@@ -49,6 +62,7 @@ import { getBrowserNotificationPreference, notifyUser } from "../lib/notificatio
 import {
   publishMentorshipMessage,
   publishMentorshipNotification,
+  publishMentorshipKeys,
   publishMentorshipRead,
 } from "../lib/mentorship-events";
 import { CHAT_REACTIONS, readPositionIncludesMessage, summarizeChatReactions } from "../lib/chat-features";
@@ -56,14 +70,20 @@ import { getMentorshipCounterpartId } from "../lib/mentorship-notifications";
 import {
   canAccessMentorshipThread,
   canSendMentorshipMessage,
-  isAllowedMentorshipAttachment,
-  isGoogleMeetLink,
-  isValidMentorshipQuestionResponse,
   MAX_MENTORSHIP_ATTACHMENT_BYTES,
-  MAX_MENTORSHIP_VOICE_NOTE_BYTES,
-  normalizeMentorshipQuestion,
   sanitizeMentorshipFileName,
 } from "../lib/mentorship-rules";
+import {
+  CIPHERTEXT_VERSION,
+  ciphertextThreadKeyId,
+  decideWraps,
+  ENCRYPTED_CONTENT_TYPE,
+  ENCRYPTION_OVERHEAD_BYTES,
+  encryptedPreview,
+  isValidChatIdentity,
+  mentorshipNotificationCopy,
+  validWraps,
+} from "../lib/mentorship-keys";
 import {
   createMentorshipUpload,
   mentorshipObjectFile,
@@ -108,23 +128,14 @@ function threadView(
   student: PersonSummary,
   guide: PersonSummary | null,
   user: Learner,
-  latest?: { kind: "text" | "meeting" | "question" | "question_response"; body: string; meetingAgenda: string; deletedAt: Date | null; createdAt: Date },
+  latest?: { kind: "text" | "meeting" | "question" | "question_response"; deletedAt: Date | null; createdAt: Date },
   messageCount = 0,
   unreadCount = 0,
 ) {
   const course = findCourse(enrollment.courseId);
   if (!course) return null;
-  const lastMessagePreview = latest
-    ? latest.deletedAt
-      ? "Message deleted"
-      : latest.kind === "meeting"
-      ? `Google Meet session${latest.meetingAgenda ? ` · ${latest.meetingAgenda}` : ""}`
-      : latest.kind === "question"
-        ? `Learning question · ${latest.body.trim().replace(/\s+/g, " ").slice(0, 130)}`
-        : latest.kind === "question_response"
-          ? `Question response · ${latest.body.trim().replace(/\s+/g, " ").slice(0, 130)}`
-      : latest.body.trim().replace(/\s+/g, " ").slice(0, 160) || "Shared an attachment"
-    : null;
+  // The server cannot read messages, so the preview names the kind of message only.
+  const lastMessagePreview = latest ? encryptedPreview(latest.kind, !!latest.deletedAt) : null;
   return {
     enrollmentId: enrollment.id,
     courseId: course.id,
@@ -151,8 +162,6 @@ async function buildThread(
   if (!access) return null;
   const [latest] = await db.selectDistinctOn([mentorshipMessages.enrollmentId], {
     kind: mentorshipMessages.kind,
-    body: mentorshipMessages.body,
-    meetingAgenda: mentorshipMessages.meetingAgenda,
     deletedAt: mentorshipMessages.deletedAt,
     createdAt: mentorshipMessages.createdAt,
   }).from(mentorshipMessages)
@@ -186,8 +195,6 @@ router.get("/mentorship/threads", async (req, res): Promise<void> => {
   const latestRows = await db.selectDistinctOn([mentorshipMessages.enrollmentId], {
     enrollmentId: mentorshipMessages.enrollmentId,
     kind: mentorshipMessages.kind,
-    body: mentorshipMessages.body,
-    meetingAgenda: mentorshipMessages.meetingAgenda,
     deletedAt: mentorshipMessages.deletedAt,
     createdAt: mentorshipMessages.createdAt,
   }).from(mentorshipMessages)
@@ -343,6 +350,7 @@ async function getMessagesForEnrollment(enrollmentId: string, viewerId: string) 
       size: attachment.size,
       downloadUrl: `/api/mentorship/attachments/${attachment.id}`,
       isImage: attachment.contentType.startsWith("image/"),
+      encrypted: attachment.encrypted,
     })),
   }));
 }
@@ -402,7 +410,7 @@ router.get("/mentorship/threads/:enrollmentId/messages", async (req, res): Promi
 router.post("/mentorship/threads/:enrollmentId/questions/:questionId/responses", async (req, res): Promise<void> => {
   const params = AnswerMentorshipQuestionParams.safeParse(req.params);
   const parsed = AnswerMentorshipQuestionBody.safeParse(req.body);
-  if (!params.success || !parsed.success) {
+  if (!params.success || !parsed.success || !ciphertextThreadKeyId(parsed.data.ciphertext)) {
     res.status(400).json({ error: "Write a response and try again." });
     return;
   }
@@ -420,44 +428,31 @@ router.post("/mentorship/threads/:enrollmentId/questions/:questionId/responses",
     res.status(403).json({ error: "A guide must be assigned before you can answer." });
     return;
   }
-  const [question] = await db.select({
-    message: mentorshipMessages,
-    question: mentorshipQuestions,
-  }).from(mentorshipMessages)
-    .innerJoin(mentorshipQuestions, eq(mentorshipQuestions.messageId, mentorshipMessages.id))
+  const [question] = await db.select({ id: mentorshipMessages.id, senderRole: mentorshipMessages.senderRole })
+    .from(mentorshipMessages)
     .where(and(
       eq(mentorshipMessages.id, params.data.questionId),
       eq(mentorshipMessages.enrollmentId, access.enrollment.id),
       eq(mentorshipMessages.kind, "question"),
+      isNull(mentorshipMessages.deletedAt),
     ))
     .limit(1);
-  if (!question || question.message.senderRole !== "guide") {
+  if (!question || question.senderRole !== "guide") {
     res.status(404).json({ error: "This question was not found in the conversation." });
     return;
   }
-  const responseText = parsed.data.response.trim();
-  const normalizedQuestion = {
-    type: question.question.type,
-    options: question.question.options,
-  };
-  if (!isValidMentorshipQuestionResponse(normalizedQuestion, responseText)) {
-    res.status(400).json({
-      error: question.question.type === "multiple_choice"
-        ? "Choose one of the options shown."
-        : "Write a response of up to 3,000 characters.",
-    });
-    return;
-  }
-
+  // The answer is encrypted, so the learner's app checks it against the options before sending.
   const [saved] = await db.insert(mentorshipMessages).values({
-    id: randomUUID(),
+    id: parsed.data.id,
     enrollmentId: access.enrollment.id,
     senderId: user.id,
     senderRole: "student",
     kind: "question_response",
-    body: responseText,
-    replyToMessageId: question.message.id,
-  }).returning();
+    body: "",
+    ciphertext: parsed.data.ciphertext,
+    encryptionVersion: CIPHERTEXT_VERSION,
+    replyToMessageId: question.id,
+  }).onConflictDoNothing().returning();
   if (!saved) {
     res.status(409).json({ error: "Your response could not be saved. Please try again." });
     return;
@@ -473,14 +468,8 @@ router.post("/mentorship/threads/:enrollmentId/questions/:questionId/responses",
   publishMentorshipMessage(access.enrollment.id, saved.id);
   if (access.guide) {
     publishMentorshipNotification(access.guide.id, access.enrollment.id, saved.id);
-    void notifyUser({
-      recipientId: access.guide.id,
-      actorId: user.id,
-      type: "question_reply",
-      title: `${user.name} answered your question`,
-      body: responseText.slice(0, 180),
-      href: `/mentorship/${access.enrollment.id}`,
-    });
+    const copy = mentorshipNotificationCopy("question_response", "student", user.name);
+    void notifyUser({ recipientId: access.guide.id, actorId: user.id, ...copy, href: `/mentorship/${access.enrollment.id}` });
   }
   res.status(201).set("Cache-Control", "private, no-store").json(result);
 });
@@ -501,19 +490,21 @@ router.post("/mentorship/threads/:enrollmentId/uploads", async (req, res): Promi
     res.status(403).json({ error: "A guide must be assigned before you can send messages." });
     return;
   }
-  if (!isAllowedMentorshipAttachment(parsed.data.contentType, parsed.data.size)) {
-    res.status(400).json({ error: `Use a voice note up to ${MAX_MENTORSHIP_VOICE_NOTE_BYTES / (1024 * 1024)} MB, or an image or document up to ${MAX_MENTORSHIP_ATTACHMENT_BYTES / (1024 * 1024)} MB.` });
+  if (parsed.data.size > MAX_MENTORSHIP_ATTACHMENT_BYTES + ENCRYPTION_OVERHEAD_BYTES) {
+    res.status(400).json({ error: `Use a file up to ${MAX_MENTORSHIP_ATTACHMENT_BYTES / (1024 * 1024)} MB.` });
     return;
   }
   try {
+    // Files are encrypted in the browser. Their real name and type travel only inside the message.
     const upload = await createMentorshipUpload({
       enrollmentId: params.data.enrollmentId,
       userId: req.learner!.id,
-      fileName: parsed.data.fileName,
-      contentType: parsed.data.contentType,
+      fileName: "attachment",
+      contentType: ENCRYPTED_CONTENT_TYPE,
       size: parsed.data.size,
+      encrypted: true,
     });
-    res.status(201).json(RequestMentorshipUploadResponse.parse(upload));
+    res.status(201).json(RequestMentorshipUploadResponse.parse({ ...upload, attachmentId: upload.objectId }));
   } catch (error) {
     req.log.error({ err: error }, "Could not create mentorship attachment upload");
     res.status(503).json({ error: "File uploads are temporarily unavailable. Please try again." });
@@ -583,7 +574,7 @@ router.post("/mentorship/threads/:enrollmentId/meet-events", async (req, res): P
 router.post("/mentorship/threads/:enrollmentId/messages", async (req, res): Promise<void> => {
   const params = ListMentorshipMessagesParams.safeParse(req.params);
   const parsed = SendMentorshipMessageBody.safeParse(req.body);
-  if (!params.success || !parsed.success) {
+  if (!params.success || !parsed.success || !ciphertextThreadKeyId(parsed.data.ciphertext)) {
     res.status(400).json({ error: "Check the message and try again." });
     return;
   }
@@ -597,8 +588,6 @@ router.post("/mentorship/threads/:enrollmentId/messages", async (req, res): Prom
     res.status(403).json({ error: "A guide must be assigned before you can send messages." });
     return;
   }
-  const body = (parsed.data.body ?? "").trim();
-  const meetingAgenda = (parsed.data.meetingAgenda ?? "").trim();
   const uploadTokens = parsed.data.uploadTokens ?? [];
   let replyToMessageId: string | null = null;
   if (parsed.data.replyToMessageId) {
@@ -617,32 +606,18 @@ router.post("/mentorship/threads/:enrollmentId/messages", async (req, res): Prom
     }
     replyToMessageId = reply.id;
   }
-  let questionData: ReturnType<typeof normalizeMentorshipQuestion> = null;
-  if (parsed.data.kind === "meeting") {
-    if (user.role !== "guide") {
-      res.status(403).json({ error: "Only the assigned guide can share a Meet session." });
-      return;
-    }
-    if (!parsed.data.meetingUrl || !isGoogleMeetLink(parsed.data.meetingUrl) || uploadTokens.length || parsed.data.question) {
-      res.status(400).json({ error: "Paste a valid Google Meet link. Meeting posts cannot include file attachments." });
-      return;
-    }
-  } else if (parsed.data.kind === "question") {
-    if (user.role !== "guide") {
-      res.status(403).json({ error: "Only the assigned guide can ask a learning question." });
-      return;
-    }
-    if (!body || body.length > 1200 || uploadTokens.length || parsed.data.meetingUrl || parsed.data.meetingStartsAt || meetingAgenda || !parsed.data.question) {
-      res.status(400).json({ error: "Add a question of up to 1,200 characters, with no attachments or meeting details." });
-      return;
-    }
-    questionData = normalizeMentorshipQuestion(parsed.data.question.type, parsed.data.question.options);
-    if (!questionData) {
-      res.status(400).json({ error: "A multiple-choice question needs 2–6 distinct options. Open questions do not use options." });
-      return;
-    }
-  } else if (parsed.data.meetingUrl || parsed.data.meetingStartsAt || parsed.data.meetingAgenda || parsed.data.question) {
-    res.status(400).json({ error: "Meeting details can only be included in a Meet session post." });
+  // Content checks (Meet links, question options, lengths) run in the sender's app, because the
+  // server only sees ciphertext. The kind stays readable so role rules still apply here.
+  if (parsed.data.kind === "meeting" && user.role !== "guide") {
+    res.status(403).json({ error: "Only the assigned guide can share a Meet session." });
+    return;
+  }
+  if (parsed.data.kind === "question" && user.role !== "guide") {
+    res.status(403).json({ error: "Only the assigned guide can ask a learning question." });
+    return;
+  }
+  if (parsed.data.kind !== "text" && uploadTokens.length) {
+    res.status(400).json({ error: "Only a regular message can include files." });
     return;
   }
 
@@ -651,16 +626,13 @@ router.post("/mentorship/threads/:enrollmentId/messages", async (req, res): Prom
     const claim = verifyMentorshipUploadToken(token, {
       enrollmentId: params.data.enrollmentId,
       userId: user.id,
+      encrypted: true,
     });
     if (!claim || !await verifyUploadedMentorshipFile(claim)) {
       res.status(400).json({ error: "An attachment is missing, expired or invalid. Upload it again." });
       return;
     }
     claims.push(claim);
-  }
-  if (parsed.data.kind === "text" && !body && claims.length === 0) {
-    res.status(400).json({ error: "Write a message or add an attachment before sending." });
-    return;
   }
   if (claims.length > 0) {
     const reused = await db.select({ id: mentorshipAttachments.id }).from(mentorshipAttachments)
@@ -676,34 +648,28 @@ router.post("/mentorship/threads/:enrollmentId/messages", async (req, res): Prom
   try {
     const result = await db.transaction(async (tx) => {
       const [message] = await tx.insert(mentorshipMessages).values({
-        id: randomUUID(),
+        id: parsed.data.id,
         enrollmentId: access.enrollment.id,
         senderId: user.id,
         senderRole: user.role === "guide" ? "guide" : "student",
         kind: parsed.data.kind,
-        body,
-        meetingUrl: parsed.data.kind === "meeting" ? parsed.data.meetingUrl! : null,
-        meetingStartsAt: parsed.data.kind === "meeting" ? parsed.data.meetingStartsAt ?? null : null,
-        meetingAgenda: parsed.data.kind === "meeting" ? meetingAgenda : "",
+        body: "",
+        ciphertext: parsed.data.ciphertext,
+        encryptionVersion: CIPHERTEXT_VERSION,
         replyToMessageId,
       }).returning();
       if (!message) throw new Error("Message insert did not return a row.");
-      if (questionData) {
-        await tx.insert(mentorshipQuestions).values({
-          messageId: message.id,
-          type: questionData.type,
-          options: questionData.options,
-        });
-      }
       const attachments = claims.length
         ? await tx.insert(mentorshipAttachments).values(claims.map((claim) => ({
-          id: randomUUID(),
+          // The id is the stored object's id, which the sender's encrypted message refers to.
+          id: claim.objectPath.slice("/objects/mentor-chat/".length),
           messageId: message.id,
           objectPath: claim.objectPath,
-          fileName: claim.fileName,
-          contentType: claim.contentType,
+          fileName: "attachment",
+          contentType: ENCRYPTED_CONTENT_TYPE,
           size: claim.size,
           uploadedBy: user.id,
+          encrypted: true,
         }))).returning()
         : [];
       return { message, attachments };
@@ -719,7 +685,7 @@ router.post("/mentorship/threads/:enrollmentId/messages", async (req, res): Prom
   const response = SendMentorshipMessageResponse.parse({
     ...saved,
     senderName: user.name,
-    question: questionData,
+    question: null,
     reactions: [],
     readByCount: 0,
     attachments: savedAttachments.map((attachment) => ({
@@ -728,28 +694,16 @@ router.post("/mentorship/threads/:enrollmentId/messages", async (req, res): Prom
       contentType: attachment.contentType,
       size: attachment.size,
       downloadUrl: `/api/mentorship/attachments/${attachment.id}`,
-      isImage: attachment.contentType.startsWith("image/"),
+      isImage: false,
+      encrypted: true,
     })),
   });
   publishMentorshipMessage(access.enrollment.id, saved.id);
   const recipientId = getMentorshipCounterpartId(user.id, access.student.id, access.guide?.id ?? null);
   if (recipientId) {
     publishMentorshipNotification(recipientId, access.enrollment.id, saved.id);
-    const isGuideQuestion = saved.kind === "question" && user.role === "guide";
-    const isStudentReply = saved.kind === "question_response" && user.role === "student";
-    const title = isGuideQuestion ? "A learning question from your guide"
-      : isStudentReply ? "A learner answered your question"
-        : `New message from ${user.name}`;
-    const preview = saved.body.trim().replace(/\s+/g, " ").slice(0, 180)
-      || (saved.kind === "meeting" ? "A Google Meet session was shared." : "An attachment was shared.");
-    void notifyUser({
-      recipientId,
-      actorId: user.id,
-      type: isGuideQuestion ? "guide_question" : isStudentReply ? "question_reply" : "direct_message",
-      title,
-      body: preview,
-      href: `/mentorship/${access.enrollment.id}`,
-    });
+    const copy = mentorshipNotificationCopy(saved.kind, user.role === "guide" ? "guide" : "student", user.name);
+    void notifyUser({ recipientId, actorId: user.id, ...copy, href: `/mentorship/${access.enrollment.id}` });
   }
   res.status(201).set("Cache-Control", "private, no-store").json(response);
 });
@@ -759,6 +713,10 @@ router.patch("/mentorship/threads/:enrollmentId/messages/:messageId", async (req
   const parsed = EditMentorshipMessageBody.safeParse(req.body);
   if (!params.success || !parsed.success) {
     res.status(400).json({ error: "Write a message of up to 5,000 characters." });
+    return;
+  }
+  if (!ciphertextThreadKeyId(parsed.data.ciphertext)) {
+    res.status(400).json({ error: "The edited message is not encrypted correctly. Reload and try again." });
     return;
   }
   const user = req.learner!;
@@ -780,12 +738,12 @@ router.patch("/mentorship/threads/:enrollmentId/messages/:messageId", async (req
     res.status(403).json({ error: "You can only edit your own messages." });
     return;
   }
-  const body = parsed.data.body.trim();
-  if (!body) {
-    res.status(400).json({ error: "A message cannot be empty." });
-    return;
-  }
-  await db.update(mentorshipMessages).set({ body, editedAt: new Date() })
+  await db.update(mentorshipMessages).set({
+    body: "",
+    ciphertext: parsed.data.ciphertext,
+    encryptionVersion: CIPHERTEXT_VERSION,
+    editedAt: new Date(),
+  })
     .where(eq(mentorshipMessages.id, message.id));
   const updated = (await getMessagesForEnrollment(access.enrollment.id, user.id))
     .find((item) => item.id === message.id);
@@ -822,7 +780,7 @@ router.delete("/mentorship/threads/:enrollmentId/messages/:messageId", async (re
     res.status(403).json({ error: "You can only delete your own messages." });
     return;
   }
-  await db.update(mentorshipMessages).set({ body: "", deletedAt: new Date() })
+  await db.update(mentorshipMessages).set({ body: "", ciphertext: null, deletedAt: new Date() })
     .where(eq(mentorshipMessages.id, message.id));
   const updated = (await getMessagesForEnrollment(access.enrollment.id, user.id))
     .find((item) => item.id === message.id);
@@ -885,6 +843,236 @@ router.put("/mentorship/threads/:enrollmentId/messages/:messageId/reactions", as
     messageId: message.id,
     reactions,
   }));
+});
+
+/* ------------------------------------------------------------------ */
+/* End-to-end encryption keys                                          */
+/* ------------------------------------------------------------------ */
+
+function chatKeyView(row: typeof userChatKeys.$inferSelect | undefined) {
+  return row ? {
+    keyId: row.keyId,
+    publicKey: row.publicKey,
+    encryptedPrivateKey: row.encryptedPrivateKey,
+    iv: row.iv,
+    salt: row.salt,
+    iterations: row.iterations,
+    createdAt: row.createdAt,
+    replacedEarlierKey: row.replacedEarlierKey,
+  } : null;
+}
+
+router.get("/mentorship/chat-key", async (req, res): Promise<void> => {
+  const user = req.learner!;
+  if (!roleCanUseMentorship(user)) {
+    res.status(403).json({ error: "Student or assigned guide access is required." });
+    return;
+  }
+  const [row] = await db.select().from(userChatKeys).where(eq(userChatKeys.userId, user.id)).limit(1);
+  res.set("Cache-Control", "private, no-store").json(GetMyChatKeyResponse.parse({ key: chatKeyView(row) }));
+});
+
+router.put("/mentorship/chat-key", async (req, res): Promise<void> => {
+  const user = req.learner!;
+  if (!roleCanUseMentorship(user)) {
+    res.status(403).json({ error: "Student or assigned guide access is required." });
+    return;
+  }
+  const parsed = SaveMyChatKeyBody.safeParse(req.body);
+  if (!parsed.success || !isValidChatIdentity(parsed.data)) {
+    res.status(400).json({ error: "The secure chat key is not in the expected format." });
+    return;
+  }
+  const input = parsed.data;
+  const { row, changed } = await db.transaction(async (tx) => {
+    const [existing] = await tx.select().from(userChatKeys).where(eq(userChatKeys.userId, user.id)).for("update").limit(1);
+    if (existing?.keyId === input.keyId) return { row: existing, changed: false };
+    const [saved] = await tx.insert(userChatKeys).values({
+      userId: user.id,
+      keyId: input.keyId,
+      publicKey: input.publicKey,
+      encryptedPrivateKey: input.encryptedPrivateKey,
+      iv: input.iv,
+      salt: input.salt,
+      iterations: input.iterations,
+      replacedEarlierKey: !!existing,
+    }).onConflictDoUpdate({
+      target: userChatKeys.userId,
+      set: {
+        keyId: input.keyId,
+        publicKey: input.publicKey,
+        encryptedPrivateKey: input.encryptedPrivateKey,
+        iv: input.iv,
+        salt: input.salt,
+        iterations: input.iterations,
+        replacedEarlierKey: true,
+        createdAt: new Date(),
+      },
+    }).returning();
+    // Keys wrapped for the old chat key can no longer be opened; the other participant re-shares.
+    if (existing) await tx.delete(mentorshipThreadKeys).where(eq(mentorshipThreadKeys.userId, user.id));
+    return { row: saved, changed: true };
+  });
+  // Tell open conversations, so the other participant's app shares the conversation key now.
+  if (changed) {
+    const rooms = await db.select({ id: enrollments.id }).from(enrollments)
+      .where(user.role === "guide" ? eq(enrollments.guideId, user.id) : eq(enrollments.userId, user.id));
+    for (const room of rooms) publishMentorshipKeys(room.id);
+  }
+  res.set("Cache-Control", "private, no-store").json(SaveMyChatKeyResponse.parse({ key: chatKeyView(row) }));
+});
+
+type Executor = Pick<typeof db, "select">;
+
+async function threadKeyState(executor: Executor, access: NonNullable<Awaited<ReturnType<typeof loadEnrollmentAccess>>>, viewerId: string) {
+  const people = [
+    { ...access.student, role: "student" as const },
+    ...(access.guide ? [{ ...access.guide, role: "guide" as const }] : []),
+  ];
+  const [keys, wraps] = await Promise.all([
+    executor.select().from(userChatKeys).where(inArray(userChatKeys.userId, people.map((person) => person.id))),
+    executor.select().from(mentorshipThreadKeys).where(eq(mentorshipThreadKeys.enrollmentId, access.enrollment.id)),
+  ]);
+  const keyByUser = new Map(keys.map((key) => [key.userId, key]));
+  const participants = people.map((person) => ({ userId: person.id, keyId: keyByUser.get(person.id)?.keyId ?? null }));
+  const usable = validWraps(participants, wraps);
+  const usableByUser = new Map(usable.map((wrap) => [wrap.userId, wraps.find((row) => row.userId === wrap.userId)!]));
+  const mine = usableByUser.get(viewerId);
+  return {
+    participants,
+    wraps,
+    view: {
+      threadKeyId: usable[0]?.threadKeyId ?? null,
+      participants: people.map((person) => {
+        const key = keyByUser.get(person.id);
+        return {
+          userId: person.id,
+          name: person.name,
+          role: person.role,
+          keyId: key?.keyId ?? null,
+          publicKey: key?.publicKey ?? null,
+          keyCreatedAt: key?.createdAt ?? null,
+          keyReplacedEarlierKey: key?.replacedEarlierKey ?? false,
+          hasThreadKey: usableByUser.has(person.id),
+        };
+      }),
+      myWrap: mine ? {
+        threadKeyId: mine.threadKeyId,
+        recipientKeyId: mine.recipientKeyId,
+        ephemeralPublicKey: mine.ephemeralPublicKey,
+        iv: mine.iv,
+        wrappedKey: mine.wrappedKey,
+      } : null,
+    },
+  };
+}
+
+router.get("/mentorship/threads/:enrollmentId/keys", async (req, res): Promise<void> => {
+  const params = GetMentorshipThreadKeysParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Choose a valid course conversation." });
+    return;
+  }
+  const access = await loadEnrollmentAccess(params.data.enrollmentId, req.learner!);
+  if (!access) {
+    res.status(403).json({ error: "You are not part of this conversation." });
+    return;
+  }
+  const state = await threadKeyState(db, access, req.learner!.id);
+  res.set("Cache-Control", "private, no-store").json(GetMentorshipThreadKeysResponse.parse(state.view));
+});
+
+router.put("/mentorship/threads/:enrollmentId/keys", async (req, res): Promise<void> => {
+  const params = ShareMentorshipThreadKeysParams.safeParse(req.params);
+  const parsed = ShareMentorshipThreadKeysBody.safeParse(req.body);
+  if (!params.success || !parsed.success) {
+    res.status(400).json({ error: "The shared key is not in the expected format." });
+    return;
+  }
+  const user = req.learner!;
+  const access = await loadEnrollmentAccess(params.data.enrollmentId, user);
+  if (!access) {
+    res.status(403).json({ error: "You are not part of this conversation." });
+    return;
+  }
+  const outcome = await db.transaction(async (tx) => {
+    // One sharer at a time per conversation, so two participants cannot start two different keys.
+    await tx.select({ id: enrollments.id }).from(enrollments).where(eq(enrollments.id, access.enrollment.id)).for("update");
+    const state = await threadKeyState(tx, access, user.id);
+    const decision = decideWraps(user.id, state.participants, state.wraps, parsed.data.wraps);
+    if (!decision.ok) return decision;
+    const participantIds = state.participants.map((participant) => participant.userId);
+    // A guide who was replaced keeps no key for this conversation.
+    await tx.delete(mentorshipThreadKeys).where(and(
+      eq(mentorshipThreadKeys.enrollmentId, access.enrollment.id),
+      sql`${mentorshipThreadKeys.userId} not in (${sql.join(participantIds.map((id) => sql`${id}`), sql`, `)})`,
+    ));
+    for (const wrap of decision.accept) {
+      const values = {
+        threadKeyId: wrap.threadKeyId.toLowerCase(),
+        recipientKeyId: wrap.recipientKeyId,
+        ephemeralPublicKey: wrap.ephemeralPublicKey,
+        iv: wrap.iv,
+        wrappedKey: wrap.wrappedKey,
+        wrappedBy: user.id,
+        createdAt: new Date(),
+      };
+      await tx.insert(mentorshipThreadKeys).values({ enrollmentId: access.enrollment.id, userId: wrap.userId, ...values })
+        .onConflictDoUpdate({ target: [mentorshipThreadKeys.enrollmentId, mentorshipThreadKeys.userId], set: values });
+    }
+    return { ok: true as const, changed: decision.accept.length > 0 };
+  });
+  if (!outcome.ok) {
+    res.status(outcome.status).json({ error: outcome.error });
+    return;
+  }
+  if (outcome.changed) publishMentorshipKeys(access.enrollment.id);
+  const state = await threadKeyState(db, access, user.id);
+  res.set("Cache-Control", "private, no-store").json(ShareMentorshipThreadKeysResponse.parse(state.view));
+});
+
+/** Messages saved before secure chat: a participant's app encrypts them, then the readable copy is deleted. */
+router.post("/mentorship/threads/:enrollmentId/messages/:messageId/encrypt", async (req, res): Promise<void> => {
+  const params = EncryptLegacyMentorshipMessageParams.safeParse(req.params);
+  const parsed = EncryptLegacyMentorshipMessageBody.safeParse(req.body);
+  if (!params.success || !parsed.success || !ciphertextThreadKeyId(parsed.data.ciphertext)) {
+    res.status(400).json({ error: "The encrypted message is not in the expected format." });
+    return;
+  }
+  const user = req.learner!;
+  const access = await loadEnrollmentAccess(params.data.enrollmentId, user);
+  if (!access) {
+    res.status(403).json({ error: "You are not part of this conversation." });
+    return;
+  }
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx.update(mentorshipMessages).set({
+      body: "",
+      meetingUrl: null,
+      meetingStartsAt: null,
+      meetingAgenda: "",
+      ciphertext: parsed.data.ciphertext,
+      encryptionVersion: CIPHERTEXT_VERSION,
+    }).where(and(
+      eq(mentorshipMessages.id, params.data.messageId),
+      eq(mentorshipMessages.enrollmentId, access.enrollment.id),
+      isNull(mentorshipMessages.encryptionVersion),
+      isNull(mentorshipMessages.deletedAt),
+    )).returning({ id: mentorshipMessages.id });
+    if (row) await tx.update(mentorshipQuestions).set({ options: [] }).where(eq(mentorshipQuestions.messageId, row.id));
+    return row;
+  });
+  if (!updated) {
+    res.status(404).json({ error: "This message is already encrypted or was deleted." });
+    return;
+  }
+  const message = (await getMessagesForEnrollment(access.enrollment.id, user.id)).find((item) => item.id === updated.id);
+  if (!message) {
+    res.status(404).json({ error: "This message could not be reloaded." });
+    return;
+  }
+  publishMentorshipMessage(access.enrollment.id, updated.id);
+  res.set("Cache-Control", "private, no-store").json(EncryptLegacyMentorshipMessageResponse.parse(message));
 });
 
 router.get("/mentorship/attachments/:attachmentId", async (req, res): Promise<void> => {

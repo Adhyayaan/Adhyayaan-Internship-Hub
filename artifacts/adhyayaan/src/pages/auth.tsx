@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
-import { ArrowRight, Compass, Eye, EyeOff, Loader2 } from 'lucide-react';
-import { getGetAuthProvidersQueryKey, useCompleteProfile, useGetAuthProviders, useLogin, useRegister } from '@workspace/api-client-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Compass, Eye, EyeOff, Loader2, MailCheck } from 'lucide-react';
+import { getGetAuthProvidersQueryKey, useCheckPasswordResetToken, useCompleteProfile, useGetAuthProviders, useLogin, useRegister, useRequestPasswordReset, useResetPassword } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -31,7 +31,7 @@ export function AuthSplash() {
   );
 }
 
-function Frame({ mode, children }: { mode: 'login' | 'register' | 'profile'; children: ReactNode }) {
+function Frame({ mode, children }: { mode: 'login' | 'register' | 'profile' | 'recover'; children: ReactNode }) {
   const next = useNext();
   return (
     <div className="auth-frame relative min-h-[100dvh] overflow-hidden bg-[hsl(232_52%_16%)] lg:grid lg:grid-cols-[1.02fr_1fr]">
@@ -78,7 +78,7 @@ function Frame({ mode, children }: { mode: 'login' | 'register' | 'profile'; chi
             <p className="absolute bottom-3 left-4 right-4 font-display text-lg leading-tight text-primary-foreground">A coach at every step of your internship.</p>
           </div>
 
-          {mode !== 'profile' && <div role="tablist" aria-label="Account" className="auth-tabs relative mb-7 grid grid-cols-2 rounded-full bg-secondary p-1">
+          {(mode === 'login' || mode === 'register') && <div role="tablist" aria-label="Account" className="auth-tabs relative mb-7 grid grid-cols-2 rounded-full bg-secondary p-1">
             <span aria-hidden className={`absolute inset-y-1 w-[calc(50%-4px)] rounded-full bg-card shadow-sm ring-1 ring-border transition-transform duration-300 ${mode === 'login' ? 'translate-x-1' : 'translate-x-[calc(100%+4px)]'}`} />
             <Link href={authHref('login', next)} role="tab" aria-selected={mode === 'login'} data-testid="tab-login"
               className={`relative z-10 rounded-full py-2 text-center text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${mode === 'login' ? 'text-primary' : 'text-muted-foreground hover:text-primary'}`}>Sign in</Link>
@@ -90,7 +90,7 @@ function Frame({ mode, children }: { mode: 'login' | 'register' | 'profile'; chi
             {children}
           </section>
 
-          {mode !== 'profile' && <div className="mt-8 flex items-center gap-3 border-t border-dashed pt-6">
+          {(mode === 'login' || mode === 'register') && <div className="mt-8 flex items-center gap-3 border-t border-dashed pt-6">
             <Compass className="h-4 w-4 text-accent" />
             <p className="flex-1 text-sm text-muted-foreground">Just looking?</p>
             <Link href="/explore" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded" data-testid="link-browse">
@@ -208,7 +208,10 @@ export function Login() {
       <GoogleSignIn next={next} label="Continue with Google" />
       <form onSubmit={submit} className="mt-6 space-y-4" noValidate={false}>
         <Field id="email" label="Email" type="email" autoComplete="email" inputMode="email" maxLength={254} required autoFocus={!googleError} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="you@college.ac.in" />
-        <PasswordField id="password" label="Password" autoComplete="current-password" minLength={10} maxLength={128} required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+        <div>
+          <PasswordField id="password" label="Password" autoComplete="current-password" minLength={10} maxLength={128} required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+          <p className="mt-2 text-right text-sm"><Link href={`/forgot-password${f.email.trim() ? `?email=${encodeURIComponent(f.email.trim())}` : ''}`} className="font-medium text-accent underline-offset-4 hover:underline" data-testid="link-forgot-password">Forgot password?</Link></p>
+        </div>
         <ErrorNote err={err} />
         <Button type="submit" disabled={login.isPending} className="h-12 w-full rounded-xl bg-accent text-base hover:bg-accent/90" data-testid="button-login">
           {login.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Signing in</> : <>Sign in <ArrowRight className="ml-2 h-4 w-4" /></>}
@@ -301,6 +304,112 @@ export function CompleteProfile() {
           {save.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving</> : <>Continue <ArrowRight className="ml-2 h-4 w-4" /></>}
         </Button>
       </form>
+    </Frame>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Forgotten password                                                  */
+/* ------------------------------------------------------------------ */
+
+export function ForgotPassword() {
+  useTitle('Reset your password');
+  const search = useSearch();
+  const request = useRequestPasswordReset();
+  const [email, setEmail] = useState(() => new URLSearchParams(search).get('email') ?? '');
+  const [sent, setSent] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); setErr(null);
+    try { const result = await request.mutateAsync({ data: { email: email.trim() } }); setSent(result.message); }
+    catch (x) { setErr(errMsg(x)); }
+  };
+  return (
+    <Frame mode="recover">
+      <Link href="/login" className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary" data-testid="link-back-login"><ArrowLeft className="h-4 w-4" />Back to sign in</Link>
+      {sent ? <div data-testid="status-reset-requested">
+        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[hsl(168_40%_36%/.12)] text-[hsl(168_40%_30%)]"><MailCheck className="h-6 w-6" /></span>
+        <h1 className="mt-4 font-display text-4xl font-semibold leading-tight text-primary">Check your email</h1>
+        <p className="mt-3 text-muted-foreground">{sent}</p>
+        <p className="mt-3 text-sm text-muted-foreground">Signed up with Google? You can still use this to set a password for your account.</p>
+        <Button type="button" variant="outline" onClick={() => setSent(null)} className="mt-6 h-11 rounded-xl" data-testid="button-reset-send-again">Use a different email</Button>
+      </div> : <>
+        <h1 className="font-display text-4xl font-semibold leading-tight text-primary">Forgot your password?</h1>
+        <p className="mt-2 text-muted-foreground">Enter the email you use for Adhyayaan. We will send you a link to choose a new password.</p>
+        <form onSubmit={submit} className="mt-8 space-y-4">
+          <Field id="reset-email" label="Email" type="email" autoComplete="email" inputMode="email" maxLength={254} required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@college.ac.in" />
+          <ErrorNote err={err} />
+          <Button type="submit" disabled={request.isPending} className="h-12 w-full rounded-xl bg-accent text-base hover:bg-accent/90" data-testid="button-request-reset">
+            {request.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Sending</> : <>Send reset link <ArrowRight className="ml-2 h-4 w-4" /></>}
+          </Button>
+        </form>
+      </>}
+    </Frame>
+  );
+}
+
+/** Reads the token from the link's #fragment once, then removes it from the address bar and history. */
+function useResetToken() {
+  const [token] = useState(() => {
+    const value = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token') ?? '';
+    if (window.location.hash) window.history.replaceState(window.history.state, '', window.location.pathname);
+    return value;
+  });
+  return token;
+}
+
+export function ResetPassword() {
+  useTitle('Choose a new password');
+  const token = useResetToken();
+  const check = useCheckPasswordResetToken();
+  const resetPassword = useResetPassword();
+  const resetSession = useResetForSession();
+  const [, nav] = useLocation();
+  const [f, setF] = useState({ password: '', confirm: '' });
+  const [err, setErr] = useState<string | null>(null);
+  const [status, setStatus] = useState<{ valid: boolean; email: string | null } | null>(null);
+  const checkToken = check.mutateAsync;
+  useEffect(() => {
+    if (!token) { setStatus({ valid: false, email: null }); return; }
+    checkToken({ data: { token } }).then(setStatus, () => setStatus({ valid: false, email: null }));
+  }, [token, checkToken]);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); setErr(null);
+    if (f.password.length < 10) return setErr('Password needs at least 10 characters.');
+    if (f.password !== f.confirm) return setErr('The two passwords do not match.');
+    try {
+      const s = await resetPassword.mutateAsync({ data: { token, newPassword: f.password } });
+      resetSession(s);
+      const destination = s.user?.isSuperadmin ? '/superadmin' : s.user?.isAdmin ? '/admin' : s.user?.isGuide ? '/guide' : '/';
+      nav(s.user?.assessmentRequired && !s.user.assessmentCompletedAt && !s.user.isAdmin && !s.user.isSuperadmin && !s.user.isGuide ? assessmentHref(destination) : destination, { replace: true });
+    } catch (x) { setErr(errMsg(x)); }
+  };
+  if (!status) return <AuthSplash />;
+  const pwLen = f.password.length;
+  return (
+    <Frame mode="recover">
+      {!status.valid ? <div data-testid="status-reset-invalid">
+        <h1 className="font-display text-4xl font-semibold leading-tight text-primary">This link has expired</h1>
+        <p className="mt-3 text-muted-foreground">Reset links work once, for 30 minutes. Ask for a new one and use the latest email we send.</p>
+        <Button asChild className="mt-6 h-12 rounded-xl bg-accent px-5 text-base hover:bg-accent/90"><Link href="/forgot-password" data-testid="link-request-new-reset">Send a new link <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
+      </div> : <>
+        <h1 className="font-display text-4xl font-semibold leading-tight text-primary">Choose a new password</h1>
+        <p className="mt-2 text-muted-foreground">For <strong className="font-semibold text-foreground">{status.email}</strong>. Every other device will be signed out.</p>
+        <form onSubmit={submit} className="mt-8 space-y-4">
+          <div>
+            <PasswordField id="new-password" label="New password" autoComplete="new-password" minLength={10} maxLength={128} required autoFocus value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} hint={pwLen >= 10 ? 'Length looks good.' : `At least 10 characters (${pwLen}/10).`} />
+            <div className="mt-2 h-1 overflow-hidden rounded-full bg-secondary" aria-hidden>
+              <div className={`h-full origin-left rounded-full transition-transform duration-300 ${pwLen >= 10 ? 'bg-[hsl(168_40%_36%)]' : 'bg-accent'}`} style={{ transform: `scaleX(${Math.min(1, pwLen / 10)})` }} />
+            </div>
+          </div>
+          <PasswordField id="confirm-password" label="Enter it again" autoComplete="new-password" minLength={10} maxLength={128} required value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} />
+          <ErrorNote err={err} />
+          <Button type="submit" disabled={resetPassword.isPending} className="h-12 w-full rounded-xl bg-accent text-base hover:bg-accent/90" data-testid="button-reset-password">
+            {resetPassword.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving</> : <><CheckCircle2 className="mr-2 h-4 w-4" />Save new password</>}
+          </Button>
+        </form>
+        <p className="mt-6 text-xs text-muted-foreground">Your secure chat PIN does not change. It is separate from your password.</p>
+      </>}
     </Frame>
   );
 }

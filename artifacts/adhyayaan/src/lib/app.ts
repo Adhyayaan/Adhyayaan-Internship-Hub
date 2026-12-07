@@ -14,6 +14,7 @@ import {
   type Module,
   type Session,
 } from '@workspace/api-client-react';
+import { clearSecureChatKeys } from './secure-chat';
 export { formatIndiaDate } from './date-format';
 
 export function useAuth() {
@@ -70,6 +71,8 @@ export function useSignOut() {
   const signOut = async () => {
     await logout.mutateAsync();
     setLeaving(true);
+    // Forget unlocked secure chat keys, so the next person on this browser needs the chat PIN.
+    await clearSecureChatKeys();
     await qc.cancelQueries();
     window.location.replace(import.meta.env.BASE_URL);
   };

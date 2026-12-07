@@ -3772,6 +3772,210 @@ export const CreateNotificationAnnouncementResponse = zod.object({
 })
 
 
+/**
+ * The signed-in user's secure chat key. The private key is encrypted with the user's chat PIN, which the server never receives.
+ */
+export const GetMyChatKeyResponse = zod.object({
+  "key": zod.union([zod.object({
+  "keyId": zod.string().uuid(),
+  "publicKey": zod.string(),
+  "encryptedPrivateKey": zod.string(),
+  "iv": zod.string(),
+  "salt": zod.string(),
+  "iterations": zod.number().int(),
+  "createdAt": zod.coerce.date(),
+  "replacedEarlierKey": zod.boolean()
+}),zod.null()])
+})
+
+
+/**
+ * Sets up secure chat, or replaces the key after a forgotten PIN. Replacing it removes every conversation key shared with the old key.
+ */
+export const saveMyChatKeyBodyPublicKeyMin = 80;
+export const saveMyChatKeyBodyPublicKeyMax = 200;
+
+export const saveMyChatKeyBodyEncryptedPrivateKeyMin = 100;
+export const saveMyChatKeyBodyEncryptedPrivateKeyMax = 400;
+
+export const saveMyChatKeyBodyIvMin = 16;
+export const saveMyChatKeyBodyIvMax = 16;
+
+export const saveMyChatKeyBodySaltMin = 22;
+export const saveMyChatKeyBodySaltMax = 22;
+
+export const saveMyChatKeyBodyIterationsMin = 100000;
+export const saveMyChatKeyBodyIterationsMax = 5000000;
+
+
+
+export const SaveMyChatKeyBody = zod.object({
+  "keyId": zod.string().uuid(),
+  "publicKey": zod.string().min(saveMyChatKeyBodyPublicKeyMin).max(saveMyChatKeyBodyPublicKeyMax),
+  "encryptedPrivateKey": zod.string().min(saveMyChatKeyBodyEncryptedPrivateKeyMin).max(saveMyChatKeyBodyEncryptedPrivateKeyMax),
+  "iv": zod.string().min(saveMyChatKeyBodyIvMin).max(saveMyChatKeyBodyIvMax),
+  "salt": zod.string().min(saveMyChatKeyBodySaltMin).max(saveMyChatKeyBodySaltMax),
+  "iterations": zod.number().int().min(saveMyChatKeyBodyIterationsMin).max(saveMyChatKeyBodyIterationsMax)
+})
+
+export const SaveMyChatKeyResponse = zod.object({
+  "key": zod.union([zod.object({
+  "keyId": zod.string().uuid(),
+  "publicKey": zod.string(),
+  "encryptedPrivateKey": zod.string(),
+  "iv": zod.string(),
+  "salt": zod.string(),
+  "iterations": zod.number().int(),
+  "createdAt": zod.coerce.date(),
+  "replacedEarlierKey": zod.boolean()
+}),zod.null()])
+})
+
+
+export const GetMentorshipThreadKeysParams = zod.object({
+  "enrollmentId": zod.coerce.string().uuid()
+})
+
+export const GetMentorshipThreadKeysResponse = zod.object({
+  "threadKeyId": zod.string().uuid().nullable(),
+  "participants": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "name": zod.string(),
+  "role": zod.enum(['student', 'guide']),
+  "keyId": zod.string().uuid().nullable(),
+  "publicKey": zod.string().nullable(),
+  "keyCreatedAt": zod.coerce.date().nullable(),
+  "keyReplacedEarlierKey": zod.boolean(),
+  "hasThreadKey": zod.boolean()
+})),
+  "myWrap": zod.union([zod.object({
+  "threadKeyId": zod.string().uuid(),
+  "recipientKeyId": zod.string().uuid(),
+  "ephemeralPublicKey": zod.string(),
+  "iv": zod.string(),
+  "wrappedKey": zod.string()
+}),zod.null()])
+})
+
+
+/**
+ * Stores the conversation key wrapped for participants who do not have it yet. A valid wrapped key is never overwritten.
+ */
+export const ShareMentorshipThreadKeysParams = zod.object({
+  "enrollmentId": zod.coerce.string().uuid()
+})
+
+export const shareMentorshipThreadKeysBodyWrapsItemEphemeralPublicKeyMin = 80;
+export const shareMentorshipThreadKeysBodyWrapsItemEphemeralPublicKeyMax = 200;
+
+export const shareMentorshipThreadKeysBodyWrapsItemIvMin = 16;
+export const shareMentorshipThreadKeysBodyWrapsItemIvMax = 16;
+
+export const shareMentorshipThreadKeysBodyWrapsItemWrappedKeyMin = 40;
+export const shareMentorshipThreadKeysBodyWrapsItemWrappedKeyMax = 80;
+
+export const shareMentorshipThreadKeysBodyWrapsMax = 4;
+
+
+
+export const ShareMentorshipThreadKeysBody = zod.object({
+  "wraps": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "threadKeyId": zod.string().uuid(),
+  "recipientKeyId": zod.string().uuid(),
+  "ephemeralPublicKey": zod.string().min(shareMentorshipThreadKeysBodyWrapsItemEphemeralPublicKeyMin).max(shareMentorshipThreadKeysBodyWrapsItemEphemeralPublicKeyMax),
+  "iv": zod.string().min(shareMentorshipThreadKeysBodyWrapsItemIvMin).max(shareMentorshipThreadKeysBodyWrapsItemIvMax),
+  "wrappedKey": zod.string().min(shareMentorshipThreadKeysBodyWrapsItemWrappedKeyMin).max(shareMentorshipThreadKeysBodyWrapsItemWrappedKeyMax)
+})).min(1).max(shareMentorshipThreadKeysBodyWrapsMax)
+})
+
+export const ShareMentorshipThreadKeysResponse = zod.object({
+  "threadKeyId": zod.string().uuid().nullable(),
+  "participants": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "name": zod.string(),
+  "role": zod.enum(['student', 'guide']),
+  "keyId": zod.string().uuid().nullable(),
+  "publicKey": zod.string().nullable(),
+  "keyCreatedAt": zod.coerce.date().nullable(),
+  "keyReplacedEarlierKey": zod.boolean(),
+  "hasThreadKey": zod.boolean()
+})),
+  "myWrap": zod.union([zod.object({
+  "threadKeyId": zod.string().uuid(),
+  "recipientKeyId": zod.string().uuid(),
+  "ephemeralPublicKey": zod.string(),
+  "iv": zod.string(),
+  "wrappedKey": zod.string()
+}),zod.null()])
+})
+
+
+/**
+ * Replaces a message saved before secure chat with its encrypted form and deletes the readable text.
+ */
+export const EncryptLegacyMentorshipMessageParams = zod.object({
+  "enrollmentId": zod.coerce.string().uuid(),
+  "messageId": zod.coerce.string().uuid()
+})
+
+export const encryptLegacyMentorshipMessageBodyCiphertextMin = 60;
+export const encryptLegacyMentorshipMessageBodyCiphertextMax = 65536;
+
+
+
+export const EncryptLegacyMentorshipMessageBody = zod.object({
+  "ciphertext": zod.string().min(encryptLegacyMentorshipMessageBodyCiphertextMin).max(encryptLegacyMentorshipMessageBodyCiphertextMax)
+})
+
+export const encryptLegacyMentorshipMessageResponseQuestionOneOptionsItemMax = 200;
+
+export const encryptLegacyMentorshipMessageResponseQuestionOneOptionsMax = 6;
+
+
+export const encryptLegacyMentorshipMessageResponseReadByCountMin = 0;
+
+
+
+export const EncryptLegacyMentorshipMessageResponse = zod.object({
+  "id": zod.string().uuid(),
+  "enrollmentId": zod.string().uuid(),
+  "senderId": zod.string().uuid(),
+  "senderName": zod.string(),
+  "senderRole": zod.enum(['student', 'guide']),
+  "kind": zod.enum(['text', 'meeting', 'question', 'question_response']),
+  "body": zod.string(),
+  "meetingUrl": zod.string().url().nullable(),
+  "meetingStartsAt": zod.coerce.date().nullable(),
+  "meetingAgenda": zod.string(),
+  "question": zod.union([zod.object({
+  "type": zod.enum(['multiple_choice', 'open_response']),
+  "options": zod.array(zod.string().max(encryptLegacyMentorshipMessageResponseQuestionOneOptionsItemMax)).max(encryptLegacyMentorshipMessageResponseQuestionOneOptionsMax)
+}),zod.null()]),
+  "replyToMessageId": zod.string().uuid().nullable(),
+  "attachments": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "fileName": zod.string(),
+  "contentType": zod.string(),
+  "size": zod.number().int(),
+  "downloadUrl": zod.string(),
+  "isImage": zod.boolean(),
+  "encrypted": zod.boolean().describe('The file is encrypted; its name, type and key are in the message ciphertext')
+})),
+  "reactions": zod.array(zod.object({
+  "reaction": zod.enum(['like', 'heart', 'laugh', 'surprise', 'celebrate']),
+  "count": zod.number().int().min(1),
+  "selected": zod.boolean()
+})),
+  "readByCount": zod.number().int().min(encryptLegacyMentorshipMessageResponseReadByCountMin),
+  "editedAt": zod.coerce.date().nullable(),
+  "deletedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "ciphertext": zod.string().nullable().describe('End-to-end encrypted content. When set, body, meeting fields and question options are empty.'),
+  "encryptionVersion": zod.number().int().nullable()
+})
+
+
 export const ListMentorshipMessagesParams = zod.object({
   "enrollmentId": zod.coerce.string().uuid()
 })
@@ -3824,7 +4028,8 @@ export const ListMentorshipMessagesResponse = zod.object({
   "contentType": zod.string(),
   "size": zod.number().int(),
   "downloadUrl": zod.string(),
-  "isImage": zod.boolean()
+  "isImage": zod.boolean(),
+  "encrypted": zod.boolean().describe('The file is encrypted; its name, type and key are in the message ciphertext')
 })),
   "reactions": zod.array(zod.object({
   "reaction": zod.enum(['like', 'heart', 'laugh', 'surprise', 'celebrate']),
@@ -3834,7 +4039,9 @@ export const ListMentorshipMessagesResponse = zod.object({
   "readByCount": zod.number().int().min(listMentorshipMessagesResponseMessagesItemReadByCountMin),
   "editedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "ciphertext": zod.string().nullable().describe('End-to-end encrypted content. When set, body, meeting fields and question options are empty.'),
+  "encryptionVersion": zod.number().int().nullable()
 }))
 })
 
@@ -3843,15 +4050,8 @@ export const SendMentorshipMessageParams = zod.object({
   "enrollmentId": zod.coerce.string().uuid()
 })
 
-export const sendMentorshipMessageBodyBodyMax = 5000;
-
-export const sendMentorshipMessageBodyMeetingUrlMax = 500;
-
-export const sendMentorshipMessageBodyMeetingAgendaMax = 1000;
-
-export const sendMentorshipMessageBodyQuestionOptionsItemMax = 200;
-
-export const sendMentorshipMessageBodyQuestionOptionsMax = 6;
+export const sendMentorshipMessageBodyCiphertextMin = 60;
+export const sendMentorshipMessageBodyCiphertextMax = 65536;
 
 export const sendMentorshipMessageBodyUploadTokensItemMax = 4096;
 
@@ -3860,15 +4060,9 @@ export const sendMentorshipMessageBodyUploadTokensMax = 5;
 
 
 export const SendMentorshipMessageBody = zod.object({
+  "id": zod.string().uuid().describe('Chosen by the sender because it is part of the encrypted data'),
   "kind": zod.enum(['text', 'meeting', 'question']),
-  "body": zod.string().max(sendMentorshipMessageBodyBodyMax).optional(),
-  "meetingUrl": zod.string().url().max(sendMentorshipMessageBodyMeetingUrlMax).optional(),
-  "meetingStartsAt": zod.coerce.date().optional(),
-  "meetingAgenda": zod.string().max(sendMentorshipMessageBodyMeetingAgendaMax).optional(),
-  "question": zod.object({
-  "type": zod.enum(['multiple_choice', 'open_response']),
-  "options": zod.array(zod.string().min(1).max(sendMentorshipMessageBodyQuestionOptionsItemMax)).max(sendMentorshipMessageBodyQuestionOptionsMax).optional()
-}).optional(),
+  "ciphertext": zod.string().min(sendMentorshipMessageBodyCiphertextMin).max(sendMentorshipMessageBodyCiphertextMax),
   "replyToMessageId": zod.string().uuid().optional(),
   "uploadTokens": zod.array(zod.string().max(sendMentorshipMessageBodyUploadTokensItemMax)).max(sendMentorshipMessageBodyUploadTokensMax).optional()
 })
@@ -3904,7 +4098,8 @@ export const SendMentorshipMessageResponse = zod.object({
   "contentType": zod.string(),
   "size": zod.number().int(),
   "downloadUrl": zod.string(),
-  "isImage": zod.boolean()
+  "isImage": zod.boolean(),
+  "encrypted": zod.boolean().describe('The file is encrypted; its name, type and key are in the message ciphertext')
 })),
   "reactions": zod.array(zod.object({
   "reaction": zod.enum(['like', 'heart', 'laugh', 'surprise', 'celebrate']),
@@ -3914,7 +4109,9 @@ export const SendMentorshipMessageResponse = zod.object({
   "readByCount": zod.number().int().min(sendMentorshipMessageResponseReadByCountMin),
   "editedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "ciphertext": zod.string().nullable().describe('End-to-end encrypted content. When set, body, meeting fields and question options are empty.'),
+  "encryptionVersion": zod.number().int().nullable()
 })
 
 
@@ -3923,12 +4120,13 @@ export const EditMentorshipMessageParams = zod.object({
   "messageId": zod.coerce.string().uuid()
 })
 
-export const editMentorshipMessageBodyBodyMax = 5000;
+export const editMentorshipMessageBodyCiphertextMin = 60;
+export const editMentorshipMessageBodyCiphertextMax = 65536;
 
 
 
 export const EditMentorshipMessageBody = zod.object({
-  "body": zod.string().min(1).max(editMentorshipMessageBodyBodyMax)
+  "ciphertext": zod.string().min(editMentorshipMessageBodyCiphertextMin).max(editMentorshipMessageBodyCiphertextMax)
 })
 
 export const editMentorshipMessageResponseQuestionOneOptionsItemMax = 200;
@@ -3962,7 +4160,8 @@ export const EditMentorshipMessageResponse = zod.object({
   "contentType": zod.string(),
   "size": zod.number().int(),
   "downloadUrl": zod.string(),
-  "isImage": zod.boolean()
+  "isImage": zod.boolean(),
+  "encrypted": zod.boolean().describe('The file is encrypted; its name, type and key are in the message ciphertext')
 })),
   "reactions": zod.array(zod.object({
   "reaction": zod.enum(['like', 'heart', 'laugh', 'surprise', 'celebrate']),
@@ -3972,7 +4171,9 @@ export const EditMentorshipMessageResponse = zod.object({
   "readByCount": zod.number().int().min(editMentorshipMessageResponseReadByCountMin),
   "editedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "ciphertext": zod.string().nullable().describe('End-to-end encrypted content. When set, body, meeting fields and question options are empty.'),
+  "encryptionVersion": zod.number().int().nullable()
 })
 
 
@@ -4012,7 +4213,8 @@ export const DeleteMentorshipMessageResponse = zod.object({
   "contentType": zod.string(),
   "size": zod.number().int(),
   "downloadUrl": zod.string(),
-  "isImage": zod.boolean()
+  "isImage": zod.boolean(),
+  "encrypted": zod.boolean().describe('The file is encrypted; its name, type and key are in the message ciphertext')
 })),
   "reactions": zod.array(zod.object({
   "reaction": zod.enum(['like', 'heart', 'laugh', 'surprise', 'celebrate']),
@@ -4022,7 +4224,9 @@ export const DeleteMentorshipMessageResponse = zod.object({
   "readByCount": zod.number().int().min(deleteMentorshipMessageResponseReadByCountMin),
   "editedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "ciphertext": zod.string().nullable().describe('End-to-end encrypted content. When set, body, meeting fields and question options are empty.'),
+  "encryptionVersion": zod.number().int().nullable()
 })
 
 
@@ -4053,12 +4257,14 @@ export const AnswerMentorshipQuestionParams = zod.object({
   "questionId": zod.coerce.string().uuid()
 })
 
-export const answerMentorshipQuestionBodyResponseMax = 3000;
+export const answerMentorshipQuestionBodyCiphertextMin = 60;
+export const answerMentorshipQuestionBodyCiphertextMax = 65536;
 
 
 
 export const AnswerMentorshipQuestionBody = zod.object({
-  "response": zod.string().min(1).max(answerMentorshipQuestionBodyResponseMax)
+  "id": zod.string().uuid(),
+  "ciphertext": zod.string().min(answerMentorshipQuestionBodyCiphertextMin).max(answerMentorshipQuestionBodyCiphertextMax)
 })
 
 export const answerMentorshipQuestionResponseQuestionOneOptionsItemMax = 200;
@@ -4092,7 +4298,8 @@ export const AnswerMentorshipQuestionResponse = zod.object({
   "contentType": zod.string(),
   "size": zod.number().int(),
   "downloadUrl": zod.string(),
-  "isImage": zod.boolean()
+  "isImage": zod.boolean(),
+  "encrypted": zod.boolean().describe('The file is encrypted; its name, type and key are in the message ciphertext')
 })),
   "reactions": zod.array(zod.object({
   "reaction": zod.enum(['like', 'heart', 'laugh', 'surprise', 'celebrate']),
@@ -4102,32 +4309,33 @@ export const AnswerMentorshipQuestionResponse = zod.object({
   "readByCount": zod.number().int().min(answerMentorshipQuestionResponseReadByCountMin),
   "editedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "ciphertext": zod.string().nullable().describe('End-to-end encrypted content. When set, body, meeting fields and question options are empty.'),
+  "encryptionVersion": zod.number().int().nullable()
 })
 
 
+/**
+ * Upload links for encrypted files. The name and type of the file travel only inside the encrypted message.
+ */
 export const RequestMentorshipUploadParams = zod.object({
   "enrollmentId": zod.coerce.string().uuid()
 })
 
-export const requestMentorshipUploadBodyFileNameMax = 160;
-
-export const requestMentorshipUploadBodyContentTypeMax = 120;
-
-export const requestMentorshipUploadBodySizeMax = 10485760;
+export const requestMentorshipUploadBodySizeMin = 17;
+export const requestMentorshipUploadBodySizeMax = 10485776;
 
 
 
 export const RequestMentorshipUploadBody = zod.object({
-  "fileName": zod.string().min(1).max(requestMentorshipUploadBodyFileNameMax),
-  "contentType": zod.string().max(requestMentorshipUploadBodyContentTypeMax),
-  "size": zod.number().int().min(1).max(requestMentorshipUploadBodySizeMax)
+  "size": zod.number().int().min(requestMentorshipUploadBodySizeMin).max(requestMentorshipUploadBodySizeMax)
 })
 
 export const RequestMentorshipUploadResponse = zod.object({
   "uploadUrl": zod.string().url(),
   "uploadToken": zod.string(),
-  "expiresAt": zod.coerce.date()
+  "expiresAt": zod.coerce.date(),
+  "attachmentId": zod.string().uuid()
 })
 
 
@@ -4378,7 +4586,8 @@ export const ListSupportGroupMessagesResponse = zod.object({
   "contentType": zod.string(),
   "size": zod.number().int(),
   "downloadUrl": zod.string(),
-  "isImage": zod.boolean()
+  "isImage": zod.boolean(),
+  "encrypted": zod.boolean().describe('The file is encrypted; its name, type and key are in the message ciphertext')
 })),
   "reactions": zod.array(zod.object({
   "reaction": zod.enum(['like', 'heart', 'laugh', 'surprise', 'celebrate']),
@@ -4458,7 +4667,8 @@ export const SendSupportGroupMessageResponse = zod.object({
   "contentType": zod.string(),
   "size": zod.number().int(),
   "downloadUrl": zod.string(),
-  "isImage": zod.boolean()
+  "isImage": zod.boolean(),
+  "encrypted": zod.boolean().describe('The file is encrypted; its name, type and key are in the message ciphertext')
 })),
   "reactions": zod.array(zod.object({
   "reaction": zod.enum(['like', 'heart', 'laugh', 'surprise', 'celebrate']),
@@ -4516,7 +4726,8 @@ export const EditSupportGroupMessageResponse = zod.object({
   "contentType": zod.string(),
   "size": zod.number().int(),
   "downloadUrl": zod.string(),
-  "isImage": zod.boolean()
+  "isImage": zod.boolean(),
+  "encrypted": zod.boolean().describe('The file is encrypted; its name, type and key are in the message ciphertext')
 })),
   "reactions": zod.array(zod.object({
   "reaction": zod.enum(['like', 'heart', 'laugh', 'surprise', 'celebrate']),
@@ -4566,7 +4777,8 @@ export const DeleteSupportGroupMessageResponse = zod.object({
   "contentType": zod.string(),
   "size": zod.number().int(),
   "downloadUrl": zod.string(),
-  "isImage": zod.boolean()
+  "isImage": zod.boolean(),
+  "encrypted": zod.boolean().describe('The file is encrypted; its name, type and key are in the message ciphertext')
 })),
   "reactions": zod.array(zod.object({
   "reaction": zod.enum(['like', 'heart', 'laugh', 'surprise', 'celebrate']),
@@ -4671,7 +4883,8 @@ export const AnswerSupportGroupQuestionResponse = zod.object({
   "contentType": zod.string(),
   "size": zod.number().int(),
   "downloadUrl": zod.string(),
-  "isImage": zod.boolean()
+  "isImage": zod.boolean(),
+  "encrypted": zod.boolean().describe('The file is encrypted; its name, type and key are in the message ciphertext')
 })),
   "reactions": zod.array(zod.object({
   "reaction": zod.enum(['like', 'heart', 'laugh', 'surprise', 'celebrate']),
@@ -6581,6 +6794,67 @@ export const CompleteInitialPasswordChangeBody = zod.object({
 })
 
 export const CompleteInitialPasswordChangeResponse = zod.object({
+  "user": zod.union([zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "college": zod.string(),
+  "discipline": zod.string(),
+  "assessmentRequired": zod.boolean(),
+  "assessmentCompletedAt": zod.string().nullable(),
+  "isAdmin": zod.boolean(),
+  "isGuide": zod.boolean(),
+  "isSuperadmin": zod.boolean(),
+  "mustChangePassword": zod.boolean()
+}),zod.null()])
+})
+
+
+/**
+ * Emails a one-time reset link if an account uses this address. The reply is the same whether or not it does.
+ */
+export const requestPasswordResetBodyEmailMax = 254;
+
+
+
+export const RequestPasswordResetBody = zod.object({
+  "email": zod.string().email().max(requestPasswordResetBodyEmailMax)
+})
+
+export const RequestPasswordResetResponse = zod.object({
+  "message": zod.string()
+})
+
+
+export const checkPasswordResetTokenBodyTokenMin = 20;
+export const checkPasswordResetTokenBodyTokenMax = 128;
+
+
+
+export const CheckPasswordResetTokenBody = zod.object({
+  "token": zod.string().min(checkPasswordResetTokenBodyTokenMin).max(checkPasswordResetTokenBodyTokenMax)
+})
+
+export const CheckPasswordResetTokenResponse = zod.object({
+  "valid": zod.boolean(),
+  "email": zod.string().nullable().describe('The account email, partly hidden')
+})
+
+
+export const resetPasswordBodyTokenMin = 20;
+export const resetPasswordBodyTokenMax = 128;
+
+export const resetPasswordBodyNewPasswordMin = 10;
+export const resetPasswordBodyNewPasswordMax = 128;
+
+
+
+export const ResetPasswordBody = zod.object({
+  "token": zod.string().min(resetPasswordBodyTokenMin).max(resetPasswordBodyTokenMax),
+  "newPassword": zod.string().min(resetPasswordBodyNewPasswordMin).max(resetPasswordBodyNewPasswordMax)
+})
+
+export const ResetPasswordResponse = zod.object({
   "user": zod.union([zod.object({
   "id": zod.string(),
   "name": zod.string(),
