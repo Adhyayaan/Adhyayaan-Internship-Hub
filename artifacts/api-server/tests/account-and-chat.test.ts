@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { once } from "node:events";
+import { on, once } from "node:events";
 import { createServer } from "node:http";
 import test from "node:test";
 import { WebSocket } from "ws";
-import type { MentorshipMessagesResponse, MentorshipThreadKeys } from "@workspace/api-zod";
+import type { MentorshipMessagesResponse, MentorshipThread, MentorshipThreadKeys } from "@workspace/api-zod";
 import {
   createChatDevice, createRecoveryIdentity, decryptDeviceMessage, deriveVerifiedThreadKey, encryptDeviceMessage,
   encryptPayload, newRecoveryCode, openChatDevice, sealThreadKeyBackup,
@@ -186,6 +186,74 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     await expected(await request(`${path}/messages/${id}`, student.cookie, "PATCH", { ciphertext: edited }), 200);
     const refreshed = await (await expected(await request(`${path}/messages`, guide.cookie), 200)).json() as MentorshipMessagesResponse;
     assert.equal((await decryptDeviceMessage(receiver, context, refreshed.messages[0]!.ciphertext!, devices)).body, "Edited on the same device");
+  });
+
+  await t.test("the inbox follows the latest message and updates with the conversation closed", async () => {
+    const [guide, first, second] = await Promise.all([account("guide"), account("student"), account("student")]);
+    const [firstId, secondId, emptyId] = [randomUUID(), randomUUID(), randomUUID()];
+    const day = 86_400_000;
+    const oldTime = new Date(Date.now() - day);
+    await db.insert(enrollments).values([
+      { id: firstId, userId: first.id, guideId: guide.id, courseId: "01", hours: 60, createdAt: new Date(Date.now() - 3 * day) },
+      { id: secondId, userId: second.id, guideId: guide.id, courseId: "01", hours: 60, createdAt: new Date(Date.now() - 2 * day) },
+      { id: emptyId, userId: second.id, guideId: guide.id, courseId: "02", hours: 60 },
+    ]);
+    await db.insert(mentorshipMessages).values({
+      id: randomUUID(), enrollmentId: secondId, senderId: second.id, senderRole: "student",
+      kind: "text", body: "A previous project update", createdAt: oldTime,
+    });
+    const inbox = async () => await (await expected(await request("/mentorship/threads", guide.cookie), 200)).json() as MentorshipThread[];
+    const initial = await inbox();
+    assert.equal(initial[0]?.enrollmentId, secondId);
+    assert.equal(initial[0]?.lastMessage?.archivedText, "A previous project update");
+    assert.equal(initial[0]?.lastMessageAt, oldTime.toISOString());
+    assert.equal(initial.find((thread) => thread.enrollmentId === emptyId)?.lastMessage, null);
+
+    const socket = new WebSocket(`ws://127.0.0.1:${address.port}/ws`, { headers: { Cookie: guide.cookie }, origin });
+    sockets.push(socket);
+    await once(socket, "open");
+    const register = async (user: { id: string; cookie: string }) => {
+      const stored = await createChatDevice(user.id);
+      await expected(await request(`/mentorship/devices/${stored.id}`, user.cookie, "PUT", {
+        userId: user.id, publicKey: stored.publicKey, signingPublicKey: stored.signingPublicKey,
+      }), 204);
+      return openChatDevice(user.id, stored);
+    };
+    const [sender, recipient] = await Promise.all([register(first), register(guide)]);
+    const path = `/mentorship/threads/${firstId}`;
+    const { devices, deviceRosterId } = await (await expected(await request(`${path}/keys`, first.cookie), 200)).json() as MentorshipThreadKeys;
+    assert.ok(deviceRosterId);
+    const id = randomUUID();
+    const context = { enrollmentId: firstId, messageId: id, senderId: first.id, kind: "text" as const };
+    const ciphertext = await encryptDeviceMessage(sender, devices, deviceRosterId, context, { v: 1, body: "Newest inbox preview" });
+    const inboxUpdate = async () => {
+      for await (const [frame] of on(socket, "message", { signal: AbortSignal.timeout(5000) })) {
+        const event = JSON.parse(frame.toString());
+        if (event.type === "mentorship.thread-updated" && event.enrollmentId === firstId) return;
+      }
+    };
+    const [response] = await Promise.all([
+      request(`${path}/messages`, first.cookie, "POST", { id, kind: "text", ciphertext }).then((result) => expected(result, 201)),
+      inboxUpdate(),
+    ]);
+    const sent = await response.json() as { createdAt: string };
+    const updated = await inbox();
+    assert.deepEqual(updated.map((thread) => thread.enrollmentId), [firstId, secondId, emptyId]);
+    assert.equal(updated[0]?.lastMessageAt, sent.createdAt);
+    assert.equal(updated[0]?.lastMessage?.id, id);
+    assert.equal(updated[0]?.lastMessage?.archivedText, null);
+    assert.ok(updated[0]?.lastMessage?.ciphertext);
+    assert.equal((await decryptDeviceMessage(recipient, context, updated[0].lastMessage.ciphertext, devices)).body, "Newest inbox preview");
+
+    await Promise.all([
+      request(`${path}/messages/${id}`, first.cookie, "DELETE").then((result) => expected(result, 200)),
+      inboxUpdate(),
+    ]);
+    const [deleted] = await inbox();
+    assert.equal(deleted?.lastMessagePreview, "Message deleted");
+    assert.equal(deleted?.lastMessage?.ciphertext, null);
+    assert.equal(deleted?.lastMessageAt, sent.createdAt);
+    socket.close();
   });
 
   await t.test("live practice reserves time while the provider is pending and releases a failed reservation", async (live) => {
