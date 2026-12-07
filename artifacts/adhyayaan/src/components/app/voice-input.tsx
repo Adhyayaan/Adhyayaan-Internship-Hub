@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff } from 'lucide-react';
+import { langName, speechTag, type AiLang } from '@/lib/ai-languages';
 
 /* The Web Speech API is not in TypeScript's DOM types yet; this is the part used here. */
 type RecognitionResult = { isFinal: boolean; 0: { transcript: string } };
@@ -36,8 +37,8 @@ const ERRORS: Record<string, string> = {
 export function VoiceButton({ value, onChange, lang, disabled = false, className = '', testid }: {
   value: string;
   onChange: (next: string) => void;
-  /** Answer language: 'bn' listens for Bangla, 'en' for Indian English. */
-  lang: 'en' | 'bn';
+  /** Answer language: listens for Indian English, Bangla or Hindi. */
+  lang: AiLang;
   disabled?: boolean;
   className?: string;
   testid: string;
@@ -59,7 +60,7 @@ export function VoiceButton({ value, onChange, lang, disabled = false, className
   const start = () => {
     setError('');
     const r = new Ctor();
-    r.lang = lang === 'bn' ? 'bn-IN' : 'en-IN';
+    r.lang = speechTag(lang);
     r.continuous = true;
     r.interimResults = true;
     const base = valueRef.current.replace(/\s+$/, '');
@@ -85,7 +86,7 @@ export function VoiceButton({ value, onChange, lang, disabled = false, className
     }
   };
 
-  const label = listening ? 'Stop voice typing' : `Speak your question in ${lang === 'bn' ? 'Bangla' : 'English'}`;
+  const label = listening ? 'Stop voice typing' : `Speak your question in ${langName(lang)}`;
   return (
     <span className="relative inline-flex shrink-0">
       <button type="button" onClick={listening ? stop : start} disabled={disabled && !listening} aria-pressed={listening} aria-label={label} title={label}
@@ -94,7 +95,7 @@ export function VoiceButton({ value, onChange, lang, disabled = false, className
         {listening && <span className="absolute inset-0 animate-ping rounded-xl bg-accent/30 motion-reduce:hidden" aria-hidden />}
         {listening ? <MicOff className="relative h-4 w-4" /> : <Mic className="h-4 w-4" />}
       </button>
-      <span className="sr-only" aria-live="polite">{listening ? `Listening in ${lang === 'bn' ? 'Bangla' : 'English'}` : ''}</span>
+      <span className="sr-only" aria-live="polite">{listening ? `Listening in ${langName(lang)}` : ''}</span>
       {error && (
         <span role="alert" className="absolute bottom-full right-0 z-10 mb-2 w-64 rounded-lg border border-destructive/30 bg-card p-2.5 text-xs text-destructive shadow-lg" data-testid={`${testid}-error`}>
           {error}

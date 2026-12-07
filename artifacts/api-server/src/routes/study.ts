@@ -4,7 +4,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, studyProgress, studyTeaching } from "@workspace/db";
 import { GetStudyBookParams, GetStudyBookResponse, GetStudyBookBengaliParams, GetStudyBookBengaliResponse, SaveStudyProgressParams, SaveStudyProgressBody, SaveStudyProgressResponse, TeachStudyParams, TeachStudyBody, TeachStudyResponse } from "@workspace/api-zod";
-import { openai } from "@workspace/integrations-openai-ai-server";
+import { ai, AI_MODEL } from "../lib/openrouter";
 import { requireStudent } from "../lib/auth";
 import { aiLimit, oneAtATime } from "../lib/ai-guard";
 import { getStudyContent } from "../lib/study-content";
@@ -87,8 +87,8 @@ router.post("/study/:courseId/teach", requireStudent, aiLimit, oneAtATime, async
       db.select().from(studyTeaching).where(and(eq(studyTeaching.userId, req.learner!.id), eq(studyTeaching.courseId, book.edition.courseId), eq(studyTeaching.moduleId, chapter.id))).orderBy(desc(studyTeaching.createdAt)).limit(4),
       teachingSignals(req.learner!.id),
     ]);
-    const completion = await openai.chat.completions.create({
-      model: "gpt-5.4-mini", max_completion_tokens: 8192,
+    const completion = await ai.chat.completions.create({
+      model: AI_MODEL, max_completion_tokens: 8192,
       response_format: { type: "json_schema", json_schema: { name: "lesson_feedback", strict: true, schema: { type: "object", properties: {
         verdict: { type: "string", enum: ["revisit", "developing", "secure"] },
         feedback: { type: "string" }, revisit: { type: "string" }, nextPrompt: { type: "string" },

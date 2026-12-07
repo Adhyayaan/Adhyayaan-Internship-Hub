@@ -2,7 +2,7 @@ import { PDFParse } from "pdf-parse";
 import * as yauzl from "yauzl";
 import type { Readable } from "node:stream";
 import { z } from "zod";
-import { openai } from "@workspace/integrations-openai-ai-server";
+import { ai, AI_MODEL } from "./openrouter";
 import type { GuideProjectAssignment, GuideProjectSubmission, GuideProjectSubmissionFile, ProjectAiEvaluation } from "@workspace/db";
 import { isSafeArchiveEntryName, isTextProjectEntry, withCriteriaOverallScore } from "./project-rules";
 import { projectObjectFile } from "./project-storage";
@@ -238,8 +238,8 @@ export async function evaluateProjectSubmission(input: {
     type: "image_url" as const,
     image_url: { url: `data:${image.contentType};base64,${image.data.toString("base64")}`, detail: "low" as const },
   }));
-  const response = await openai.chat.completions.create({
-    model: "gpt-5.4-mini",
+  const response = await ai.chat.completions.create({
+    model: AI_MODEL,
     max_completion_tokens: 8192,
     response_format: {
       type: "json_schema",

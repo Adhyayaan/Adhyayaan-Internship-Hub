@@ -3,8 +3,10 @@ import { Link } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowUp, Loader2, Lock, RotateCw, Square, X } from 'lucide-react';
 import { getListAiMessagesQueryKey, type AiInputTool } from '@workspace/api-client-react';
-import { isAbort, streamAi } from '@/lib/ai-stream';
+import { isAbort, isConversationFull, streamAi } from '@/lib/ai-stream';
+import { AI_LANGS, replyIn, type AiLang } from '@/lib/ai-languages';
 import { VoiceButton, voiceSupported } from '@/components/app/voice-input';
+import { ReadAloudButton, readAloudSupported } from '@/components/app/read-aloud';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Md } from '@/components/app/bits';
@@ -91,18 +93,21 @@ export function Coach({
   const ctxRef = useRef(getContext);
   ctxRef.current = getContext;
 
-  const [lang, setLang] = useState<'en' | 'bn'>('en');
+  const [lang, setLang] = useState<AiLang>('en');
   const [turns, setTurns] = useState<Turn[]>([]);
   const [pending, setPending] = useState<string | null>(null);
   const [live, setLive] = useState('');
   const [err, setErr] = useState<{ msg: string; retry: { q: string; req: string; tool: AiInputTool } } | null>(null);
   const [follow, setFollow] = useState('');
   const seq = useRef(0);
+  /** The saved conversation these turns belong to (shown in the AI studio history). */
+  const conversation = useRef<string | null>(null);
   const uid = user?.id ?? null;
 
   useEffect(() => {
     seq.current++;
     controller.current?.abort();
+    conversation.current = null;
     setTurns([]);
     setPending(null);
     setLive('');
@@ -133,7 +138,7 @@ export function Coach({
       'You are a formative learning coach inside Adhyayaan, a practical internship companion for final-year students in West Bengal.',
       'Use cognitive and adaptive principles: check understanding, connect to application, invite reasoning. Ask the student to think before revealing everything. Be concise and concrete.',
       'Do not award grades, do not claim progress was marked, do not write log entries or reflections on the student\'s behalf, and do not claim to have opened any link.',
-      `Respond in ${lang === 'bn' ? 'Bangla (Bengali script), keeping technical terms in English where natural' : 'English'}.`,
+      `Respond in ${replyIn(lang)}.`,
       '',
       `--- Context (${contextLabel}) ---`,
       clip(ctx || '(no additional context)', 7000),
@@ -148,11 +153,18 @@ export function Coach({
     controller.current = abort;
     let written = '';
     try {
-      const r = await streamAi({ tool: t, message, language: lang, ...(courseId ? { courseId } : {}) }, {
+      const ask = () => streamAi({
+        tool: t, message, language: lang, source: 'coach', title: q,
+        ...(courseId ? { courseId } : {}),
+        ...(conversation.current ? { conversationId: conversation.current } : {}),
+      }, {
         signal: abort.signal,
         onText: (text) => { written = text; if (id === seq.current) setLive(text); },
       });
+      // A conversation holds five questions; the coach then carries on in a new one (its prompt already includes the last answer).
+      const r = await ask().catch((e: unknown) => { if (!isConversationFull(e)) throw e; conversation.current = null; return ask(); });
       if (id !== seq.current) return;
+      conversation.current = r.conversationId ?? null;
       setTurns((p) => [...p, { q, a: r.content }]);
       qc.invalidateQueries({ queryKey: getListAiMessagesQueryKey() });
     } catch (e) {
@@ -188,10 +200,10 @@ export function Coach({
         </div>
         <div className="flex items-center gap-1.5">
           <div role="radiogroup" aria-label="Answer language" className="flex rounded-full bg-card p-0.5 ring-1 ring-border">
-            {(['en', 'bn'] as const).map((l) => (
+            {AI_LANGS.map(({ id: l, label }) => (
               <button key={l} type="button" role="radio" aria-checked={lang === l} onClick={() => setLang(l)} disabled={!!pending} data-testid={`${testId}-lang-${l}`}
                 className={`rounded-full px-2.5 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${lang === l ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-primary'}`}>
-                {l === 'en' ? 'English' : 'বাংলা'}
+                {label}
               </button>
             ))}
           </div>
@@ -229,7 +241,11 @@ export function Coach({
             {turns.map((t, i) => (
               <div key={i} className="space-y-2" data-testid={`${testId}-turn-${i}`}>
                 <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-3 py-1.5 text-sm text-primary-foreground">{t.q}</p>
-                <div className="rounded-2xl rounded-tl-sm bg-card p-4 ring-1 ring-border"><Md text={t.a} />{t.stopped && <p className="mt-2 text-xs italic text-muted-foreground">Stopped. This partial answer is not saved.</p>}</div>
+                <div className="rounded-2xl rounded-tl-sm bg-card p-4 ring-1 ring-border">
+                  <Md text={t.a} />
+                  {t.stopped && <p className="mt-2 text-xs italic text-muted-foreground">Stopped. This partial answer is not saved.</p>}
+                  {readAloudSupported && <div className="mt-3 border-t border-border/60 pt-2.5"><ReadAloudButton text={t.a} testid={`${testId}-listen-${i}`} /></div>}
+                </div>
               </div>
             ))}
 
@@ -267,7 +283,7 @@ export function Coach({
               <label htmlFor={`${testId}-q`} className="sr-only">Ask your own question</label>
               <Textarea ref={inputRef} id={`${testId}-q`} value={follow} onChange={(e) => setFollow(e.target.value)} rows={1} maxLength={2000}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendFollow(e as unknown as FormEvent); } }}
-                placeholder={turns.length ? `${voiceSupported ? 'Type or speak' : 'Ask'} a follow-up in Bangla or English` : `Or ${voiceSupported ? 'type or speak' : 'ask'} your own question about this`}
+                placeholder={turns.length ? `${voiceSupported ? 'Type or speak' : 'Ask'} a follow-up in English, Bangla or Hindi` : `Or ${voiceSupported ? 'type or speak' : 'ask'} your own question about this`}
                 className="min-h-[42px] resize-none bg-card" data-testid={`${testId}-input`} />
               <VoiceButton value={follow} onChange={setFollow} lang={lang} disabled={!!pending} className="h-[42px] w-[42px]" testid={`${testId}-voice`} />
               <Button type="submit" size="icon" disabled={!follow.trim() || !!pending} className="h-[42px] w-[42px] shrink-0 bg-accent hover:bg-accent/90" aria-label="Send question" data-testid={`${testId}-send`}>

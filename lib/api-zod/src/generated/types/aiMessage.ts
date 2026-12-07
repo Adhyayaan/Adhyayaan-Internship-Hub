@@ -12,4 +12,6 @@ export interface AiMessage {
   content: string;
   tool: string;
   createdAt: string;
+  /** @nullable */
+  conversationId?: string | null;
 }

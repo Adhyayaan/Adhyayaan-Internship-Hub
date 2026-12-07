@@ -168,7 +168,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </main>
       </div>
 
-      {user && !user.isGuide && !user.isAdmin && !loc.startsWith('/admin') && !loc.startsWith('/mentorship') && !loc.startsWith('/profile/reports/') && <AdhyaGuide />}
+      {user && !user.isGuide && !user.isAdmin && !loc.startsWith('/admin') && !loc.startsWith('/mentorship') && !loc.startsWith('/profile/reports/') && loc !== '/ai' && !loc.startsWith('/ai/') && <AdhyaGuide />}
 
       <nav aria-label="Main navigation" aria-hidden={!showMobileNav} style={{ gridTemplateColumns: `repeat(${navigation.length > 4 ? 5 : Math.max(1, navigation.length)}, minmax(0, 1fr))` }} className={`mobile-bottom-nav fixed inset-x-2 bottom-0 z-40 grid gap-0.5 rounded-t-2xl bg-sidebar px-1.5 pt-1.5 pb-[calc(.4rem+env(safe-area-inset-bottom))] shadow-2xl xl:hidden ${showMobileNav ? '' : 'mobile-bottom-nav-hidden'}`}>
         {navigation.slice(0, 4).map((n) => (

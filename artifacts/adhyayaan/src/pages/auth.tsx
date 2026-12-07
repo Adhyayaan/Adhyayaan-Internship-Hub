@@ -61,7 +61,7 @@ function Frame({ mode, children }: { mode: 'login' | 'register' | 'profile'; chi
               ))}
             </ol>
           </div>
-          <p className="flex items-center gap-2 text-xs opacity-60"><CoachMark className="h-3.5 w-3.5" /> Get study help in Bangla or English. It does not count towards your grade.</p>
+          <p className="flex items-center gap-2 text-xs opacity-60"><CoachMark className="h-3.5 w-3.5" /> Get study help in English, Bangla or Hindi. It does not count towards your grade.</p>
         </div>
       </div>
 

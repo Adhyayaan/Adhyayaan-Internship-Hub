@@ -1833,6 +1833,96 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AiMessage" }
+  /ai/conversations:
+    get:
+      operationId: listAiConversations
+      responses:
+        "200":
+          description: The learner's AI conversations, most recent first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiConversationList" }
+        "401": { description: Sign in first }
+  /ai/conversations/{id}/messages:
+    get:
+      operationId: listAiConversationMessages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: A conversation id, or "earlier" for messages saved before conversations existed
+          schema: { type: string }
+      responses:
+        "200":
+          description: The conversation's questions and answers, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AiMessage" }
+        "401": { description: Sign in first }
+        "404": { description: Conversation not found }
+  /ai/conversations/{id}:
+    delete:
+      operationId: deleteAiConversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Deleted with its messages }
+        "401": { description: Sign in first }
+        "404": { description: Conversation not found }
+  /ai/live/usage:
+    get:
+      operationId: getLiveUsage
+      responses:
+        "200":
+          description: Live speaking minutes used and left today
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LiveUsage" }
+        "401": { description: Sign in first }
+  /ai/live/sessions:
+    post:
+      operationId: startLiveSession
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LiveSessionInput" }
+      responses:
+        "201":
+          description: "A short-lived credential for one live speaking session, sent straight to the voice service"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LiveSession" }
+        "400": { description: Invalid setup }
+        "401": { description: Sign in first }
+        "429": { description: Daily live speaking limit reached or too many sessions }
+        "502": { description: Voice service unavailable }
+        "503": { description: Live speaking is not configured }
+  /ai/live/sessions/{id}/report:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: reportLiveSession
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LiveReportInput" }
+      responses:
+        "200":
+          description: Formative feedback on the session, also saved to AI history
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LiveReport" }
+        "400": { description: Transcript too short or invalid }
+        "401": { description: Sign in first }
+        "404": { description: Session not found }
+        "502": { description: Feedback could not be prepared }
   /practice:
     get:
       operationId: listPractice
@@ -3967,6 +4057,85 @@ components:
         activity:
           type: array
           items: { $ref: "#/components/schemas/Activity" }
+    LiveUsage:
+      type: object
+      required: [usedSeconds, limitSeconds, remainingSeconds]
+      properties:
+        usedSeconds: { type: integer }
+        limitSeconds: { type: integer }
+        remainingSeconds: { type: integer }
+    LiveSessionInput:
+      type: object
+      required: [mode, language, minutes]
+      properties:
+        mode: { type: string, enum: [interview, english] }
+        language: { type: string, enum: [en, bn, hi] }
+        minutes: { type: integer, enum: [5, 10, 15] }
+        interview:
+          type: object
+          required: [role, kind]
+          properties:
+            role: { type: string, minLength: 2, maxLength: 80 }
+            kind: { type: string, enum: [hr, technical, mixed] }
+        english:
+          type: object
+          required: [level, topic, corrections]
+          properties:
+            level: { type: string, enum: [beginner, intermediate, advanced] }
+            topic: { type: string, minLength: 2, maxLength: 80 }
+            corrections: { type: string, enum: [live, end] }
+    LiveSession:
+      type: object
+      required: [id, clientSecret, expiresAt, callUrl, model, maxSeconds, remainingSeconds]
+      properties:
+        id: { type: string }
+        clientSecret: { type: string }
+        expiresAt: { type: integer }
+        callUrl: { type: string }
+        model: { type: string }
+        maxSeconds: { type: integer }
+        remainingSeconds: { type: integer }
+    LiveTurn:
+      type: object
+      required: [role, text]
+      properties:
+        role: { type: string, enum: [user, assistant] }
+        text: { type: string, maxLength: 4000 }
+    LiveReportInput:
+      type: object
+      required: [transcript, durationSeconds]
+      properties:
+        durationSeconds: { type: integer, minimum: 0, maximum: 3600 }
+        transcript:
+          type: array
+          maxItems: 300
+          items: { $ref: "#/components/schemas/LiveTurn" }
+    LiveScore:
+      type: object
+      required: [label, score, note]
+      properties:
+        label: { type: string }
+        score: { type: integer, minimum: 1, maximum: 5 }
+        note: { type: string }
+    LiveRephrase:
+      type: object
+      required: [said, better, why]
+      properties:
+        said: { type: string }
+        better: { type: string }
+        why: { type: string }
+    LiveReport:
+      type: object
+      required: [headline, overall, scores, strengths, improvements, rephrasings, nextSteps, messageId]
+      properties:
+        headline: { type: string }
+        overall: { type: string }
+        scores: { type: array, items: { $ref: "#/components/schemas/LiveScore" } }
+        strengths: { type: array, items: { type: string } }
+        improvements: { type: array, items: { type: string } }
+        rephrasings: { type: array, items: { $ref: "#/components/schemas/LiveRephrase" } }
+        nextSteps: { type: array, items: { type: string } }
+        messageId: { type: string }
     AiInput:
       type: object
       required: [tool, message, language]
@@ -3974,7 +4143,16 @@ components:
         tool: { type: string, enum: [tutor, quiz, planner, review, viva] }
         message: { type: string, minLength: 1, maxLength: 12000 }
         courseId: { type: string }
-        language: { type: string, enum: [en, bn] }
+        language: { type: string, enum: [en, bn, hi] }
+        conversationId:
+          type: string
+          maxLength: 64
+          description: Continue this conversation. Leave out to start a new one (at most 5 questions each).
+        title:
+          type: string
+          maxLength: 120
+          description: Title for a new conversation; defaults to the start of the question
+        source: { type: string, enum: [studio, coach, adhya] }
     AiMessage:
       type: object
       required: [id, role, content, tool, createdAt]
@@ -3984,6 +4162,29 @@ components:
         content: { type: string }
         tool: { type: string }
         createdAt: { type: string }
+        conversationId: { type: string, nullable: true }
+    AiConversation:
+      type: object
+      required: [id, title, source, questionCount, maxQuestions, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        source: { type: string, enum: [studio, coach, adhya, live] }
+        questionCount: { type: integer }
+        maxQuestions: { type: integer }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+    AiConversationList:
+      type: object
+      required: [conversations, earlierCount, maxQuestions]
+      properties:
+        conversations:
+          type: array
+          items: { $ref: "#/components/schemas/AiConversation" }
+        earlierCount:
+          type: integer
+          description: Questions saved before conversations existed, shown as "Earlier chats"
+        maxQuestions: { type: integer }
     PracticeInput:
       type: object
       required: [courseId, language]

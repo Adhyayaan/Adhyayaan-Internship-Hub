@@ -14,6 +14,7 @@ import Projects from '@/pages/projects';
 import Logbook from '@/pages/logbook';
 import Practice from '@/pages/practice';
 import AiStudio from '@/pages/ai';
+import LivePractice from '@/pages/ai-live';
 import Profile from '@/pages/profile';
 import StudyPage from '@/pages/study';
 import { AuthSplash, CompleteProfile, Login, Register, Welcome } from '@/pages/auth';
@@ -126,6 +127,7 @@ function Router() {
           <Route path="/projects" component={Projects} />
           <Route path="/logbook" component={Logbook} />
           <Route path="/practice" component={Practice} />
+          <Route path="/ai/live" component={LivePractice} />
           <Route path="/ai" component={AiStudio} />
           <Route path="/profile/reports/:id" component={LearningReportPage} />
           <Route path="/profile" component={Profile} />

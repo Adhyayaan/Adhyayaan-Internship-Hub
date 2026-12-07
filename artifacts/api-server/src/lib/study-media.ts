@@ -4,7 +4,7 @@ import { access, mkdir, mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { textToSpeech } from "@workspace/integrations-openai-ai-server/audio";
+import { narrate } from "./speech-synth";
 
 const exec = promisify(execFile);
 export type StudyMediaChapter = {
@@ -41,7 +41,7 @@ let renderQueue = Promise.resolve();
 const mentorAvatar = path.resolve(process.cwd(), "assets", "mentor-avatar.png");
 async function renderVideo(chapter: StudyMediaChapter, visualChapter: StudyMediaChapter): Promise<string> {
   const script = chapter.transcript;
-  const version = createHash("sha256").update(JSON.stringify(chapter.steps) + chapter.title + script + visualChapter.title + ":mentor-video-v4").digest("hex").slice(0, 16);
+  const version = createHash("sha256").update(JSON.stringify(chapter.steps) + chapter.title + script + visualChapter.title + ":mentor-video-v5").digest("hex").slice(0, 16);
   const dir = path.join(tmpdir(), "adhyayaan-study-videos");
   await mkdir(dir, { recursive: true });
   const out = path.join(dir, `${chapter.id}-${version}.mp4`);
@@ -49,8 +49,8 @@ async function renderVideo(chapter: StudyMediaChapter, visualChapter: StudyMedia
   const work = await mkdtemp(path.join(tmpdir(), "adhya-render-"));
   try {
     const files: string[] = [];
-    const audioPath = path.join(work, "mentor-narration.mp3");
-    const audio = await textToSpeech(script, "nova", "mp3");
+    const audioPath = path.join(work, "mentor-narration.wav");
+    const audio = await narrate(script); // OpenRouter voice, same as read-aloud
     if (audio.byteLength < 1024) throw new Error("AI narration returned an empty audio track.");
     await writeFile(audioPath, audio);
     const durationResult = await exec("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", audioPath]);

@@ -6690,12 +6690,17 @@ export const ListAiMessagesResponseItem = zod.object({
   "role": zod.string(),
   "content": zod.string(),
   "tool": zod.string(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "conversationId": zod.string().nullish()
 })
 export const ListAiMessagesResponse = zod.array(ListAiMessagesResponseItem)
 
 
 export const askAiBodyMessageMax = 12000;
+
+export const askAiBodyConversationIdMax = 64;
+
+export const askAiBodyTitleMax = 120;
 
 
 
@@ -6703,7 +6708,10 @@ export const AskAiBody = zod.object({
   "tool": zod.enum(['tutor', 'quiz', 'planner', 'review', 'viva']),
   "message": zod.string().min(1).max(askAiBodyMessageMax),
   "courseId": zod.string().optional(),
-  "language": zod.enum(['en', 'bn'])
+  "language": zod.enum(['en', 'bn', 'hi']),
+  "conversationId": zod.string().max(askAiBodyConversationIdMax).optional().describe('Continue this conversation. Leave out to start a new one (at most 5 questions each).'),
+  "title": zod.string().max(askAiBodyTitleMax).optional().describe('Title for a new conversation; defaults to the start of the question'),
+  "source": zod.enum(['studio', 'coach', 'adhya']).optional()
 })
 
 export const AskAiResponse = zod.object({
@@ -6711,7 +6719,131 @@ export const AskAiResponse = zod.object({
   "role": zod.string(),
   "content": zod.string(),
   "tool": zod.string(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "conversationId": zod.string().nullish()
+})
+
+
+export const ListAiConversationsResponse = zod.object({
+  "conversations": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "source": zod.enum(['studio', 'coach', 'adhya', 'live']),
+  "questionCount": zod.number().int(),
+  "maxQuestions": zod.number().int(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})),
+  "earlierCount": zod.number().int().describe('Questions saved before conversations existed, shown as "Earlier chats"'),
+  "maxQuestions": zod.number().int()
+})
+
+
+export const ListAiConversationMessagesParams = zod.object({
+  "id": zod.coerce.string().describe('A conversation id, or "earlier" for messages saved before conversations existed')
+})
+
+export const ListAiConversationMessagesResponseItem = zod.object({
+  "id": zod.string(),
+  "role": zod.string(),
+  "content": zod.string(),
+  "tool": zod.string(),
+  "createdAt": zod.string(),
+  "conversationId": zod.string().nullish()
+})
+export const ListAiConversationMessagesResponse = zod.array(ListAiConversationMessagesResponseItem)
+
+
+export const DeleteAiConversationParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const DeleteAiConversationResponse = zod.void()
+
+
+export const GetLiveUsageResponse = zod.object({
+  "usedSeconds": zod.number().int(),
+  "limitSeconds": zod.number().int(),
+  "remainingSeconds": zod.number().int()
+})
+
+
+export const startLiveSessionBodyInterviewRoleMin = 2;
+export const startLiveSessionBodyInterviewRoleMax = 80;
+
+export const startLiveSessionBodyEnglishTopicMin = 2;
+export const startLiveSessionBodyEnglishTopicMax = 80;
+
+
+
+export const StartLiveSessionBody = zod.object({
+  "mode": zod.enum(['interview', 'english']),
+  "language": zod.enum(['en', 'bn', 'hi']),
+  "minutes": zod.union([zod.literal(5),zod.literal(10),zod.literal(15)]),
+  "interview": zod.object({
+  "role": zod.string().min(startLiveSessionBodyInterviewRoleMin).max(startLiveSessionBodyInterviewRoleMax),
+  "kind": zod.enum(['hr', 'technical', 'mixed'])
+}).optional(),
+  "english": zod.object({
+  "level": zod.enum(['beginner', 'intermediate', 'advanced']),
+  "topic": zod.string().min(startLiveSessionBodyEnglishTopicMin).max(startLiveSessionBodyEnglishTopicMax),
+  "corrections": zod.enum(['live', 'end'])
+}).optional()
+})
+
+export const StartLiveSessionResponse = zod.object({
+  "id": zod.string(),
+  "clientSecret": zod.string(),
+  "expiresAt": zod.number().int(),
+  "callUrl": zod.string(),
+  "model": zod.string(),
+  "maxSeconds": zod.number().int(),
+  "remainingSeconds": zod.number().int()
+})
+
+
+export const ReportLiveSessionParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const reportLiveSessionBodyDurationSecondsMin = 0;
+export const reportLiveSessionBodyDurationSecondsMax = 3600;
+
+export const reportLiveSessionBodyTranscriptItemTextMax = 4000;
+
+export const reportLiveSessionBodyTranscriptMax = 300;
+
+
+
+export const ReportLiveSessionBody = zod.object({
+  "durationSeconds": zod.number().int().min(reportLiveSessionBodyDurationSecondsMin).max(reportLiveSessionBodyDurationSecondsMax),
+  "transcript": zod.array(zod.object({
+  "role": zod.enum(['user', 'assistant']),
+  "text": zod.string().max(reportLiveSessionBodyTranscriptItemTextMax)
+})).max(reportLiveSessionBodyTranscriptMax)
+})
+
+export const reportLiveSessionResponseScoresItemScoreMax = 5;
+
+
+
+export const ReportLiveSessionResponse = zod.object({
+  "headline": zod.string(),
+  "overall": zod.string(),
+  "scores": zod.array(zod.object({
+  "label": zod.string(),
+  "score": zod.number().int().min(1).max(reportLiveSessionResponseScoresItemScoreMax),
+  "note": zod.string()
+})),
+  "strengths": zod.array(zod.string()),
+  "improvements": zod.array(zod.string()),
+  "rephrasings": zod.array(zod.object({
+  "said": zod.string(),
+  "better": zod.string(),
+  "why": zod.string()
+})),
+  "nextSteps": zod.array(zod.string()),
+  "messageId": zod.string()
 })
 
 

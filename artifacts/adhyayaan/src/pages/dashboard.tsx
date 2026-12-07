@@ -35,7 +35,7 @@ export default function Dashboard() {
             <h1 className="mt-1.5 font-display text-3xl font-semibold leading-tight md:text-[2.6rem]">
               {d?.user ? <>{greet}, <span className="italic text-[hsl(40_88%_62%)]">{d.user.name.split(' ')[0]}</span>.</> : <>{greet}.</>}
             </h1>
-            <p className="mt-2 hidden max-w-md text-sm text-primary-foreground/75 sm:block">Continue your lessons or log your work hours. Ask Adhya for help in Bangla or English.</p>
+            <p className="mt-2 hidden max-w-md text-sm text-primary-foreground/75 sm:block">Continue your lessons or log your work hours. Ask Adhya for help in English, Bangla or Hindi.</p>
             <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               <Button asChild className="h-auto min-h-11 whitespace-normal bg-accent px-3 hover:bg-accent/90" data-testid="button-hero-log"><Link href="/logbook">Log today's hours</Link></Button>
               <Button asChild variant="outline" className="h-auto min-h-11 whitespace-normal border-primary-foreground/30 bg-transparent px-3 text-primary-foreground hover:bg-primary-foreground/10" data-testid="button-hero-ai"><Link href="/my-learning"><Sparkles aria-hidden className="mr-2 hidden h-4 w-4 shrink-0 min-[360px]:block" />Continue learning</Link></Button>
@@ -213,7 +213,7 @@ function NextStep({ d, focus, onFocus: setFocus }: { d: DashboardData; focus: st
                 <legend className="font-display text-base font-semibold text-primary">What would help most right now?</legend>
                 <p className="mt-0.5 text-sm text-muted-foreground">Built from your real progress. It suggests; you decide and tick modules yourself.</p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="What to ask the coach">
-                  {[...moves, { id: OWN_ID, level: 'Ask', label: 'I have my own question', hint: 'Write it in English or Bangla on the next step.', request: '' } as NextMove].map((m) => {
+                  {[...moves, { id: OWN_ID, level: 'Ask', label: 'I have my own question', hint: 'Write or say it in English, Bangla or Hindi on the next step.', request: '' } as NextMove].map((m) => {
                     const on = m.id === moveId;
                     return (
                       <button key={m.id} type="button" role="radio" aria-checked={on} onClick={() => setMoveId(m.id)} data-testid={`wizard-move-${m.id}`}

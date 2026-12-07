@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Router, raw, type IRouter } from "express";
 import { and, desc, eq, inArray, lt } from "drizzle-orm";
-import { openai } from "@workspace/integrations-openai-ai-server";
+import { ai, AI_MODEL } from "../lib/openrouter";
 import {
   db,
   enrollments,
@@ -316,8 +316,8 @@ router.post("/guide/projects/generate", requireGuide, aiLimit, oneAtATime, async
   }
 
   try {
-    const response = await openai.chat.completions.create({
-      model: "gpt-5.4-mini",
+    const response = await ai.chat.completions.create({
+      model: AI_MODEL,
       max_completion_tokens: 8192,
       response_format: {
         type: "json_schema",

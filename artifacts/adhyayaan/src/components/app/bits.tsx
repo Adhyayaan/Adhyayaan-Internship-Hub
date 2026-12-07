@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { AnswerVisual } from '@/components/app/answer-visual';
 import { Link } from 'wouter';
 import { AlertTriangle, Lock, RotateCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -120,21 +121,36 @@ export function Md({ text }: { text: string }) {
     out.push(list.ordered ? <ol key={out.length}>{items}</ol> : <ul key={out.length}>{items}</ul>);
     list = null;
   };
-  text.split('\n').forEach((raw) => {
-    const line = raw.trimEnd();
+  const lines = text.split('\n');
+  for (let n = 0; n < lines.length; n++) {
+    const line = lines[n]!.trimEnd();
+    // Fenced block: ```visual is drawn as a diagram, anything else shown as code.
+    const fence = line.match(/^\s*```\s*([\w-]*)\s*$/);
+    if (fence) {
+      flush();
+      const body: string[] = [];
+      let closed = false;
+      for (n++; n < lines.length; n++) {
+        if (/^\s*```\s*$/.test(lines[n]!)) { closed = true; break; }
+        body.push(lines[n]!);
+      }
+      if (fence[1] === 'visual') out.push(<AnswerVisual key={out.length} source={body.join('\n')} pending={!closed} />);
+      else out.push(<pre key={out.length} className="my-2 overflow-x-auto rounded-xl bg-muted p-3 text-xs"><code>{body.join('\n')}</code></pre>);
+      continue;
+    }
     const ul = line.match(/^\s*[-*]\s+(.*)/);
     const ol = line.match(/^\s*\d+[.)]\s+(.*)/);
     if (ul || ol) {
       const ordered = !!ol;
       if (!list || list.ordered !== ordered) { flush(); list = { ordered, items: [] }; }
-      list.items.push((ul || ol)![1]);
-      return;
+      list.items.push((ul || ol)![1]!);
+      continue;
     }
     flush();
     const h = line.match(/^#{1,4}\s+(.*)/);
     if (h) out.push(<h3 key={out.length}>{inline(h[1])}</h3>);
     else if (line.trim()) out.push(<p key={out.length}>{inline(line)}</p>);
-  });
+  }
   flush();
   return <div className="prose-ai text-[15px] leading-relaxed">{out}</div>;
 }
