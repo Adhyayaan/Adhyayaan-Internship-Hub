@@ -36,6 +36,7 @@ import {
   GetMentorshipThreadKeysParams,
   GetMentorshipThreadKeysResponse,
   GetMyChatKeyResponse,
+  GetMyChatSecretResponse,
   SaveMyChatKeyBody,
   SaveMyChatKeyResponse,
   BackUpMentorshipThreadKeyBody,
@@ -48,6 +49,8 @@ import {
   ListMentorshipThreadsResponse,
   RegisterMentorshipDeviceBody,
   RegisterMentorshipDeviceParams,
+  ReencryptMentorshipMessageBody,
+  ReencryptMentorshipMessageParams,
   RequestMentorshipUploadBody,
   RequestMentorshipUploadResponse,
   SendMentorshipMessageBody,
@@ -77,6 +80,7 @@ import {
   sanitizeMentorshipFileName,
 } from "../lib/mentorship-rules";
 import {
+  accountChatSecret,
   CIPHERTEXT_VERSION,
   ciphertextThreadKeyId,
   ENCRYPTED_CONTENT_TYPE,
@@ -993,6 +997,21 @@ function chatKeyView(row: typeof userChatKeys.$inferSelect | undefined) {
   } : null;
 }
 
+router.get("/mentorship/chat-secret", async (req, res): Promise<void> => {
+  const user = req.learner!;
+  if (!roleCanUseMentorship(user)) {
+    res.status(403).json({ error: "Student or assigned guide access is required." });
+    return;
+  }
+  const secret = accountChatSecret(user.id);
+  if (!secret) {
+    req.log.error("CHAT_KEY_SECRET is missing or shorter than 32 characters");
+    res.status(503).json({ error: "Secure chat is not available right now. Please try again later." });
+    return;
+  }
+  res.set("Cache-Control", "private, no-store").json(GetMyChatSecretResponse.parse({ secret }));
+});
+
 router.get("/mentorship/chat-key", async (req, res): Promise<void> => {
   const user = req.learner!;
   if (!roleCanUseMentorship(user)) {
@@ -1186,9 +1205,60 @@ router.put("/mentorship/threads/:enrollmentId/keys", async (req, res): Promise<v
   res.sendStatus(204);
 });
 
-// An older client may still call this route. Keep its archived content intact.
-router.post("/mentorship/threads/:enrollmentId/messages/:messageId/encrypt", (_req, res) => {
-  res.status(410).json({ error: "Archived messages are read-only." });
+/**
+ * Moves one of the sender's earlier messages to the current conversation key. Messages written with a
+ * browser's own device key, or with a conversation key that the sender's account key cannot open,
+ * otherwise stay readable only in the browser that holds the older key. Only the author can move a message,
+ * and only once: afterwards it opens with the account key, so a second attempt is refused.
+ */
+router.post("/mentorship/threads/:enrollmentId/messages/:messageId/encrypt", async (req, res): Promise<void> => {
+  const params = ReencryptMentorshipMessageParams.safeParse(req.params);
+  const parsed = ReencryptMentorshipMessageBody.safeParse(req.body);
+  const encryption = parsed.success ? messageEncryption(parsed.data.ciphertext) : null;
+  if (!params.success || !parsed.success || encryption?.version !== CIPHERTEXT_VERSION) {
+    res.status(400).json({ error: "The message is not encrypted with the conversation key." });
+    return;
+  }
+  const user = req.learner!;
+  const access = await loadEnrollmentAccess(params.data.enrollmentId, user);
+  if (!access) {
+    res.status(403).json({ error: "You are not part of this conversation." });
+    return;
+  }
+  const outcome = await db.transaction(async (tx) => {
+    const current = await lockVerifiedThread(tx, access.enrollment.id, user, encryption.threadKeyId);
+    if (!current || current.enrollment.mentorshipKeyEpoch !== access.enrollment.mentorshipKeyEpoch) return "conflict";
+    const [message] = await tx.select().from(mentorshipMessages).where(and(
+      eq(mentorshipMessages.id, params.data.messageId),
+      eq(mentorshipMessages.enrollmentId, access.enrollment.id),
+      visibleHistory(current.enrollment, user),
+    )).for("update").limit(1);
+    if (!message?.ciphertext || message.deletedAt) return "missing";
+    if (message.senderId !== user.id) return "forbidden";
+    const earlier = messageEncryption(message.ciphertext);
+    if (!earlier) return "conflict";
+    if (earlier.version === CIPHERTEXT_VERSION) {
+      if (earlier.threadKeyId === encryption.threadKeyId) return "conflict";
+      const accountKeyId = current.keys.find((key) => key.userId === user.id)?.keyId;
+      const [readable] = accountKeyId ? await tx.select({ id: mentorshipKeyBackups.threadKeyId }).from(mentorshipKeyBackups).where(and(
+        eq(mentorshipKeyBackups.enrollmentId, access.enrollment.id), eq(mentorshipKeyBackups.userId, user.id),
+        eq(mentorshipKeyBackups.threadKeyId, earlier.threadKeyId), eq(mentorshipKeyBackups.recipientKeyId, accountKeyId),
+      )).limit(1) : [];
+      if (readable) return "conflict";
+    }
+    await tx.update(mentorshipMessages).set({ ciphertext: parsed.data.ciphertext, encryptionVersion: CIPHERTEXT_VERSION })
+      .where(eq(mentorshipMessages.id, message.id));
+    return "moved";
+  });
+  if (outcome !== "moved") {
+    const [status, error] = outcome === "missing" ? [404, "Message not found in this conversation."]
+      : outcome === "forbidden" ? [403, "Only the author can move this message."]
+      : [409, "This message already opens in every browser, or the conversation key changed."];
+    res.status(status).json({ error });
+    return;
+  }
+  publishMentorshipMessage(access.enrollment.id, params.data.messageId);
+  res.sendStatus(204);
 });
 
 router.get("/mentorship/attachments/:attachmentId", async (req, res): Promise<void> => {

@@ -943,10 +943,23 @@ paths:
         "400": { description: Invalid public key }
         "403": { description: Student or guide access required }
         "409": { description: Device identity conflicts or the account has reached its device limit }
+  /mentorship/chat-secret:
+    get:
+      operationId: getMyChatSecret
+      description: The secret that opens the signed-in user's chat key. The server derives it from the user ID, so chat opens in any browser.
+      responses:
+        "200":
+          description: The account's chat secret
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChatSecret" }
+        "401": { description: Sign in first }
+        "403": { description: Student or guide access required }
+        "503": { description: Secure chat is not configured on the server }
   /mentorship/chat-key:
     get:
       operationId: getMyChatKey
-      description: The signed-in user's secure chat key. A browser-generated recovery code protects new private-key backups.
+      description: The signed-in user's secure chat key, encrypted with the account's chat secret.
       responses:
         "200":
           description: The key, or null when secure chat is not set up
@@ -956,7 +969,7 @@ paths:
         "401": { description: Sign in first }
     put:
       operationId: saveMyChatKey
-      description: Saves a recovery-code-protected identity, conditional on the previous key ID.
+      description: Saves an identity protected by the account's chat secret, conditional on the previous key ID.
       requestBody:
         required: true
         content:
@@ -1270,6 +1283,26 @@ paths:
         "401": { description: Sign in first }
         "403": { description: Group membership required; only the guide can ask questions or share Meet links }
         "404": { description: Support group not found }
+  /mentorship/threads/{enrollmentId}/messages/{messageId}/encrypt:
+    parameters:
+      - { name: enrollmentId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: messageId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: reencryptMentorshipMessage
+      description: >-
+        Moves one of the sender's earlier messages, which only an older browser could open,
+        to the current conversation key so that it opens in every browser.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MentorshipEncryptedEditInput" }
+      responses:
+        "204": { description: Message moved to the current conversation key }
+        "400": { description: Invalid ciphertext }
+        "403": { description: Only the message author can move it }
+        "404": { description: Message not found in this conversation }
+        "409": { description: "The message already opens with the account key, or the conversation key changed" }
   /support-groups/{groupId}/messages/{messageId}:
     parameters:
       - { name: groupId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3264,13 +3297,18 @@ components:
           anyOf:
             - { $ref: "#/components/schemas/ChatIdentityKey" }
             - { type: "null" }
+    ChatSecret:
+      type: object
+      required: [secret]
+      properties:
+        secret: { type: string, minLength: 43, maxLength: 43 }
     ChatIdentityKeyInput:
       type: object
       required: [keyId, publicKey, encryptedPrivateKey, iv, salt, previousKeyId]
       properties:
         keyId: { type: string, format: uuid }
         publicKey: { type: string, minLength: 80, maxLength: 200 }
-        encryptedPrivateKey: { type: string, minLength: 100, maxLength: 1000 }
+        encryptedPrivateKey: { type: string, minLength: 100, maxLength: 4000 }
         iv: { type: string, minLength: 16, maxLength: 16 }
         salt: { type: string, minLength: 22, maxLength: 22 }
         previousKeyId: { type: ["string", "null"], format: uuid }

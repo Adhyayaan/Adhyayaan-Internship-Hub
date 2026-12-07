@@ -15,7 +15,7 @@ export interface ChatIdentityKeyInput {
   publicKey: string;
   /**
      * @minLength 100
-     * @maxLength 1000
+     * @maxLength 4000
      */
   encryptedPrivateKey: string;
   /**

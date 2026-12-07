@@ -60,6 +60,7 @@ import type {
   ChatMessageEditInput,
   ChatReactionInput,
   ChatReactionUpdateResponse,
+  ChatSecret,
   Course,
   CourseStudyBook,
   Dashboard,
@@ -5619,6 +5620,104 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getRegisterMentorshipDeviceMutationOptions(options), queryClient);
     }
 
+export const getGetMyChatSecretUrl = () => {
+
+
+
+
+  return `/api/mentorship/chat-secret`
+}
+
+/**
+ * The secret that opens the signed-in user's chat key. The server derives it from the user ID, so chat opens in any browser.
+ */
+export const getMyChatSecret = async ( options?: Parameters<typeof customFetch>[1]): Promise<ChatSecret> => {
+
+  return customFetch<ChatSecret>(getGetMyChatSecretUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyChatSecretQueryKey = () => {
+    return [
+    `/api/mentorship/chat-secret`
+    ] as const;
+    }
+
+
+export const getGetMyChatSecretQueryOptions = <TData = Awaited<ReturnType<typeof getMyChatSecret>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyChatSecret>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyChatSecretQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyChatSecret>>> = ({ signal }) => getMyChatSecret({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyChatSecret>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMyChatSecretQueryResult = NonNullable<Awaited<ReturnType<typeof getMyChatSecret>>>
+export type GetMyChatSecretQueryError = ErrorType<void>
+
+
+export function useGetMyChatSecret<TData = Awaited<ReturnType<typeof getMyChatSecret>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyChatSecret>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyChatSecret>>,
+          TError,
+          Awaited<ReturnType<typeof getMyChatSecret>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyChatSecret<TData = Awaited<ReturnType<typeof getMyChatSecret>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyChatSecret>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyChatSecret>>,
+          TError,
+          Awaited<ReturnType<typeof getMyChatSecret>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyChatSecret<TData = Awaited<ReturnType<typeof getMyChatSecret>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyChatSecret>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetMyChatSecret<TData = Awaited<ReturnType<typeof getMyChatSecret>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyChatSecret>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMyChatSecretQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetMyChatKeyUrl = () => {
 
 
@@ -5628,7 +5727,7 @@ export const getGetMyChatKeyUrl = () => {
 }
 
 /**
- * The signed-in user's secure chat key. A browser-generated recovery code protects new private-key backups.
+ * The signed-in user's secure chat key, encrypted with the account's chat secret.
  */
 export const getMyChatKey = async ( options?: Parameters<typeof customFetch>[1]): Promise<ChatKeyStatus> => {
 
@@ -5726,7 +5825,7 @@ export const getSaveMyChatKeyUrl = () => {
 }
 
 /**
- * Saves a recovery-code-protected identity, conditional on the previous key ID.
+ * Saves an identity protected by the account's chat secret, conditional on the previous key ID.
  */
 export const saveMyChatKey = async (chatIdentityKeyInput: ChatIdentityKeyInput, options?: Parameters<typeof customFetch>[1]): Promise<ChatKeyStatus> => {
 
@@ -7377,6 +7476,94 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getSendSupportGroupMessageMutationOptions(options), queryClient);
+    }
+
+export const getReencryptMentorshipMessageUrl = (enrollmentId: string,
+    messageId: string,) => {
+
+
+
+
+  return `/api/mentorship/threads/${enrollmentId}/messages/${messageId}/encrypt`
+}
+
+/**
+ * Moves one of the sender's earlier messages, which only an older browser could open, to the current conversation key so that it opens in every browser.
+ */
+export const reencryptMentorshipMessage = async (enrollmentId: string,
+    messageId: string,
+    mentorshipEncryptedEditInput: MentorshipEncryptedEditInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getReencryptMentorshipMessageUrl(enrollmentId,messageId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(mentorshipEncryptedEditInput)
+  }
+);}
+
+
+
+
+
+export const getReencryptMentorshipMessageMutationKey = () => ['reencryptMentorshipMessage'] as const;
+
+export const getReencryptMentorshipMessageMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reencryptMentorshipMessage>>, TError,ReencryptMentorshipMessageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reencryptMentorshipMessage>>, TError,ReencryptMentorshipMessageMutationVariables, TContext> => {
+
+const mutationKey = getReencryptMentorshipMessageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reencryptMentorshipMessage>>, ReencryptMentorshipMessageMutationVariables> = (props) => {
+          const {enrollmentId,messageId,data} = props ?? {};
+
+          return  reencryptMentorshipMessage(enrollmentId,messageId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReencryptMentorshipMessageMutationResult = NonNullable<Awaited<ReturnType<typeof reencryptMentorshipMessage>>>
+    export type ReencryptMentorshipMessageMutationBody = BodyType<MentorshipEncryptedEditInput>
+    export type ReencryptMentorshipMessageMutationError = ErrorType<void>
+    export type ReencryptMentorshipMessageMutationVariables = {enrollmentId: string;messageId: string;data: BodyType<MentorshipEncryptedEditInput>}
+
+    export const useReencryptMentorshipMessage = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reencryptMentorshipMessage>>, TError,ReencryptMentorshipMessageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reencryptMentorshipMessage>>,
+        TError,
+        ReencryptMentorshipMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReencryptMentorshipMessageMutationOptions(options), queryClient);
     }
 
 export const getEditSupportGroupMessageUrl = (groupId: string,

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   createIdentity, unlockIdentity, newThreadKey, wrapThreadKey, unwrapThreadKey, encryptPayload, decryptPayload,
   changeDevicePin, chatFingerprint, createChatDevice, createRecoveryIdentity, decryptDeviceMessage, encryptDeviceMessage, openChatDevice, deriveVerifiedThreadKey, newRecoveryCode, openThreadKeyBackup,
-  sealThreadKeyBackup, unlockRecoveryIdentity, encryptFile, decryptFile, normalizePayload, ciphertextKeyId, WrongPinError, DecryptError, fromB64,
+  sealThreadKeyBackup, unlockRecoveryIdentity, createAccountIdentity, unlockAccountIdentity, WrongSecretError, encryptFile, decryptFile, normalizePayload, ciphertextKeyId, WrongPinError, DecryptError, fromB64,
 } from "./chat-crypto.ts";
 
 const FAST = 1000; // real keys use 600,000 iterations; tests use fewer to stay quick
@@ -144,4 +144,54 @@ test("automatic device encryption delivers signed messages to the registered dev
   await assert.rejects(decryptDeviceMessage(outsider, ctx(), ciphertext, recipients), DecryptError);
   await assert.rejects(decryptDeviceMessage(guide, ctx({ enrollmentId: "another-thread" }), ciphertext, recipients), DecryptError);
   await assert.rejects(decryptDeviceMessage(guide, ctx({ senderId: "guide-1" }), ciphertext, recipients), DecryptError);
+});
+
+// The server sends this per-account secret; 32 random bytes stand in for HMAC-SHA256(CHAT_KEY_SECRET, userId).
+const accountSecret = () => newRecoveryCode();
+
+test("an account key opens in any browser that has the account secret, and history stays readable", async () => {
+  const studentSecret = accountSecret();
+  const guideSecret = accountSecret();
+  // Browser A sets up both accounts and sends a message.
+  const student = await createAccountIdentity("student-1", studentSecret);
+  const guide = await createAccountIdentity("guide-1", guideSecret);
+  const me = { userId: "student-1", publicKey: student.record.publicKey };
+  const peer = { userId: "guide-1", publicKey: guide.record.publicKey };
+  const threadKeyId = crypto.randomUUID();
+  const key = await deriveVerifiedThreadKey(student.identity.privateKey, me, peer, E, threadKeyId);
+  const ciphertext = await encryptPayload(key, threadKeyId, ctx(), { v: 1, body: "Sent from browser A" });
+  const backup = { ...await sealThreadKeyBackup(student.identity, me.userId, E, threadKeyId, key), ephemeralPublicKey: null };
+
+  // Browser B has only the server's records and the secrets the server hands out.
+  const studentInB = await unlockAccountIdentity("student-1", student.record, studentSecret);
+  const guideInB = await unlockAccountIdentity("guide-1", guide.record, guideSecret);
+  const fromGuide = await deriveVerifiedThreadKey(guideInB.privateKey, peer, me, E, threadKeyId);
+  assert.equal((await decryptPayload(fromGuide, ctx(), ciphertext)).body, "Sent from browser A");
+  const history = await openThreadKeyBackup(studentInB, me.userId, E, backup);
+  assert.equal((await decryptPayload(history, ctx(), ciphertext)).body, "Sent from browser A");
+
+  // Another account's secret, or this secret for another account, does not open it.
+  await assert.rejects(unlockAccountIdentity("student-1", student.record, guideSecret), WrongSecretError);
+  await assert.rejects(unlockAccountIdentity("guide-1", student.record, studentSecret), WrongSecretError);
+});
+
+test("an account key that replaces a PIN or recovery-code key carries the earlier record, still sealed", async () => {
+  const userId = "student-1";
+  const code = newRecoveryCode();
+  const earlier = await createRecoveryIdentity(userId, code);
+  const replaced = { ...earlier.record, iterations: 0, recoveryCodeProtected: true };
+  const secret = accountSecret();
+  const account = await createAccountIdentity(userId, secret, replaced);
+  assert.ok(account.record.encryptedPrivateKey.length <= 4000);
+  const reopened = await unlockAccountIdentity(userId, account.record, secret);
+  assert.deepEqual(reopened.archived, replaced);
+  // Only the earlier code opens the earlier key, which then opens that key's history backups.
+  await assert.rejects(unlockRecoveryIdentity(userId, reopened.archived, secret));
+  const earlierIdentity = await unlockRecoveryIdentity(userId, reopened.archived, code);
+  assert.equal(earlierIdentity.keyId, earlier.record.keyId);
+
+  const pinKey = await createIdentity(userId, "482913", FAST);
+  const fromPin = await unlockAccountIdentity(userId,
+    (await createAccountIdentity(userId, secret, { ...pinKey.record, recoveryCodeProtected: false })).record, secret);
+  assert.ok(await unlockIdentity(userId, fromPin.archived, "482913"));
 });

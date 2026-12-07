@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 
 /** Database version for messages written with a verified conversation key. */
 export const CIPHERTEXT_VERSION = 2;
@@ -24,11 +24,31 @@ export function isBase64Url(value: unknown, minBytes: number, maxBytes: number):
   return bytes >= minBytes && bytes <= maxBytes;
 }
 
+/**
+ * An account key can carry the sealed key it replaced, so that earlier history stays recoverable.
+ * That makes room for two private keys and the earlier key's own metadata.
+ */
+export const MAX_ACCOUNT_KEY_BYTES = 3_000;
+
 export function isValidRecoveryBackup(input: { publicKey: string; encryptedPrivateKey: string; iv: string; salt: string }): boolean {
   return isBase64Url(input.publicKey, 91, 91)
-    && isBase64Url(input.encryptedPrivateKey, 80, 750)
+    && isBase64Url(input.encryptedPrivateKey, 80, MAX_ACCOUNT_KEY_BYTES)
     && isBase64Url(input.iv, 12, 12)
     && isBase64Url(input.salt, 16, 16);
+}
+
+const MIN_CHAT_KEY_SECRET_LENGTH = 32;
+
+/**
+ * Each account's chat secret: HMAC-SHA256 of the user ID under CHAT_KEY_SECRET, as 43 base64url characters.
+ * The browser uses it to open the account's private chat key, which is stored encrypted on the server,
+ * so chat opens the same way in every browser the person signs in to. Returns null when the secret
+ * is not configured. Changing CHAT_KEY_SECRET makes existing chat keys unopenable.
+ */
+export function accountChatSecret(userId: string, secret = process.env.CHAT_KEY_SECRET): string | null {
+  const key = secret?.trim();
+  if (!key || key.length < MIN_CHAT_KEY_SECRET_LENGTH) return null;
+  return createHmac("sha256", key).update(`adhyayaan/chat-account/v1/${userId}`).digest("base64url");
 }
 
 /** The key ID changes whenever the guide assignment or either verified identity changes. */

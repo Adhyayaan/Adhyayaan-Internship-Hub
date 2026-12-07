@@ -6,8 +6,8 @@ import test from "node:test";
 import { WebSocket } from "ws";
 import type { MentorshipMessagesResponse, MentorshipThread, MentorshipThreadKeys } from "@workspace/api-zod";
 import {
-  createChatDevice, createRecoveryIdentity, decryptDeviceMessage, deriveVerifiedThreadKey, encryptDeviceMessage,
-  encryptPayload, newRecoveryCode, openChatDevice, sealThreadKeyBackup,
+  createAccountIdentity, createChatDevice, createRecoveryIdentity, decryptDeviceMessage, decryptPayload, deriveVerifiedThreadKey,
+  encryptDeviceMessage, encryptPayload, newRecoveryCode, openChatDevice, sealThreadKeyBackup, unlockAccountIdentity,
 } from "../../adhyayaan/src/lib/chat-crypto";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -21,6 +21,7 @@ process.env.PUBLIC_APP_ORIGIN = "https://example.test";
 process.env.AI_INTEGRATIONS_OPENAI_BASE_URL = "http://127.0.0.1:1";
 process.env.AI_INTEGRATIONS_OPENAI_API_KEY = "test-config";
 process.env.LIVE_DAILY_MINUTES = "5";
+process.env.CHAT_KEY_SECRET = "test-chat-key-secret-of-at-least-32-characters";
 delete process.env.SMTP_HOST;
 
 const [{ default: app }, { startChatRealtime }, schema, { hashPassword }, { newResetToken }, { inArray }] = await Promise.all([
@@ -105,7 +106,7 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     assert.equal(((await archive.json()) as MentorshipMessagesResponse).thread.unreadCount, 1);
     const receipt = await expected(await request(`${path}/read`, guide.cookie, "POST", { messageId: archiveId }), 200);
     assert.equal(((await receipt.json()) as MentorshipMessagesResponse["thread"]).unreadCount, 0);
-    await expected(await request(`${path}/messages/${archiveId}/encrypt`, student.cookie, "POST", {}), 410);
+    await expected(await request(`${path}/messages/${archiveId}/encrypt`, student.cookie, "POST", {}), 400);
 
     async function setup(user: { id: string; cookie: string }) {
       const created = await createRecoveryIdentity(user.id, newRecoveryCode());
@@ -186,6 +187,71 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     await expected(await request(`${path}/messages/${id}`, student.cookie, "PATCH", { ciphertext: edited }), 200);
     const refreshed = await (await expected(await request(`${path}/messages`, guide.cookie), 200)).json() as MentorshipMessagesResponse;
     assert.equal((await decryptDeviceMessage(receiver, context, refreshed.messages[0]!.ciphertext!, devices)).body, "Edited on the same device");
+  });
+
+  await t.test("chat opens in any browser and earlier browser-only messages move to the account key", async () => {
+    const [student, guide] = await Promise.all([account("student"), account("guide")]);
+    const enrollmentId = randomUUID();
+    const path = `/mentorship/threads/${enrollmentId}`;
+    await db.insert(enrollments).values({ id: enrollmentId, userId: student.id, guideId: guide.id, courseId: "01", hours: 60 });
+
+    const secretOf = async (cookie: string) => ((await (await expected(await request("/mentorship/chat-secret", cookie), 200)).json()) as { secret: string }).secret;
+    const studentSecret = await secretOf(student.cookie);
+    assert.match(studentSecret, /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(await secretOf(student.cookie), studentSecret);
+    assert.notEqual(await secretOf(guide.cookie), studentSecret);
+    const configured = process.env.CHAT_KEY_SECRET;
+    delete process.env.CHAT_KEY_SECRET;
+    try { await expected(await request("/mentorship/chat-secret", student.cookie), 503); }
+    finally { process.env.CHAT_KEY_SECRET = configured; }
+
+    // An earlier version: the student's browser holds a device key and writes a browser-only message.
+    const registerDevice = async (user: { id: string; cookie: string }) => {
+      const stored = await createChatDevice(user.id);
+      await expected(await request(`/mentorship/devices/${stored.id}`, user.cookie, "PUT", {
+        userId: user.id, publicKey: stored.publicKey, signingPublicKey: stored.signingPublicKey,
+      }), 204);
+      return openChatDevice(user.id, stored);
+    };
+    const studentDevice = await registerDevice(student);
+    await registerDevice(guide);
+    const roster = await (await expected(await request(`${path}/keys`, student.cookie), 200)).json() as MentorshipThreadKeys;
+    const earlierId = randomUUID();
+    const context = { enrollmentId, messageId: earlierId, senderId: student.id, kind: "text" as const };
+    const earlier = await encryptDeviceMessage(studentDevice, roster.devices, roster.deviceRosterId!, context, { v: 1, body: "Written in browser A" });
+    await expected(await request(`${path}/messages`, student.cookie, "POST", { id: earlierId, kind: "text", ciphertext: earlier }), 201);
+
+    // Account keys, opened with the server's per-account secret.
+    async function setUpAccount(user: { id: string; cookie: string }) {
+      const { record } = await createAccountIdentity(user.id, await secretOf(user.cookie));
+      await expected(await request("/mentorship/chat-key", user.cookie, "PUT", { ...record, previousKeyId: null }), 200);
+    }
+    await Promise.all([setUpAccount(student), setUpAccount(guide)]);
+    async function openInNewBrowser(user: { id: string; cookie: string }) {
+      const { key } = await (await expected(await request("/mentorship/chat-key", user.cookie), 200)).json();
+      return unlockAccountIdentity(user.id, key, await secretOf(user.cookie));
+    }
+    const studentAccount = await openInNewBrowser(student);
+    const keys = await (await expected(await request(`${path}/keys`, student.cookie), 200)).json() as MentorshipThreadKeys;
+    assert.ok(keys.threadKeyId);
+    const guidePublicKey = keys.participants.find((person) => person.userId === guide.id)!.publicKey!;
+    const threadKey = await deriveVerifiedThreadKey(studentAccount.privateKey, { userId: student.id, publicKey: studentAccount.publicKey },
+      { userId: guide.id, publicKey: guidePublicKey }, enrollmentId, keys.threadKeyId);
+    const moved = await encryptPayload(threadKey, keys.threadKeyId, context, { v: 1, body: "Written in browser A" });
+
+    await expected(await request(`${path}/messages/${earlierId}/encrypt`, guide.cookie, "POST", { ciphertext: moved }), 403);
+    await expected(await request(`${path}/messages/${earlierId}/encrypt`, student.cookie, "POST", { ciphertext: earlier }), 400);
+    await expected(await request(`${path}/messages/${earlierId}/encrypt`, student.cookie, "POST", { ciphertext: moved }), 204);
+    await expected(await request(`${path}/messages/${earlierId}/encrypt`, student.cookie, "POST", { ciphertext: moved }), 409);
+
+    // The guide reads it in a browser that never held a device key.
+    const guideAccount = await openInNewBrowser(guide);
+    const guideKey = await deriveVerifiedThreadKey(guideAccount.privateKey, { userId: guide.id, publicKey: guideAccount.publicKey },
+      { userId: student.id, publicKey: studentAccount.publicKey }, enrollmentId, keys.threadKeyId);
+    const listed = await (await expected(await request(`${path}/messages`, guide.cookie), 200)).json() as MentorshipMessagesResponse;
+    const [message] = listed.messages;
+    assert.equal(message?.encryptionVersion, 2);
+    assert.equal((await decryptPayload(guideKey, context, message!.ciphertext!)).body, "Written in browser A");
   });
 
   await t.test("the inbox follows the latest message and updates with the conversation closed", async () => {

@@ -76,7 +76,7 @@ export function useSignOut() {
   const signOut = async () => {
     await logout.mutateAsync();
     setLeaving(true);
-    // Clear unlocked archive keys. The chat device keeps its own local encryption keys.
+    // Clear earlier chat keys unlocked on this browser. Chat itself opens from the account on any browser.
     await clearSecureChatKeys();
     await qc.cancelQueries();
     window.location.replace(import.meta.env.BASE_URL);
