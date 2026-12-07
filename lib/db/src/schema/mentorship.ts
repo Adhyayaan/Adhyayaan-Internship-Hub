@@ -16,10 +16,7 @@ export const mentorshipMessages = pgTable("learning_mentorship_messages", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   editedAt: timestamp("edited_at", { withTimezone: true }),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
-  /**
-   * End-to-end encrypted content ("v1.<threadKeyId>.<iv>.<data>"). When set, body, the meeting
-   * fields and question options are empty: only the two participants' apps can read the message.
-   */
+  /** End-to-end encrypted content. Cleartext fields are empty for encrypted messages. */
   ciphertext: text("ciphertext"),
   encryptionVersion: integer("encryption_version"),
 }, (table) => [
@@ -85,6 +82,7 @@ export const userChatKeys = pgTable("user_chat_keys", {
   iv: text("iv").notNull(),
   salt: text("salt").notNull(),
   iterations: integer("iterations").notNull(),
+  recoveryCodeProtected: boolean("recovery_code_protected").notNull().default(false),
   replacedEarlierKey: boolean("replaced_earlier_key").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -102,6 +100,29 @@ export const mentorshipThreadKeys = pgTable("learning_mentorship_thread_keys", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   primaryKey({ columns: [table.enrollmentId, table.userId] }),
+]);
+
+/** A participant's own encrypted backup of a verified conversation key. */
+export const mentorshipKeyBackups = pgTable("learning_mentorship_key_backups", {
+  enrollmentId: text("enrollment_id").notNull().references(() => enrollments.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  threadKeyId: text("thread_key_id").notNull(),
+  recipientKeyId: text("recipient_key_id").notNull(),
+  iv: text("iv").notNull(),
+  wrappedKey: text("wrapped_key").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.enrollmentId, table.userId, table.threadKeyId] }),
+]);
+
+/** Only the public part of a browser's chat key is published. */
+export const mentorshipChatDevices = pgTable("learning_mentorship_chat_devices", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  publicKey: text("public_key").notNull(),
+  signingPublicKey: text("signing_public_key").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("learning_mentorship_chat_devices_user_idx").on(table.userId),
 ]);
 
 export const insertMentorshipMessageSchema = createInsertSchema(mentorshipMessages);

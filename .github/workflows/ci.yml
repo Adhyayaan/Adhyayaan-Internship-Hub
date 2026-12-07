@@ -15,6 +15,20 @@ jobs:
     name: Validate, Test and Build
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: adhyayaan_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d adhyayaan_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,12 +43,14 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
-      - name: API tests
+      - name: API and frontend tests
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/*.test.mjs artifacts/adhyayaan/src/lib/*.test.mjs
+      - name: Account and chat integration tests
+        env:
+          TEST_DATABASE_URL: postgresql://test:test@127.0.0.1:5432/adhyayaan_test
         run: |
-          for suite in guide-assignment chat mentorship support-review support-groups project-work jobhunt; do
-            pnpm --filter @workspace/api-server run "test:$suite"
-          done
-      - run: pnpm --filter @workspace/adhyayaan run test:date-format
+          DATABASE_URL="$TEST_DATABASE_URL" pnpm --filter @workspace/db run push </dev/null
+          pnpm --filter @workspace/scripts exec tsx --test ../artifacts/api-server/tests/account-and-chat.test.ts
       - run: pnpm --filter @workspace/adhyayaan build
         env:
           PORT: 5173

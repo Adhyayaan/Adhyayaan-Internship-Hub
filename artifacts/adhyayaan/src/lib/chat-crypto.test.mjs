@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createIdentity, unlockIdentity, newThreadKey, wrapThreadKey, unwrapThreadKey, encryptPayload, decryptPayload,
-  encryptFile, decryptFile, normalizePayload, ciphertextKeyId, WrongPinError, DecryptError, fromB64,
+  changeDevicePin, chatFingerprint, createChatDevice, createRecoveryIdentity, decryptDeviceMessage, encryptDeviceMessage, openChatDevice, deriveVerifiedThreadKey, newRecoveryCode, openThreadKeyBackup,
+  sealThreadKeyBackup, unlockRecoveryIdentity, encryptFile, decryptFile, normalizePayload, ciphertextKeyId, WrongPinError, DecryptError, fromB64,
 } from "./chat-crypto.ts";
 
 const FAST = 1000; // real keys use 600,000 iterations; tests use fewer to stay quick
@@ -64,4 +65,83 @@ test("payloads from the other side are cleaned before use", () => {
   assert.deepEqual(p.question.options, ["A", "B"]);
   assert.equal(p.attachments.length, 1);
   assert.equal(p.meetingStartsAt, null);
+});
+
+
+test("a new recovery code protects the new identity and retains the user's legacy key during upgrade", async () => {
+  const userId = "student-1";
+  const legacy = await createIdentity(userId, "482913", FAST);
+  const { key, threadKeyId } = await newThreadKey();
+  const wrap = await wrapThreadKey(key, legacy.record.publicKey, {
+    enrollmentId: E, recipientId: userId, recipientKeyId: legacy.record.keyId, threadKeyId,
+  });
+  const code = newRecoveryCode();
+  assert.equal(fromB64(code).length, 32);
+  const upgraded = await createRecoveryIdentity(userId, code, { record: legacy.record, pin: "482913" });
+  assert.notEqual(upgraded.record.publicKey, legacy.record.publicKey);
+  await assert.rejects(unlockRecoveryIdentity(userId, upgraded.record, newRecoveryCode()));
+  await assert.rejects(unlockRecoveryIdentity("guide-1", upgraded.record, code));
+  await assert.rejects(unlockRecoveryIdentity(userId, { ...upgraded.record, publicKey: legacy.record.publicKey }, code));
+  const opened = await unlockRecoveryIdentity(userId, upgraded.record, code);
+  const history = await openThreadKeyBackup(opened, userId, E, { ...wrap, recipientKeyId: legacy.record.keyId, threadKeyId });
+  const ciphertext = await encryptPayload(key, threadKeyId, ctx(), { v: 1, body: "Earlier message" });
+  assert.equal((await decryptPayload(history, ctx(), ciphertext)).body, "Earlier message");
+});
+
+test("verified peers derive the same key and can recover only their own history backup", async () => {
+  const studentCode = newRecoveryCode();
+  const student = await createRecoveryIdentity("student-1", studentCode);
+  const guide = await createRecoveryIdentity("guide-1", newRecoveryCode());
+  const me = { userId: "student-1", publicKey: student.record.publicKey };
+  const peer = { userId: "guide-1", publicKey: guide.record.publicKey };
+  const threadKeyId = crypto.randomUUID();
+  const fromStudent = await deriveVerifiedThreadKey(student.identity.privateKey, me, peer, E, threadKeyId);
+  const fromGuide = await deriveVerifiedThreadKey(guide.identity.privateKey, peer, me, E, threadKeyId);
+  const ciphertext = await encryptPayload(fromStudent, threadKeyId, ctx(), { v: 1, body: "Verified message" });
+  assert.equal((await decryptPayload(fromGuide, ctx(), ciphertext)).body, "Verified message");
+  assert.notEqual(await chatFingerprint(me), await chatFingerprint({ ...me, publicKey: peer.publicKey }));
+  const rotated = await deriveVerifiedThreadKey(guide.identity.privateKey, peer, me, E, crypto.randomUUID());
+  await assert.rejects(decryptPayload(rotated, ctx(), ciphertext), DecryptError);
+  const backup = { ...await sealThreadKeyBackup(student.identity, me.userId, E, threadKeyId, fromStudent), ephemeralPublicKey: null };
+  const restored = await unlockRecoveryIdentity(me.userId, student.record, studentCode);
+  const history = await openThreadKeyBackup(restored, me.userId, E, backup);
+  assert.equal((await decryptPayload(history, ctx(), ciphertext)).body, "Verified message");
+  assert.equal(await openThreadKeyBackup(guide.identity, peer.userId, E, backup), null);
+  await assert.rejects(openThreadKeyBackup(restored, me.userId, "other-enrollment", backup));
+});
+
+
+test("a chat device opens with no PIN until its owner adds a local lock", async () => {
+  const device = await createChatDevice("student-1");
+  const initial = await openChatDevice("student-1", device);
+  assert.equal(initial.privateKey.extractable, false);
+  assert.equal(initial.signingKey.extractable, false);
+  const locked = await changeDevicePin("student-1", device, undefined, "482913");
+  assert.equal(locked.id, initial.id);
+  assert.equal(locked.signingPublicKey, initial.signingPublicKey);
+  assert.equal(locked.localKey, undefined);
+  await assert.rejects(openChatDevice("student-1", locked), WrongPinError);
+  await assert.rejects(openChatDevice("student-1", locked, "000000"), WrongPinError);
+  assert.equal((await openChatDevice("student-1", locked, "482913")).id, initial.id);
+  const removed = await changeDevicePin("student-1", locked, "482913");
+  assert.equal((await openChatDevice("student-1", removed)).id, initial.id);
+});
+
+test("automatic device encryption delivers signed messages to the registered devices on both accounts", async () => {
+  const accountIds = ["student-1", "guide-1", "guide-1", "unrelated"];
+  const devices = await Promise.all(accountIds.map(async (userId) => ({
+    ...await openChatDevice(userId, await createChatDevice(userId)), userId,
+  })));
+  const [student, guide, tablet, outsider] = devices;
+  const recipients = [student, guide, tablet];
+  const ciphertext = await encryptDeviceMessage(student, recipients, crypto.randomUUID(), ctx(), { v: 1, body: "Mentorship update" });
+  assert.equal(ciphertext.startsWith("v3."), true);
+  assert.equal(ciphertext.includes("Mentorship update"), false);
+  assert.deepEqual(
+    await Promise.all(recipients.map(async (device) => (await decryptDeviceMessage(device, ctx(), ciphertext, recipients)).body)),
+    ["Mentorship update", "Mentorship update", "Mentorship update"],
+  );
+  await assert.rejects(decryptDeviceMessage(outsider, ctx(), ciphertext, recipients), DecryptError);
+  await assert.rejects(decryptDeviceMessage(guide, ctx({ enrollmentId: "another-thread" }), ciphertext, recipients), DecryptError);
+  await assert.rejects(decryptDeviceMessage(guide, ctx({ senderId: "guide-1" }), ciphertext, recipients), DecryptError);
 });

@@ -20,6 +20,10 @@ import { lockGuideAssignmentPool } from "../lib/guide-assignment";
 import { requireSuperadmin } from "../lib/auth";
 import { notifyUser, notifyUsers, type NotificationDraft } from "../lib/notifications";
 
+import { publishChatSessionRevocation } from "../lib/chat-realtime";
+
+import { publishMentorshipKeys } from "../lib/mentorship-events";
+
 const router: IRouter = Router();
 const pageSize = 25;
 type UpdatedSuperadminAccount = {
@@ -577,6 +581,7 @@ router.post("/superadmin/guides/:id/temporary-password", async (req, res): Promi
     res.status(404).json({ error: "Guide account not found." });
     return;
   }
+  await publishChatSessionRevocation(params.data.id);
   res.json(ResetSuperadminGuidePasswordResponse.parse({
     temporaryPassword,
     mustChangePassword: true,
@@ -674,8 +679,10 @@ router.patch("/superadmin/accounts/:id/role", async (req, res): Promise<void> =>
           eq(enrollments.guideId, target.id),
           ne(enrollments.status, "completed"),
         ));
-        await tx.update(enrollments).set({ guideId: null })
+        await tx.update(enrollments).set({ guideId: null, mentorshipGuideAssignedAt: null, mentorshipKeyEpoch: randomUUID() })
           .where(and(eq(enrollments.guideId, target.id), ne(enrollments.status, "completed")));
+        await tx.update(enrollments).set({ mentorshipKeyEpoch: randomUUID() })
+          .where(and(eq(enrollments.guideId, target.id), eq(enrollments.status, "completed")));
         await tx.delete(internshipGuides).where(eq(internshipGuides.userId, target.id));
       }
       await tx.update(learners).set({ role: nextRole }).where(eq(learners.id, target.id));
@@ -715,6 +722,7 @@ router.patch("/superadmin/accounts/:id/role", async (req, res): Promise<void> =>
       dedupeKey: `role-change:${changeId}`,
     }));
     for (const enrollment of detachedEnrollments) {
+      publishMentorshipKeys(enrollment.id);
       const courseTitle = findCourse(enrollment.courseId)?.title ?? "your learning pathway";
       notices.push({
         recipientId: enrollment.userId,

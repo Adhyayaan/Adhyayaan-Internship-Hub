@@ -49,6 +49,8 @@ export const enrollments = pgTable("learning_enrollments", {
   reflection: text("reflection").notNull().default(""),
   status: text("status").notNull().default("in_progress"),
   guideId: text("guide_id").references(() => learners.id, { onDelete: "set null" }),
+  mentorshipGuideAssignedAt: timestamp("mentorship_guide_assigned_at", { withTimezone: true }),
+  mentorshipKeyEpoch: text("mentorship_key_epoch").notNull().default("initial"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("learning_enrollment_user_course").on(t.userId, t.courseId),

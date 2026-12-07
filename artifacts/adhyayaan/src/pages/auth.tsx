@@ -408,7 +408,7 @@ export function ResetPassword() {
             {resetPassword.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving</> : <><CheckCircle2 className="mr-2 h-4 w-4" />Save new password</>}
           </Button>
         </form>
-        <p className="mt-6 text-xs text-muted-foreground">Your secure chat PIN does not change. It is separate from your password.</p>
+        <p className="mt-6 text-xs text-muted-foreground">Resetting your password does not change your chat keys or your optional chat PIN.</p>
       </>}
     </Frame>
   );

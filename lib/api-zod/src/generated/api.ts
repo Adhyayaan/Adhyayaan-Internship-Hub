@@ -3668,6 +3668,7 @@ export const ListMentorshipThreadsResponseItem = zod.object({
   "studentName": zod.string(),
   "guideId": zod.string().uuid().nullable(),
   "guideName": zod.string().nullable(),
+  "guideAssignedAt": zod.coerce.date().nullable(),
   "canSend": zod.boolean(),
   "lastMessagePreview": zod.string().nullable(),
   "lastMessageAt": zod.coerce.date().nullable(),
@@ -3773,7 +3774,31 @@ export const CreateNotificationAnnouncementResponse = zod.object({
 
 
 /**
- * The signed-in user's secure chat key. The private key is encrypted with the user's chat PIN, which the server never receives.
+ * Publishes a browser's chat public key for the signed-in participant.
+ */
+export const RegisterMentorshipDeviceParams = zod.object({
+  "deviceId": zod.coerce.string().uuid()
+})
+
+export const registerMentorshipDeviceBodyPublicKeyMin = 122;
+export const registerMentorshipDeviceBodyPublicKeyMax = 122;
+
+export const registerMentorshipDeviceBodySigningPublicKeyMin = 122;
+export const registerMentorshipDeviceBodySigningPublicKeyMax = 122;
+
+
+
+export const RegisterMentorshipDeviceBody = zod.object({
+  "userId": zod.string().uuid(),
+  "publicKey": zod.string().min(registerMentorshipDeviceBodyPublicKeyMin).max(registerMentorshipDeviceBodyPublicKeyMax),
+  "signingPublicKey": zod.string().min(registerMentorshipDeviceBodySigningPublicKeyMin).max(registerMentorshipDeviceBodySigningPublicKeyMax)
+})
+
+export const RegisterMentorshipDeviceResponse = zod.void()
+
+
+/**
+ * The signed-in user's secure chat key. A browser-generated recovery code protects new private-key backups.
  */
 export const GetMyChatKeyResponse = zod.object({
   "key": zod.union([zod.object({
@@ -3783,6 +3808,7 @@ export const GetMyChatKeyResponse = zod.object({
   "iv": zod.string(),
   "salt": zod.string(),
   "iterations": zod.number().int(),
+  "recoveryCodeProtected": zod.boolean(),
   "createdAt": zod.coerce.date(),
   "replacedEarlierKey": zod.boolean()
 }),zod.null()])
@@ -3790,22 +3816,19 @@ export const GetMyChatKeyResponse = zod.object({
 
 
 /**
- * Sets up secure chat, or replaces the key after a forgotten PIN. Replacing it removes every conversation key shared with the old key.
+ * Saves a recovery-code-protected identity, conditional on the previous key ID.
  */
 export const saveMyChatKeyBodyPublicKeyMin = 80;
 export const saveMyChatKeyBodyPublicKeyMax = 200;
 
 export const saveMyChatKeyBodyEncryptedPrivateKeyMin = 100;
-export const saveMyChatKeyBodyEncryptedPrivateKeyMax = 400;
+export const saveMyChatKeyBodyEncryptedPrivateKeyMax = 1000;
 
 export const saveMyChatKeyBodyIvMin = 16;
 export const saveMyChatKeyBodyIvMax = 16;
 
 export const saveMyChatKeyBodySaltMin = 22;
 export const saveMyChatKeyBodySaltMax = 22;
-
-export const saveMyChatKeyBodyIterationsMin = 100000;
-export const saveMyChatKeyBodyIterationsMax = 5000000;
 
 
 
@@ -3815,7 +3838,7 @@ export const SaveMyChatKeyBody = zod.object({
   "encryptedPrivateKey": zod.string().min(saveMyChatKeyBodyEncryptedPrivateKeyMin).max(saveMyChatKeyBodyEncryptedPrivateKeyMax),
   "iv": zod.string().min(saveMyChatKeyBodyIvMin).max(saveMyChatKeyBodyIvMax),
   "salt": zod.string().min(saveMyChatKeyBodySaltMin).max(saveMyChatKeyBodySaltMax),
-  "iterations": zod.number().int().min(saveMyChatKeyBodyIterationsMin).max(saveMyChatKeyBodyIterationsMax)
+  "previousKeyId": zod.string().uuid().nullable()
 })
 
 export const SaveMyChatKeyResponse = zod.object({
@@ -3826,6 +3849,7 @@ export const SaveMyChatKeyResponse = zod.object({
   "iv": zod.string(),
   "salt": zod.string(),
   "iterations": zod.number().int(),
+  "recoveryCodeProtected": zod.boolean(),
   "createdAt": zod.coerce.date(),
   "replacedEarlierKey": zod.boolean()
 }),zod.null()])
@@ -3838,6 +3862,13 @@ export const GetMentorshipThreadKeysParams = zod.object({
 
 export const GetMentorshipThreadKeysResponse = zod.object({
   "threadKeyId": zod.string().uuid().nullable(),
+  "deviceRosterId": zod.string().uuid().nullable(),
+  "devices": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "publicKey": zod.string(),
+  "signingPublicKey": zod.string()
+})),
   "participants": zod.array(zod.object({
   "userId": zod.string().uuid(),
   "name": zod.string(),
@@ -3845,134 +3876,70 @@ export const GetMentorshipThreadKeysResponse = zod.object({
   "keyId": zod.string().uuid().nullable(),
   "publicKey": zod.string().nullable(),
   "keyCreatedAt": zod.coerce.date().nullable(),
-  "keyReplacedEarlierKey": zod.boolean(),
-  "hasThreadKey": zod.boolean()
+  "keyReplacedEarlierKey": zod.boolean()
 })),
-  "myWrap": zod.union([zod.object({
+  "backups": zod.array(zod.object({
   "threadKeyId": zod.string().uuid(),
   "recipientKeyId": zod.string().uuid(),
-  "ephemeralPublicKey": zod.string(),
+  "ephemeralPublicKey": zod.string().nullable(),
   "iv": zod.string(),
   "wrappedKey": zod.string()
-}),zod.null()])
+}))
 })
 
 
 /**
- * Stores the conversation key wrapped for participants who do not have it yet. A valid wrapped key is never overwritten.
+ * Stores the signed-in participant's encrypted copy of the current conversation key.
  */
-export const ShareMentorshipThreadKeysParams = zod.object({
+export const BackUpMentorshipThreadKeyParams = zod.object({
   "enrollmentId": zod.coerce.string().uuid()
 })
 
-export const shareMentorshipThreadKeysBodyWrapsItemEphemeralPublicKeyMin = 80;
-export const shareMentorshipThreadKeysBodyWrapsItemEphemeralPublicKeyMax = 200;
+export const backUpMentorshipThreadKeyBodyIvMin = 16;
+export const backUpMentorshipThreadKeyBodyIvMax = 16;
 
-export const shareMentorshipThreadKeysBodyWrapsItemIvMin = 16;
-export const shareMentorshipThreadKeysBodyWrapsItemIvMax = 16;
-
-export const shareMentorshipThreadKeysBodyWrapsItemWrappedKeyMin = 40;
-export const shareMentorshipThreadKeysBodyWrapsItemWrappedKeyMax = 80;
-
-export const shareMentorshipThreadKeysBodyWrapsMax = 4;
+export const backUpMentorshipThreadKeyBodyWrappedKeyMin = 64;
+export const backUpMentorshipThreadKeyBodyWrappedKeyMax = 64;
 
 
 
-export const ShareMentorshipThreadKeysBody = zod.object({
-  "wraps": zod.array(zod.object({
-  "userId": zod.string().uuid(),
+export const BackUpMentorshipThreadKeyBody = zod.object({
   "threadKeyId": zod.string().uuid(),
   "recipientKeyId": zod.string().uuid(),
-  "ephemeralPublicKey": zod.string().min(shareMentorshipThreadKeysBodyWrapsItemEphemeralPublicKeyMin).max(shareMentorshipThreadKeysBodyWrapsItemEphemeralPublicKeyMax),
-  "iv": zod.string().min(shareMentorshipThreadKeysBodyWrapsItemIvMin).max(shareMentorshipThreadKeysBodyWrapsItemIvMax),
-  "wrappedKey": zod.string().min(shareMentorshipThreadKeysBodyWrapsItemWrappedKeyMin).max(shareMentorshipThreadKeysBodyWrapsItemWrappedKeyMax)
-})).min(1).max(shareMentorshipThreadKeysBodyWrapsMax)
+  "iv": zod.string().min(backUpMentorshipThreadKeyBodyIvMin).max(backUpMentorshipThreadKeyBodyIvMax),
+  "wrappedKey": zod.string().min(backUpMentorshipThreadKeyBodyWrappedKeyMin).max(backUpMentorshipThreadKeyBodyWrappedKeyMax)
 })
 
-export const ShareMentorshipThreadKeysResponse = zod.object({
-  "threadKeyId": zod.string().uuid().nullable(),
-  "participants": zod.array(zod.object({
-  "userId": zod.string().uuid(),
-  "name": zod.string(),
-  "role": zod.enum(['student', 'guide']),
-  "keyId": zod.string().uuid().nullable(),
-  "publicKey": zod.string().nullable(),
-  "keyCreatedAt": zod.coerce.date().nullable(),
-  "keyReplacedEarlierKey": zod.boolean(),
-  "hasThreadKey": zod.boolean()
-})),
-  "myWrap": zod.union([zod.object({
-  "threadKeyId": zod.string().uuid(),
-  "recipientKeyId": zod.string().uuid(),
-  "ephemeralPublicKey": zod.string(),
-  "iv": zod.string(),
-  "wrappedKey": zod.string()
-}),zod.null()])
-})
+export const BackUpMentorshipThreadKeyResponse = zod.void()
 
 
 /**
- * Replaces a message saved before secure chat with its encrypted form and deletes the readable text.
+ * Advances the read receipt through a message displayed by the client.
  */
-export const EncryptLegacyMentorshipMessageParams = zod.object({
-  "enrollmentId": zod.coerce.string().uuid(),
-  "messageId": zod.coerce.string().uuid()
+export const MarkMentorshipThreadReadParams = zod.object({
+  "enrollmentId": zod.coerce.string().uuid()
 })
 
-export const encryptLegacyMentorshipMessageBodyCiphertextMin = 60;
-export const encryptLegacyMentorshipMessageBodyCiphertextMax = 65536;
-
-
-
-export const EncryptLegacyMentorshipMessageBody = zod.object({
-  "ciphertext": zod.string().min(encryptLegacyMentorshipMessageBodyCiphertextMin).max(encryptLegacyMentorshipMessageBodyCiphertextMax)
+export const MarkMentorshipThreadReadBody = zod.object({
+  "messageId": zod.string().uuid()
 })
 
-export const encryptLegacyMentorshipMessageResponseQuestionOneOptionsItemMax = 200;
-
-export const encryptLegacyMentorshipMessageResponseQuestionOneOptionsMax = 6;
-
-
-export const encryptLegacyMentorshipMessageResponseReadByCountMin = 0;
-
-
-
-export const EncryptLegacyMentorshipMessageResponse = zod.object({
-  "id": zod.string().uuid(),
+export const MarkMentorshipThreadReadResponse = zod.object({
   "enrollmentId": zod.string().uuid(),
-  "senderId": zod.string().uuid(),
-  "senderName": zod.string(),
-  "senderRole": zod.enum(['student', 'guide']),
-  "kind": zod.enum(['text', 'meeting', 'question', 'question_response']),
-  "body": zod.string(),
-  "meetingUrl": zod.string().url().nullable(),
-  "meetingStartsAt": zod.coerce.date().nullable(),
-  "meetingAgenda": zod.string(),
-  "question": zod.union([zod.object({
-  "type": zod.enum(['multiple_choice', 'open_response']),
-  "options": zod.array(zod.string().max(encryptLegacyMentorshipMessageResponseQuestionOneOptionsItemMax)).max(encryptLegacyMentorshipMessageResponseQuestionOneOptionsMax)
-}),zod.null()]),
-  "replyToMessageId": zod.string().uuid().nullable(),
-  "attachments": zod.array(zod.object({
-  "id": zod.string().uuid(),
-  "fileName": zod.string(),
-  "contentType": zod.string(),
-  "size": zod.number().int(),
-  "downloadUrl": zod.string(),
-  "isImage": zod.boolean(),
-  "encrypted": zod.boolean().describe('The file is encrypted; its name, type and key are in the message ciphertext')
-})),
-  "reactions": zod.array(zod.object({
-  "reaction": zod.enum(['like', 'heart', 'laugh', 'surprise', 'celebrate']),
-  "count": zod.number().int().min(1),
-  "selected": zod.boolean()
-})),
-  "readByCount": zod.number().int().min(encryptLegacyMentorshipMessageResponseReadByCountMin),
-  "editedAt": zod.coerce.date().nullable(),
-  "deletedAt": zod.coerce.date().nullable(),
-  "createdAt": zod.coerce.date(),
-  "ciphertext": zod.string().nullable().describe('End-to-end encrypted content. When set, body, meeting fields and question options are empty.'),
-  "encryptionVersion": zod.number().int().nullable()
+  "courseId": zod.string(),
+  "courseTitle": zod.string(),
+  "hours": zod.union([zod.literal(60),zod.literal(120)]),
+  "status": zod.string(),
+  "studentId": zod.string().uuid(),
+  "studentName": zod.string(),
+  "guideId": zod.string().uuid().nullable(),
+  "guideName": zod.string().nullable(),
+  "guideAssignedAt": zod.coerce.date().nullable(),
+  "canSend": zod.boolean(),
+  "lastMessagePreview": zod.string().nullable(),
+  "lastMessageAt": zod.coerce.date().nullable(),
+  "messageCount": zod.number().int(),
+  "unreadCount": zod.number().int()
 })
 
 
@@ -4000,6 +3967,7 @@ export const ListMentorshipMessagesResponse = zod.object({
   "studentName": zod.string(),
   "guideId": zod.string().uuid().nullable(),
   "guideName": zod.string().nullable(),
+  "guideAssignedAt": zod.coerce.date().nullable(),
   "canSend": zod.boolean(),
   "lastMessagePreview": zod.string().nullable(),
   "lastMessageAt": zod.coerce.date().nullable(),

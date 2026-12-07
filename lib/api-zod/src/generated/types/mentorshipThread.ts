@@ -19,6 +19,8 @@ export interface MentorshipThread {
   guideId: string | null;
   /** @nullable */
   guideName: string | null;
+  /** @nullable */
+  guideAssignedAt: Date | null;
   canSend: boolean;
   /** @nullable */
   lastMessagePreview: string | null;

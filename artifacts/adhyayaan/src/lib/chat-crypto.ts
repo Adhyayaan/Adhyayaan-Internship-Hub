@@ -1,23 +1,9 @@
-/**
- * End-to-end encryption for mentorship chat, built on the browser's Web Crypto API.
- *
- * - Each user has an ECDH P-256 key pair. The private key is encrypted with AES-GCM under a key
- *   derived from their chat PIN (PBKDF2-SHA256), so the server stores it but cannot use it.
- * - Each conversation has one random AES-256-GCM key. It is wrapped for each participant with an
- *   ephemeral ECDH key, HKDF-SHA256 and AES-GCM.
- * - Each message is a JSON payload encrypted with the conversation key. The conversation, message,
- *   sender and kind are bound in as additional data, so the server cannot move or relabel it.
- * - Each file is encrypted with its own random key, which travels inside the message.
- *
- * This file has no app imports so it can be tested in Node.
- */
-
+/** Browser-side encryption for verified mentorship chat and earlier message history. */
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 const subtle = () => globalThis.crypto.subtle;
 
 export const PIN_ITERATIONS = 600_000;
-export const PIN_PATTERN = /^\d{6,12}$/;
 export const CIPHERTEXT_PREFIX = 'v1';
 
 /** TypeScript 5.7+ wants ArrayBuffer-backed views for Web Crypto. */
@@ -96,15 +82,138 @@ export async function createIdentity(userId: string, pin: string, iterations = P
   };
 }
 
-export async function unlockIdentity(userId: string, record: ChatIdentityRecord, pin: string): Promise<CryptoKey> {
-  let pkcs8: Bytes;
+async function openLegacyIdentity(userId: string, record: ChatIdentityRecord, pin: string): Promise<Bytes> {
   try {
     const key = await pinKey(pin, fromB64(record.salt), record.iterations);
-    pkcs8 = new Uint8Array(await subtle().decrypt({ name: 'AES-GCM', iv: fromB64(record.iv), additionalData: identityAad(userId, record.keyId) }, key, fromB64(record.encryptedPrivateKey)));
+    return new Uint8Array(await subtle().decrypt({ name: 'AES-GCM', iv: fromB64(record.iv), additionalData: identityAad(userId, record.keyId) }, key, fromB64(record.encryptedPrivateKey)));
   } catch {
     throw new WrongPinError();
   }
+}
+
+export async function unlockIdentity(userId: string, record: ChatIdentityRecord, pin: string): Promise<CryptoKey> {
+  const pkcs8 = await openLegacyIdentity(userId, record, pin);
   try { return await importPrivateKey(pkcs8); } finally { pkcs8.fill(0); }
+}
+
+export type RecoveryRecord = Omit<ChatIdentityRecord, 'iterations'>;
+export type RecoveredIdentity = {
+  keyId: string;
+  publicKey: string;
+  privateKey: CryptoKey;
+  historyKey: CryptoKey;
+  legacy?: { keyId: string; privateKey: CryptoKey };
+};
+
+export function newRecoveryCode(): string {
+  return toB64(random(32));
+}
+
+async function recoveryKey(code: string, salt: Bytes, info: string): Promise<CryptoKey> {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(code) || toB64(fromB64(code)) !== code) {
+    throw new Error('Enter the recovery code you saved when you set up chat.');
+  }
+  const base = await subtle().importKey('raw', fromB64(code), 'HKDF', false, ['deriveKey']);
+  return subtle().deriveKey({ name: 'HKDF', hash: 'SHA-256', salt, info: text(info) }, base,
+    { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+function recoveryAad(userId: string, record: Pick<RecoveryRecord, 'keyId' | 'publicKey'>) {
+  return text(JSON.stringify(['adhyayaan/chat-identity/v2', userId, record.keyId, record.publicKey]));
+}
+
+export async function createRecoveryIdentity(userId: string, code: string, previous?: { record: ChatIdentityRecord; pin: string }) {
+  const legacyBytes = previous ? await openLegacyIdentity(userId, previous.record, previous.pin) : null;
+  try {
+    const pair = await subtle().generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair;
+    const publicKey = toB64(await subtle().exportKey('spki', pair.publicKey));
+    const pkcs8 = new Uint8Array(await subtle().exportKey('pkcs8', pair.privateKey));
+    try {
+      const keyId = globalThis.crypto.randomUUID();
+      const salt = random(16);
+      const iv = random(12);
+      const record = { keyId, publicKey, salt: toB64(salt), iv: toB64(iv) };
+      const legacy = previous && legacyBytes ? { keyId: previous.record.keyId, pkcs8: toB64(legacyBytes) } : undefined;
+      const historyKey = await recoveryKey(code, salt, 'adhyayaan/chat-history/v2');
+      const sealed = await subtle().encrypt({ name: 'AES-GCM', iv, additionalData: recoveryAad(userId, record) },
+        await recoveryKey(code, salt, 'adhyayaan/chat-identity/v2'), text(JSON.stringify({ pkcs8: toB64(pkcs8), legacy })));
+      const identity: RecoveredIdentity = { keyId, publicKey, historyKey, privateKey: await importPrivateKey(pkcs8) };
+      if (legacy && legacyBytes) identity.legacy = { keyId: legacy.keyId, privateKey: await importPrivateKey(legacyBytes) };
+      return { record: { ...record, encryptedPrivateKey: toB64(sealed) }, identity };
+    } finally { pkcs8.fill(0); }
+  } finally { legacyBytes?.fill(0); }
+}
+
+export async function unlockRecoveryIdentity(userId: string, record: RecoveryRecord, code: string): Promise<RecoveredIdentity> {
+  const salt = fromB64(record.salt);
+  const key = await recoveryKey(code, salt, 'adhyayaan/chat-identity/v2');
+  let plain: ArrayBuffer;
+  try {
+    plain = await subtle().decrypt({ name: 'AES-GCM', iv: fromB64(record.iv), additionalData: recoveryAad(userId, record) },
+      key, fromB64(record.encryptedPrivateKey));
+  } catch {
+    throw new Error('That recovery code did not open this chat key.');
+  }
+  const importEncoded = async (encoded: string) => {
+    const bytes = fromB64(encoded);
+    try { return await importPrivateKey(bytes); } finally { bytes.fill(0); }
+  };
+  try {
+    const payload = JSON.parse(dec.decode(plain)) as { pkcs8: string; legacy?: { keyId: string; pkcs8: string } };
+    const identity: RecoveredIdentity = {
+      keyId: record.keyId, publicKey: record.publicKey, privateKey: await importEncoded(payload.pkcs8),
+      historyKey: await recoveryKey(code, salt, 'adhyayaan/chat-history/v2'),
+    };
+    if (payload.legacy) identity.legacy = { keyId: payload.legacy.keyId, privateKey: await importEncoded(payload.legacy.pkcs8) };
+    return identity;
+  } finally { new Uint8Array(plain).fill(0); }
+}
+
+export type VerifiedParticipant = { userId: string; publicKey: string };
+
+export async function chatFingerprint(participant: VerifiedParticipant): Promise<string> {
+  const hash = new Uint8Array(await subtle().digest('SHA-256',
+    text(JSON.stringify(['adhyayaan/chat-contact/v2', participant.userId, participant.publicKey]))));
+  const hex = Array.from(hash.subarray(0, 16), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return hex.match(/.{8}/g)!.join('-').toUpperCase();
+}
+
+export async function deriveVerifiedThreadKey(
+  privateKey: CryptoKey, me: VerifiedParticipant, peer: VerifiedParticipant, enrollmentId: string, threadKeyId: string,
+): Promise<CryptoKey> {
+  const ordered = me.userId < peer.userId ? [me, peer] : [peer, me];
+  const info = text(JSON.stringify(['adhyayaan/verified-thread/v2', enrollmentId, threadKeyId,
+    ordered.map((participant) => [participant.userId, participant.publicKey])]));
+  return wrappingKey(privateKey, await importPublicKey(peer.publicKey), info, true);
+}
+
+function historyAad(enrollmentId: string, userId: string, keyId: string, threadKeyId: string) {
+  return text(JSON.stringify(['adhyayaan/thread-history/v2', enrollmentId, userId, keyId, threadKeyId]));
+}
+
+export async function sealThreadKeyBackup(identity: RecoveredIdentity, userId: string, enrollmentId: string, threadKeyId: string, key: CryptoKey) {
+  const raw = new Uint8Array(await subtle().exportKey('raw', key));
+  const iv = random(12);
+  try {
+    const wrappedKey = await subtle().encrypt({ name: 'AES-GCM', iv,
+      additionalData: historyAad(enrollmentId, userId, identity.keyId, threadKeyId) }, identity.historyKey, raw);
+    return { threadKeyId, recipientKeyId: identity.keyId, iv: toB64(iv), wrappedKey: toB64(wrappedKey) };
+  } finally { raw.fill(0); }
+}
+
+export async function openThreadKeyBackup(identity: RecoveredIdentity, userId: string, enrollmentId: string,
+  backup: { threadKeyId: string; recipientKeyId: string; ephemeralPublicKey: string | null; iv: string; wrappedKey: string },
+): Promise<CryptoKey | null> {
+  if (backup.ephemeralPublicKey) {
+    if (!identity.legacy || backup.recipientKeyId !== identity.legacy.keyId) return null;
+    return unwrapThreadKey({ ...backup, ephemeralPublicKey: backup.ephemeralPublicKey }, identity.legacy.privateKey, {
+      enrollmentId, recipientId: userId, recipientKeyId: backup.recipientKeyId, threadKeyId: backup.threadKeyId,
+    });
+  }
+  if (backup.recipientKeyId !== identity.keyId) return null;
+  const raw = new Uint8Array(await subtle().decrypt({ name: 'AES-GCM', iv: fromB64(backup.iv),
+    additionalData: historyAad(enrollmentId, userId, identity.keyId, backup.threadKeyId) }, identity.historyKey, fromB64(backup.wrappedKey)));
+  try { return await subtle().importKey('raw', raw, 'AES-GCM', false, ['decrypt']); } finally { raw.fill(0); }
 }
 
 /* ------------------------------------------------------------------ */
@@ -116,10 +225,10 @@ export interface WrappedThreadKey { ephemeralPublicKey: string; iv: string; wrap
 
 const wrapInfo = (c: WrapContext) => text(`adhyayaan/thread-key/v1/${c.enrollmentId}/${c.recipientId}/${c.recipientKeyId}/${c.threadKeyId}`);
 
-async function wrappingKey(privateKey: CryptoKey, publicKey: CryptoKey, info: Bytes): Promise<CryptoKey> {
+async function wrappingKey(privateKey: CryptoKey, publicKey: CryptoKey, info: Bytes, extractable = false): Promise<CryptoKey> {
   const shared = await subtle().deriveBits({ name: 'ECDH', public: publicKey }, privateKey, 256);
   const hkdf = await subtle().importKey('raw', shared, 'HKDF', false, ['deriveKey']);
-  return subtle().deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(new ArrayBuffer(32)), info }, hkdf, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return subtle().deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(new ArrayBuffer(32)), info }, hkdf, { name: 'AES-GCM', length: 256 }, extractable, ['encrypt', 'decrypt']);
 }
 
 /** A new conversation key. It is extractable only so it can be wrapped for the other participant. */
@@ -203,6 +312,172 @@ export async function decryptPayload(threadKey: CryptoKey, context: MessageConte
   const payload = normalizePayload(JSON.parse(dec.decode(plain)));
   if (!payload) throw new DecryptError('This message is not in a format this app can show.');
   return payload;
+}
+
+export type PublicChatDevice = { id: string; publicKey: string; signingPublicKey: string };
+export type ChatRecipient = PublicChatDevice & { userId: string };
+
+type DeviceBackup = PublicChatDevice & { iv: string; sealed: ArrayBuffer };
+export type StoredChatDevice = DeviceBackup & ({ localKey: CryptoKey; pinSalt?: never } | { localKey?: never; pinSalt: string });
+export type OpenChatDevice = PublicChatDevice & { privateKey: CryptoKey; signingKey: CryptoKey };
+
+const CHAT_PIN = /^\d{6,12}$/;
+export const DEVICE_MESSAGE_PREFIX = 'v3';
+const signingParams = { name: 'ECDSA', hash: 'SHA-256' };
+
+function deviceBackupAad(userId: string, device: PublicChatDevice): Bytes {
+  return text(JSON.stringify(['adhyayaan/local-device/v1', userId, device.id, device.publicKey, device.signingPublicKey]));
+}
+
+async function sealLocalDevice(userId: string, device: PublicChatDevice, raw: BufferSource, pin?: string): Promise<StoredChatDevice> {
+  if (pin !== undefined && !CHAT_PIN.test(pin)) throw new Error('Use a PIN of 6 to 12 digits.');
+  const iv = random(12);
+  const seal = async (key: CryptoKey) => await subtle().encrypt({ name: 'AES-GCM', iv, additionalData: deviceBackupAad(userId, device) }, key, raw);
+  const backup = { id: device.id, publicKey: device.publicKey, signingPublicKey: device.signingPublicKey, iv: toB64(iv) };
+  if (pin !== undefined) {
+    const salt = random(16);
+    return { ...backup, pinSalt: toB64(salt), sealed: await seal(await pinKey(pin, salt, PIN_ITERATIONS)) };
+  }
+  const localKey = await subtle().generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return { ...backup, localKey, sealed: await seal(localKey) };
+}
+
+async function openLocalDevice(userId: string, device: StoredChatDevice, pin?: string): Promise<ArrayBuffer> {
+  if (device.pinSalt && (!pin || !CHAT_PIN.test(pin))) throw new WrongPinError();
+  const key = device.localKey ?? await pinKey(pin!, fromB64(device.pinSalt!), PIN_ITERATIONS);
+  try {
+    return await subtle().decrypt({ name: 'AES-GCM', iv: fromB64(device.iv), additionalData: deviceBackupAad(userId, device) }, key, device.sealed);
+  } catch {
+    if (device.pinSalt) throw new WrongPinError();
+    throw new Error('This browser could not open its chat key.');
+  }
+}
+
+export async function createChatDevice(userId: string): Promise<StoredChatDevice> {
+  const [encryption, signing] = await Promise.all([
+    subtle().generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as Promise<CryptoKeyPair>,
+    subtle().generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as Promise<CryptoKeyPair>,
+  ]);
+  const [publicKey, signingPublicKey, privateBytes, signingBytes] = await Promise.all([
+    subtle().exportKey('spki', encryption.publicKey),
+    subtle().exportKey('spki', signing.publicKey),
+    subtle().exportKey('pkcs8', encryption.privateKey),
+    subtle().exportKey('pkcs8', signing.privateKey),
+  ]);
+  const raw = text(JSON.stringify([toB64(privateBytes), toB64(signingBytes)]));
+  try {
+    return await sealLocalDevice(userId, { id: globalThis.crypto.randomUUID(), publicKey: toB64(publicKey), signingPublicKey: toB64(signingPublicKey) }, raw);
+  } finally {
+    raw.fill(0);
+    new Uint8Array(privateBytes).fill(0);
+    new Uint8Array(signingBytes).fill(0);
+  }
+}
+
+export async function openChatDevice(userId: string, device: StoredChatDevice, pin?: string): Promise<OpenChatDevice> {
+  const raw = await openLocalDevice(userId, device, pin);
+  try {
+    const [encodedPrivateKey, encodedSigningKey] = JSON.parse(dec.decode(raw)) as [string, string];
+    const privateBytes = fromB64(encodedPrivateKey);
+    const signingBytes = fromB64(encodedSigningKey);
+    try {
+      const [privateKey, signingKey] = await Promise.all([
+        importPrivateKey(privateBytes),
+        subtle().importKey('pkcs8', signingBytes, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']),
+      ]);
+      return { id: device.id, publicKey: device.publicKey, signingPublicKey: device.signingPublicKey, privateKey, signingKey };
+    } finally {
+      privateBytes.fill(0);
+      signingBytes.fill(0);
+    }
+  } finally { new Uint8Array(raw).fill(0); }
+}
+
+export async function changeDevicePin(userId: string, device: StoredChatDevice, currentPin?: string, nextPin?: string) {
+  const raw = await openLocalDevice(userId, device, currentPin);
+  try { return await sealLocalDevice(userId, device, raw, nextPin); }
+  finally { new Uint8Array(raw).fill(0); }
+}
+
+export async function chatRosterFingerprint(devices: ChatRecipient[]) {
+  const parts = devices.map(({ id, userId, publicKey, signingPublicKey }) => [id, userId, publicKey, signingPublicKey])
+    .sort(([left], [right]) => left!.localeCompare(right!));
+  const hash = new Uint8Array(await subtle().digest('SHA-256', text(JSON.stringify(['adhyayaan/devices/v3', parts]))));
+  const hex = Array.from(hash.subarray(0, 16), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return hex.match(/.{8}/g)!.join('-').toUpperCase();
+}
+
+type DeviceMessageHeader = {
+  deviceId: string;
+  signingPublicKey: string;
+  ephemeralPublicKey: string;
+  recipients: [deviceId: string, iv: string, encryptedMessageKey: string][];
+};
+
+function deviceMessageAad(context: MessageContext, rosterId: string, recipientId: string) {
+  return text(JSON.stringify(['adhyayaan/device-wrap/v3', context.enrollmentId, context.messageId, context.senderId, context.kind, rosterId, recipientId]));
+}
+
+function deviceMessageSignature(context: MessageContext, unsigned: string) {
+  return text(JSON.stringify(['adhyayaan/device-message/v3', context.enrollmentId, context.messageId, context.senderId, context.kind, unsigned]));
+}
+
+export async function encryptDeviceMessage(sender: OpenChatDevice, devices: ChatRecipient[], rosterId: string,
+  context: MessageContext, payload: SecurePayload,
+): Promise<string> {
+  if (!devices.some((device) => device.id === sender.id && device.userId === context.senderId && device.signingPublicKey === sender.signingPublicKey)
+    || !devices.some((device) => device.userId !== context.senderId)) throw new Error('The conversation devices changed. Try sending again.');
+  const ephemeral = await subtle().generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair;
+  const rawKey = random(32);
+  try {
+    const contentKey = await subtle().importKey('raw', rawKey, 'AES-GCM', false, ['encrypt']);
+    const iv = random(12);
+    const [encrypted, recipients, ephemeralPublicKey] = await Promise.all([
+      subtle().encrypt({ name: 'AES-GCM', iv, additionalData: messageAad(context) }, contentKey, text(JSON.stringify(payload))),
+      Promise.all(devices.map(async ({ id, publicKey }): Promise<DeviceMessageHeader['recipients'][number]> => {
+        const additionalData = deviceMessageAad(context, rosterId, id);
+        const key = await wrappingKey(ephemeral.privateKey, await importPublicKey(publicKey), additionalData);
+        const wrapIv = random(12);
+        const wrap = await subtle().encrypt({ name: 'AES-GCM', iv: wrapIv, additionalData }, key, rawKey);
+        return [id, toB64(wrapIv), toB64(wrap)];
+      })),
+      subtle().exportKey('spki', ephemeral.publicKey),
+    ]);
+    const header: DeviceMessageHeader = { deviceId: sender.id, signingPublicKey: sender.signingPublicKey,
+      ephemeralPublicKey: toB64(ephemeralPublicKey), recipients };
+    const unsigned = `${DEVICE_MESSAGE_PREFIX}.${rosterId}.${toB64(text(JSON.stringify(header)))}.${toB64(iv)}.${toB64(encrypted)}`;
+    const signature = await subtle().sign(signingParams, sender.signingKey, deviceMessageSignature(context, unsigned));
+    return `${unsigned}.${toB64(signature)}`;
+  } finally { rawKey.fill(0); }
+}
+
+export async function decryptDeviceMessage(device: OpenChatDevice, context: MessageContext, ciphertext: string,
+  devices: ChatRecipient[],
+): Promise<SecurePayload> {
+  const parts = ciphertext.split('.');
+  const [version, rosterId, encodedHeader, iv, encrypted, signature] = parts;
+  if (parts.length !== 6 || version !== DEVICE_MESSAGE_PREFIX || !rosterId || !encodedHeader || !iv || !encrypted || !signature) {
+    throw new DecryptError();
+  }
+  const header = JSON.parse(dec.decode(fromB64(encodedHeader))) as DeviceMessageHeader;
+  const published = devices.find((entry) => entry.id === header.deviceId);
+  if (published && (published.userId !== context.senderId || published.signingPublicKey !== header.signingPublicKey)) throw new DecryptError();
+  const signingKey = await subtle().importKey('spki', fromB64(header.signingPublicKey),
+    { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  const signed = await subtle().verify(signingParams, signingKey, fromB64(signature),
+    deviceMessageSignature(context, parts.slice(0, -1).join('.')));
+  const wrap = header.recipients.find(([id]) => id === device.id);
+  if (!signed || !wrap) throw new DecryptError();
+  const additionalData = deviceMessageAad(context, rosterId, device.id);
+  const wrapping = await wrappingKey(device.privateKey, await importPublicKey(header.ephemeralPublicKey), additionalData);
+  const raw = new Uint8Array(await subtle().decrypt({ name: 'AES-GCM', iv: fromB64(wrap[1]), additionalData }, wrapping, fromB64(wrap[2])));
+  try {
+    const key = await subtle().importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    const bytes = await subtle().decrypt({ name: 'AES-GCM', iv: fromB64(iv), additionalData: messageAad(context) }, key, fromB64(encrypted));
+    const payload = normalizePayload(JSON.parse(dec.decode(bytes)));
+    if (!payload) throw new DecryptError('This message is not in a format this app can show.');
+    return payload;
+  } finally { raw.fill(0); }
 }
 
 const str = (value: unknown, max: number) => typeof value === 'string' ? value.slice(0, max) : '';

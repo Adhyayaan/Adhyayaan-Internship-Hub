@@ -42,6 +42,7 @@ import { JobHuntApplications, JobHuntExamDetail, JobHuntExams, JobHuntHome, JobH
 import { JobHuntProfile } from '@/pages/jobhunt-profile';
 import NotificationsPage from '@/pages/notifications';
 import { CalendarConnectNotice } from '@/components/app/calendar-connect-notice';
+import { useMentorshipDevice } from '@/lib/secure-chat';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 
@@ -162,10 +163,17 @@ function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   return <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>;
 }
 
+function MentorshipDeviceRegistration() {
+  const { user } = useAuth();
+  useMentorshipDevice(user && !user.isAdmin && !user.isSuperadmin && !user.mustChangePassword ? user.id : undefined);
+  return null;
+}
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
+        <MentorshipDeviceRegistration />
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
           <Router />
         </WouterRouter>

@@ -19,6 +19,8 @@ import { assignNextGuide, lockGuideAssignmentPool } from "../lib/guide-assignmen
 import { enrollmentViewWithPacing, userEnrollments } from "../lib/learning";
 import { notifyUser } from "../lib/notifications";
 
+import { publishMentorshipKeys } from "../lib/mentorship-events";
+
 const router: IRouter = Router();
 const pageSize = 20;
 const students = eq(learners.role, "student");
@@ -264,12 +266,13 @@ router.post("/admin/enrollments/:id/assign-guide", async (req, res): Promise<voi
     if (existing.guideId || existing.status === "completed") { failure = "assigned"; return; }
     const guideId = await assignNextGuide(tx, existing.courseId, true);
     if (!guideId) { failure = "none"; return; }
-    [enrollment] = await tx.update(enrollments).set({ guideId })
+    [enrollment] = await tx.update(enrollments).set({ guideId, mentorshipGuideAssignedAt: new Date(), mentorshipKeyEpoch: randomUUID() })
       .where(eq(enrollments.id, existing.id)).returning();
   });
   if (failure === "missing") { res.status(404).json({ error: "Enrolment not found." }); return; }
   if (failure === "assigned") { res.status(409).json({ error: "This enrolment is already assigned or complete." }); return; }
   if (failure === "none" || !enrollment) { res.status(409).json({ error: "No available guide covers this internship yet." }); return; }
+  publishMentorshipKeys(enrollment.id);
   const logs = await db.select({ enrollmentId: workLogs.enrollmentId, hours: workLogs.hours })
     .from(workLogs).where(eq(workLogs.enrollmentId, enrollment.id));
   const [student, guide] = await Promise.all([

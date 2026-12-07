@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { pipeline } from "node:stream";
 import { Router, type IRouter } from "express";
-import { and, asc, count, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import {
   db,
   enrollments,
@@ -13,6 +13,8 @@ import {
   userNotificationPreferences,
   mentorshipQuestions,
   mentorshipThreadKeys,
+  mentorshipKeyBackups,
+  mentorshipChatDevices,
   mentorshipThreadReads,
   userChatKeys,
   type Learner,
@@ -31,20 +33,21 @@ import {
   AnswerMentorshipQuestionParams,
   AnswerMentorshipQuestionResponse,
   DownloadMentorshipAttachmentParams,
-  EncryptLegacyMentorshipMessageBody,
-  EncryptLegacyMentorshipMessageParams,
-  EncryptLegacyMentorshipMessageResponse,
   GetMentorshipThreadKeysParams,
   GetMentorshipThreadKeysResponse,
   GetMyChatKeyResponse,
   SaveMyChatKeyBody,
   SaveMyChatKeyResponse,
-  ShareMentorshipThreadKeysBody,
-  ShareMentorshipThreadKeysParams,
-  ShareMentorshipThreadKeysResponse,
+  BackUpMentorshipThreadKeyBody,
+  BackUpMentorshipThreadKeyParams,
+  MarkMentorshipThreadReadBody,
+  MarkMentorshipThreadReadParams,
+  MarkMentorshipThreadReadResponse,
   ListMentorshipMessagesParams,
   ListMentorshipMessagesResponse,
   ListMentorshipThreadsResponse,
+  RegisterMentorshipDeviceBody,
+  RegisterMentorshipDeviceParams,
   RequestMentorshipUploadBody,
   RequestMentorshipUploadResponse,
   SendMentorshipMessageBody,
@@ -76,14 +79,18 @@ import {
 import {
   CIPHERTEXT_VERSION,
   ciphertextThreadKeyId,
-  decideWraps,
   ENCRYPTED_CONTENT_TYPE,
   ENCRYPTION_OVERHEAD_BYTES,
   encryptedPreview,
-  isValidChatIdentity,
+  isValidRecoveryBackup,
+  isBase64Url,
   mentorshipNotificationCopy,
-  validWraps,
+  verifiedThreadKeyId,
 } from "../lib/mentorship-keys";
+import {
+  chatDeviceRosterId, DEVICE_CHAT_VERSION, isChatDevicePublicKey, MAX_CHAT_DEVICES_PER_ACCOUNT,
+  parseDeviceMessage, verifyDeviceMessage,
+} from "../lib/mentorship-devices";
 import {
   createMentorshipUpload,
   mentorshipObjectFile,
@@ -93,6 +100,45 @@ import {
 } from "../lib/mentorship-storage";
 
 const router: IRouter = Router();
+
+router.put("/mentorship/devices/:deviceId", requireLearner, async (req, res): Promise<void> => {
+  const user = req.learner!;
+  if (!roleCanUseMentorship(user)) {
+    res.status(403).json({ error: "Student or guide access is required." });
+    return;
+  }
+  const params = RegisterMentorshipDeviceParams.safeParse(req.params);
+  const parsed = RegisterMentorshipDeviceBody.safeParse(req.body);
+  if (!params.success || !parsed.success || !isChatDevicePublicKey(parsed.data.publicKey)
+    || !isChatDevicePublicKey(parsed.data.signingPublicKey)) {
+    res.status(400).json({ error: "The device public keys are not in the expected format." });
+    return;
+  }
+  if (parsed.data.userId !== user.id) {
+    res.status(403).json({ error: "This device registration belongs to a different account." });
+    return;
+  }
+  const { deviceId } = params.data;
+  const keys = { publicKey: parsed.data.publicKey, signingPublicKey: parsed.data.signingPublicKey };
+  const outcome = await db.transaction(async (tx) => {
+    await tx.select({ id: learners.id }).from(learners).where(eq(learners.id, user.id)).for("no key update");
+    const [existing] = await tx.select().from(mentorshipChatDevices).where(eq(mentorshipChatDevices.id, deviceId)).limit(1);
+    if (existing) return existing.userId === user.id && existing.publicKey === keys.publicKey
+      && existing.signingPublicKey === keys.signingPublicKey ? "existing" : "conflict";
+    const [devices] = await tx.select({ total: count() }).from(mentorshipChatDevices).where(eq(mentorshipChatDevices.userId, user.id));
+    if ((devices?.total ?? 0) >= MAX_CHAT_DEVICES_PER_ACCOUNT) return "limit";
+    const [device] = await tx.insert(mentorshipChatDevices).values({ id: deviceId, userId: user.id, ...keys })
+      .onConflictDoNothing().returning({ id: mentorshipChatDevices.id });
+    return device ? "added" : "conflict";
+  });
+  if (outcome === "conflict" || outcome === "limit") {
+    res.status(409).json({ error: outcome === "limit" ? "This account has reached its chat device limit." : "The chat device ID is already in use." });
+    return;
+  }
+  if (outcome === "added") await publishChatDeviceChange(user);
+  res.sendStatus(204);
+});
+
 router.use("/mentorship", requireLearner, checkAssessment);
 
 type EnrollmentRow = typeof enrollments.$inferSelect;
@@ -123,6 +169,16 @@ async function loadEnrollmentAccess(
   };
 }
 
+function currentAssignmentHistory(enrollment: EnrollmentRow) {
+  return enrollment.mentorshipGuideAssignedAt
+    ? gte(mentorshipMessages.createdAt, enrollment.mentorshipGuideAssignedAt)
+    : undefined;
+}
+
+function visibleHistory(enrollment: EnrollmentRow, user: Learner) {
+  return user.role === "guide" ? currentAssignmentHistory(enrollment) : undefined;
+}
+
 function threadView(
   enrollment: EnrollmentRow,
   student: PersonSummary,
@@ -146,6 +202,7 @@ function threadView(
     studentName: student.name,
     guideId: guide?.id ?? null,
     guideName: guide?.name ?? null,
+    guideAssignedAt: enrollment.mentorshipGuideAssignedAt,
     canSend: canSendMentorshipMessage(user, enrollment) && !!guide,
     lastMessagePreview,
     lastMessageAt: latest?.createdAt ?? null,
@@ -160,16 +217,23 @@ async function buildThread(
 ): Promise<ReturnType<typeof threadView> | null> {
   const access = await loadEnrollmentAccess(enrollment.id, user);
   if (!access) return null;
-  const [latest] = await db.selectDistinctOn([mentorshipMessages.enrollmentId], {
+  const history = and(eq(mentorshipMessages.enrollmentId, enrollment.id), visibleHistory(access.enrollment, user));
+  const [latest] = await db.select({
     kind: mentorshipMessages.kind,
     deletedAt: mentorshipMessages.deletedAt,
     createdAt: mentorshipMessages.createdAt,
+  }).from(mentorshipMessages).where(history)
+    .orderBy(desc(mentorshipMessages.createdAt), desc(mentorshipMessages.id)).limit(1);
+  const [summary] = await db.select({
+    total: count(),
+    unread: sql<number>`count(*) filter (where ${mentorshipMessages.senderId} <> ${user.id} and
+      (${mentorshipThreadReads.lastReadAt} is null or
+      (${mentorshipMessages.createdAt}, ${mentorshipMessages.id}) >
+      (${mentorshipThreadReads.lastReadAt}, ${mentorshipThreadReads.lastReadMessageId})))`.mapWith(Number),
   }).from(mentorshipMessages)
-    .where(eq(mentorshipMessages.enrollmentId, enrollment.id))
-    .orderBy(mentorshipMessages.enrollmentId, desc(mentorshipMessages.createdAt), desc(mentorshipMessages.id));
-  const [summary] = await db.select({ total: count() }).from(mentorshipMessages)
-    .where(eq(mentorshipMessages.enrollmentId, enrollment.id));
-  return threadView(access.enrollment, access.student, access.guide, user, latest, summary?.total ?? 0, 0);
+    .leftJoin(mentorshipThreadReads, and(eq(mentorshipThreadReads.enrollmentId, enrollment.id), eq(mentorshipThreadReads.userId, user.id)))
+    .where(history);
+  return threadView(access.enrollment, access.student, access.guide, user, latest, summary?.total ?? 0, summary?.unread ?? 0);
 }
 
 router.get("/mentorship/threads", async (req, res): Promise<void> => {
@@ -188,6 +252,9 @@ router.get("/mentorship/threads", async (req, res): Promise<void> => {
   }
 
   const enrollmentIds = rows.map((row) => row.id);
+  const listHistory = user.role === "guide"
+    ? or(...rows.map((enrollment) => and(eq(mentorshipMessages.enrollmentId, enrollment.id), visibleHistory(enrollment, user))))
+    : inArray(mentorshipMessages.enrollmentId, enrollmentIds);
   const personIds = [...new Set(rows.flatMap((row) => [row.userId, ...(row.guideId ? [row.guideId] : [])]))];
   const people = await db.select({ id: learners.id, name: learners.name, role: learners.role })
     .from(learners).where(inArray(learners.id, personIds));
@@ -198,11 +265,11 @@ router.get("/mentorship/threads", async (req, res): Promise<void> => {
     deletedAt: mentorshipMessages.deletedAt,
     createdAt: mentorshipMessages.createdAt,
   }).from(mentorshipMessages)
-    .where(inArray(mentorshipMessages.enrollmentId, enrollmentIds))
+    .where(listHistory)
     .orderBy(mentorshipMessages.enrollmentId, desc(mentorshipMessages.createdAt), desc(mentorshipMessages.id));
   const latestByEnrollment = new Map(latestRows.map((row) => [row.enrollmentId, row]));
   const countRows = await db.select({ enrollmentId: mentorshipMessages.enrollmentId, total: count() })
-    .from(mentorshipMessages).where(inArray(mentorshipMessages.enrollmentId, enrollmentIds))
+    .from(mentorshipMessages).where(listHistory)
     .groupBy(mentorshipMessages.enrollmentId);
   const countByEnrollment = new Map(countRows.map((row) => [row.enrollmentId, row.total]));
   const unreadRows = await db.select({
@@ -214,7 +281,7 @@ router.get("/mentorship/threads", async (req, res): Promise<void> => {
       eq(mentorshipThreadReads.userId, user.id),
     ))
     .where(and(
-      inArray(mentorshipMessages.enrollmentId, enrollmentIds),
+      listHistory,
       ne(mentorshipMessages.senderId, user.id),
       or(
         isNull(mentorshipThreadReads.userId),
@@ -294,13 +361,15 @@ router.put("/mentorship/notification-preference", async (req, res): Promise<void
   res.json(preference);
 });
 
-async function getMessagesForEnrollment(enrollmentId: string, viewerId: string) {
+async function getMessagesForEnrollment(enrollment: EnrollmentRow, viewer: Learner) {
+  const enrollmentId = enrollment.id;
+  const viewerId = viewer.id;
   const rows = await db.select({
     message: mentorshipMessages,
     senderName: learners.name,
   }).from(mentorshipMessages)
     .innerJoin(learners, eq(learners.id, mentorshipMessages.senderId))
-    .where(eq(mentorshipMessages.enrollmentId, enrollmentId))
+    .where(and(eq(mentorshipMessages.enrollmentId, enrollmentId), visibleHistory(enrollment, viewer)))
     .orderBy(asc(mentorshipMessages.createdAt), asc(mentorshipMessages.id));
   if (rows.length === 0) return [];
   const messageIds = rows.map((row) => row.message.id);
@@ -319,7 +388,8 @@ async function getMessagesForEnrollment(enrollmentId: string, viewerId: string) 
     : [];
   const questionsByMessage = new Map(questions.map((question) => [question.messageId, question]));
   const reactionsByMessage = summarizeChatReactions(reactionRows, viewerId);
-  const counterpartRead = readRows[0];
+  const counterpartId = viewer.role === "guide" ? enrollment.userId : enrollment.guideId;
+  const counterpartRead = readRows.find((read) => read.userId === counterpartId);
   const attachmentsByMessage = new Map<string, typeof attachments>();
   for (const attachment of attachments) {
     const group = attachmentsByMessage.get(attachment.messageId) ?? [];
@@ -368,49 +438,60 @@ router.get("/mentorship/threads/:enrollmentId/messages", async (req, res): Promi
     res.status(exists ? 403 : 404).json({ error: exists ? "You are not part of this conversation." : "Course conversation not found." });
     return;
   }
-  const [latestMessage] = await db.select({
-    id: mentorshipMessages.id,
-    createdAt: mentorshipMessages.createdAt,
-  }).from(mentorshipMessages)
-    .where(eq(mentorshipMessages.enrollmentId, access.enrollment.id))
-    .orderBy(desc(mentorshipMessages.createdAt), desc(mentorshipMessages.id))
-    .limit(1);
-  const [previousRead] = await db.select().from(mentorshipThreadReads)
-    .where(and(
-      eq(mentorshipThreadReads.enrollmentId, access.enrollment.id),
-      eq(mentorshipThreadReads.userId, req.learner!.id),
-    )).limit(1);
-  const readAdvanced = !!latestMessage && !readPositionIncludesMessage(
-    previousRead?.lastReadAt ?? null,
-    previousRead?.lastReadMessageId ?? null,
-    latestMessage.createdAt,
-    latestMessage.id,
-  );
-  if (!previousRead || readAdvanced) {
-    await db.insert(mentorshipThreadReads).values({
-      enrollmentId: access.enrollment.id,
-      userId: req.learner!.id,
-      lastReadAt: latestMessage?.createdAt ?? null,
-      lastReadMessageId: latestMessage?.id ?? null,
-    }).onConflictDoUpdate({
-      target: [mentorshipThreadReads.enrollmentId, mentorshipThreadReads.userId],
-      set: {
-        lastReadAt: latestMessage?.createdAt ?? null,
-        lastReadMessageId: latestMessage?.id ?? null,
-      },
-    });
-  }
   const thread = await buildThread(access.enrollment, req.learner!);
-  if (readAdvanced) publishMentorshipRead(access.enrollment.id, req.learner!.id);
-  const messages = await getMessagesForEnrollment(access.enrollment.id, req.learner!.id);
+  if (!thread) {
+    res.status(403).json({ error: "You are not part of this conversation." });
+    return;
+  }
+  const messages = await getMessagesForEnrollment(access.enrollment, req.learner!);
   res.set("Cache-Control", "private, no-store");
   res.json(ListMentorshipMessagesResponse.parse({ thread, messages }));
+});
+
+router.post("/mentorship/threads/:enrollmentId/read", async (req, res): Promise<void> => {
+  const params = MarkMentorshipThreadReadParams.safeParse(req.params);
+  const body = MarkMentorshipThreadReadBody.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ error: "Choose a valid conversation and message." });
+    return;
+  }
+  const user = req.learner!;
+  const access = await loadEnrollmentAccess(params.data.enrollmentId, user);
+  if (!access) {
+    res.status(403).json({ error: "You are not part of this conversation." });
+    return;
+  }
+  const [message] = await db.select({ id: mentorshipMessages.id, createdAt: mentorshipMessages.createdAt })
+    .from(mentorshipMessages).where(and(eq(mentorshipMessages.id, body.data.messageId),
+      eq(mentorshipMessages.enrollmentId, access.enrollment.id), visibleHistory(access.enrollment, user))).limit(1);
+  if (!message) {
+    res.status(404).json({ error: "Message not found." });
+    return;
+  }
+  const [advanced] = await db.insert(mentorshipThreadReads).values({
+    enrollmentId: access.enrollment.id, userId: user.id, lastReadAt: sql`(select ${mentorshipMessages.createdAt} from ${mentorshipMessages} where ${mentorshipMessages.id} = ${message.id})`,
+    lastReadMessageId: message.id,
+  }).onConflictDoUpdate({
+    target: [mentorshipThreadReads.enrollmentId, mentorshipThreadReads.userId],
+    set: { lastReadAt: sql`excluded.last_read_at`, lastReadMessageId: message.id },
+    setWhere: sql`${mentorshipThreadReads.lastReadAt} is null or
+      (${mentorshipThreadReads.lastReadAt}, ${mentorshipThreadReads.lastReadMessageId}) <
+      (excluded.last_read_at, excluded.last_read_message_id)`,
+  }).returning({ userId: mentorshipThreadReads.userId });
+  const thread = await buildThread(access.enrollment, user);
+  if (!thread) {
+    res.status(403).json({ error: "You are not part of this conversation." });
+    return;
+  }
+  if (advanced) publishMentorshipRead(access.enrollment.id, user.id);
+  res.json(MarkMentorshipThreadReadResponse.parse(thread));
 });
 
 router.post("/mentorship/threads/:enrollmentId/questions/:questionId/responses", async (req, res): Promise<void> => {
   const params = AnswerMentorshipQuestionParams.safeParse(req.params);
   const parsed = AnswerMentorshipQuestionBody.safeParse(req.body);
-  if (!params.success || !parsed.success || !ciphertextThreadKeyId(parsed.data.ciphertext)) {
+  const encryption = parsed.success ? messageEncryption(parsed.data.ciphertext) : null;
+  if (!params.success || !parsed.success || !encryption) {
     res.status(400).json({ error: "Write a response and try again." });
     return;
   }
@@ -433,6 +514,7 @@ router.post("/mentorship/threads/:enrollmentId/questions/:questionId/responses",
     .where(and(
       eq(mentorshipMessages.id, params.data.questionId),
       eq(mentorshipMessages.enrollmentId, access.enrollment.id),
+      currentAssignmentHistory(access.enrollment),
       eq(mentorshipMessages.kind, "question"),
       isNull(mentorshipMessages.deletedAt),
     ))
@@ -441,20 +523,24 @@ router.post("/mentorship/threads/:enrollmentId/questions/:questionId/responses",
     res.status(404).json({ error: "This question was not found in the conversation." });
     return;
   }
-  // The answer is encrypted, so the learner's app checks it against the options before sending.
-  const [saved] = await db.insert(mentorshipMessages).values({
-    id: parsed.data.id,
-    enrollmentId: access.enrollment.id,
-    senderId: user.id,
-    senderRole: "student",
-    kind: "question_response",
-    body: "",
-    ciphertext: parsed.data.ciphertext,
-    encryptionVersion: CIPHERTEXT_VERSION,
-    replyToMessageId: question.id,
-  }).onConflictDoNothing().returning();
+  // The browser checks the answer against the displayed options before encrypting it.
+  const saved = await db.transaction(async (tx) => {
+    if (!await lockMessageContext(tx, access.enrollment, user, encryption, parsed.data.id, "question_response")) return null;
+    const [response] = await tx.insert(mentorshipMessages).values({
+      id: parsed.data.id,
+      enrollmentId: access.enrollment.id,
+      senderId: user.id,
+      senderRole: "student",
+      kind: "question_response",
+      body: "",
+      ciphertext: parsed.data.ciphertext,
+      encryptionVersion: encryption.version,
+      replyToMessageId: question.id,
+    }).onConflictDoNothing().returning();
+    return response;
+  });
   if (!saved) {
-    res.status(409).json({ error: "Your response could not be saved. Please try again." });
+    res.status(409).json({ error: "Your response could not be saved. Reload the conversation and try again." });
     return;
   }
   const result = AnswerMentorshipQuestionResponse.parse({
@@ -574,7 +660,8 @@ router.post("/mentorship/threads/:enrollmentId/meet-events", async (req, res): P
 router.post("/mentorship/threads/:enrollmentId/messages", async (req, res): Promise<void> => {
   const params = ListMentorshipMessagesParams.safeParse(req.params);
   const parsed = SendMentorshipMessageBody.safeParse(req.body);
-  if (!params.success || !parsed.success || !ciphertextThreadKeyId(parsed.data.ciphertext)) {
+  const encryption = parsed.success ? messageEncryption(parsed.data.ciphertext) : null;
+  if (!params.success || !parsed.success || !encryption) {
     res.status(400).json({ error: "Check the message and try again." });
     return;
   }
@@ -599,6 +686,7 @@ router.post("/mentorship/threads/:enrollmentId/messages", async (req, res): Prom
       .where(and(
         eq(mentorshipMessages.id, parsed.data.replyToMessageId),
         eq(mentorshipMessages.enrollmentId, access.enrollment.id),
+        currentAssignmentHistory(access.enrollment),
       )).limit(1);
     if (!reply) {
       res.status(400).json({ error: "Reply to a message in this conversation." });
@@ -647,6 +735,7 @@ router.post("/mentorship/threads/:enrollmentId/messages", async (req, res): Prom
   let savedAttachments: typeof mentorshipAttachments.$inferSelect[] = [];
   try {
     const result = await db.transaction(async (tx) => {
+      if (!await lockMessageContext(tx, access.enrollment, user, encryption, parsed.data.id, parsed.data.kind)) return null;
       const [message] = await tx.insert(mentorshipMessages).values({
         id: parsed.data.id,
         enrollmentId: access.enrollment.id,
@@ -655,7 +744,7 @@ router.post("/mentorship/threads/:enrollmentId/messages", async (req, res): Prom
         kind: parsed.data.kind,
         body: "",
         ciphertext: parsed.data.ciphertext,
-        encryptionVersion: CIPHERTEXT_VERSION,
+        encryptionVersion: encryption.version,
         replyToMessageId,
       }).returning();
       if (!message) throw new Error("Message insert did not return a row.");
@@ -674,6 +763,10 @@ router.post("/mentorship/threads/:enrollmentId/messages", async (req, res): Prom
         : [];
       return { message, attachments };
     });
+    if (!result) {
+      res.status(409).json({ error: "The conversation key changed. Reload and try again." });
+      return;
+    }
     saved = result.message;
     savedAttachments = result.attachments;
   } catch (error) {
@@ -715,7 +808,8 @@ router.patch("/mentorship/threads/:enrollmentId/messages/:messageId", async (req
     res.status(400).json({ error: "Write a message of up to 5,000 characters." });
     return;
   }
-  if (!ciphertextThreadKeyId(parsed.data.ciphertext)) {
+  const encryption = messageEncryption(parsed.data.ciphertext);
+  if (!encryption) {
     res.status(400).json({ error: "The edited message is not encrypted correctly. Reload and try again." });
     return;
   }
@@ -729,6 +823,7 @@ router.patch("/mentorship/threads/:enrollmentId/messages/:messageId", async (req
     .where(and(
       eq(mentorshipMessages.id, params.data.messageId),
       eq(mentorshipMessages.enrollmentId, access.enrollment.id),
+      currentAssignmentHistory(access.enrollment),
     )).limit(1);
   if (!message || message.kind !== "text" || message.deletedAt) {
     res.status(404).json({ error: "This message cannot be edited." });
@@ -738,14 +833,23 @@ router.patch("/mentorship/threads/:enrollmentId/messages/:messageId", async (req
     res.status(403).json({ error: "You can only edit your own messages." });
     return;
   }
-  await db.update(mentorshipMessages).set({
-    body: "",
-    ciphertext: parsed.data.ciphertext,
-    encryptionVersion: CIPHERTEXT_VERSION,
-    editedAt: new Date(),
-  })
-    .where(eq(mentorshipMessages.id, message.id));
-  const updated = (await getMessagesForEnrollment(access.enrollment.id, user.id))
+  const edited = await db.transaction(async (tx) => {
+    if (message.encryptionVersion !== encryption.version
+      || (encryption.version === CIPHERTEXT_VERSION && ciphertextThreadKeyId(message.ciphertext) !== encryption.threadKeyId)
+      || !await lockMessageContext(tx, access.enrollment, user, encryption, message.id, message.kind)) return false;
+    const [saved] = await tx.update(mentorshipMessages).set({
+      body: "",
+      ciphertext: parsed.data.ciphertext,
+      editedAt: new Date(),
+    }).where(and(eq(mentorshipMessages.id, message.id), isNull(mentorshipMessages.deletedAt)))
+      .returning({ id: mentorshipMessages.id });
+    return !!saved;
+  });
+  if (!edited) {
+    res.status(409).json({ error: "Archived messages are read-only. Reload if the conversation key changed." });
+    return;
+  }
+  const updated = (await getMessagesForEnrollment(access.enrollment, user))
     .find((item) => item.id === message.id);
   if (!updated) {
     res.status(404).json({ error: "This message could not be reloaded." });
@@ -771,6 +875,7 @@ router.delete("/mentorship/threads/:enrollmentId/messages/:messageId", async (re
     .where(and(
       eq(mentorshipMessages.id, params.data.messageId),
       eq(mentorshipMessages.enrollmentId, access.enrollment.id),
+      visibleHistory(access.enrollment, user),
     )).limit(1);
   if (!message || message.kind !== "text" || message.deletedAt) {
     res.status(404).json({ error: "This message cannot be deleted." });
@@ -782,7 +887,7 @@ router.delete("/mentorship/threads/:enrollmentId/messages/:messageId", async (re
   }
   await db.update(mentorshipMessages).set({ body: "", ciphertext: null, deletedAt: new Date() })
     .where(eq(mentorshipMessages.id, message.id));
-  const updated = (await getMessagesForEnrollment(access.enrollment.id, user.id))
+  const updated = (await getMessagesForEnrollment(access.enrollment, user))
     .find((item) => item.id === message.id);
   if (!updated) {
     res.status(404).json({ error: "This message could not be reloaded." });
@@ -810,6 +915,7 @@ router.put("/mentorship/threads/:enrollmentId/messages/:messageId/reactions", as
     .where(and(
       eq(mentorshipMessages.id, params.data.messageId),
       eq(mentorshipMessages.enrollmentId, access.enrollment.id),
+      visibleHistory(access.enrollment, user),
     )).limit(1);
   if (!message || message.deletedAt) {
     res.status(404).json({ error: "This message is not available." });
@@ -857,6 +963,7 @@ function chatKeyView(row: typeof userChatKeys.$inferSelect | undefined) {
     iv: row.iv,
     salt: row.salt,
     iterations: row.iterations,
+    recoveryCodeProtected: row.recoveryCodeProtected,
     createdAt: row.createdAt,
     replacedEarlierKey: row.replacedEarlierKey,
   } : null;
@@ -879,92 +986,111 @@ router.put("/mentorship/chat-key", async (req, res): Promise<void> => {
     return;
   }
   const parsed = SaveMyChatKeyBody.safeParse(req.body);
-  if (!parsed.success || !isValidChatIdentity(parsed.data)) {
+  if (!parsed.success || !isValidRecoveryBackup(parsed.data)) {
     res.status(400).json({ error: "The secure chat key is not in the expected format." });
     return;
   }
-  const input = parsed.data;
-  const { row, changed } = await db.transaction(async (tx) => {
-    const [existing] = await tx.select().from(userChatKeys).where(eq(userChatKeys.userId, user.id)).for("update").limit(1);
-    if (existing?.keyId === input.keyId) return { row: existing, changed: false };
-    const [saved] = await tx.insert(userChatKeys).values({
-      userId: user.id,
-      keyId: input.keyId,
-      publicKey: input.publicKey,
-      encryptedPrivateKey: input.encryptedPrivateKey,
-      iv: input.iv,
-      salt: input.salt,
-      iterations: input.iterations,
-      replacedEarlierKey: !!existing,
-    }).onConflictDoUpdate({
-      target: userChatKeys.userId,
-      set: {
-        keyId: input.keyId,
-        publicKey: input.publicKey,
-        encryptedPrivateKey: input.encryptedPrivateKey,
-        iv: input.iv,
-        salt: input.salt,
-        iterations: input.iterations,
-        replacedEarlierKey: true,
-        createdAt: new Date(),
-      },
-    }).returning();
-    // Keys wrapped for the old chat key can no longer be opened; the other participant re-shares.
-    if (existing) await tx.delete(mentorshipThreadKeys).where(eq(mentorshipThreadKeys.userId, user.id));
-    return { row: saved, changed: true };
+  const { previousKeyId, ...input } = parsed.data;
+  const row = await db.transaction(async (tx) => {
+    await tx.select({ id: learners.id }).from(learners).where(eq(learners.id, user.id)).for("no key update");
+    const [existing] = await tx.select().from(userChatKeys).where(eq(userChatKeys.userId, user.id)).limit(1);
+    if (existing?.keyId === input.keyId && existing.recoveryCodeProtected) return existing;
+    if ((existing?.keyId ?? null) !== previousKeyId || existing?.keyId === input.keyId) return null;
+    const values = {
+      ...input, iterations: 0, recoveryCodeProtected: true,
+      replacedEarlierKey: !!existing, createdAt: new Date(),
+    };
+    const [saved] = await tx.insert(userChatKeys).values({ userId: user.id, ...values })
+      .onConflictDoUpdate({ target: userChatKeys.userId, set: values }).returning();
+    return saved;
   });
-  // Tell open conversations, so the other participant's app shares the conversation key now.
-  if (changed) {
-    const rooms = await db.select({ id: enrollments.id }).from(enrollments)
-      .where(user.role === "guide" ? eq(enrollments.guideId, user.id) : eq(enrollments.userId, user.id));
-    for (const room of rooms) publishMentorshipKeys(room.id);
+  if (!row) {
+    res.status(409).json({ error: "Your chat key changed in another session. Reload and try again." });
+    return;
   }
+  await publishChatDeviceChange(user);
   res.set("Cache-Control", "private, no-store").json(SaveMyChatKeyResponse.parse({ key: chatKeyView(row) }));
 });
 
 type Executor = Pick<typeof db, "select">;
+type WriteTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function threadKeyState(executor: Executor, access: NonNullable<Awaited<ReturnType<typeof loadEnrollmentAccess>>>, viewerId: string) {
-  const people = [
-    { ...access.student, role: "student" as const },
-    ...(access.guide ? [{ ...access.guide, role: "guide" as const }] : []),
-  ];
-  const [keys, wraps] = await Promise.all([
-    executor.select().from(userChatKeys).where(inArray(userChatKeys.userId, people.map((person) => person.id))),
-    executor.select().from(mentorshipThreadKeys).where(eq(mentorshipThreadKeys.enrollmentId, access.enrollment.id)),
-  ]);
-  const keyByUser = new Map(keys.map((key) => [key.userId, key]));
-  const participants = people.map((person) => ({ userId: person.id, keyId: keyByUser.get(person.id)?.keyId ?? null }));
-  const usable = validWraps(participants, wraps);
-  const usableByUser = new Map(usable.map((wrap) => [wrap.userId, wraps.find((row) => row.userId === wrap.userId)!]));
-  const mine = usableByUser.get(viewerId);
+async function publishChatDeviceChange(user: Learner) {
+  const rooms = await db.select({ id: enrollments.id }).from(enrollments)
+    .where(user.role === "guide" ? eq(enrollments.guideId, user.id) : eq(enrollments.userId, user.id));
+  for (const room of rooms) publishMentorshipKeys(room.id);
+}
+
+async function threadDevices(executor: Executor, enrollment: EnrollmentRow) {
+  const devices = await executor.select({
+    id: mentorshipChatDevices.id,
+    userId: mentorshipChatDevices.userId,
+    publicKey: mentorshipChatDevices.publicKey,
+    signingPublicKey: mentorshipChatDevices.signingPublicKey,
+  }).from(mentorshipChatDevices).innerJoin(learners, eq(mentorshipChatDevices.userId, learners.id))
+    .where(or(
+      and(eq(mentorshipChatDevices.userId, enrollment.userId), eq(learners.role, "student")),
+      enrollment.guideId
+        ? and(eq(mentorshipChatDevices.userId, enrollment.guideId), eq(learners.role, "guide"))
+        : undefined,
+    ))
+    .orderBy(mentorshipChatDevices.id);
+  const ready = devices.some((device) => device.userId === enrollment.userId)
+    && devices.some((device) => device.userId === enrollment.guideId);
   return {
-    participants,
-    wraps,
-    view: {
-      threadKeyId: usable[0]?.threadKeyId ?? null,
-      participants: people.map((person) => {
-        const key = keyByUser.get(person.id);
-        return {
-          userId: person.id,
-          name: person.name,
-          role: person.role,
-          keyId: key?.keyId ?? null,
-          publicKey: key?.publicKey ?? null,
-          keyCreatedAt: key?.createdAt ?? null,
-          keyReplacedEarlierKey: key?.replacedEarlierKey ?? false,
-          hasThreadKey: usableByUser.has(person.id),
-        };
-      }),
-      myWrap: mine ? {
-        threadKeyId: mine.threadKeyId,
-        recipientKeyId: mine.recipientKeyId,
-        ephemeralPublicKey: mine.ephemeralPublicKey,
-        iv: mine.iv,
-        wrappedKey: mine.wrappedKey,
-      } : null,
-    },
+    devices,
+    deviceRosterId: ready ? chatDeviceRosterId(enrollment.id, enrollment.mentorshipKeyEpoch, devices) : null,
   };
+}
+
+function messageEncryption(ciphertext: string) {
+  const envelope = parseDeviceMessage(ciphertext);
+  if (envelope) return { version: DEVICE_CHAT_VERSION, envelope } as const;
+  const threadKeyId = ciphertextThreadKeyId(ciphertext);
+  return threadKeyId ? { version: CIPHERTEXT_VERSION, threadKeyId } as const : null;
+}
+
+async function lockMessageContext(tx: WriteTransaction, expected: EnrollmentRow, user: Learner,
+  encryption: NonNullable<ReturnType<typeof messageEncryption>>, messageId: string, kind: string,
+) {
+  if (encryption.version === CIPHERTEXT_VERSION) {
+    const current = await lockVerifiedThread(tx, expected.id, user, encryption.threadKeyId);
+    return current?.enrollment.mentorshipKeyEpoch === expected.mentorshipKeyEpoch;
+  }
+  const [enrollment] = await tx.select().from(enrollments).where(eq(enrollments.id, expected.id)).for("update").limit(1);
+  if (!enrollment || !canAccessMentorshipThread(user, enrollment)
+    || enrollment.mentorshipKeyEpoch !== expected.mentorshipKeyEpoch) return false;
+  const { devices, deviceRosterId } = await threadDevices(tx, enrollment);
+  return deviceRosterId === encryption.envelope.rosterId && verifyDeviceMessage(
+    encryption.envelope, { enrollmentId: enrollment.id, messageId, senderId: user.id, kind }, devices,
+  );
+}
+
+async function verifiedParticipants(executor: Executor, enrollment: EnrollmentRow, lock = false) {
+  if (!enrollment.guideId) return { keys: [], threadKeyId: null };
+  const query = executor.select({
+    userId: userChatKeys.userId, keyId: userChatKeys.keyId, publicKey: userChatKeys.publicKey,
+    createdAt: userChatKeys.createdAt, replacedEarlierKey: userChatKeys.replacedEarlierKey,
+  }).from(userChatKeys).innerJoin(learners, eq(userChatKeys.userId, learners.id))
+    .where(and(eq(userChatKeys.recoveryCodeProtected, true), or(
+      and(eq(userChatKeys.userId, enrollment.userId), eq(learners.role, "student")),
+      and(eq(userChatKeys.userId, enrollment.guideId), eq(learners.role, "guide")),
+    )))
+    .orderBy(userChatKeys.userId);
+  const keys = await (lock ? query.for("share", { of: userChatKeys }) : query);
+  return {
+    keys,
+    threadKeyId: verifiedThreadKeyId(enrollment.id, enrollment.mentorshipKeyEpoch,
+      keys.find((key) => key.userId === enrollment.userId)?.keyId ?? null,
+      keys.find((key) => key.userId === enrollment.guideId)?.keyId ?? null),
+  };
+}
+
+async function lockVerifiedThread(tx: WriteTransaction, enrollmentId: string, user: Learner, threadKeyId: string | null) {
+  const [enrollment] = await tx.select().from(enrollments).where(eq(enrollments.id, enrollmentId)).for("update").limit(1);
+  if (!enrollment || !threadKeyId || !canAccessMentorshipThread(user, enrollment) || !canSendMentorshipMessage(user, enrollment)) return null;
+  const verified = await verifiedParticipants(tx, enrollment, true);
+  return verified.threadKeyId === threadKeyId ? { enrollment, keys: verified.keys } : null;
 }
 
 router.get("/mentorship/threads/:enrollmentId/keys", async (req, res): Promise<void> => {
@@ -973,20 +1099,46 @@ router.get("/mentorship/threads/:enrollmentId/keys", async (req, res): Promise<v
     res.status(400).json({ error: "Choose a valid course conversation." });
     return;
   }
-  const access = await loadEnrollmentAccess(params.data.enrollmentId, req.learner!);
+  const user = req.learner!;
+  const access = await loadEnrollmentAccess(params.data.enrollmentId, user);
   if (!access) {
     res.status(403).json({ error: "You are not part of this conversation." });
     return;
   }
-  const state = await threadKeyState(db, access, req.learner!.id);
-  res.set("Cache-Control", "private, no-store").json(GetMentorshipThreadKeysResponse.parse(state.view));
+  const enrollment = { ...access.enrollment, guideId: access.guide?.id ?? null };
+  const [{ keys, threadKeyId }, roster, backups, legacy] = await Promise.all([
+    verifiedParticipants(db, enrollment),
+    threadDevices(db, enrollment),
+    db.select().from(mentorshipKeyBackups).where(and(
+      eq(mentorshipKeyBackups.enrollmentId, enrollment.id), eq(mentorshipKeyBackups.userId, user.id))),
+    db.select().from(mentorshipThreadKeys).where(and(
+      eq(mentorshipThreadKeys.enrollmentId, enrollment.id), eq(mentorshipThreadKeys.userId, user.id))),
+  ]);
+  const people = [
+    { ...access.student, role: "student" as const },
+    ...(access.guide ? [{ ...access.guide, role: "guide" as const }] : []),
+  ];
+  res.set("Cache-Control", "private, no-store").json(GetMentorshipThreadKeysResponse.parse({
+    threadKeyId,
+    ...roster,
+    participants: people.map((person) => {
+      const key = keys.find((entry) => entry.userId === person.id);
+      return {
+        userId: person.id, name: person.name, role: person.role,
+        keyId: key?.keyId ?? null, publicKey: key?.publicKey ?? null,
+        keyCreatedAt: key?.createdAt ?? null, keyReplacedEarlierKey: key?.replacedEarlierKey ?? false,
+      };
+    }),
+    backups: [...backups.map((backup) => ({ ...backup, ephemeralPublicKey: null })), ...legacy],
+  }));
 });
 
 router.put("/mentorship/threads/:enrollmentId/keys", async (req, res): Promise<void> => {
-  const params = ShareMentorshipThreadKeysParams.safeParse(req.params);
-  const parsed = ShareMentorshipThreadKeysBody.safeParse(req.body);
-  if (!params.success || !parsed.success) {
-    res.status(400).json({ error: "The shared key is not in the expected format." });
+  const params = BackUpMentorshipThreadKeyParams.safeParse(req.params);
+  const parsed = BackUpMentorshipThreadKeyBody.safeParse(req.body);
+  if (!params.success || !parsed.success || !isBase64Url(parsed.data.iv, 12, 12)
+    || !isBase64Url(parsed.data.wrappedKey, 48, 48)) {
+    res.status(400).json({ error: "The key backup is not in the expected format." });
     return;
   }
   const user = req.learner!;
@@ -995,84 +1147,24 @@ router.put("/mentorship/threads/:enrollmentId/keys", async (req, res): Promise<v
     res.status(403).json({ error: "You are not part of this conversation." });
     return;
   }
-  const outcome = await db.transaction(async (tx) => {
-    // One sharer at a time per conversation, so two participants cannot start two different keys.
-    await tx.select({ id: enrollments.id }).from(enrollments).where(eq(enrollments.id, access.enrollment.id)).for("update");
-    const state = await threadKeyState(tx, access, user.id);
-    const decision = decideWraps(user.id, state.participants, state.wraps, parsed.data.wraps);
-    if (!decision.ok) return decision;
-    const participantIds = state.participants.map((participant) => participant.userId);
-    // A guide who was replaced keeps no key for this conversation.
-    await tx.delete(mentorshipThreadKeys).where(and(
-      eq(mentorshipThreadKeys.enrollmentId, access.enrollment.id),
-      sql`${mentorshipThreadKeys.userId} not in (${sql.join(participantIds.map((id) => sql`${id}`), sql`, `)})`,
-    ));
-    for (const wrap of decision.accept) {
-      const values = {
-        threadKeyId: wrap.threadKeyId.toLowerCase(),
-        recipientKeyId: wrap.recipientKeyId,
-        ephemeralPublicKey: wrap.ephemeralPublicKey,
-        iv: wrap.iv,
-        wrappedKey: wrap.wrappedKey,
-        wrappedBy: user.id,
-        createdAt: new Date(),
-      };
-      await tx.insert(mentorshipThreadKeys).values({ enrollmentId: access.enrollment.id, userId: wrap.userId, ...values })
-        .onConflictDoUpdate({ target: [mentorshipThreadKeys.enrollmentId, mentorshipThreadKeys.userId], set: values });
-    }
-    return { ok: true as const, changed: decision.accept.length > 0 };
+  const backup = parsed.data;
+  const saved = await db.transaction(async (tx) => {
+    const current = await lockVerifiedThread(tx, access.enrollment.id, user, backup.threadKeyId);
+    if (current?.keys.find((key) => key.userId === user.id)?.keyId !== backup.recipientKeyId) return false;
+    await tx.insert(mentorshipKeyBackups).values({ ...backup, enrollmentId: access.enrollment.id, userId: user.id })
+      .onConflictDoNothing();
+    return true;
   });
-  if (!outcome.ok) {
-    res.status(outcome.status).json({ error: outcome.error });
+  if (!saved) {
+    res.status(409).json({ error: "The conversation key changed. Reload and try again." });
     return;
   }
-  if (outcome.changed) publishMentorshipKeys(access.enrollment.id);
-  const state = await threadKeyState(db, access, user.id);
-  res.set("Cache-Control", "private, no-store").json(ShareMentorshipThreadKeysResponse.parse(state.view));
+  res.sendStatus(204);
 });
 
-/** Messages saved before secure chat: a participant's app encrypts them, then the readable copy is deleted. */
-router.post("/mentorship/threads/:enrollmentId/messages/:messageId/encrypt", async (req, res): Promise<void> => {
-  const params = EncryptLegacyMentorshipMessageParams.safeParse(req.params);
-  const parsed = EncryptLegacyMentorshipMessageBody.safeParse(req.body);
-  if (!params.success || !parsed.success || !ciphertextThreadKeyId(parsed.data.ciphertext)) {
-    res.status(400).json({ error: "The encrypted message is not in the expected format." });
-    return;
-  }
-  const user = req.learner!;
-  const access = await loadEnrollmentAccess(params.data.enrollmentId, user);
-  if (!access) {
-    res.status(403).json({ error: "You are not part of this conversation." });
-    return;
-  }
-  const updated = await db.transaction(async (tx) => {
-    const [row] = await tx.update(mentorshipMessages).set({
-      body: "",
-      meetingUrl: null,
-      meetingStartsAt: null,
-      meetingAgenda: "",
-      ciphertext: parsed.data.ciphertext,
-      encryptionVersion: CIPHERTEXT_VERSION,
-    }).where(and(
-      eq(mentorshipMessages.id, params.data.messageId),
-      eq(mentorshipMessages.enrollmentId, access.enrollment.id),
-      isNull(mentorshipMessages.encryptionVersion),
-      isNull(mentorshipMessages.deletedAt),
-    )).returning({ id: mentorshipMessages.id });
-    if (row) await tx.update(mentorshipQuestions).set({ options: [] }).where(eq(mentorshipQuestions.messageId, row.id));
-    return row;
-  });
-  if (!updated) {
-    res.status(404).json({ error: "This message is already encrypted or was deleted." });
-    return;
-  }
-  const message = (await getMessagesForEnrollment(access.enrollment.id, user.id)).find((item) => item.id === updated.id);
-  if (!message) {
-    res.status(404).json({ error: "This message could not be reloaded." });
-    return;
-  }
-  publishMentorshipMessage(access.enrollment.id, updated.id);
-  res.set("Cache-Control", "private, no-store").json(EncryptLegacyMentorshipMessageResponse.parse(message));
+// An older client may still call this route. Keep its archived content intact.
+router.post("/mentorship/threads/:enrollmentId/messages/:messageId/encrypt", (_req, res) => {
+  res.status(410).json({ error: "Archived messages are read-only." });
 });
 
 router.get("/mentorship/attachments/:attachmentId", async (req, res): Promise<void> => {
@@ -1084,6 +1176,7 @@ router.get("/mentorship/attachments/:attachmentId", async (req, res): Promise<vo
   const [row] = await db.select({
     attachment: mentorshipAttachments,
     enrollmentId: mentorshipMessages.enrollmentId,
+    messageCreatedAt: mentorshipMessages.createdAt,
   }).from(mentorshipAttachments)
     .innerJoin(mentorshipMessages, eq(mentorshipMessages.id, mentorshipAttachments.messageId))
     .where(and(
@@ -1097,6 +1190,11 @@ router.get("/mentorship/attachments/:attachmentId", async (req, res): Promise<vo
   const access = await loadEnrollmentAccess(row.enrollmentId, req.learner!);
   if (!access) {
     res.status(403).json({ error: "You are not part of this conversation." });
+    return;
+  }
+  if (req.learner!.role === "guide" && access.enrollment.mentorshipGuideAssignedAt
+    && row.messageCreatedAt < access.enrollment.mentorshipGuideAssignedAt) {
+    res.status(404).json({ error: "Attachment not found." });
     return;
   }
   const file = await mentorshipObjectFile(row.attachment.objectPath);
