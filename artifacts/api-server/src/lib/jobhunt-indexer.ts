@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, lt, lte, or } from "drizzle-orm";
 import {
   db,
+  jobhuntNoticeReadings,
   jobhuntNotices,
   jobhuntPosts,
   jobhuntSources,
@@ -23,24 +24,24 @@ const redirectLimit = 4;
 const indexerUserAgent = "AdhyayaanJobHuntIndexer/1.0";
 const robotsCache = new Map<string, { text: string; expiresAt: number }>();
 
-type FetchedPage = { response: Response; text: string; url: URL };
+type FetchedPage = { response: Response; text: string; bytes: Buffer; url: URL };
 
 function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function responseTextLimited(response: Response): Promise<string> {
+async function responseBytesLimited(response: Response, limit = bodyLimit): Promise<Buffer> {
   const reader = response.body?.getReader();
-  if (!reader) return "";
+  if (!reader) return Buffer.alloc(0);
   const chunks: Uint8Array[] = [];
   let total = 0;
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
     total += value.byteLength;
-    if (total > bodyLimit) {
+    if (total > limit) {
       await reader.cancel();
-      throw new Error("The official page is larger than the 2 MB indexing limit.");
+      throw new Error(`The official document is larger than the ${Math.round(limit / 1_000_000)} MB limit.`);
     }
     chunks.push(value);
   }
@@ -50,10 +51,10 @@ async function responseTextLimited(response: Response): Promise<string> {
     merged.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new TextDecoder("utf-8", { fatal: false }).decode(merged);
+  return Buffer.from(merged.buffer, merged.byteOffset, merged.byteLength);
 }
 
-async function fetchOfficialPage(rawUrl: string): Promise<FetchedPage> {
+async function fetchOfficialPage(rawUrl: string, limit = bodyLimit): Promise<FetchedPage> {
   let target = isOfficialPortalUrl(rawUrl);
   if (!target) throw new Error("Only HTTPS .gov.in and .nic.in sources can be indexed.");
 
@@ -76,8 +77,9 @@ async function fetchOfficialPage(rawUrl: string): Promise<FetchedPage> {
       continue;
     }
 
-    const text = await responseTextLimited(response);
-    return { response, text, url: target };
+    const bytes = await responseBytesLimited(response, limit);
+    const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+    return { response, text, bytes, url: target };
   }
   throw new Error("The official portal exceeded the redirect limit.");
 }
@@ -128,14 +130,15 @@ async function robotsTextFor(sourceUrl: URL): Promise<string> {
   return response.text;
 }
 
-async function fetchPageRespectingRobots(rawUrl: string): Promise<FetchedPage> {
+/** Fetches an official .gov.in/.nic.in page or document, honouring robots.txt and the redirect allowlist. */
+export async function fetchPageRespectingRobots(rawUrl: string, limit = bodyLimit): Promise<FetchedPage> {
   const url = isOfficialPortalUrl(rawUrl);
   if (!url) throw new Error("Only HTTPS .gov.in and .nic.in pages can be indexed.");
   const robots = await robotsTextFor(url);
   if (!robotsAllows(robots, `${url.pathname}${url.search}`)) {
     throw new Error("The portal's robots.txt disallows indexing this page.");
   }
-  return fetchOfficialPage(url.href);
+  return fetchOfficialPage(url.href, limit);
 }
 
 function candidateKey(candidate: SourcePageCandidate): string {
@@ -204,18 +207,28 @@ async function saveSourceCandidates(source: JobhuntSource, candidates: SourcePag
         )).limit(1);
 
       if (existing) {
+        // A notice a superadmin has reviewed, or one the AI reader has filled in, holds better
+        // details than this link: only record that the portal still lists it.
+        const [reading] = await tx.select({ state: jobhuntNoticeReadings.state }).from(jobhuntNoticeReadings)
+          .where(eq(jobhuntNoticeReadings.noticeId, existing.id)).limit(1);
+        if (existing.verificationState !== "indexed" || reading?.state === "read") {
+          await tx.update(jobhuntNotices).set({ lastSeenAt: now }).where(eq(jobhuntNotices.id, existing.id));
+          indexedCount += 1;
+          continue;
+        }
+        const openDate = candidate.openDate ?? existing.openDate;
+        const closeDate = candidate.closeDate ?? existing.closeDate;
         await tx.update(jobhuntNotices).set({
           title: candidate.title,
           authority: source.authority,
           governmentLevel: source.governmentLevel,
           state: source.state,
           officialNoticeUrl: canonicalUrl,
-          publishedAt: candidate.publishedAt,
-          openDate: candidate.openDate,
-          closeDate: candidate.closeDate,
-          lifecycle: candidate.lifecycle,
+          publishedAt: candidate.publishedAt ?? existing.publishedAt,
+          openDate,
+          closeDate,
+          lifecycle: candidate.lifecycle !== "unknown" ? candidate.lifecycle : existing.lifecycle === "archived" ? "unknown" : existing.lifecycle,
           lastSeenAt: now,
-          verificationState: "indexed",
           updatedAt: now,
         }).where(eq(jobhuntNotices.id, existing.id));
         const [post] = await tx.select({ id: jobhuntPosts.id }).from(jobhuntPosts)

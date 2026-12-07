@@ -394,6 +394,23 @@ paths:
         "401": { description: Sign in first }
         "403": { description: Superadmin access required }
         "404": { description: Notice not found }
+  /superadmin/jobhunt/notices/{id}/read:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: readSuperadminJobhuntNotice
+      summary: Read the notice's official document with AI now and fill in its details
+      responses:
+        "200":
+          description: The notice after reading; check reading.state and reading.error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuperadminJobNotice" }
+        "400": { description: Only auto-indexed or pending notices can be read }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
+        "404": { description: Notice not found }
+        "503": { description: The AI reader is not configured }
   /superadmin/jobhunt/sources:
     get:
       operationId: listSuperadminJobhuntSources
@@ -3650,9 +3667,20 @@ components:
         residenceState: { type: ["string", "null"], maxLength: 80 }
         district: { type: ["string", "null"], maxLength: 100 }
         domicileState: { type: ["string", "null"], maxLength: 80 }
+        gender: { type: ["string", "null"], enum: [female, male, transgender, null] }
+        maritalStatus: { type: ["string", "null"], enum: [unmarried, married, widowed, divorced, null] }
+        socialCategory: { type: ["string", "null"], enum: [general, ews, obc, sc, st, null] }
+        pwbd: { type: ["boolean", "null"] }
+        disabilities: { type: array, maxItems: 24, items: { type: string, maxLength: 8 } }
+        disabilityPercent: { type: ["integer", "null"], minimum: 0, maximum: 100 }
+        exServiceman: { type: ["boolean", "null"] }
+        governmentEmployee: { type: ["string", "null"], enum: ["no", central, state, null] }
+        languages: { type: array, maxItems: 12, items: { type: string, maxLength: 40 } }
+        experienceYears: { type: ["number", "null"], minimum: 0, maximum: 50 }
+        experienceAreas: { type: array, maxItems: 8, items: { type: string, maxLength: 80 } }
     CareerProfile:
       type: object
-      required: [userId, name, email, dateOfBirth, nationality, residenceState, district, domicileState, qualifications, preferences, categories, completeness]
+      required: [userId, name, email, dateOfBirth, nationality, residenceState, district, domicileState, gender, maritalStatus, socialCategory, pwbd, disabilities, disabilityPercent, exServiceman, governmentEmployee, languages, experienceYears, experienceAreas, qualifications, preferences, categories, completeness]
       properties:
         userId: { type: string }
         name: { type: string }
@@ -3662,6 +3690,17 @@ components:
         residenceState: { type: ["string", "null"] }
         district: { type: ["string", "null"] }
         domicileState: { type: ["string", "null"] }
+        gender: { type: ["string", "null"], enum: [female, male, transgender, null] }
+        maritalStatus: { type: ["string", "null"], enum: [unmarried, married, widowed, divorced, null] }
+        socialCategory: { type: ["string", "null"], enum: [general, ews, obc, sc, st, null] }
+        pwbd: { type: ["boolean", "null"] }
+        disabilities: { type: array, items: { type: string } }
+        disabilityPercent: { type: ["integer", "null"], minimum: 0, maximum: 100 }
+        exServiceman: { type: ["boolean", "null"] }
+        governmentEmployee: { type: ["string", "null"], enum: ["no", central, state, null] }
+        languages: { type: array, items: { type: string } }
+        experienceYears: { type: ["number", "null"], minimum: 0, maximum: 50 }
+        experienceAreas: { type: array, items: { type: string } }
         qualifications: { type: array, items: { $ref: "#/components/schemas/CareerQualification" } }
         preferences: { $ref: "#/components/schemas/CareerPreferences" }
         categories: { type: array, items: { $ref: "#/components/schemas/CareerCategory" } }
@@ -3781,6 +3820,32 @@ components:
         createdBy: { type: ["string", "null"] }
         reviewedBy: { type: ["string", "null"] }
         posts: { type: array, items: { $ref: "#/components/schemas/SuperadminJobPost" } }
+        reading:
+          oneOf:
+            - { $ref: "#/components/schemas/JobhuntNoticeReading" }
+            - { type: "null" }
+    JobhuntNoticeReading:
+      type: object
+      description: What the AI notice reader found in the notice's official document
+      required: [state, attempts, documentUrl, model, kind, confidence, evidence, note, error, readAt]
+      properties:
+        state: { type: string, enum: [pending, read, failed, skipped] }
+        attempts: { type: integer, minimum: 0 }
+        documentUrl: { type: ["string", "null"] }
+        model: { type: ["string", "null"] }
+        kind: { type: ["string", "null"], description: "recruitment, corrigendum, exam_update, result or other" }
+        confidence: { type: ["string", "null"], enum: [high, medium, low, null] }
+        evidence:
+          type: array
+          items:
+            type: object
+            required: [field, quote]
+            properties:
+              field: { type: string }
+              quote: { type: string }
+        note: { type: string }
+        error: { type: ["string", "null"] }
+        readAt: { type: ["string", "null"], format: date-time }
     SuperadminJobNoticeDirectory:
       type: object
       required: [notices, page, pageSize, matchCount]
@@ -3867,10 +3932,20 @@ components:
         latestSuccessAt: { type: ["string", "null"], format: date-time }
     JobhuntSourceDirectory:
       type: object
-      required: [sources, coverage]
+      required: [sources, coverage, reader]
       properties:
         sources: { type: array, items: { $ref: "#/components/schemas/JobhuntSource" } }
         coverage: { type: array, items: { $ref: "#/components/schemas/JobhuntStateCoverage" } }
+        reader:
+          type: object
+          description: Progress of the AI notice reader over auto-indexed notices
+          required: [enabled, read, waiting, failed, skipped]
+          properties:
+            enabled: { type: boolean }
+            read: { type: integer, minimum: 0 }
+            waiting: { type: integer, minimum: 0 }
+            failed: { type: integer, minimum: 0 }
+            skipped: { type: integer, minimum: 0 }
     JobhuntSourceRefreshResponse:
       type: object
       required: [sourceId, indexedCount, error]
@@ -3880,8 +3955,19 @@ components:
         error: { type: ["string", "null"] }
     CareerJob:
       type: object
-      required: [id, noticeId, title, authority, department, governmentLevel, state, sector, postCode, vacancies, employmentType, payRange, locations, publishedAt, openDate, closeDate, applicationFee, officialNoticeUrl, applicationUrl, lifecycle, verificationState, lastVerifiedAt, sourceOrigin, sourceLastCheckedAt, categories, requiredQualificationLevels, requiredSubjects, qualificationSummary, minimumPercentage, allowsPursuing, minimumAge, maximumAge, ageCutoffDate, selectionStages, description, examId, examTitle, eligibility, saved, applicationStatus]
+      required: [id, noticeId, title, authority, department, governmentLevel, state, sector, postCode, vacancies, employmentType, payRange, locations, publishedAt, openDate, closeDate, applicationFee, officialNoticeUrl, applicationUrl, lifecycle, verificationState, lastVerifiedAt, sourceOrigin, sourceLastCheckedAt, categories, requiredQualificationLevels, requiredSubjects, qualificationSummary, minimumPercentage, allowsPursuing, minimumAge, maximumAge, ageCutoffDate, selectionStages, description, examId, examTitle, eligibility, rules, match, saved, applicationStatus, noticeReading]
       properties:
+        rules: { $ref: "#/components/schemas/CareerJobRules" }
+        match: { $ref: "#/components/schemas/CareerJobMatch" }
+        noticeReading:
+          description: Set when the AI notice reader filled in this notice's details from the official document
+          oneOf:
+            - type: object
+              required: [readAt, confidence]
+              properties:
+                readAt: { type: string, format: date-time }
+                confidence: { type: string, enum: [high, medium, low] }
+            - { type: "null" }
         id: { type: string, format: uuid }
         noticeId: { type: string, format: uuid }
         title: { type: string }
@@ -3922,6 +4008,51 @@ components:
         eligibility: { $ref: "#/components/schemas/EligibilityResult" }
         saved: { type: boolean }
         applicationStatus: { type: ["string", "null"], enum: [interested, planning, started, applied, admit_card_available, exam_completed, result_awaited, shortlisted, selected, not_selected, withdrawn, null] }
+    CategoryNumbers:
+      type: object
+      required: [general, ews, obc, sc, st]
+      properties:
+        general: { type: ["integer", "null"] }
+        ews: { type: ["integer", "null"] }
+        obc: { type: ["integer", "null"] }
+        sc: { type: ["integer", "null"] }
+        st: { type: ["integer", "null"] }
+    CareerJobRules:
+      type: object
+      description: Who may apply, beyond qualification and age, as read from the official notice
+      required: [read, vacanciesByCategory, openToCategories, pwbd, pwbdTypes, genders, unmarriedOnly, domicileState, languages, experienceYears, experienceSummary, physicalStandards, maximumAgeByCategory, ageRelaxation, feeExempt]
+      properties:
+        read: { type: boolean, description: False when the notice's rules have not been read yet }
+        vacanciesByCategory: { $ref: "#/components/schemas/CategoryNumbers" }
+        openToCategories: { type: array, items: { type: string, enum: [general, ews, obc, sc, st] } }
+        pwbd: { type: ["string", "null"], enum: [only, suitable, not_suitable, null] }
+        pwbdTypes: { type: array, items: { type: string } }
+        genders: { type: array, items: { type: string, enum: [female, male, transgender] } }
+        unmarriedOnly: { type: boolean }
+        domicileState: { type: ["string", "null"] }
+        languages: { type: array, items: { type: string } }
+        experienceYears: { type: ["number", "null"] }
+        experienceSummary: { type: string }
+        physicalStandards: { type: string }
+        maximumAgeByCategory: { $ref: "#/components/schemas/CategoryNumbers" }
+        ageRelaxation:
+          type: object
+          required: [pwbd, exServiceman, governmentEmployee, women]
+          properties:
+            pwbd: { type: ["integer", "null"] }
+            exServiceman: { type: ["integer", "null"] }
+            governmentEmployee: { type: ["integer", "null"] }
+            women: { type: ["integer", "null"] }
+        feeExempt: { type: array, items: { type: string } }
+    CareerJobMatch:
+      type: object
+      description: How well the notice fits the learner's career profile
+      required: [score, label, highlights, checked]
+      properties:
+        score: { type: integer, minimum: 0, maximum: 100 }
+        label: { type: string, enum: [Excellent match, Good match, Fair match, Low match, Not eligible] }
+        highlights: { type: array, items: { type: string } }
+        checked: { type: boolean, description: False when the notice's rules have not been read, so nothing could be checked }
     CareerJobDirectory:
       type: object
       required: [jobs, page, pageSize, matchCount, verifiedCatalogueReady]

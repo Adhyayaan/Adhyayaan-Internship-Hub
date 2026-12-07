@@ -96,3 +96,18 @@ test("reads Atom feeds only when item links stay on official government hosts", 
   assert.equal(notices[0]?.url, "https://psc.gov.in/recruitment/clerks");
   assert.equal(notices[0]?.closeDate, "2026-08-20");
 });
+
+test("skips pagination, archive and month-count links but keeps bare advertisement numbers", () => {
+  const html = `<html><body><ul>
+    <li><a href="https://mpsc.mizoram.gov.in/posts?month=May&year=2026">May (40)</a></li>
+    <li><a href="https://www.keralapsc.gov.in/notifications?page=1&tid=All">Next page ››</a></li>
+    <li><a href="https://tpsc.tripura.gov.in/archive-advertisement">View Archive</a></li>
+    <li><a href="https://lakshadweep.gov.in/notice_category/recruitment/">Recruitments</a></li>
+    <li><a href="https://dnh.gov.in/notice_category/job/">Job &amp; Vacancies</a></li>
+    <li><a href="https://gpsc.gujarat.gov.in/HowtoApplyPay">How to Apply</a></li>
+    <li><a href="https://gpsc.gujarat.gov.in/AdvertisementDetail?no=2381&amp;tab=">Advt 53/2026-27</a></li>
+    <li><a href="https://psc.wb.gov.in/recruitment/clerkship-2026.pdf">Recruitment to the post of Clerk, 2026</a></li>
+  </ul></body></html>`;
+  const titles = parseHtmlRecruitmentPage(html, "https://psc.wb.gov.in/").notices.map((notice) => notice.title);
+  assert.deepEqual(titles.sort(), ["Advt 53/2026-27", "Recruitment to the post of Clerk, 2026"]);
+});

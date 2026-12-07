@@ -2363,6 +2363,57 @@ export interface CareerPreferencesInput {
   notificationsEnabled: boolean;
 }
 
+/**
+ * @nullable
+ */
+export type CareerProfileUpdateGender = typeof CareerProfileUpdateGender[keyof typeof CareerProfileUpdateGender] | null;
+
+
+export const CareerProfileUpdateGender = {
+  female: 'female',
+  male: 'male',
+  transgender: 'transgender',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CareerProfileUpdateMaritalStatus = typeof CareerProfileUpdateMaritalStatus[keyof typeof CareerProfileUpdateMaritalStatus] | null;
+
+
+export const CareerProfileUpdateMaritalStatus = {
+  unmarried: 'unmarried',
+  married: 'married',
+  widowed: 'widowed',
+  divorced: 'divorced',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CareerProfileUpdateSocialCategory = typeof CareerProfileUpdateSocialCategory[keyof typeof CareerProfileUpdateSocialCategory] | null;
+
+
+export const CareerProfileUpdateSocialCategory = {
+  general: 'general',
+  ews: 'ews',
+  obc: 'obc',
+  sc: 'sc',
+  st: 'st',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CareerProfileUpdateGovernmentEmployee = typeof CareerProfileUpdateGovernmentEmployee[keyof typeof CareerProfileUpdateGovernmentEmployee] | null;
+
+
+export const CareerProfileUpdateGovernmentEmployee = {
+  no: 'no',
+  central: 'central',
+  state: 'state',
+} as const;
+
 export interface CareerProfileUpdate {
   /** @nullable */
   dateOfBirth?: string | null;
@@ -2386,7 +2437,97 @@ export interface CareerProfileUpdate {
      * @nullable
      */
   domicileState?: string | null;
+  /** @nullable */
+  gender?: CareerProfileUpdateGender;
+  /** @nullable */
+  maritalStatus?: CareerProfileUpdateMaritalStatus;
+  /** @nullable */
+  socialCategory?: CareerProfileUpdateSocialCategory;
+  /** @nullable */
+  pwbd?: boolean | null;
+  /**
+     * @maxItems 24
+     * @items.maxLength 8
+     */
+  disabilities?: string[];
+  /**
+     * @minimum 0
+     * @maximum 100
+     * @nullable
+     */
+  disabilityPercent?: number | null;
+  /** @nullable */
+  exServiceman?: boolean | null;
+  /** @nullable */
+  governmentEmployee?: CareerProfileUpdateGovernmentEmployee;
+  /**
+     * @maxItems 12
+     * @items.maxLength 40
+     */
+  languages?: string[];
+  /**
+     * @minimum 0
+     * @maximum 50
+     * @nullable
+     */
+  experienceYears?: number | null;
+  /**
+     * @maxItems 8
+     * @items.maxLength 80
+     */
+  experienceAreas?: string[];
 }
+
+/**
+ * @nullable
+ */
+export type CareerProfileGender = typeof CareerProfileGender[keyof typeof CareerProfileGender] | null;
+
+
+export const CareerProfileGender = {
+  female: 'female',
+  male: 'male',
+  transgender: 'transgender',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CareerProfileMaritalStatus = typeof CareerProfileMaritalStatus[keyof typeof CareerProfileMaritalStatus] | null;
+
+
+export const CareerProfileMaritalStatus = {
+  unmarried: 'unmarried',
+  married: 'married',
+  widowed: 'widowed',
+  divorced: 'divorced',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CareerProfileSocialCategory = typeof CareerProfileSocialCategory[keyof typeof CareerProfileSocialCategory] | null;
+
+
+export const CareerProfileSocialCategory = {
+  general: 'general',
+  ews: 'ews',
+  obc: 'obc',
+  sc: 'sc',
+  st: 'st',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CareerProfileGovernmentEmployee = typeof CareerProfileGovernmentEmployee[keyof typeof CareerProfileGovernmentEmployee] | null;
+
+
+export const CareerProfileGovernmentEmployee = {
+  no: 'no',
+  central: 'central',
+  state: 'state',
+} as const;
 
 export interface CareerProfile {
   userId: string;
@@ -2402,6 +2543,33 @@ export interface CareerProfile {
   district: string | null;
   /** @nullable */
   domicileState: string | null;
+  /** @nullable */
+  gender: CareerProfileGender;
+  /** @nullable */
+  maritalStatus: CareerProfileMaritalStatus;
+  /** @nullable */
+  socialCategory: CareerProfileSocialCategory;
+  /** @nullable */
+  pwbd: boolean | null;
+  disabilities: string[];
+  /**
+     * @minimum 0
+     * @maximum 100
+     * @nullable
+     */
+  disabilityPercent: number | null;
+  /** @nullable */
+  exServiceman: boolean | null;
+  /** @nullable */
+  governmentEmployee: CareerProfileGovernmentEmployee;
+  languages: string[];
+  /**
+     * @minimum 0
+     * @maximum 50
+     * @nullable
+     */
+  experienceYears: number | null;
+  experienceAreas: string[];
   qualifications: CareerQualification[];
   preferences: CareerPreferences;
   categories: CareerCategory[];
@@ -2676,6 +2844,59 @@ export const SuperadminJobNoticeVerificationState = {
   indexed: 'indexed',
 } as const;
 
+export type JobhuntNoticeReadingState = typeof JobhuntNoticeReadingState[keyof typeof JobhuntNoticeReadingState];
+
+
+export const JobhuntNoticeReadingState = {
+  pending: 'pending',
+  read: 'read',
+  failed: 'failed',
+  skipped: 'skipped',
+} as const;
+
+/**
+ * @nullable
+ */
+export type JobhuntNoticeReadingConfidence = typeof JobhuntNoticeReadingConfidence[keyof typeof JobhuntNoticeReadingConfidence] | null;
+
+
+export const JobhuntNoticeReadingConfidence = {
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
+} as const;
+
+export type JobhuntNoticeReadingEvidenceItem = {
+  field: string;
+  quote: string;
+};
+
+/**
+ * What the AI notice reader found in the notice's official document
+ */
+export interface JobhuntNoticeReading {
+  state: JobhuntNoticeReadingState;
+  /** @minimum 0 */
+  attempts: number;
+  /** @nullable */
+  documentUrl: string | null;
+  /** @nullable */
+  model: string | null;
+  /**
+     * recruitment, corrigendum, exam_update, result or other
+     * @nullable
+     */
+  kind: string | null;
+  /** @nullable */
+  confidence: JobhuntNoticeReadingConfidence;
+  evidence: JobhuntNoticeReadingEvidenceItem[];
+  note: string;
+  /** @nullable */
+  error: string | null;
+  /** @nullable */
+  readAt: string | null;
+}
+
 export interface SuperadminJobNotice {
   id: string;
   /**
@@ -2730,6 +2951,7 @@ export interface SuperadminJobNotice {
   /** @nullable */
   reviewedBy: string | null;
   posts: SuperadminJobPost[];
+  reading?: JobhuntNoticeReading | null;
 }
 
 export interface SuperadminJobNoticeDirectory {
@@ -2906,9 +3128,26 @@ export interface JobhuntStateCoverage {
   latestSuccessAt: string | null;
 }
 
+/**
+ * Progress of the AI notice reader over auto-indexed notices
+ */
+export type JobhuntSourceDirectoryReader = {
+  enabled: boolean;
+  /** @minimum 0 */
+  read: number;
+  /** @minimum 0 */
+  waiting: number;
+  /** @minimum 0 */
+  failed: number;
+  /** @minimum 0 */
+  skipped: number;
+};
+
 export interface JobhuntSourceDirectory {
   sources: JobhuntSource[];
   coverage: JobhuntStateCoverage[];
+  /** Progress of the AI notice reader over auto-indexed notices */
+  reader: JobhuntSourceDirectoryReader;
 }
 
 export interface JobhuntSourceRefreshResponse {
@@ -2922,6 +3161,23 @@ export interface JobhuntSourceRefreshResponse {
   /** @nullable */
   error: string | null;
 }
+
+export type CareerJobNoticeReadingConfidence = typeof CareerJobNoticeReadingConfidence[keyof typeof CareerJobNoticeReadingConfidence];
+
+
+export const CareerJobNoticeReadingConfidence = {
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
+} as const;
+
+/**
+ * Set when the AI notice reader filled in this notice's details from the official document
+ */
+export type CareerJobNoticeReading = {
+  readAt: string;
+  confidence: CareerJobNoticeReadingConfidence;
+} | null;
 
 export type CareerJobLifecycle = typeof CareerJobLifecycle[keyof typeof CareerJobLifecycle];
 
@@ -2973,7 +3229,118 @@ export const CareerJobApplicationStatus = {
   withdrawn: 'withdrawn',
 } as const;
 
+export interface CategoryNumbers {
+  /** @nullable */
+  general: number | null;
+  /** @nullable */
+  ews: number | null;
+  /** @nullable */
+  obc: number | null;
+  /** @nullable */
+  sc: number | null;
+  /** @nullable */
+  st: number | null;
+}
+
+export type CareerJobRulesOpenToCategoriesItem = typeof CareerJobRulesOpenToCategoriesItem[keyof typeof CareerJobRulesOpenToCategoriesItem];
+
+
+export const CareerJobRulesOpenToCategoriesItem = {
+  general: 'general',
+  ews: 'ews',
+  obc: 'obc',
+  sc: 'sc',
+  st: 'st',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CareerJobRulesPwbd = typeof CareerJobRulesPwbd[keyof typeof CareerJobRulesPwbd] | null;
+
+
+export const CareerJobRulesPwbd = {
+  only: 'only',
+  suitable: 'suitable',
+  not_suitable: 'not_suitable',
+} as const;
+
+export type CareerJobRulesGendersItem = typeof CareerJobRulesGendersItem[keyof typeof CareerJobRulesGendersItem];
+
+
+export const CareerJobRulesGendersItem = {
+  female: 'female',
+  male: 'male',
+  transgender: 'transgender',
+} as const;
+
+export type CareerJobRulesAgeRelaxation = {
+  /** @nullable */
+  pwbd: number | null;
+  /** @nullable */
+  exServiceman: number | null;
+  /** @nullable */
+  governmentEmployee: number | null;
+  /** @nullable */
+  women: number | null;
+};
+
+/**
+ * Who may apply, beyond qualification and age, as read from the official notice
+ */
+export interface CareerJobRules {
+  /** False when the notice's rules have not been read yet */
+  read: boolean;
+  vacanciesByCategory: CategoryNumbers;
+  openToCategories: CareerJobRulesOpenToCategoriesItem[];
+  /** @nullable */
+  pwbd: CareerJobRulesPwbd;
+  pwbdTypes: string[];
+  genders: CareerJobRulesGendersItem[];
+  unmarriedOnly: boolean;
+  /** @nullable */
+  domicileState: string | null;
+  languages: string[];
+  /** @nullable */
+  experienceYears: number | null;
+  experienceSummary: string;
+  physicalStandards: string;
+  maximumAgeByCategory: CategoryNumbers;
+  ageRelaxation: CareerJobRulesAgeRelaxation;
+  feeExempt: string[];
+}
+
+export type CareerJobMatchLabel = typeof CareerJobMatchLabel[keyof typeof CareerJobMatchLabel];
+
+
+export const CareerJobMatchLabel = {
+  Excellent_match: 'Excellent match',
+  Good_match: 'Good match',
+  Fair_match: 'Fair match',
+  Low_match: 'Low match',
+  Not_eligible: 'Not eligible',
+} as const;
+
+/**
+ * How well the notice fits the learner's career profile
+ */
+export interface CareerJobMatch {
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  score: number;
+  label: CareerJobMatchLabel;
+  highlights: string[];
+  /** False when the notice's rules have not been read */
+  checked: boolean;
+}
+
 export interface CareerJob {
+  rules: CareerJobRules;
+  match: CareerJobMatch;
+  /** Set when the AI notice reader filled in this notice's details from the official document */
+  noticeReading: CareerJobNoticeReading;
   id: string;
   noticeId: string;
   title: string;

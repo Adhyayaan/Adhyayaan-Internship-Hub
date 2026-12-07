@@ -7,6 +7,10 @@
  */
 import type { CareerCategory } from './careerCategory';
 import type { CareerPreferences } from './careerPreferences';
+import type { CareerProfileGender } from './careerProfileGender';
+import type { CareerProfileGovernmentEmployee } from './careerProfileGovernmentEmployee';
+import type { CareerProfileMaritalStatus } from './careerProfileMaritalStatus';
+import type { CareerProfileSocialCategory } from './careerProfileSocialCategory';
 import type { CareerQualification } from './careerQualification';
 
 export interface CareerProfile {
@@ -23,6 +27,33 @@ export interface CareerProfile {
   district: string | null;
   /** @nullable */
   domicileState: string | null;
+  /** @nullable */
+  gender: CareerProfileGender;
+  /** @nullable */
+  maritalStatus: CareerProfileMaritalStatus;
+  /** @nullable */
+  socialCategory: CareerProfileSocialCategory;
+  /** @nullable */
+  pwbd: boolean | null;
+  disabilities: string[];
+  /**
+     * @minimum 0
+     * @maximum 100
+     * @nullable
+     */
+  disabilityPercent: number | null;
+  /** @nullable */
+  exServiceman: boolean | null;
+  /** @nullable */
+  governmentEmployee: CareerProfileGovernmentEmployee;
+  languages: string[];
+  /**
+     * @minimum 0
+     * @maximum 50
+     * @nullable
+     */
+  experienceYears: number | null;
+  experienceAreas: string[];
   qualifications: CareerQualification[];
   preferences: CareerPreferences;
   categories: CareerCategory[];

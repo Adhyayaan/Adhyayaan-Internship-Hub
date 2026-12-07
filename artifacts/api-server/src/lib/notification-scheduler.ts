@@ -11,6 +11,7 @@ import { findCourse } from "./catalog";
 import { calculatePacing } from "./pacing";
 import { supportReviewSignals } from "./support-review";
 import { notifyUsers } from "./notifications";
+import { collectJobhuntReminders } from "./jobhunt-reminders";
 import { logger } from "./logger";
 
 const SWEEP_INTERVAL_MS = 30 * 60_000;
@@ -120,15 +121,20 @@ async function collectProjectDeadlineNotifications(now: Date) {
 }
 
 export async function runNotificationSweep(now = new Date()) {
-  const [pacingNotifications, deadlineNotifications] = await Promise.all([
+  const [pacingNotifications, deadlineNotifications, jobhuntReminders] = await Promise.all([
     collectPacingNotifications(now),
     collectProjectDeadlineNotifications(now),
+    collectJobhuntReminders(now).catch((error) => {
+      logger.warn({ err: error }, "JobHunt reminders could not be collected");
+      return [];
+    }),
   ]);
-  const created = await notifyUsers([...pacingNotifications, ...deadlineNotifications]);
+  const created = await notifyUsers([...pacingNotifications, ...deadlineNotifications, ...jobhuntReminders]);
   logger.info({
     checkedAt: now.toISOString(),
     pacingCandidates: pacingNotifications.length,
     deadlineCandidates: deadlineNotifications.length,
+    jobhuntCandidates: jobhuntReminders.length,
     notificationsCreated: created,
   }, "Notification schedule sweep finished");
   return created;

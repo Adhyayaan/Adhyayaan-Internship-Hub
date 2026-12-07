@@ -38,7 +38,8 @@ import ChangePasswordPage from '@/pages/change-password';
 import { MentorshipListPage } from '@/pages/mentorship';
 import MentorshipThreadPage from '@/pages/mentorship';
 import { GuideSupportPage, SupportGroupPage, SupportGroupsPage } from '@/pages/support-groups';
-import { JobHuntApplications, JobHuntExamDetail, JobHuntExams, JobHuntHome, JobHuntJobDetail, JobHuntJobs, JobHuntProfile, JobHuntSaved } from '@/pages/jobhunt';
+import { JobHuntApplications, JobHuntExamDetail, JobHuntExams, JobHuntHome, JobHuntJobDetail, JobHuntJobs, JobHuntSaved } from '@/pages/jobhunt';
+import { JobHuntProfile } from '@/pages/jobhunt-profile';
 import NotificationsPage from '@/pages/notifications';
 import { CalendarConnectNotice } from '@/components/app/calendar-connect-notice';
 

@@ -2294,6 +2294,80 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getVerifySuperadminJobhuntNoticeMutationOptions(options), queryClient);
     }
 
+export const getReadSuperadminJobhuntNoticeUrl = (id: string,) => {
+
+
+
+
+  return `/api/superadmin/jobhunt/notices/${id}/read`
+}
+
+/**
+ * @summary Read the notice's official document with AI now and fill in its details
+ */
+export const readSuperadminJobhuntNotice = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<SuperadminJobNotice> => {
+
+  return customFetch<SuperadminJobNotice>(getReadSuperadminJobhuntNoticeUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getReadSuperadminJobhuntNoticeMutationKey = () => ['readSuperadminJobhuntNotice'] as const;
+
+export const getReadSuperadminJobhuntNoticeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readSuperadminJobhuntNotice>>, TError,ReadSuperadminJobhuntNoticeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof readSuperadminJobhuntNotice>>, TError,ReadSuperadminJobhuntNoticeMutationVariables, TContext> => {
+
+const mutationKey = getReadSuperadminJobhuntNoticeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readSuperadminJobhuntNotice>>, ReadSuperadminJobhuntNoticeMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  readSuperadminJobhuntNotice(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadSuperadminJobhuntNoticeMutationResult = NonNullable<Awaited<ReturnType<typeof readSuperadminJobhuntNotice>>>
+
+    export type ReadSuperadminJobhuntNoticeMutationError = ErrorType<void>
+    export type ReadSuperadminJobhuntNoticeMutationVariables = {id: string}
+
+    /**
+ * @summary Read the notice's official document with AI now and fill in its details
+ */
+export const useReadSuperadminJobhuntNotice = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readSuperadminJobhuntNotice>>, TError,ReadSuperadminJobhuntNoticeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readSuperadminJobhuntNotice>>,
+        TError,
+        ReadSuperadminJobhuntNoticeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReadSuperadminJobhuntNoticeMutationOptions(options), queryClient);
+    }
+
 export const getListSuperadminJobhuntSourcesUrl = () => {
 
 

@@ -18,7 +18,10 @@ export type ParsedSourcePage = {
 const sectionLinkPattern = /career|recruit|vacanc|employment|what.?s new|current opening|notification|advertisement|notice board/i;
 const noticeLinkPattern = /recruit|vacanc|employment|notification|advertisement|advt|apply|selection|appointment|post|career|job/i;
 const irrelevantNoticePattern = /press releases?|press notes?|question papers?|q\.?a\.?b\.?|recruitment representation|recruitment cases? kept on hold|pending litigations?|general queries|legal matters|website maintenance|gazettes?|acts?\s*,?\s*\d{4}|applicants?(?:'|’) lists?|corrigenda?|scrutiny|answer keys?|syllab(?:us|i)|exam(?:ination)? calendar|tenders?|online recruitment application|\bora\b|marksheets?|mark sheets?|cut[- ]off|application forms?|correction of details|document uploading|^apply online$|^apply now\b|^archives?$/i;
-const sectionOnlyTitle = /^(?:view all|read more|click here|careers?|recruitment|recruitment notifications?|notifications?|vacancies|notice board|current openings?|advertisements?|announcements?|news(?:\s*(?:&|and)\s*)?notifications?)$/i;
+const sectionOnlyTitle = /^(?:view all|read more|click here|careers?|recruitments?|recruitment notifications?|recruitment gos?|notifications?|vacancies|jobs?(?:\s*(?:&|and)\s*vacancies)?|notice board|current openings?|advertis?e?ments?|announcements?|news(?:\s*(?:&|and)\s*)?notifications?)$/i;
+/** Navigation and archive links: pagination, "View more", month archives such as "May (40)". */
+const navigationTitle = /^(?:(?:next|previous|prev|first|last|current)\s+page\b|view\s+(?:more|archive|all)\b|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:\s+\d{4})?\s*\(\d+\)$|\d{4}\s*\(\d+\)$)|[»«›‹]|\b(?:how to apply|click to apply|get a quote|apply rti|rti online|status of posts|marks information)\b/i;
+const navigationUrl = /[?&](?:page|month)=/i;
 const labeledDate = String.raw`(\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4})`;
 const indiaDay = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Kolkata",
@@ -113,6 +116,8 @@ function toCandidate(url: URL, title: string, excerpt: string): SourcePageCandid
   if (
     cleanTitle.length < 8
     || sectionOnlyTitle.test(cleanTitle)
+    || navigationTitle.test(cleanTitle)
+    || (navigationUrl.test(url.search) && cleanTitle.length < 40)
     || irrelevantNoticePattern.test(cleanTitle)
     || /^(?:download|details?|view(?: details| notice| pdf)?|click here|read more|apply now|apply online|archives?)$/i.test(cleanTitle)
     || !noticeLinkPattern.test(`${cleanTitle} ${url.pathname}`)
@@ -285,3 +290,46 @@ export function parseRecruitmentFeed(xml: string, feedUrl: string): SourcePageCa
   return notices;
 }
 
+/** Readable text of an HTML page, and the PDFs it links to (most notice-like first). */
+export function pageTextAndPdfs(html: string, pageUrl: string) {
+  const { document } = parseHTML(html);
+  const links: Array<{ url: string; score: number }> = [];
+  const pages: string[] = [];
+  for (const anchor of document.querySelectorAll("a[href]")) {
+    const url = isOfficialPortalUrl(anchor.getAttribute("href") ?? "", pageUrl);
+    if (!url) continue;
+    const anchorText = (anchor.textContent ?? "").replace(/\s+/g, " ").trim();
+    // A sub-page that holds the notice itself, e.g. "Notification" or "View advertisement".
+    if (!/\.pdf(?:$|[?#])/i.test(url.pathname + url.search)) {
+      if (/^(?:view |detailed |download |read )?(?:the )?(?:notification|advertisement|advt\.?|notice)(?: pdf| details)?$/i.test(anchorText)
+        && url.href !== pageUrl && !pages.includes(url.href)) pages.push(url.href);
+      continue;
+    }
+    const label = `${anchor.textContent ?? ""} ${url.pathname}`;
+    const score = (/advert|advt|notification|notice|detail|recruit|vacanc|post/i.test(label) ? 2 : 0) + (/english|eng\b/i.test(label) ? 1 : 0)
+      - (/hindi|corrigend|result|syllab|answer/i.test(label) ? 2 : 0)
+      // Site-wide documents linked from every page.
+      - (/\brti\b|citizen|charter|privacy|disclaimer|handbook|policy|annual.report|\bact\b|manual|guideline|calendar|tender/i.test(label) ? 5 : 0);
+    if (!links.some((link) => link.url === url.href)) links.push({ url: url.href, score });
+  }
+  // Viewer pages embed the notice itself (UPPSC's Open_PDF.aspx, for example).
+  for (const frame of document.querySelectorAll("iframe[src], embed[src], object[data]")) {
+    const raw = frame.getAttribute("src") ?? frame.getAttribute("data") ?? "";
+    // PDF.js viewers name the real document in ?file=.
+    const viewerFile = /[?&]file=([^&#]+)/.exec(raw)?.[1];
+    const url = isOfficialPortalUrl(viewerFile ? decodeURIComponent(viewerFile) : raw, pageUrl);
+    if (url && !links.some((link) => link.url === url.href)) links.push({ url: url.href, score: 4 });
+  }
+  for (const node of document.querySelectorAll("script, style, noscript, svg, nav, header, footer, form, iframe")) node.remove();
+  for (const node of document.querySelectorAll("br, p, div, li, tr, h1, h2, h3, h4, h5, h6, table, section, article")) node.after(document.createTextNode("\n"));
+  for (const cell of document.querySelectorAll("td, th")) cell.after(document.createTextNode(" | "));
+  const text = (document.body?.textContent ?? "").replace(/[ \t ]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  // With a full page, follow only PDFs that look like the notice; a thin page may just wrap its PDF.
+  const minimumScore = text.length < 1_500 ? -1 : 1;
+  return {
+    text,
+    pdfs: links.filter((link) => link.score >= minimumScore).sort((a, b) => b.score - a.score).map((link) => link.url),
+    /** Sub-pages named like the notice, to look in when the page has no document of its own. */
+    pages: pages.slice(0, 2),
+  };
+}
