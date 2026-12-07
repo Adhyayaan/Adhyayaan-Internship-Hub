@@ -15,6 +15,7 @@
     "test:support-groups": "node --experimental-strip-types --test src/lib/support-group-rules.test.mjs",
     "test:project-work": "node --experimental-strip-types --test src/lib/project-rules.test.mjs",
     "test:google-auth": "node --experimental-strip-types --test src/lib/google-oauth.test.mjs",
+    "test:adhya": "node --experimental-strip-types --test src/lib/adhya-agent-rules.test.mjs",
     "test:jobhunt": "node --experimental-strip-types --test src/lib/jobhunt-syllabus-rules.test.mjs src/lib/jobhunt-insights.test.mjs src/lib/jobhunt-eligibility.test.mjs src/lib/jobhunt-source-parser.test.mjs src/lib/jobhunt-notice-facts.test.mjs src/lib/jobhunt-match.test.mjs",
     "test:secure-chat": "node --experimental-strip-types --test src/lib/mentorship-keys.test.mjs",
     "test:password-reset": "node --experimental-strip-types --test src/lib/password-reset.test.mjs"

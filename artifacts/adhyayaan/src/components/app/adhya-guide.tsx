@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'wouter';
 import { useGetCourse, getGetCourseQueryKey, useGetStudyBook, getGetStudyBookQueryKey, useListEnrollments, getListEnrollmentsQueryKey } from '@workspace/api-client-react';
+import type { AdhyaAgentReplyStepsItem } from '@workspace/api-client-react';
 import { ArrowUp, MessageCircle, Minimize2, RotateCcw, Square, X } from 'lucide-react';
+import { AdhyaHelp } from '@/components/app/adhya-help';
+import { AdhyaSpotlight } from '@/components/app/adhya-spotlight';
 import { Md } from '@/components/app/bits';
 import { VoiceButton } from '@/components/app/voice-input';
 import { ReadAloudButton } from '@/components/app/read-aloud';
 import { isAbort, isConversationFull, streamAi } from '@/lib/ai-stream';
 import { AI_LANGS, replyIn, type AiLang } from '@/lib/ai-languages';
-import { errMsg } from '@/lib/app';
+import { errMsg, useAuth } from '@/lib/app';
 
 type Level = 'understand' | 'analyze';
 /** What Adhya is writing right now: the check-in question or the feedback on the learner's answer. */
@@ -28,9 +31,18 @@ function Avatar({ small = false }: { small?: boolean }) {
   );
 }
 
-/** A persistent mentor who only contacts the AI after the learner explicitly starts a check-in. */
+type Mode = 'help' | 'checkin';
+
+/**
+ * Adhya in the corner of every student page. "Help" is the website agent: it opens pages, guides step by
+ * step and prepares actions the student confirms. "Check-in" is the formative question, and only contacts
+ * the AI once the student starts one.
+ */
 export function AdhyaGuide() {
   const [location] = useLocation();
+  const { user } = useAuth();
+  const [mode, setMode] = useState<Mode>('help');
+  const [tour, setTour] = useState<{ steps: AdhyaAgentReplyStepsItem[]; index: number } | null>(null);
   const courseId = routeCourseId(location);
   const studyRoute = location.startsWith('/study/');
   const courseRoute = location.startsWith('/courses/');
@@ -204,39 +216,58 @@ export function AdhyaGuide() {
     void sendAnswer(text);
   };
 
+  const startTour = (steps: AdhyaAgentReplyStepsItem[], index: number) => {
+    setTour({ steps, index });
+    setOpen(false);
+    setMinimized(true);
+  };
+  const startAskedCheckIn = (selected: Level) => {
+    setMode('checkin');
+    void startCheckIn(selected);
+  };
+
+  if (tour) {
+    return <AdhyaSpotlight steps={tour.steps} index={tour.index}
+      onIndex={(index) => setTour({ ...tour, index })}
+      onClose={() => setTour(null)}
+      onAsk={() => { setTour(null); setMinimized(false); setOpen(true); }} />;
+  }
+
   if (minimized) {
     return (
-      <button ref={launcherRef} type="button" onClick={() => { setMinimized(false); setOpen(true); }} className="adhya-launcher group" aria-label="Open Adhya, your learning mentor" data-testid="button-open-adhya">
+      <button ref={launcherRef} type="button" onClick={() => { setMinimized(false); setOpen(true); }} className="adhya-launcher group" aria-label="Open Adhya, your guide on Adhyayaan" data-testid="button-open-adhya" data-adhya-dock>
         <Avatar small />
         <span className="hidden sm:block">Ask Adhya</span>
-        <span className="sr-only">Open mentor check-in</span>
+        <span className="sr-only">Open Adhya</span>
       </button>
     );
   }
 
   return (
-    <aside className={`adhya-dock ${open ? 'adhya-dock-open' : ''}`} aria-label="Adhya learning mentor">
+    <aside className={`adhya-dock ${open ? 'adhya-dock-open' : ''}`} aria-label="Adhya, your guide on Adhyayaan" data-adhya-dock>
       {open ? (
         <section className="adhya-panel" role="dialog" aria-modal="false" aria-labelledby="adhya-title" data-testid="panel-adhya">
           <header className="flex items-start gap-3 border-b border-primary/10 bg-primary px-4 py-3 text-primary-foreground">
             <Avatar small />
             <div className="min-w-0 flex-1">
-              <p className="font-mono text-[10px] uppercase tracking-[.17em] text-[hsl(var(--turmeric))]">Your learning companion</p>
+              <p className="font-mono text-[10px] uppercase tracking-[.17em] text-[hsl(var(--turmeric))]">Your guide on Adhyayaan</p>
               <h2 id="adhya-title" ref={headingRef} tabIndex={-1} className="font-display text-xl font-semibold text-primary-foreground focus:outline-none">Adhya</h2>
-              <p className="truncate text-xs text-primary-foreground/75">Here with you · {contextLabel}</p>
+              <p className="truncate text-xs text-primary-foreground/75">{mode === 'help' ? 'Ask me to find, open or do anything here' : `Check-in · ${contextLabel}`}</p>
             </div>
             <div className="flex gap-1">
               <button type="button" onClick={() => { setOpen(false); setMinimized(true); }} aria-label="Minimize Adhya" className="rounded-lg p-2 text-primary-foreground/85 hover:bg-primary-foreground/10 hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground" data-testid="button-minimize-adhya"><Minimize2 className="h-4 w-4" /></button>
               <button type="button" onClick={() => { setOpen(false); setMinimized(false); }} aria-label="Close Adhya" className="rounded-lg p-2 text-primary-foreground/85 hover:bg-primary-foreground/10 hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground" data-testid="button-close-adhya"><X className="h-4 w-4" /></button>
             </div>
           </header>
-          <div className="flex items-center justify-between px-4 pt-3">
-            <span className="text-xs text-muted-foreground">Choose your check-in language</span>
-            <div className="flex rounded-full bg-secondary p-0.5" role="group" aria-label="Check-in language">
+          <div className="flex items-center justify-between gap-2 px-4 py-2">
+            <div className="flex rounded-full bg-card p-0.5 shadow-sm" role="tablist" aria-label="What Adhya does">
+              {([['help', 'Help'], ['checkin', 'Check-in']] as const).map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={mode === value} onClick={() => setMode(value)} className={`rounded-full px-3 py-1 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${mode === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-primary'}`} data-testid={`tab-adhya-${value}`}>{label}</button>)}
+            </div>
+            <div className="flex rounded-full bg-secondary p-0.5" role="group" aria-label="Adhya's language">
               {AI_LANGS.map(({ id: lang, label }) => <button key={lang} type="button" onClick={() => setLanguage(lang)} aria-pressed={language === lang} className={`rounded-full px-2.5 py-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${language === lang ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`} data-testid={`button-adhya-lang-${lang}`}>{label}</button>)}
             </div>
           </div>
-          <div ref={scrollRef} className="max-h-[min(60dvh,30rem)] space-y-3 overflow-y-auto px-4 py-3">
+          {mode === 'help' ? <AdhyaHelp userId={user?.id} language={language} onTour={startTour} onCheckin={startAskedCheckIn} /> : <div ref={scrollRef} className="max-h-[min(60dvh,30rem)] space-y-3 overflow-y-auto px-4 py-3">
             {!level && <div className="rounded-2xl rounded-tl-sm bg-secondary/70 p-3 text-sm leading-relaxed text-foreground">Hi, I’m Adhya. Want to pause and test an idea together? I’ll ask first—nothing starts until you choose.</div>}
             {question && <div className="rounded-2xl rounded-tl-sm bg-secondary/70 p-3 text-sm leading-relaxed" aria-live="polite" aria-busy={phase === 'asking'} data-testid="text-adhya-question"><p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-accent">{level === 'understand' ? 'A gentle check' : 'Think it through'}</p><Md text={question} />{phase !== 'asking' && <div className="mt-2"><ReadAloudButton text={question} testid="button-adhya-listen-question" /></div>}</div>}
             {answer.trim() && (feedback || phase === 'feedback') && <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-sm text-primary-foreground" data-testid="text-adhya-answer">{answer.trim()}</p>}
@@ -261,14 +292,14 @@ export function AdhyaGuide() {
             </form>}
             {feedback && !busy && <button type="button" onClick={reset} className="w-full rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold text-primary hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-adhya-new-checkin">Try another check-in</button>}
             <p className="text-[10px] leading-relaxed text-muted-foreground">Your check-in is formative. It does not mark modules complete or change your study record.</p>
-          </div>
+          </div>}
         </section>
       ) : (
         <button ref={inviteRef} type="button" onClick={() => setOpen(true)} className="adhya-invite group" aria-haspopup="dialog" aria-expanded={open} data-testid="button-adhya-invite">
           <span className="relative"><Avatar /><span className="adhya-online-dot" /></span>
-          <span className="min-w-0 flex-1 text-left"><span className="block font-display text-base font-semibold text-primary">Adhya is here</span><span className="block text-xs text-muted-foreground">A question, when you’re ready</span></span>
+          <span className="min-w-0 flex-1 text-left"><span className="block font-display text-base font-semibold text-primary">Ask Adhya</span><span className="block text-xs text-muted-foreground">Find, open or do anything here</span></span>
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground transition-transform group-hover:translate-x-0.5"><MessageCircle className="h-4 w-4" /></span>
-          <span className="sr-only">Open Adhya check-in options</span>
+          <span className="sr-only">Open Adhya</span>
         </button>
       )}
     </aside>

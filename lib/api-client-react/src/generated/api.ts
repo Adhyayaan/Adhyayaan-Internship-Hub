@@ -25,6 +25,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdhyaAgentReply,
+  AdhyaAgentRequest,
   AdminDirectory,
   AdminGuide,
   AdminGuideInput,
@@ -12226,6 +12228,88 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getAskAiMutationOptions(options), queryClient);
+    }
+
+export const getAskAdhyaAgentUrl = () => {
+
+
+
+
+  return `/api/adhya/agent`
+}
+
+export const askAdhyaAgent = async (adhyaAgentRequest: AdhyaAgentRequest, options?: Parameters<typeof customFetch>[1]): Promise<AdhyaAgentReply> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AdhyaAgentReply>(getAskAdhyaAgentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adhyaAgentRequest)
+  }
+);}
+
+
+
+
+
+export const getAskAdhyaAgentMutationKey = () => ['askAdhyaAgent'] as const;
+
+export const getAskAdhyaAgentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askAdhyaAgent>>, TError,AskAdhyaAgentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof askAdhyaAgent>>, TError,AskAdhyaAgentMutationVariables, TContext> => {
+
+const mutationKey = getAskAdhyaAgentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof askAdhyaAgent>>, AskAdhyaAgentMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  askAdhyaAgent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AskAdhyaAgentMutationResult = NonNullable<Awaited<ReturnType<typeof askAdhyaAgent>>>
+    export type AskAdhyaAgentMutationBody = BodyType<AdhyaAgentRequest>
+    export type AskAdhyaAgentMutationError = ErrorType<void>
+    export type AskAdhyaAgentMutationVariables = {data: BodyType<AdhyaAgentRequest>}
+
+    export const useAskAdhyaAgent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askAdhyaAgent>>, TError,AskAdhyaAgentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof askAdhyaAgent>>,
+        TError,
+        AskAdhyaAgentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAskAdhyaAgentMutationOptions(options), queryClient);
     }
 
 export const getListAiConversationsUrl = () => {

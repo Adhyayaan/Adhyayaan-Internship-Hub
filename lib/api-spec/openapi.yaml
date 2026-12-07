@@ -2061,6 +2061,25 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AiMessage" }
+  /adhya/agent:
+    post:
+      operationId: askAdhyaAgent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdhyaAgentRequest" }
+      responses:
+        "200":
+          description: Adhya's answer. Any action is only a proposal; the student confirms it and the browser carries it out through the usual endpoint.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdhyaAgentReply" }
+        "400": { description: Invalid request }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+        "429": { description: Too many requests }
+        "502": { description: The AI service did not answer }
   /ai/conversations:
     get:
       operationId: listAiConversations
@@ -4781,6 +4800,73 @@ components:
           maxLength: 120
           description: Title for a new conversation; defaults to the start of the question
         source: { type: string, enum: [studio, coach, adhya] }
+    AdhyaAgentRequest:
+      type: object
+      required: [message, language, path, pageTitle, targets, history]
+      properties:
+        message: { type: string, minLength: 1, maxLength: 1500 }
+        language: { type: string, enum: [en, bn, hi] }
+        path: { type: string, maxLength: 300 }
+        pageTitle: { type: string, maxLength: 200 }
+        targets:
+          type: array
+          maxItems: 120
+          items:
+            type: object
+            required: [id, label, kind]
+            properties:
+              id: { type: string, maxLength: 100 }
+              label: { type: string, maxLength: 120 }
+              kind: { type: string, maxLength: 20 }
+        history:
+          type: array
+          maxItems: 12
+          items:
+            type: object
+            required: [role, content]
+            properties:
+              role: { type: string, enum: [user, assistant] }
+              content: { type: string, maxLength: 2500 }
+    AdhyaAgentAction:
+      type: object
+      required: [kind, summary, jobId, courseId, enrollmentId, title, status, hours, date, activity, learning]
+      properties:
+        kind: { type: string, enum: [save_job, unsave_job, track_application, enroll_course, log_work, mark_notifications_read] }
+        summary: { type: string }
+        jobId: { type: string, nullable: true }
+        courseId: { type: string, nullable: true }
+        enrollmentId: { type: string, nullable: true }
+        title: { type: string, nullable: true }
+        status: { type: string, nullable: true }
+        hours: { type: number, nullable: true }
+        date: { type: string, nullable: true }
+        activity: { type: string, nullable: true }
+        learning: { type: string, nullable: true }
+    AdhyaAgentReply:
+      type: object
+      required: [reply, navigate, steps, action, checkin]
+      properties:
+        reply: { type: string }
+        navigate:
+          type: object
+          nullable: true
+          required: [path, label]
+          properties:
+            path: { type: string }
+            label: { type: string }
+        steps:
+          type: array
+          items:
+            type: object
+            required: [text, path, target]
+            properties:
+              text: { type: string }
+              path: { type: string, nullable: true }
+              target: { type: string, nullable: true }
+        action:
+          allOf: [{ $ref: "#/components/schemas/AdhyaAgentAction" }]
+          nullable: true
+        checkin: { type: string, nullable: true, enum: [understand, analyze, null] }
     AiMessage:
       type: object
       required: [id, role, content, tool, createdAt]

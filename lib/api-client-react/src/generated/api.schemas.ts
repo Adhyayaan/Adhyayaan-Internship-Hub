@@ -4157,6 +4157,127 @@ export interface AiInput {
   source?: AiInputSource;
 }
 
+export type AdhyaAgentRequestLanguage = typeof AdhyaAgentRequestLanguage[keyof typeof AdhyaAgentRequestLanguage];
+
+
+export const AdhyaAgentRequestLanguage = {
+  en: 'en',
+  bn: 'bn',
+  hi: 'hi',
+} as const;
+
+export type AdhyaAgentRequestTargetsItem = {
+  /** @maxLength 100 */
+  id: string;
+  /** @maxLength 120 */
+  label: string;
+  /** @maxLength 20 */
+  kind: string;
+};
+
+export type AdhyaAgentRequestHistoryItemRole = typeof AdhyaAgentRequestHistoryItemRole[keyof typeof AdhyaAgentRequestHistoryItemRole];
+
+
+export const AdhyaAgentRequestHistoryItemRole = {
+  user: 'user',
+  assistant: 'assistant',
+} as const;
+
+export type AdhyaAgentRequestHistoryItem = {
+  role: AdhyaAgentRequestHistoryItemRole;
+  /** @maxLength 2500 */
+  content: string;
+};
+
+export interface AdhyaAgentRequest {
+  /**
+     * @minLength 1
+     * @maxLength 1500
+     */
+  message: string;
+  language: AdhyaAgentRequestLanguage;
+  /** @maxLength 300 */
+  path: string;
+  /** @maxLength 200 */
+  pageTitle: string;
+  /** @maxItems 120 */
+  targets: AdhyaAgentRequestTargetsItem[];
+  /** @maxItems 12 */
+  history: AdhyaAgentRequestHistoryItem[];
+}
+
+export type AdhyaAgentActionKind = typeof AdhyaAgentActionKind[keyof typeof AdhyaAgentActionKind];
+
+
+export const AdhyaAgentActionKind = {
+  save_job: 'save_job',
+  unsave_job: 'unsave_job',
+  track_application: 'track_application',
+  enroll_course: 'enroll_course',
+  log_work: 'log_work',
+  mark_notifications_read: 'mark_notifications_read',
+} as const;
+
+export interface AdhyaAgentAction {
+  kind: AdhyaAgentActionKind;
+  summary: string;
+  /** @nullable */
+  jobId: string | null;
+  /** @nullable */
+  courseId: string | null;
+  /** @nullable */
+  enrollmentId: string | null;
+  /** @nullable */
+  title: string | null;
+  /** @nullable */
+  status: string | null;
+  /** @nullable */
+  hours: number | null;
+  /** @nullable */
+  date: string | null;
+  /** @nullable */
+  activity: string | null;
+  /** @nullable */
+  learning: string | null;
+}
+
+/**
+ * @nullable
+ */
+export type AdhyaAgentReplyNavigate = {
+  path: string;
+  label: string;
+} | null;
+
+export type AdhyaAgentReplyStepsItem = {
+  text: string;
+  /** @nullable */
+  path: string | null;
+  /** @nullable */
+  target: string | null;
+};
+
+/**
+ * @nullable
+ */
+export type AdhyaAgentReplyCheckin = typeof AdhyaAgentReplyCheckin[keyof typeof AdhyaAgentReplyCheckin] | null;
+
+
+export const AdhyaAgentReplyCheckin = {
+  understand: 'understand',
+  analyze: 'analyze',
+} as const;
+
+export interface AdhyaAgentReply {
+  reply: string;
+  /** @nullable */
+  navigate: AdhyaAgentReplyNavigate;
+  steps: AdhyaAgentReplyStepsItem[];
+  action: AdhyaAgentAction | null;
+  /** @nullable */
+  checkin: AdhyaAgentReplyCheckin;
+}
+
 export interface AiMessage {
   id: string;
   role: string;
