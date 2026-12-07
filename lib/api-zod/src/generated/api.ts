@@ -2556,6 +2556,112 @@ export const ListJobhuntSavedJobsResponse = zod.object({
 })
 
 
+/**
+ * Overview numbers for the signed-in student, from notices scored against their profile.
+ */
+export const GetJobhuntInsightsResponse = zod.object({
+  "actionableCount": zod.number().int(),
+  "recommendedCount": zod.number().int(),
+  "eligibleCount": zod.number().int(),
+  "closingThisWeekCount": zod.number().int(),
+  "newThisWeekCount": zod.number().int(),
+  "matchBands": zod.array(zod.object({
+  "label": zod.string(),
+  "count": zod.number().int()
+})),
+  "topSectors": zod.array(zod.object({
+  "sector": zod.string(),
+  "count": zod.number().int()
+})),
+  "deadlineWeeks": zod.array(zod.object({
+  "weekStart": zod.coerce.date(),
+  "count": zod.number().int()
+})),
+  "upcomingDeadlines": zod.array(zod.object({
+  "jobId": zod.string(),
+  "title": zod.string(),
+  "authority": zod.string(),
+  "closeDate": zod.coerce.date(),
+  "daysLeft": zod.number().int(),
+  "saved": zod.boolean(),
+  "applicationStatus": zod.string().nullable()
+})),
+  "pipeline": zod.array(zod.object({
+  "status": zod.string(),
+  "count": zod.number().int()
+}))
+})
+
+
+/**
+ * The syllabus of each saved notice and one combined study map. Missing syllabi are prepared in the background; poll while any item is preparing.
+ */
+export const GetJobhuntSavedSyllabusResponse = zod.object({
+  "items": zod.array(zod.object({
+  "jobId": zod.string().uuid(),
+  "noticeId": zod.string(),
+  "title": zod.string(),
+  "authority": zod.string(),
+  "closeDate": zod.coerce.date().nullable(),
+  "officialNoticeUrl": zod.string(),
+  "syllabus": zod.object({
+  "status": zod.enum(['ready', 'preparing', 'failed', 'unavailable', 'not_saved']).describe('not_saved means the syllabus is prepared once the student saves the notice.'),
+  "source": zod.union([zod.enum(['official_notice', 'ai_outline']),zod.null()]),
+  "examName": zod.string().nullable(),
+  "sections": zod.array(zod.object({
+  "title": zod.string(),
+  "topics": zod.array(zod.string())
+})),
+  "stages": zod.array(zod.object({
+  "name": zod.string(),
+  "detail": zod.string()
+})),
+  "evidence": zod.array(zod.string()),
+  "note": zod.string(),
+  "documentUrl": zod.string().nullable(),
+  "preparedAt": zod.coerce.date().nullable()
+})
+})),
+  "areas": zod.array(zod.object({
+  "area": zod.string(),
+  "jobIds": zod.array(zod.string()),
+  "topics": zod.array(zod.object({
+  "topic": zod.string(),
+  "jobIds": zod.array(zod.string())
+}))
+})),
+  "topicCount": zod.number().int(),
+  "sharedTopicCount": zod.number().int(),
+  "preparingCount": zod.number().int()
+})
+
+
+/**
+ * The syllabus of one notice. It is prepared once the student saves the notice.
+ */
+export const GetJobhuntJobSyllabusParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const GetJobhuntJobSyllabusResponse = zod.object({
+  "status": zod.enum(['ready', 'preparing', 'failed', 'unavailable', 'not_saved']).describe('not_saved means the syllabus is prepared once the student saves the notice.'),
+  "source": zod.union([zod.enum(['official_notice', 'ai_outline']),zod.null()]),
+  "examName": zod.string().nullable(),
+  "sections": zod.array(zod.object({
+  "title": zod.string(),
+  "topics": zod.array(zod.string())
+})),
+  "stages": zod.array(zod.object({
+  "name": zod.string(),
+  "detail": zod.string()
+})),
+  "evidence": zod.array(zod.string()),
+  "note": zod.string(),
+  "documentUrl": zod.string().nullable(),
+  "preparedAt": zod.coerce.date().nullable()
+})
+
+
 export const SaveJobhuntJobParams = zod.object({
   "jobId": zod.coerce.string().uuid()
 })

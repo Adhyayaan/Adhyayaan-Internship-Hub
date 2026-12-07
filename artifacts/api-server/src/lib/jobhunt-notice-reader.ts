@@ -45,7 +45,7 @@ const todayInIndia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ko
 
 // ---------- Getting the document ----------
 
-type NoticeDocument = { url: string; hash: string; text: string; scannedPdf: { url: string; bytes: Buffer } | null };
+export type NoticeDocument = { url: string; hash: string; text: string; scannedPdf: { url: string; bytes: Buffer } | null };
 
 async function pdfText(bytes: Buffer): Promise<string> {
   const parser = new PDFParse({ data: bytes, isEvalSupported: false, useSystemFonts: false });

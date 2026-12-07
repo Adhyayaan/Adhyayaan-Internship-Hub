@@ -604,6 +604,47 @@ paths:
               schema: { $ref: "#/components/schemas/SavedCareerJobDirectory" }
         "401": { description: Sign in first }
         "403": { description: Student access required }
+  /jobhunt/insights:
+    get:
+      operationId: getJobhuntInsights
+      description: Overview numbers for the signed-in student, from notices scored against their profile.
+      responses:
+        "200":
+          description: Overview numbers
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobhuntInsights" }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+  /jobhunt/syllabus:
+    get:
+      operationId: getJobhuntSavedSyllabus
+      description: >-
+        The syllabus of each saved notice and one combined study map. Missing syllabi are prepared in
+        the background; poll while any item is preparing.
+      responses:
+        "200":
+          description: Syllabi of saved notices
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobhuntSavedSyllabus" }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+  /jobhunt/jobs/{id}/syllabus:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getJobhuntJobSyllabus
+      description: The syllabus of one notice. It is prepared once the student saves the notice.
+      responses:
+        "200":
+          description: The notice's syllabus or its preparation status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NoticeSyllabus" }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+        "404": { description: Notice not found }
   /jobhunt/saved-jobs/{jobId}:
     parameters:
       - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -4411,6 +4452,119 @@ components:
       properties:
         savedAt: { type: string, format: date-time }
         job: { $ref: "#/components/schemas/CareerJob" }
+    NoticeSyllabus:
+      type: object
+      required: [status, source, examName, sections, stages, evidence, note, documentUrl, preparedAt]
+      properties:
+        status:
+          type: string
+          enum: [ready, preparing, failed, unavailable, not_saved]
+          description: not_saved means the syllabus is prepared once the student saves the notice.
+        source:
+          anyOf:
+            - { type: string, enum: [official_notice, ai_outline] }
+            - { type: "null" }
+        examName: { type: ["string", "null"] }
+        sections:
+          type: array
+          items:
+            type: object
+            required: [title, topics]
+            properties:
+              title: { type: string }
+              topics: { type: array, items: { type: string } }
+        stages:
+          type: array
+          items:
+            type: object
+            required: [name, detail]
+            properties:
+              name: { type: string }
+              detail: { type: string }
+        evidence: { type: array, items: { type: string } }
+        note: { type: string }
+        documentUrl: { type: ["string", "null"] }
+        preparedAt: { type: ["string", "null"], format: date-time }
+    SavedSyllabusItem:
+      type: object
+      required: [jobId, noticeId, title, authority, closeDate, officialNoticeUrl, syllabus]
+      properties:
+        jobId: { type: string, format: uuid }
+        noticeId: { type: string }
+        title: { type: string }
+        authority: { type: string }
+        closeDate: { type: ["string", "null"], format: date }
+        officialNoticeUrl: { type: string }
+        syllabus: { $ref: "#/components/schemas/NoticeSyllabus" }
+    CombinedSyllabusArea:
+      type: object
+      required: [area, jobIds, topics]
+      properties:
+        area: { type: string }
+        jobIds: { type: array, items: { type: string } }
+        topics:
+          type: array
+          items:
+            type: object
+            required: [topic, jobIds]
+            properties:
+              topic: { type: string }
+              jobIds: { type: array, items: { type: string } }
+    JobhuntSavedSyllabus:
+      type: object
+      required: [items, areas, topicCount, sharedTopicCount, preparingCount]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/SavedSyllabusItem" } }
+        areas: { type: array, items: { $ref: "#/components/schemas/CombinedSyllabusArea" } }
+        topicCount: { type: integer }
+        sharedTopicCount: { type: integer }
+        preparingCount: { type: integer }
+    JobhuntInsights:
+      type: object
+      required: [actionableCount, recommendedCount, eligibleCount, closingThisWeekCount, newThisWeekCount, matchBands, topSectors, deadlineWeeks, upcomingDeadlines, pipeline]
+      properties:
+        actionableCount: { type: integer }
+        recommendedCount: { type: integer }
+        eligibleCount: { type: integer }
+        closingThisWeekCount: { type: integer }
+        newThisWeekCount: { type: integer }
+        matchBands:
+          type: array
+          items:
+            type: object
+            required: [label, count]
+            properties: { label: { type: string }, count: { type: integer } }
+        topSectors:
+          type: array
+          items:
+            type: object
+            required: [sector, count]
+            properties: { sector: { type: string }, count: { type: integer } }
+        deadlineWeeks:
+          type: array
+          items:
+            type: object
+            required: [weekStart, count]
+            properties: { weekStart: { type: string, format: date }, count: { type: integer } }
+        upcomingDeadlines:
+          type: array
+          items:
+            type: object
+            required: [jobId, title, authority, closeDate, daysLeft, saved, applicationStatus]
+            properties:
+              jobId: { type: string }
+              title: { type: string }
+              authority: { type: string }
+              closeDate: { type: string, format: date }
+              daysLeft: { type: integer }
+              saved: { type: boolean }
+              applicationStatus: { type: ["string", "null"] }
+        pipeline:
+          type: array
+          items:
+            type: object
+            required: [status, count]
+            properties: { status: { type: string }, count: { type: integer } }
     SavedCareerJobDirectory:
       type: object
       required: [savedJobs]

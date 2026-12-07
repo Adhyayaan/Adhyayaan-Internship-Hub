@@ -3700,6 +3700,128 @@ export interface SavedCareerJob {
   job: CareerJob;
 }
 
+/**
+ * not_saved means the syllabus is prepared once the student saves the notice.
+ */
+export type NoticeSyllabusStatus = typeof NoticeSyllabusStatus[keyof typeof NoticeSyllabusStatus];
+
+
+export const NoticeSyllabusStatus = {
+  ready: 'ready',
+  preparing: 'preparing',
+  failed: 'failed',
+  unavailable: 'unavailable',
+  not_saved: 'not_saved',
+} as const;
+
+export type NoticeSyllabusSource = typeof NoticeSyllabusSource[keyof typeof NoticeSyllabusSource] | null;
+
+
+export const NoticeSyllabusSource = {
+  official_notice: 'official_notice',
+  ai_outline: 'ai_outline',
+} as const;
+
+export type NoticeSyllabusSectionsItem = {
+  title: string;
+  topics: string[];
+};
+
+export type NoticeSyllabusStagesItem = {
+  name: string;
+  detail: string;
+};
+
+export interface NoticeSyllabus {
+  /** not_saved means the syllabus is prepared once the student saves the notice. */
+  status: NoticeSyllabusStatus;
+  source: NoticeSyllabusSource;
+  /** @nullable */
+  examName: string | null;
+  sections: NoticeSyllabusSectionsItem[];
+  stages: NoticeSyllabusStagesItem[];
+  evidence: string[];
+  note: string;
+  /** @nullable */
+  documentUrl: string | null;
+  /** @nullable */
+  preparedAt: string | null;
+}
+
+export interface SavedSyllabusItem {
+  jobId: string;
+  noticeId: string;
+  title: string;
+  authority: string;
+  /** @nullable */
+  closeDate: string | null;
+  officialNoticeUrl: string;
+  syllabus: NoticeSyllabus;
+}
+
+export type CombinedSyllabusAreaTopicsItem = {
+  topic: string;
+  jobIds: string[];
+};
+
+export interface CombinedSyllabusArea {
+  area: string;
+  jobIds: string[];
+  topics: CombinedSyllabusAreaTopicsItem[];
+}
+
+export interface JobhuntSavedSyllabus {
+  items: SavedSyllabusItem[];
+  areas: CombinedSyllabusArea[];
+  topicCount: number;
+  sharedTopicCount: number;
+  preparingCount: number;
+}
+
+export type JobhuntInsightsMatchBandsItem = {
+  label: string;
+  count: number;
+};
+
+export type JobhuntInsightsTopSectorsItem = {
+  sector: string;
+  count: number;
+};
+
+export type JobhuntInsightsDeadlineWeeksItem = {
+  weekStart: string;
+  count: number;
+};
+
+export type JobhuntInsightsUpcomingDeadlinesItem = {
+  jobId: string;
+  title: string;
+  authority: string;
+  closeDate: string;
+  daysLeft: number;
+  saved: boolean;
+  /** @nullable */
+  applicationStatus: string | null;
+};
+
+export type JobhuntInsightsPipelineItem = {
+  status: string;
+  count: number;
+};
+
+export interface JobhuntInsights {
+  actionableCount: number;
+  recommendedCount: number;
+  eligibleCount: number;
+  closingThisWeekCount: number;
+  newThisWeekCount: number;
+  matchBands: JobhuntInsightsMatchBandsItem[];
+  topSectors: JobhuntInsightsTopSectorsItem[];
+  deadlineWeeks: JobhuntInsightsDeadlineWeeksItem[];
+  upcomingDeadlines: JobhuntInsightsUpcomingDeadlinesItem[];
+  pipeline: JobhuntInsightsPipelineItem[];
+}
+
 export interface SavedCareerJobDirectory {
   savedJobs: SavedCareerJob[];
 }

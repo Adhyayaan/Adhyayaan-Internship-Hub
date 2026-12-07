@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { JobHuntNav } from '@/components/jobhunt/ui';
 import { Link, useLocation } from 'wouter';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
@@ -135,7 +136,7 @@ export function JobHuntProfile({ onboarding = false }: { onboarding?: boolean })
 }
 
 function Frame({ children }: { children: ReactNode }) {
-  return <div className="mx-auto min-w-0 max-w-6xl pb-10">{children}</div>;
+  return <div className="mx-auto min-w-0 max-w-6xl pb-10"><JobHuntNav />{children}</div>;
 }
 
 // ---------- Progress and step navigation ----------

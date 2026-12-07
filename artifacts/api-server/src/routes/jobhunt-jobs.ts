@@ -20,6 +20,7 @@ import {
   SaveJobhuntJobResponse,
 } from "@workspace/api-zod";
 import { requireStudent } from "../lib/auth";
+import { requestSyllabi, syllabiFor } from "../lib/jobhunt-syllabus";
 import { ACTIONABLE_LIFECYCLES, readingColumns, readingJoin, careerJobView, catalogueHasNotices, getJobhuntCandidate, getVerifiedJobRecord, listVerifiedJobRecords, type Lifecycle } from "../lib/jobhunt-data";
 
 const router: IRouter = Router();
@@ -124,6 +125,8 @@ router.post("/jobhunt/saved-jobs/:jobId", async (req, res): Promise<void> => {
   const [saved] = await db.insert(savedCareerJobs).values({ userId: req.learner!.id, jobId: params.data.jobId })
     .onConflictDoNothing().returning();
   if (!saved) { res.status(409).json({ error: "This job is already saved." }); return; }
+  // Start preparing the notice's syllabus, so it is ready when the student opens it.
+  void syllabiFor([row.notice.id]).then((rows) => requestSyllabi([row.notice.id], rows)).catch(() => undefined);
   const [candidate, [application]] = await Promise.all([
     getJobhuntCandidate(req.learner!.id),
     db.select().from(careerApplications).where(and(eq(careerApplications.userId, req.learner!.id), eq(careerApplications.jobId, params.data.jobId))).limit(1),
