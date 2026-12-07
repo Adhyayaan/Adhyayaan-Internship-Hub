@@ -20,92 +20,60 @@ import {
   SaveJobhuntJobResponse,
 } from "@workspace/api-zod";
 import { requireStudent } from "../lib/auth";
-import { careerJobView, getJobhuntCandidate, getVerifiedJobRecord, listVerifiedJobRecords } from "../lib/jobhunt-data";
+import { ACTIONABLE_LIFECYCLES, readingColumns, readingJoin, careerJobView, catalogueHasNotices, getJobhuntCandidate, getVerifiedJobRecord, listVerifiedJobRecords, type Lifecycle } from "../lib/jobhunt-data";
 
 const router: IRouter = Router();
 router.use("/jobhunt", requireStudent);
 const pageSize = 20;
-const statusOrder: Record<string, number> = {
-  eligible: 0,
-  potentially_eligible: 1,
-  additional_information_required: 2,
-  future_eligibility: 3,
-  manual_verification_required: 4,
-  not_eligible: 5,
-};
-
-function recommendationOrder(a: ReturnType<typeof careerJobView>, b: ReturnType<typeof careerJobView>, preferences: Awaited<ReturnType<typeof getJobhuntCandidate>>["preferences"], categories: string[]) {
-  const categoryFit = (job: typeof a) => job.categories.some((category) => categories.includes(category)) ? 1 : 0;
-  const matches = (options: string[], value: string | null) =>
-    Boolean(value && options.some((option) => option.trim().toLocaleLowerCase("en-IN") === value.trim().toLocaleLowerCase("en-IN")));
-  const preferenceFit = (job: typeof a) =>
-    Number(matches(preferences.governmentLevels, job.governmentLevel))
-    + Number(matches(preferences.sectors, job.sector))
-    + Number(matches(preferences.careerDomains, job.sector))
-    + Number(matches(preferences.preferredStates, job.state))
-    + Number(matches(preferences.jobTypes, job.employmentType));
-  return categoryFit(b) - categoryFit(a)
-    || (statusOrder[a.eligibility.status] ?? 5) - (statusOrder[b.eligibility.status] ?? 5)
-    || preferenceFit(b) - preferenceFit(a)
-    || (a.closeDate ? new Date(a.closeDate).getTime() : Number.MAX_SAFE_INTEGER)
-      - (b.closeDate ? new Date(b.closeDate).getTime() : Number.MAX_SAFE_INTEGER);
-}
+const eligibilityViews = new Set(["recommended", "eligible", "potential", "future"]);
 
 router.get("/jobhunt/jobs", async (req, res): Promise<void> => {
   const query = ListJobhuntJobsQueryParams.safeParse(req.query);
   if (!query.success) { res.status(400).json({ error: "Check the search filters and try again." }); return; }
-  const { search, view, category, sector, state, lifecycle: requestedLifecycle, page } = query.data;
-  const lifecycle = requestedLifecycle && requestedLifecycle !== "all"
-    ? requestedLifecycle
-    : view === "upcoming" ? "upcoming" : (view === "eligible" || view === "potential") ? "open" : undefined;
-  const activeOnly = requestedLifecycle === "all"
-    ? view !== "all" && view !== "eligible" && view !== "potential"
-    : !requestedLifecycle && view !== "all" && view !== "eligible" && view !== "potential";
-  const [candidate, rows, savedRows, applicationRows, catalogueRows] = await Promise.all([
-    getJobhuntCandidate(req.learner!.id),
-    listVerifiedJobRecords({ search, sector, state, category, activeOnly, lifecycle }),
-    db.select({ jobId: savedCareerJobs.jobId }).from(savedCareerJobs).where(eq(savedCareerJobs.userId, req.learner!.id)),
+  const { search, view, category, sector, state, lifecycle: requested, page } = query.data;
+  const userId = req.learner!.id;
+
+  // Which stages (as of today) this view covers. Eligibility views only show notices a learner can still act on.
+  let lifecycles: Lifecycle[] | undefined;
+  if (requested && requested !== "all") lifecycles = view === "upcoming" && requested !== "upcoming" ? [] : [requested];
+  else if (view === "upcoming") lifecycles = ["upcoming"];
+  else if (eligibilityViews.has(view)) lifecycles = ACTIONABLE_LIFECYCLES;
+  if (eligibilityViews.has(view) && lifecycles) lifecycles = lifecycles.filter((stage) => ACTIONABLE_LIFECYCLES.includes(stage));
+
+  const filters = { search, sector, state, category, lifecycles };
+  const [candidate, listing, savedRows, applicationRows] = await Promise.all([
+    getJobhuntCandidate(userId),
+    lifecycles?.length === 0
+      ? Promise.resolve({ rows: [], total: 0 })
+      : listVerifiedJobRecords({ ...filters, order: lifecycles?.length === 1 && lifecycles[0] === "closed" ? "recent_close" : "deadline" }),
+    db.select({ jobId: savedCareerJobs.jobId }).from(savedCareerJobs).where(eq(savedCareerJobs.userId, userId)),
     db.select({ jobId: careerApplications.jobId, status: careerApplications.status })
-      .from(careerApplications).where(eq(careerApplications.userId, req.learner!.id)),
-    listVerifiedJobRecords({ activeOnly: false }),
+      .from(careerApplications).where(eq(careerApplications.userId, userId)),
   ]);
   const savedIds = new Set(savedRows.map((row) => row.jobId));
   const applicationByJob = new Map(applicationRows.map((row) => [row.jobId, row.status]));
-  let jobs = rows.map((row) => careerJobView(row, candidate, savedIds.has(row.post.id), applicationByJob.get(row.post.id) ?? null));
 
-  if (!requestedLifecycle || requestedLifecycle === "all") {
-    jobs = jobs.filter((job) => job.lifecycle !== "archived");
-  }
-  if (view === "eligible") jobs = jobs.filter((job) => job.eligibility.status === "eligible");
-  if (view === "potential") jobs = jobs.filter((job) =>
+  // Every view is ordered by how well each notice matches the learner's profile; within the same
+  // score the database order (nearest deadline first) is kept.
+  let all = listing.rows.map((row) => careerJobView(row, candidate, savedIds.has(row.post.id), applicationByJob.get(row.post.id) ?? null));
+  if (view === "eligible") all = all.filter((job) => job.eligibility.status === "eligible");
+  if (view === "potential") all = all.filter((job) =>
     job.eligibility.status === "potentially_eligible"
     || job.eligibility.status === "additional_information_required"
     || job.eligibility.status === "manual_verification_required");
-  if (view === "future") jobs = jobs.filter((job) => job.eligibility.status === "future_eligibility");
-  if (view === "upcoming") jobs = jobs.filter((job) => job.lifecycle === "upcoming");
-  if (requestedLifecycle && requestedLifecycle !== "all") {
-    jobs = jobs.filter((job) => job.lifecycle === requestedLifecycle);
-  }
-  if (view === "recommended") {
-    jobs = jobs.filter((job) => job.eligibility.status !== "not_eligible");
-    jobs.sort((a, b) => recommendationOrder(a, b, candidate.preferences, candidate.categories));
-  } else if (requestedLifecycle === "closed") {
-    jobs.sort((a, b) => (b.closeDate ? new Date(b.closeDate).getTime() : 0)
-      - (a.closeDate ? new Date(a.closeDate).getTime() : 0));
-  } else {
-    jobs.sort((a, b) => (a.closeDate ? new Date(a.closeDate).getTime() : Number.MAX_SAFE_INTEGER)
-      - (b.closeDate ? new Date(b.closeDate).getTime() : Number.MAX_SAFE_INTEGER));
-  }
-  const matchCount = jobs.length;
-  const start = (page - 1) * pageSize;
-  const result = ListJobhuntJobsResponse.parse({
-    jobs: jobs.slice(start, start + pageSize),
+  if (view === "future") all = all.filter((job) => job.eligibility.status === "future_eligibility");
+  if (view === "recommended") all = all.filter((job) => job.match.checked && job.eligibility.status !== "not_eligible" && job.match.score >= 45);
+  const categoryFit = (job: (typeof all)[number]) => (job.categories.some((code) => (candidate.categories as string[]).includes(code)) ? 1 : 0);
+  all.sort((a, b) => b.match.score - a.match.score || categoryFit(b) - categoryFit(a));
+  const matchCount = all.length;
+  const jobs = all.slice((page - 1) * pageSize, page * pageSize);
+  res.json(ListJobhuntJobsResponse.parse({
+    jobs,
     page,
     pageSize,
     matchCount,
-    verifiedCatalogueReady: catalogueRows.length > 0,
-  });
-  res.json(result);
+    verifiedCatalogueReady: matchCount > 0 || await catalogueHasNotices(),
+  }));
 });
 
 router.get("/jobhunt/jobs/:id", async (req, res): Promise<void> => {
@@ -128,10 +96,12 @@ router.get("/jobhunt/saved-jobs", async (req, res): Promise<void> => {
       post: jobhuntPosts,
       notice: jobhuntNotices,
       exam: jobhuntExams,
+      reading: readingColumns,
     }).from(savedCareerJobs)
       .innerJoin(jobhuntPosts, eq(jobhuntPosts.id, savedCareerJobs.jobId))
       .innerJoin(jobhuntNotices, eq(jobhuntNotices.id, jobhuntPosts.noticeId))
       .leftJoin(jobhuntExams, eq(jobhuntExams.id, jobhuntPosts.examId))
+      .leftJoin(...readingJoin)
       .where(and(eq(savedCareerJobs.userId, req.learner!.id), inArray(jobhuntNotices.verificationState, ["verified", "indexed"])))
       .orderBy(desc(savedCareerJobs.savedAt)),
     getJobhuntCandidate(req.learner!.id),
@@ -141,7 +111,7 @@ router.get("/jobhunt/saved-jobs", async (req, res): Promise<void> => {
   const applicationByJob = new Map(applications.map((row) => [row.jobId, row.status]));
   const savedJobs = savedRows.map((saved) => ({
     savedAt: saved.savedAt.toISOString(),
-    job: careerJobView({ post: saved.post, notice: saved.notice, exam: saved.exam }, candidate, true, applicationByJob.get(saved.post.id) ?? null),
+    job: careerJobView({ post: saved.post, notice: saved.notice, exam: saved.exam, reading: saved.reading }, candidate, true, applicationByJob.get(saved.post.id) ?? null),
   }));
   res.json(ListJobhuntSavedJobsResponse.parse({ savedJobs }));
 });

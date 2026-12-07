@@ -5,6 +5,7 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
+import type { JobhuntNoticeReading } from './jobhuntNoticeReading';
 import type { SuperadminJobNoticeLifecycle } from './superadminJobNoticeLifecycle';
 import type { SuperadminJobNoticeVerificationState } from './superadminJobNoticeVerificationState';
 import type { SuperadminJobPost } from './superadminJobPost';
@@ -63,4 +64,5 @@ export interface SuperadminJobNotice {
   /** @nullable */
   reviewedBy: string | null;
   posts: SuperadminJobPost[];
+  reading?: JobhuntNoticeReading | null;
 }

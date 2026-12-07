@@ -4,6 +4,7 @@ import { and, count, desc, eq, ilike, inArray, ne, notInArray, or, sql } from "d
 import {
   db,
   jobhuntExams,
+  jobhuntNoticeReadings,
   jobhuntNotices,
   jobhuntPosts,
 } from "@workspace/db";
@@ -20,8 +21,11 @@ import {
   VerifySuperadminJobhuntNoticeBody,
   VerifySuperadminJobhuntNoticeParams,
   VerifySuperadminJobhuntNoticeResponse,
+  ReadSuperadminJobhuntNoticeParams,
+  ReadSuperadminJobhuntNoticeResponse,
 } from "@workspace/api-zod";
 import { requireSuperadmin } from "../lib/auth";
+import { readerConfigured, readNotice } from "../lib/jobhunt-notice-reader";
 
 const router: IRouter = Router();
 const pageSize = 20;
@@ -144,8 +148,11 @@ function postValues(input: {
 }
 
 async function getNotice(id: string) {
-  const [notice] = await db.select().from(jobhuntNotices).where(eq(jobhuntNotices.id, id)).limit(1);
-  if (!notice) return null;
+  const [row] = await db.select({ notice: jobhuntNotices, reading: jobhuntNoticeReadings }).from(jobhuntNotices)
+    .leftJoin(jobhuntNoticeReadings, eq(jobhuntNoticeReadings.noticeId, jobhuntNotices.id))
+    .where(eq(jobhuntNotices.id, id)).limit(1);
+  if (!row) return null;
+  const { notice, reading } = row;
   const posts = await db.select({ post: jobhuntPosts, examTitle: jobhuntExams.name })
     .from(jobhuntPosts)
     .leftJoin(jobhuntExams, eq(jobhuntExams.id, jobhuntPosts.examId))
@@ -154,6 +161,18 @@ async function getNotice(id: string) {
   return {
     ...notice,
     posts: posts.map(({ post, examTitle }) => ({ ...post, examTitle: examTitle ?? null })),
+    reading: reading ? {
+      state: reading.state,
+      attempts: reading.attempts,
+      documentUrl: reading.documentUrl,
+      model: reading.model,
+      kind: reading.kind,
+      confidence: reading.confidence,
+      evidence: reading.evidence,
+      note: reading.note,
+      error: reading.error,
+      readAt: reading.readAt?.toISOString() ?? null,
+    } : null,
   };
 }
 
@@ -385,6 +404,22 @@ router.post("/superadmin/jobhunt/notices/bulk-publish", async (req, res): Promis
     publishedCount: updatedNotices.length,
     skippedCount: Math.max(0, (input.allMatching ? matchingNotices.length : (input.noticeIds?.length ?? 0)) - updatedNotices.length),
   }));
+});
+
+router.post("/superadmin/jobhunt/notices/:id/read", async (req, res): Promise<void> => {
+  const params = ReadSuperadminJobhuntNoticeParams.safeParse(req.params);
+  if (!params.success) { res.status(404).json({ error: "Notice not found." }); return; }
+  if (!readerConfigured()) { res.status(503).json({ error: "The AI notice reader is not configured on this server." }); return; }
+  const [notice] = await db.select({ verificationState: jobhuntNotices.verificationState })
+    .from(jobhuntNotices).where(eq(jobhuntNotices.id, params.data.id)).limit(1);
+  if (!notice) { res.status(404).json({ error: "Notice not found." }); return; }
+  if (notice.verificationState !== "indexed" && notice.verificationState !== "pending") {
+    res.status(400).json({ error: "Only auto-indexed or draft notices can be read with AI. Edit the notice to change a reviewed one." });
+    return;
+  }
+  const result = await readNotice(params.data.id, { force: true });
+  if (result.state === "busy") { res.status(409).json({ error: result.error }); return; }
+  res.json(ReadSuperadminJobhuntNoticeResponse.parse(await getNotice(params.data.id)));
 });
 
 router.patch("/superadmin/jobhunt/notices/:id/verification", async (req, res): Promise<void> => {

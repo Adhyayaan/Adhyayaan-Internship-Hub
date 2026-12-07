@@ -21,6 +21,20 @@ export const careerProfiles = pgTable("jobhunt_career_profiles", {
   residenceState: text("residence_state"),
   district: text("district"),
   domicileState: text("domicile_state"),
+  /** Facts recruitment rules depend on. All optional: null means the learner has not answered. */
+  gender: text("gender", { enum: ["female", "male", "transgender"] }),
+  maritalStatus: text("marital_status", { enum: ["unmarried", "married", "widowed", "divorced"] }),
+  socialCategory: text("social_category", { enum: ["general", "ews", "obc", "sc", "st"] }),
+  pwbd: boolean("pwbd"),
+  /** Disability codes as notices print them (B, LV, D, HH, OL, OA, ...); see PWBD_CODES. */
+  disabilities: jsonb("disabilities").$type<string[]>().notNull().default([]),
+  disabilityPercent: integer("disability_percent"),
+  exServiceman: boolean("ex_serviceman"),
+  governmentEmployee: text("government_employee", { enum: ["no", "central", "state"] }),
+  /** Languages the learner can read and write, for notices that require a local language. */
+  languages: jsonb("languages").$type<string[]>().notNull().default([]),
+  experienceYears: doublePrecision("experience_years"),
+  experienceAreas: jsonb("experience_areas").$type<string[]>().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -145,6 +159,38 @@ export const jobhuntNotices = pgTable("jobhunt_notices", {
   uniqueIndex("jobhunt_notices_official_number").on(table.authority, table.officialNumber),
 ]);
 
+export type SocialCategory = "general" | "ews" | "obc" | "sc" | "st";
+type ByCategory = Partial<Record<SocialCategory, number | null>>;
+/**
+ * A post's rules on who may apply, as read from the official notice. Every field is optional;
+ * a missing field means the notice says nothing about it (or it has not been read yet).
+ */
+export type PostRules = {
+  /** Vacancies per category as printed (UR = general). */
+  vacanciesByCategory?: ByCategory;
+  /** Only these categories may apply. Empty or missing: anyone. */
+  openToCategories?: SocialCategory[];
+  /** only: reserved exclusively for PwBD; suitable: PwBD of pwbdTypes may also apply; not_suitable: not identified suitable for PwBD. */
+  pwbd?: "only" | "suitable" | "not_suitable" | null;
+  pwbdTypes?: string[];
+  /** Only these genders may apply. Empty or missing: anyone. */
+  genders?: Array<"female" | "male" | "transgender">;
+  unmarriedOnly?: boolean;
+  /** Only domiciles (permanent residents) of this state may apply. */
+  domicileState?: string | null;
+  /** The candidate must read and write one of these. */
+  languages?: string[];
+  experienceYears?: number | null;
+  experienceSummary?: string;
+  physicalStandards?: string;
+  /** Upper age limit per category after its relaxation, as printed or computed from a stated relaxation. */
+  maximumAgeByCategory?: ByCategory;
+  /** Further years added to the upper age limit. */
+  ageRelaxation?: { pwbd?: number | null; exServiceman?: number | null; governmentEmployee?: number | null; women?: number | null };
+  /** Who pays no application fee: female, sc, st, pwbd, ews, obc, exServiceman. */
+  feeExempt?: string[];
+};
+
 export const jobhuntPosts = pgTable("jobhunt_posts", {
   id: text("id").primaryKey(),
   noticeId: text("notice_id").notNull().references(() => jobhuntNotices.id, { onDelete: "cascade" }),
@@ -166,11 +212,38 @@ export const jobhuntPosts = pgTable("jobhunt_posts", {
   ageCutoffDate: date("age_cutoff_date", { mode: "string" }),
   selectionStages: jsonb("selection_stages").$type<string[]>().notNull().default([]),
   description: text("description").notNull().default(""),
+  /** Who may apply, beyond qualification and age: filled by the AI notice reader. See PostRules. */
+  eligibilityRules: jsonb("eligibility_rules").$type<PostRules>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   index("jobhunt_posts_notice").on(table.noticeId),
   index("jobhunt_posts_exam").on(table.examId),
+]);
+
+/**
+ * What the AI notice reader found in a notice's official document. One row per notice.
+ * The extracted values are written onto the notice and its posts; this row keeps the
+ * reading's state, the quotes that back each value, and retry bookkeeping.
+ */
+export const jobhuntNoticeReadings = pgTable("jobhunt_notice_readings", {
+  noticeId: text("notice_id").primaryKey().references(() => jobhuntNotices.id, { onDelete: "cascade" }),
+  state: text("state", { enum: ["pending", "read", "failed", "skipped"] }).notNull().default("pending"),
+  attempts: integer("attempts").notNull().default(0),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+  documentUrl: text("document_url"),
+  documentHash: text("document_hash"),
+  model: text("model"),
+  kind: text("kind"),
+  confidence: text("confidence", { enum: ["high", "medium", "low"] }),
+  evidence: jsonb("evidence").$type<Array<{ field: string; quote: string }>>().notNull().default([]),
+  note: text("note").notNull().default(""),
+  error: text("error"),
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("jobhunt_notice_readings_due").on(table.state, table.nextAttemptAt),
 ]);
 
 export const savedCareerJobs = pgTable("jobhunt_saved_jobs", {
@@ -225,3 +298,4 @@ export type JobhuntSource = typeof jobhuntSources.$inferSelect;
 export type JobhuntNotice = typeof jobhuntNotices.$inferSelect;
 export type JobhuntPost = typeof jobhuntPosts.$inferSelect;
 export type CareerApplication = typeof careerApplications.$inferSelect;
+export type JobhuntNoticeReading = typeof jobhuntNoticeReadings.$inferSelect;

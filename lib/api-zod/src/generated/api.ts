@@ -854,6 +854,8 @@ export const listSuperadminJobhuntNoticesResponseNoticesItemPostsItemMinimumAgeM
 
 export const listSuperadminJobhuntNoticesResponseNoticesItemPostsItemMaximumAgeMin = 0;
 
+export const listSuperadminJobhuntNoticesResponseNoticesItemReadingOneAttemptsMin = 0;
+
 
 
 export const ListSuperadminJobhuntNoticesResponse = zod.object({
@@ -904,7 +906,22 @@ export const ListSuperadminJobhuntNoticesResponse = zod.object({
   "description": zod.string(),
   "examId": zod.string().uuid().nullable(),
   "examTitle": zod.string().nullable()
-}))
+})),
+  "reading": zod.union([zod.object({
+  "state": zod.enum(['pending', 'read', 'failed', 'skipped']),
+  "attempts": zod.number().int().min(listSuperadminJobhuntNoticesResponseNoticesItemReadingOneAttemptsMin),
+  "documentUrl": zod.string().nullable(),
+  "model": zod.string().nullable(),
+  "kind": zod.string().nullable().describe('recruitment, corrigendum, exam_update, result or other'),
+  "confidence": zod.union([zod.literal('high'),zod.literal('medium'),zod.literal('low'),zod.literal(null)]).nullable(),
+  "evidence": zod.array(zod.object({
+  "field": zod.string(),
+  "quote": zod.string()
+})),
+  "note": zod.string(),
+  "error": zod.string().nullable(),
+  "readAt": zod.coerce.date().nullable()
+}).describe('What the AI notice reader found in the notice\'s official document'),zod.null()]).optional()
 })),
   "page": zod.number().int(),
   "pageSize": zod.number().int(),
@@ -1036,6 +1053,8 @@ export const createSuperadminJobhuntNoticeResponsePostsItemMinimumAgeMin = 0;
 
 export const createSuperadminJobhuntNoticeResponsePostsItemMaximumAgeMin = 0;
 
+export const createSuperadminJobhuntNoticeResponseReadingOneAttemptsMin = 0;
+
 
 
 export const CreateSuperadminJobhuntNoticeResponse = zod.object({
@@ -1085,7 +1104,22 @@ export const CreateSuperadminJobhuntNoticeResponse = zod.object({
   "description": zod.string(),
   "examId": zod.string().uuid().nullable(),
   "examTitle": zod.string().nullable()
-}))
+})),
+  "reading": zod.union([zod.object({
+  "state": zod.enum(['pending', 'read', 'failed', 'skipped']),
+  "attempts": zod.number().int().min(createSuperadminJobhuntNoticeResponseReadingOneAttemptsMin),
+  "documentUrl": zod.string().nullable(),
+  "model": zod.string().nullable(),
+  "kind": zod.string().nullable().describe('recruitment, corrigendum, exam_update, result or other'),
+  "confidence": zod.union([zod.literal('high'),zod.literal('medium'),zod.literal('low'),zod.literal(null)]).nullable(),
+  "evidence": zod.array(zod.object({
+  "field": zod.string(),
+  "quote": zod.string()
+})),
+  "note": zod.string(),
+  "error": zod.string().nullable(),
+  "readAt": zod.coerce.date().nullable()
+}).describe('What the AI notice reader found in the notice\'s official document'),zod.null()]).optional()
 })
 
 
@@ -1247,6 +1281,8 @@ export const updateSuperadminJobhuntNoticeResponsePostsItemMinimumAgeMin = 0;
 
 export const updateSuperadminJobhuntNoticeResponsePostsItemMaximumAgeMin = 0;
 
+export const updateSuperadminJobhuntNoticeResponseReadingOneAttemptsMin = 0;
+
 
 
 export const UpdateSuperadminJobhuntNoticeResponse = zod.object({
@@ -1296,7 +1332,22 @@ export const UpdateSuperadminJobhuntNoticeResponse = zod.object({
   "description": zod.string(),
   "examId": zod.string().uuid().nullable(),
   "examTitle": zod.string().nullable()
-}))
+})),
+  "reading": zod.union([zod.object({
+  "state": zod.enum(['pending', 'read', 'failed', 'skipped']),
+  "attempts": zod.number().int().min(updateSuperadminJobhuntNoticeResponseReadingOneAttemptsMin),
+  "documentUrl": zod.string().nullable(),
+  "model": zod.string().nullable(),
+  "kind": zod.string().nullable().describe('recruitment, corrigendum, exam_update, result or other'),
+  "confidence": zod.union([zod.literal('high'),zod.literal('medium'),zod.literal('low'),zod.literal(null)]).nullable(),
+  "evidence": zod.array(zod.object({
+  "field": zod.string(),
+  "quote": zod.string()
+})),
+  "note": zod.string(),
+  "error": zod.string().nullable(),
+  "readAt": zod.coerce.date().nullable()
+}).describe('What the AI notice reader found in the notice\'s official document'),zod.null()]).optional()
 })
 
 
@@ -1330,6 +1381,8 @@ export const verifySuperadminJobhuntNoticeResponsePostsItemMinimumPercentageMax 
 export const verifySuperadminJobhuntNoticeResponsePostsItemMinimumAgeMin = 0;
 
 export const verifySuperadminJobhuntNoticeResponsePostsItemMaximumAgeMin = 0;
+
+export const verifySuperadminJobhuntNoticeResponseReadingOneAttemptsMin = 0;
 
 
 
@@ -1380,7 +1433,116 @@ export const VerifySuperadminJobhuntNoticeResponse = zod.object({
   "description": zod.string(),
   "examId": zod.string().uuid().nullable(),
   "examTitle": zod.string().nullable()
-}))
+})),
+  "reading": zod.union([zod.object({
+  "state": zod.enum(['pending', 'read', 'failed', 'skipped']),
+  "attempts": zod.number().int().min(verifySuperadminJobhuntNoticeResponseReadingOneAttemptsMin),
+  "documentUrl": zod.string().nullable(),
+  "model": zod.string().nullable(),
+  "kind": zod.string().nullable().describe('recruitment, corrigendum, exam_update, result or other'),
+  "confidence": zod.union([zod.literal('high'),zod.literal('medium'),zod.literal('low'),zod.literal(null)]).nullable(),
+  "evidence": zod.array(zod.object({
+  "field": zod.string(),
+  "quote": zod.string()
+})),
+  "note": zod.string(),
+  "error": zod.string().nullable(),
+  "readAt": zod.coerce.date().nullable()
+}).describe('What the AI notice reader found in the notice\'s official document'),zod.null()]).optional()
+})
+
+
+/**
+ * @summary Read the notice's official document with AI now and fill in its details
+ */
+export const ReadSuperadminJobhuntNoticeParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const readSuperadminJobhuntNoticeResponseSourceIdMax = 120;
+
+export const readSuperadminJobhuntNoticeResponseSourceFingerprintMax = 64;
+
+export const readSuperadminJobhuntNoticeResponseApplicationFeeMin = 0;
+
+export const readSuperadminJobhuntNoticeResponseOfficialNoticeUrlRegExp = new RegExp('^https:/');
+export const readSuperadminJobhuntNoticeResponseApplicationUrlRegExp = new RegExp('^https:/');
+export const readSuperadminJobhuntNoticeResponsePostsItemVacanciesMin = 0;
+
+export const readSuperadminJobhuntNoticeResponsePostsItemMinimumPercentageMin = 0;
+export const readSuperadminJobhuntNoticeResponsePostsItemMinimumPercentageMax = 100;
+
+export const readSuperadminJobhuntNoticeResponsePostsItemMinimumAgeMin = 0;
+
+export const readSuperadminJobhuntNoticeResponsePostsItemMaximumAgeMin = 0;
+
+export const readSuperadminJobhuntNoticeResponseReadingOneAttemptsMin = 0;
+
+
+
+export const ReadSuperadminJobhuntNoticeResponse = zod.object({
+  "id": zod.string().uuid(),
+  "sourceId": zod.string().max(readSuperadminJobhuntNoticeResponseSourceIdMax).nullable(),
+  "sourceFingerprint": zod.string().max(readSuperadminJobhuntNoticeResponseSourceFingerprintMax).nullable(),
+  "lastSeenAt": zod.coerce.date().nullable(),
+  "officialNumber": zod.string().nullable(),
+  "title": zod.string(),
+  "authority": zod.string(),
+  "department": zod.string().nullable(),
+  "governmentLevel": zod.string(),
+  "state": zod.string().nullable(),
+  "sector": zod.string(),
+  "publishedAt": zod.coerce.date().nullable(),
+  "openDate": zod.coerce.date().nullable(),
+  "closeDate": zod.coerce.date().nullable(),
+  "applicationFee": zod.number().min(readSuperadminJobhuntNoticeResponseApplicationFeeMin).nullable(),
+  "officialNoticeUrl": zod.string().url().regex(readSuperadminJobhuntNoticeResponseOfficialNoticeUrlRegExp),
+  "applicationUrl": zod.string().url().regex(readSuperadminJobhuntNoticeResponseApplicationUrlRegExp).nullable(),
+  "lifecycle": zod.enum(['upcoming', 'open', 'closed', 'exam_announced', 'completed', 'cancelled', 'archived', 'unknown']),
+  "verificationState": zod.enum(['pending', 'verified', 'rejected', 'indexed']),
+  "verificationNote": zod.string(),
+  "lastVerifiedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "reviewedBy": zod.string().nullable(),
+  "posts": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "postCode": zod.string().nullable(),
+  "vacancies": zod.number().int().min(readSuperadminJobhuntNoticeResponsePostsItemVacanciesMin).nullable(),
+  "employmentType": zod.string(),
+  "payRange": zod.string().nullable(),
+  "locations": zod.array(zod.string()),
+  "categories": zod.array(zod.enum(['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10'])),
+  "requiredQualificationLevels": zod.array(zod.enum(['below_class10', 'class10', 'class12', 'iti', 'vocational', 'diploma', 'undergraduate', 'engineering', 'postgraduate', 'teaching', 'professional', 'other'])),
+  "requiredSubjects": zod.array(zod.string()),
+  "qualificationSummary": zod.string(),
+  "minimumPercentage": zod.number().min(readSuperadminJobhuntNoticeResponsePostsItemMinimumPercentageMin).max(readSuperadminJobhuntNoticeResponsePostsItemMinimumPercentageMax).nullable(),
+  "allowsPursuing": zod.boolean(),
+  "minimumAge": zod.number().int().min(readSuperadminJobhuntNoticeResponsePostsItemMinimumAgeMin).nullable(),
+  "maximumAge": zod.number().int().min(readSuperadminJobhuntNoticeResponsePostsItemMaximumAgeMin).nullable(),
+  "ageCutoffDate": zod.coerce.date().nullable(),
+  "selectionStages": zod.array(zod.string()),
+  "description": zod.string(),
+  "examId": zod.string().uuid().nullable(),
+  "examTitle": zod.string().nullable()
+})),
+  "reading": zod.union([zod.object({
+  "state": zod.enum(['pending', 'read', 'failed', 'skipped']),
+  "attempts": zod.number().int().min(readSuperadminJobhuntNoticeResponseReadingOneAttemptsMin),
+  "documentUrl": zod.string().nullable(),
+  "model": zod.string().nullable(),
+  "kind": zod.string().nullable().describe('recruitment, corrigendum, exam_update, result or other'),
+  "confidence": zod.union([zod.literal('high'),zod.literal('medium'),zod.literal('low'),zod.literal(null)]).nullable(),
+  "evidence": zod.array(zod.object({
+  "field": zod.string(),
+  "quote": zod.string()
+})),
+  "note": zod.string(),
+  "error": zod.string().nullable(),
+  "readAt": zod.coerce.date().nullable()
+}).describe('What the AI notice reader found in the notice\'s official document'),zod.null()]).optional()
 })
 
 
@@ -1396,6 +1558,14 @@ export const listSuperadminJobhuntSourcesResponseCoverageItemSourceCountMin = 0;
 export const listSuperadminJobhuntSourcesResponseCoverageItemEnabledCountMin = 0;
 
 export const listSuperadminJobhuntSourcesResponseCoverageItemIndexedCountMin = 0;
+
+export const listSuperadminJobhuntSourcesResponseReaderReadMin = 0;
+
+export const listSuperadminJobhuntSourcesResponseReaderWaitingMin = 0;
+
+export const listSuperadminJobhuntSourcesResponseReaderFailedMin = 0;
+
+export const listSuperadminJobhuntSourcesResponseReaderSkippedMin = 0;
 
 
 
@@ -1428,7 +1598,14 @@ export const ListSuperadminJobhuntSourcesResponse = zod.object({
   "enabledCount": zod.number().int().min(listSuperadminJobhuntSourcesResponseCoverageItemEnabledCountMin),
   "indexedCount": zod.number().int().min(listSuperadminJobhuntSourcesResponseCoverageItemIndexedCountMin),
   "latestSuccessAt": zod.coerce.date().nullable()
-}))
+})),
+  "reader": zod.object({
+  "enabled": zod.boolean(),
+  "read": zod.number().int().min(listSuperadminJobhuntSourcesResponseReaderReadMin),
+  "waiting": zod.number().int().min(listSuperadminJobhuntSourcesResponseReaderWaitingMin),
+  "failed": zod.number().int().min(listSuperadminJobhuntSourcesResponseReaderFailedMin),
+  "skipped": zod.number().int().min(listSuperadminJobhuntSourcesResponseReaderSkippedMin)
+}).describe('Progress of the AI notice reader over auto-indexed notices')
 })
 
 
@@ -1555,6 +1732,12 @@ export const RefreshSuperadminJobhuntSourceResponse = zod.object({
 })
 
 
+export const getJobhuntProfileResponseDisabilityPercentMin = 0;
+export const getJobhuntProfileResponseDisabilityPercentMax = 100;
+
+export const getJobhuntProfileResponseExperienceYearsMin = 0;
+export const getJobhuntProfileResponseExperienceYearsMax = 50;
+
 export const getJobhuntProfileResponseQualificationsItemPassingYearMin = 1900;
 export const getJobhuntProfileResponseQualificationsItemPassingYearMax = 2200;
 
@@ -1582,6 +1765,17 @@ export const GetJobhuntProfileResponse = zod.object({
   "residenceState": zod.string().nullable(),
   "district": zod.string().nullable(),
   "domicileState": zod.string().nullable(),
+  "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('transgender'),zod.literal(null)]).nullable(),
+  "maritalStatus": zod.union([zod.literal('unmarried'),zod.literal('married'),zod.literal('widowed'),zod.literal('divorced'),zod.literal(null)]).nullable(),
+  "socialCategory": zod.union([zod.literal('general'),zod.literal('ews'),zod.literal('obc'),zod.literal('sc'),zod.literal('st'),zod.literal(null)]).nullable(),
+  "pwbd": zod.boolean().nullable(),
+  "disabilities": zod.array(zod.string()),
+  "disabilityPercent": zod.number().int().min(getJobhuntProfileResponseDisabilityPercentMin).max(getJobhuntProfileResponseDisabilityPercentMax).nullable(),
+  "exServiceman": zod.boolean().nullable(),
+  "governmentEmployee": zod.union([zod.literal('no'),zod.literal('central'),zod.literal('state'),zod.literal(null)]).nullable(),
+  "languages": zod.array(zod.string()),
+  "experienceYears": zod.number().min(getJobhuntProfileResponseExperienceYearsMin).max(getJobhuntProfileResponseExperienceYearsMax).nullable(),
+  "experienceAreas": zod.array(zod.string()),
   "qualifications": zod.array(zod.object({
   "id": zod.string().uuid(),
   "level": zod.enum(['below_class10', 'class10', 'class12', 'iti', 'vocational', 'diploma', 'undergraduate', 'engineering', 'postgraduate', 'teaching', 'professional', 'other']),
@@ -1628,6 +1822,24 @@ export const updateJobhuntProfileBodyDistrictMax = 100;
 
 export const updateJobhuntProfileBodyDomicileStateMax = 80;
 
+export const updateJobhuntProfileBodyDisabilitiesItemMax = 8;
+
+export const updateJobhuntProfileBodyDisabilitiesMax = 24;
+
+export const updateJobhuntProfileBodyDisabilityPercentMin = 0;
+export const updateJobhuntProfileBodyDisabilityPercentMax = 100;
+
+export const updateJobhuntProfileBodyLanguagesItemMax = 40;
+
+export const updateJobhuntProfileBodyLanguagesMax = 12;
+
+export const updateJobhuntProfileBodyExperienceYearsMin = 0;
+export const updateJobhuntProfileBodyExperienceYearsMax = 50;
+
+export const updateJobhuntProfileBodyExperienceAreasItemMax = 80;
+
+export const updateJobhuntProfileBodyExperienceAreasMax = 8;
+
 
 
 export const UpdateJobhuntProfileBody = zod.object({
@@ -1635,8 +1847,25 @@ export const UpdateJobhuntProfileBody = zod.object({
   "nationality": zod.string().max(updateJobhuntProfileBodyNationalityMax).nullish(),
   "residenceState": zod.string().max(updateJobhuntProfileBodyResidenceStateMax).nullish(),
   "district": zod.string().max(updateJobhuntProfileBodyDistrictMax).nullish(),
-  "domicileState": zod.string().max(updateJobhuntProfileBodyDomicileStateMax).nullish()
+  "domicileState": zod.string().max(updateJobhuntProfileBodyDomicileStateMax).nullish(),
+  "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('transgender'),zod.literal(null)]).nullish(),
+  "maritalStatus": zod.union([zod.literal('unmarried'),zod.literal('married'),zod.literal('widowed'),zod.literal('divorced'),zod.literal(null)]).nullish(),
+  "socialCategory": zod.union([zod.literal('general'),zod.literal('ews'),zod.literal('obc'),zod.literal('sc'),zod.literal('st'),zod.literal(null)]).nullish(),
+  "pwbd": zod.boolean().nullish(),
+  "disabilities": zod.array(zod.string().max(updateJobhuntProfileBodyDisabilitiesItemMax)).max(updateJobhuntProfileBodyDisabilitiesMax).optional(),
+  "disabilityPercent": zod.number().int().min(updateJobhuntProfileBodyDisabilityPercentMin).max(updateJobhuntProfileBodyDisabilityPercentMax).nullish(),
+  "exServiceman": zod.boolean().nullish(),
+  "governmentEmployee": zod.union([zod.literal('no'),zod.literal('central'),zod.literal('state'),zod.literal(null)]).nullish(),
+  "languages": zod.array(zod.string().max(updateJobhuntProfileBodyLanguagesItemMax)).max(updateJobhuntProfileBodyLanguagesMax).optional(),
+  "experienceYears": zod.number().min(updateJobhuntProfileBodyExperienceYearsMin).max(updateJobhuntProfileBodyExperienceYearsMax).nullish(),
+  "experienceAreas": zod.array(zod.string().max(updateJobhuntProfileBodyExperienceAreasItemMax)).max(updateJobhuntProfileBodyExperienceAreasMax).optional()
 })
+
+export const updateJobhuntProfileResponseDisabilityPercentMin = 0;
+export const updateJobhuntProfileResponseDisabilityPercentMax = 100;
+
+export const updateJobhuntProfileResponseExperienceYearsMin = 0;
+export const updateJobhuntProfileResponseExperienceYearsMax = 50;
 
 export const updateJobhuntProfileResponseQualificationsItemPassingYearMin = 1900;
 export const updateJobhuntProfileResponseQualificationsItemPassingYearMax = 2200;
@@ -1665,6 +1894,17 @@ export const UpdateJobhuntProfileResponse = zod.object({
   "residenceState": zod.string().nullable(),
   "district": zod.string().nullable(),
   "domicileState": zod.string().nullable(),
+  "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('transgender'),zod.literal(null)]).nullable(),
+  "maritalStatus": zod.union([zod.literal('unmarried'),zod.literal('married'),zod.literal('widowed'),zod.literal('divorced'),zod.literal(null)]).nullable(),
+  "socialCategory": zod.union([zod.literal('general'),zod.literal('ews'),zod.literal('obc'),zod.literal('sc'),zod.literal('st'),zod.literal(null)]).nullable(),
+  "pwbd": zod.boolean().nullable(),
+  "disabilities": zod.array(zod.string()),
+  "disabilityPercent": zod.number().int().min(updateJobhuntProfileResponseDisabilityPercentMin).max(updateJobhuntProfileResponseDisabilityPercentMax).nullable(),
+  "exServiceman": zod.boolean().nullable(),
+  "governmentEmployee": zod.union([zod.literal('no'),zod.literal('central'),zod.literal('state'),zod.literal(null)]).nullable(),
+  "languages": zod.array(zod.string()),
+  "experienceYears": zod.number().min(updateJobhuntProfileResponseExperienceYearsMin).max(updateJobhuntProfileResponseExperienceYearsMax).nullable(),
+  "experienceAreas": zod.array(zod.string()),
   "qualifications": zod.array(zod.object({
   "id": zod.string().uuid(),
   "level": zod.enum(['below_class10', 'class10', 'class12', 'iti', 'vocational', 'diploma', 'undergraduate', 'engineering', 'postgraduate', 'teaching', 'professional', 'other']),
@@ -1947,6 +2187,9 @@ export const ListJobhuntJobsQueryParams = zod.object({
   "page": zod.coerce.number().int().min(1).default(listJobhuntJobsQueryPageDefault)
 })
 
+export const listJobhuntJobsResponseJobsItemMatchScoreMin = 0;
+export const listJobhuntJobsResponseJobsItemMatchScoreMax = 100;
+
 export const listJobhuntJobsResponseJobsItemVacanciesMin = 0;
 
 export const listJobhuntJobsResponseJobsItemApplicationFeeMin = 0;
@@ -1965,6 +2208,50 @@ export const listJobhuntJobsResponseJobsItemEligibilityReasonsItemSourceUrlRegEx
 
 export const ListJobhuntJobsResponse = zod.object({
   "jobs": zod.array(zod.object({
+  "rules": zod.object({
+  "read": zod.boolean().describe('False when the notice\'s rules have not been read yet'),
+  "vacanciesByCategory": zod.object({
+  "general": zod.number().int().nullable(),
+  "ews": zod.number().int().nullable(),
+  "obc": zod.number().int().nullable(),
+  "sc": zod.number().int().nullable(),
+  "st": zod.number().int().nullable()
+}),
+  "openToCategories": zod.array(zod.enum(['general', 'ews', 'obc', 'sc', 'st'])),
+  "pwbd": zod.union([zod.literal('only'),zod.literal('suitable'),zod.literal('not_suitable'),zod.literal(null)]).nullable(),
+  "pwbdTypes": zod.array(zod.string()),
+  "genders": zod.array(zod.enum(['female', 'male', 'transgender'])),
+  "unmarriedOnly": zod.boolean(),
+  "domicileState": zod.string().nullable(),
+  "languages": zod.array(zod.string()),
+  "experienceYears": zod.number().nullable(),
+  "experienceSummary": zod.string(),
+  "physicalStandards": zod.string(),
+  "maximumAgeByCategory": zod.object({
+  "general": zod.number().int().nullable(),
+  "ews": zod.number().int().nullable(),
+  "obc": zod.number().int().nullable(),
+  "sc": zod.number().int().nullable(),
+  "st": zod.number().int().nullable()
+}),
+  "ageRelaxation": zod.object({
+  "pwbd": zod.number().int().nullable(),
+  "exServiceman": zod.number().int().nullable(),
+  "governmentEmployee": zod.number().int().nullable(),
+  "women": zod.number().int().nullable()
+}),
+  "feeExempt": zod.array(zod.string())
+}).describe('Who may apply, beyond qualification and age, as read from the official notice'),
+  "match": zod.object({
+  "score": zod.number().int().min(listJobhuntJobsResponseJobsItemMatchScoreMin).max(listJobhuntJobsResponseJobsItemMatchScoreMax),
+  "label": zod.enum(['Excellent match', 'Good match', 'Fair match', 'Low match', 'Not eligible']),
+  "highlights": zod.array(zod.string()),
+  "checked": zod.boolean().describe('False when the notice\'s rules have not been read')
+}).describe('How well the notice fits the learner\'s career profile'),
+  "noticeReading": zod.union([zod.object({
+  "readAt": zod.coerce.date(),
+  "confidence": zod.enum(['high', 'medium', 'low'])
+}),zod.null()]).describe('Set when the AI notice reader filled in this notice\'s details from the official document'),
   "id": zod.string().uuid(),
   "noticeId": zod.string().uuid(),
   "title": zod.string(),
@@ -2028,6 +2315,9 @@ export const GetJobhuntJobParams = zod.object({
   "id": zod.coerce.string().uuid()
 })
 
+export const getJobhuntJobResponseMatchScoreMin = 0;
+export const getJobhuntJobResponseMatchScoreMax = 100;
+
 export const getJobhuntJobResponseVacanciesMin = 0;
 
 export const getJobhuntJobResponseApplicationFeeMin = 0;
@@ -2045,6 +2335,50 @@ export const getJobhuntJobResponseEligibilityReasonsItemSourceUrlRegExp = new Re
 
 
 export const GetJobhuntJobResponse = zod.object({
+  "rules": zod.object({
+  "read": zod.boolean().describe('False when the notice\'s rules have not been read yet'),
+  "vacanciesByCategory": zod.object({
+  "general": zod.number().int().nullable(),
+  "ews": zod.number().int().nullable(),
+  "obc": zod.number().int().nullable(),
+  "sc": zod.number().int().nullable(),
+  "st": zod.number().int().nullable()
+}),
+  "openToCategories": zod.array(zod.enum(['general', 'ews', 'obc', 'sc', 'st'])),
+  "pwbd": zod.union([zod.literal('only'),zod.literal('suitable'),zod.literal('not_suitable'),zod.literal(null)]).nullable(),
+  "pwbdTypes": zod.array(zod.string()),
+  "genders": zod.array(zod.enum(['female', 'male', 'transgender'])),
+  "unmarriedOnly": zod.boolean(),
+  "domicileState": zod.string().nullable(),
+  "languages": zod.array(zod.string()),
+  "experienceYears": zod.number().nullable(),
+  "experienceSummary": zod.string(),
+  "physicalStandards": zod.string(),
+  "maximumAgeByCategory": zod.object({
+  "general": zod.number().int().nullable(),
+  "ews": zod.number().int().nullable(),
+  "obc": zod.number().int().nullable(),
+  "sc": zod.number().int().nullable(),
+  "st": zod.number().int().nullable()
+}),
+  "ageRelaxation": zod.object({
+  "pwbd": zod.number().int().nullable(),
+  "exServiceman": zod.number().int().nullable(),
+  "governmentEmployee": zod.number().int().nullable(),
+  "women": zod.number().int().nullable()
+}),
+  "feeExempt": zod.array(zod.string())
+}).describe('Who may apply, beyond qualification and age, as read from the official notice'),
+  "match": zod.object({
+  "score": zod.number().int().min(getJobhuntJobResponseMatchScoreMin).max(getJobhuntJobResponseMatchScoreMax),
+  "label": zod.enum(['Excellent match', 'Good match', 'Fair match', 'Low match', 'Not eligible']),
+  "highlights": zod.array(zod.string()),
+  "checked": zod.boolean().describe('False when the notice\'s rules have not been read')
+}).describe('How well the notice fits the learner\'s career profile'),
+  "noticeReading": zod.union([zod.object({
+  "readAt": zod.coerce.date(),
+  "confidence": zod.enum(['high', 'medium', 'low'])
+}),zod.null()]).describe('Set when the AI notice reader filled in this notice\'s details from the official document'),
   "id": zod.string().uuid(),
   "noticeId": zod.string().uuid(),
   "title": zod.string(),
@@ -2099,6 +2433,9 @@ export const GetJobhuntJobResponse = zod.object({
 })
 
 
+export const listJobhuntSavedJobsResponseSavedJobsItemJobMatchScoreMin = 0;
+export const listJobhuntSavedJobsResponseSavedJobsItemJobMatchScoreMax = 100;
+
 export const listJobhuntSavedJobsResponseSavedJobsItemJobVacanciesMin = 0;
 
 export const listJobhuntSavedJobsResponseSavedJobsItemJobApplicationFeeMin = 0;
@@ -2119,6 +2456,50 @@ export const ListJobhuntSavedJobsResponse = zod.object({
   "savedJobs": zod.array(zod.object({
   "savedAt": zod.coerce.date(),
   "job": zod.object({
+  "rules": zod.object({
+  "read": zod.boolean().describe('False when the notice\'s rules have not been read yet'),
+  "vacanciesByCategory": zod.object({
+  "general": zod.number().int().nullable(),
+  "ews": zod.number().int().nullable(),
+  "obc": zod.number().int().nullable(),
+  "sc": zod.number().int().nullable(),
+  "st": zod.number().int().nullable()
+}),
+  "openToCategories": zod.array(zod.enum(['general', 'ews', 'obc', 'sc', 'st'])),
+  "pwbd": zod.union([zod.literal('only'),zod.literal('suitable'),zod.literal('not_suitable'),zod.literal(null)]).nullable(),
+  "pwbdTypes": zod.array(zod.string()),
+  "genders": zod.array(zod.enum(['female', 'male', 'transgender'])),
+  "unmarriedOnly": zod.boolean(),
+  "domicileState": zod.string().nullable(),
+  "languages": zod.array(zod.string()),
+  "experienceYears": zod.number().nullable(),
+  "experienceSummary": zod.string(),
+  "physicalStandards": zod.string(),
+  "maximumAgeByCategory": zod.object({
+  "general": zod.number().int().nullable(),
+  "ews": zod.number().int().nullable(),
+  "obc": zod.number().int().nullable(),
+  "sc": zod.number().int().nullable(),
+  "st": zod.number().int().nullable()
+}),
+  "ageRelaxation": zod.object({
+  "pwbd": zod.number().int().nullable(),
+  "exServiceman": zod.number().int().nullable(),
+  "governmentEmployee": zod.number().int().nullable(),
+  "women": zod.number().int().nullable()
+}),
+  "feeExempt": zod.array(zod.string())
+}).describe('Who may apply, beyond qualification and age, as read from the official notice'),
+  "match": zod.object({
+  "score": zod.number().int().min(listJobhuntSavedJobsResponseSavedJobsItemJobMatchScoreMin).max(listJobhuntSavedJobsResponseSavedJobsItemJobMatchScoreMax),
+  "label": zod.enum(['Excellent match', 'Good match', 'Fair match', 'Low match', 'Not eligible']),
+  "highlights": zod.array(zod.string()),
+  "checked": zod.boolean().describe('False when the notice\'s rules have not been read')
+}).describe('How well the notice fits the learner\'s career profile'),
+  "noticeReading": zod.union([zod.object({
+  "readAt": zod.coerce.date(),
+  "confidence": zod.enum(['high', 'medium', 'low'])
+}),zod.null()]).describe('Set when the AI notice reader filled in this notice\'s details from the official document'),
   "id": zod.string().uuid(),
   "noticeId": zod.string().uuid(),
   "title": zod.string(),
@@ -2179,6 +2560,9 @@ export const SaveJobhuntJobParams = zod.object({
   "jobId": zod.coerce.string().uuid()
 })
 
+export const saveJobhuntJobResponseJobMatchScoreMin = 0;
+export const saveJobhuntJobResponseJobMatchScoreMax = 100;
+
 export const saveJobhuntJobResponseJobVacanciesMin = 0;
 
 export const saveJobhuntJobResponseJobApplicationFeeMin = 0;
@@ -2198,6 +2582,50 @@ export const saveJobhuntJobResponseJobEligibilityReasonsItemSourceUrlRegExp = ne
 export const SaveJobhuntJobResponse = zod.object({
   "savedAt": zod.coerce.date(),
   "job": zod.object({
+  "rules": zod.object({
+  "read": zod.boolean().describe('False when the notice\'s rules have not been read yet'),
+  "vacanciesByCategory": zod.object({
+  "general": zod.number().int().nullable(),
+  "ews": zod.number().int().nullable(),
+  "obc": zod.number().int().nullable(),
+  "sc": zod.number().int().nullable(),
+  "st": zod.number().int().nullable()
+}),
+  "openToCategories": zod.array(zod.enum(['general', 'ews', 'obc', 'sc', 'st'])),
+  "pwbd": zod.union([zod.literal('only'),zod.literal('suitable'),zod.literal('not_suitable'),zod.literal(null)]).nullable(),
+  "pwbdTypes": zod.array(zod.string()),
+  "genders": zod.array(zod.enum(['female', 'male', 'transgender'])),
+  "unmarriedOnly": zod.boolean(),
+  "domicileState": zod.string().nullable(),
+  "languages": zod.array(zod.string()),
+  "experienceYears": zod.number().nullable(),
+  "experienceSummary": zod.string(),
+  "physicalStandards": zod.string(),
+  "maximumAgeByCategory": zod.object({
+  "general": zod.number().int().nullable(),
+  "ews": zod.number().int().nullable(),
+  "obc": zod.number().int().nullable(),
+  "sc": zod.number().int().nullable(),
+  "st": zod.number().int().nullable()
+}),
+  "ageRelaxation": zod.object({
+  "pwbd": zod.number().int().nullable(),
+  "exServiceman": zod.number().int().nullable(),
+  "governmentEmployee": zod.number().int().nullable(),
+  "women": zod.number().int().nullable()
+}),
+  "feeExempt": zod.array(zod.string())
+}).describe('Who may apply, beyond qualification and age, as read from the official notice'),
+  "match": zod.object({
+  "score": zod.number().int().min(saveJobhuntJobResponseJobMatchScoreMin).max(saveJobhuntJobResponseJobMatchScoreMax),
+  "label": zod.enum(['Excellent match', 'Good match', 'Fair match', 'Low match', 'Not eligible']),
+  "highlights": zod.array(zod.string()),
+  "checked": zod.boolean().describe('False when the notice\'s rules have not been read')
+}).describe('How well the notice fits the learner\'s career profile'),
+  "noticeReading": zod.union([zod.object({
+  "readAt": zod.coerce.date(),
+  "confidence": zod.enum(['high', 'medium', 'low'])
+}),zod.null()]).describe('Set when the AI notice reader filled in this notice\'s details from the official document'),
   "id": zod.string().uuid(),
   "noticeId": zod.string().uuid(),
   "title": zod.string(),
@@ -2260,6 +2688,9 @@ export const RemoveJobhuntSavedJobParams = zod.object({
 export const RemoveJobhuntSavedJobResponse = zod.void()
 
 
+export const listJobhuntApplicationsResponseApplicationsItemJobMatchScoreMin = 0;
+export const listJobhuntApplicationsResponseApplicationsItemJobMatchScoreMax = 100;
+
 export const listJobhuntApplicationsResponseApplicationsItemJobVacanciesMin = 0;
 
 export const listJobhuntApplicationsResponseApplicationsItemJobApplicationFeeMin = 0;
@@ -2280,6 +2711,50 @@ export const ListJobhuntApplicationsResponse = zod.object({
   "applications": zod.array(zod.object({
   "id": zod.string().uuid(),
   "job": zod.object({
+  "rules": zod.object({
+  "read": zod.boolean().describe('False when the notice\'s rules have not been read yet'),
+  "vacanciesByCategory": zod.object({
+  "general": zod.number().int().nullable(),
+  "ews": zod.number().int().nullable(),
+  "obc": zod.number().int().nullable(),
+  "sc": zod.number().int().nullable(),
+  "st": zod.number().int().nullable()
+}),
+  "openToCategories": zod.array(zod.enum(['general', 'ews', 'obc', 'sc', 'st'])),
+  "pwbd": zod.union([zod.literal('only'),zod.literal('suitable'),zod.literal('not_suitable'),zod.literal(null)]).nullable(),
+  "pwbdTypes": zod.array(zod.string()),
+  "genders": zod.array(zod.enum(['female', 'male', 'transgender'])),
+  "unmarriedOnly": zod.boolean(),
+  "domicileState": zod.string().nullable(),
+  "languages": zod.array(zod.string()),
+  "experienceYears": zod.number().nullable(),
+  "experienceSummary": zod.string(),
+  "physicalStandards": zod.string(),
+  "maximumAgeByCategory": zod.object({
+  "general": zod.number().int().nullable(),
+  "ews": zod.number().int().nullable(),
+  "obc": zod.number().int().nullable(),
+  "sc": zod.number().int().nullable(),
+  "st": zod.number().int().nullable()
+}),
+  "ageRelaxation": zod.object({
+  "pwbd": zod.number().int().nullable(),
+  "exServiceman": zod.number().int().nullable(),
+  "governmentEmployee": zod.number().int().nullable(),
+  "women": zod.number().int().nullable()
+}),
+  "feeExempt": zod.array(zod.string())
+}).describe('Who may apply, beyond qualification and age, as read from the official notice'),
+  "match": zod.object({
+  "score": zod.number().int().min(listJobhuntApplicationsResponseApplicationsItemJobMatchScoreMin).max(listJobhuntApplicationsResponseApplicationsItemJobMatchScoreMax),
+  "label": zod.enum(['Excellent match', 'Good match', 'Fair match', 'Low match', 'Not eligible']),
+  "highlights": zod.array(zod.string()),
+  "checked": zod.boolean().describe('False when the notice\'s rules have not been read')
+}).describe('How well the notice fits the learner\'s career profile'),
+  "noticeReading": zod.union([zod.object({
+  "readAt": zod.coerce.date(),
+  "confidence": zod.enum(['high', 'medium', 'low'])
+}),zod.null()]).describe('Set when the AI notice reader filled in this notice\'s details from the official document'),
   "id": zod.string().uuid(),
   "noticeId": zod.string().uuid(),
   "title": zod.string(),
@@ -2357,6 +2832,9 @@ export const CreateJobhuntApplicationBody = zod.object({
   "notes": zod.string().max(createJobhuntApplicationBodyNotesMax).optional()
 })
 
+export const createJobhuntApplicationResponseJobMatchScoreMin = 0;
+export const createJobhuntApplicationResponseJobMatchScoreMax = 100;
+
 export const createJobhuntApplicationResponseJobVacanciesMin = 0;
 
 export const createJobhuntApplicationResponseJobApplicationFeeMin = 0;
@@ -2376,6 +2854,50 @@ export const createJobhuntApplicationResponseJobEligibilityReasonsItemSourceUrlR
 export const CreateJobhuntApplicationResponse = zod.object({
   "id": zod.string().uuid(),
   "job": zod.object({
+  "rules": zod.object({
+  "read": zod.boolean().describe('False when the notice\'s rules have not been read yet'),
+  "vacanciesByCategory": zod.object({
+  "general": zod.number().int().nullable(),
+  "ews": zod.number().int().nullable(),
+  "obc": zod.number().int().nullable(),
+  "sc": zod.number().int().nullable(),
+  "st": zod.number().int().nullable()
+}),
+  "openToCategories": zod.array(zod.enum(['general', 'ews', 'obc', 'sc', 'st'])),
+  "pwbd": zod.union([zod.literal('only'),zod.literal('suitable'),zod.literal('not_suitable'),zod.literal(null)]).nullable(),
+  "pwbdTypes": zod.array(zod.string()),
+  "genders": zod.array(zod.enum(['female', 'male', 'transgender'])),
+  "unmarriedOnly": zod.boolean(),
+  "domicileState": zod.string().nullable(),
+  "languages": zod.array(zod.string()),
+  "experienceYears": zod.number().nullable(),
+  "experienceSummary": zod.string(),
+  "physicalStandards": zod.string(),
+  "maximumAgeByCategory": zod.object({
+  "general": zod.number().int().nullable(),
+  "ews": zod.number().int().nullable(),
+  "obc": zod.number().int().nullable(),
+  "sc": zod.number().int().nullable(),
+  "st": zod.number().int().nullable()
+}),
+  "ageRelaxation": zod.object({
+  "pwbd": zod.number().int().nullable(),
+  "exServiceman": zod.number().int().nullable(),
+  "governmentEmployee": zod.number().int().nullable(),
+  "women": zod.number().int().nullable()
+}),
+  "feeExempt": zod.array(zod.string())
+}).describe('Who may apply, beyond qualification and age, as read from the official notice'),
+  "match": zod.object({
+  "score": zod.number().int().min(createJobhuntApplicationResponseJobMatchScoreMin).max(createJobhuntApplicationResponseJobMatchScoreMax),
+  "label": zod.enum(['Excellent match', 'Good match', 'Fair match', 'Low match', 'Not eligible']),
+  "highlights": zod.array(zod.string()),
+  "checked": zod.boolean().describe('False when the notice\'s rules have not been read')
+}).describe('How well the notice fits the learner\'s career profile'),
+  "noticeReading": zod.union([zod.object({
+  "readAt": zod.coerce.date(),
+  "confidence": zod.enum(['high', 'medium', 'low'])
+}),zod.null()]).describe('Set when the AI notice reader filled in this notice\'s details from the official document'),
   "id": zod.string().uuid(),
   "noticeId": zod.string().uuid(),
   "title": zod.string(),
@@ -2455,6 +2977,9 @@ export const UpdateJobhuntApplicationBody = zod.object({
   "notes": zod.string().max(updateJobhuntApplicationBodyNotesMax).optional()
 })
 
+export const updateJobhuntApplicationResponseJobMatchScoreMin = 0;
+export const updateJobhuntApplicationResponseJobMatchScoreMax = 100;
+
 export const updateJobhuntApplicationResponseJobVacanciesMin = 0;
 
 export const updateJobhuntApplicationResponseJobApplicationFeeMin = 0;
@@ -2474,6 +2999,50 @@ export const updateJobhuntApplicationResponseJobEligibilityReasonsItemSourceUrlR
 export const UpdateJobhuntApplicationResponse = zod.object({
   "id": zod.string().uuid(),
   "job": zod.object({
+  "rules": zod.object({
+  "read": zod.boolean().describe('False when the notice\'s rules have not been read yet'),
+  "vacanciesByCategory": zod.object({
+  "general": zod.number().int().nullable(),
+  "ews": zod.number().int().nullable(),
+  "obc": zod.number().int().nullable(),
+  "sc": zod.number().int().nullable(),
+  "st": zod.number().int().nullable()
+}),
+  "openToCategories": zod.array(zod.enum(['general', 'ews', 'obc', 'sc', 'st'])),
+  "pwbd": zod.union([zod.literal('only'),zod.literal('suitable'),zod.literal('not_suitable'),zod.literal(null)]).nullable(),
+  "pwbdTypes": zod.array(zod.string()),
+  "genders": zod.array(zod.enum(['female', 'male', 'transgender'])),
+  "unmarriedOnly": zod.boolean(),
+  "domicileState": zod.string().nullable(),
+  "languages": zod.array(zod.string()),
+  "experienceYears": zod.number().nullable(),
+  "experienceSummary": zod.string(),
+  "physicalStandards": zod.string(),
+  "maximumAgeByCategory": zod.object({
+  "general": zod.number().int().nullable(),
+  "ews": zod.number().int().nullable(),
+  "obc": zod.number().int().nullable(),
+  "sc": zod.number().int().nullable(),
+  "st": zod.number().int().nullable()
+}),
+  "ageRelaxation": zod.object({
+  "pwbd": zod.number().int().nullable(),
+  "exServiceman": zod.number().int().nullable(),
+  "governmentEmployee": zod.number().int().nullable(),
+  "women": zod.number().int().nullable()
+}),
+  "feeExempt": zod.array(zod.string())
+}).describe('Who may apply, beyond qualification and age, as read from the official notice'),
+  "match": zod.object({
+  "score": zod.number().int().min(updateJobhuntApplicationResponseJobMatchScoreMin).max(updateJobhuntApplicationResponseJobMatchScoreMax),
+  "label": zod.enum(['Excellent match', 'Good match', 'Fair match', 'Low match', 'Not eligible']),
+  "highlights": zod.array(zod.string()),
+  "checked": zod.boolean().describe('False when the notice\'s rules have not been read')
+}).describe('How well the notice fits the learner\'s career profile'),
+  "noticeReading": zod.union([zod.object({
+  "readAt": zod.coerce.date(),
+  "confidence": zod.enum(['high', 'medium', 'low'])
+}),zod.null()]).describe('Set when the AI notice reader filled in this notice\'s details from the official document'),
   "id": zod.string().uuid(),
   "noticeId": zod.string().uuid(),
   "title": zod.string(),

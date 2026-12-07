@@ -6,9 +6,12 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { JobhuntSource } from './jobhuntSource';
+import type { JobhuntSourceDirectoryReader } from './jobhuntSourceDirectoryReader';
 import type { JobhuntStateCoverage } from './jobhuntStateCoverage';
 
 export interface JobhuntSourceDirectory {
   sources: JobhuntSource[];
   coverage: JobhuntStateCoverage[];
+  /** Progress of the AI notice reader over auto-indexed notices */
+  reader: JobhuntSourceDirectoryReader;
 }

@@ -1,21 +1,33 @@
-import { and, eq, gte, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, count, eq, ilike, inArray, ne, or, sql } from "drizzle-orm";
 import {
   careerProfiles,
   careerQualifications,
   careerPreferences,
   db,
   jobhuntExams,
+  jobhuntNoticeReadings,
   jobhuntNotices,
   jobhuntPosts,
 } from "@workspace/db";
 import { categoriesForQualifications } from "./jobhunt-categories";
 import { evaluateJobEligibility } from "./jobhunt-eligibility";
+import { matchScore } from "./jobhunt-match";
+import type { PostRules } from "@workspace/db";
 
 export type JoinedJob = {
   post: typeof jobhuntPosts.$inferSelect;
   notice: typeof jobhuntNotices.$inferSelect;
   exam: typeof jobhuntExams.$inferSelect | null;
+  reading?: { state: string; confidence: string | null; readAt: Date | null } | null;
 };
+
+/** Columns of the AI reading that learner views need; select as `reading` and left-join readingJoin. */
+export const readingColumns = {
+  state: jobhuntNoticeReadings.state,
+  confidence: jobhuntNoticeReadings.confidence,
+  readAt: jobhuntNoticeReadings.readAt,
+};
+export const readingJoin = [jobhuntNoticeReadings, eq(jobhuntNoticeReadings.noticeId, jobhuntNotices.id)] as const;
 
 const categoryCodes = new Set(["C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09", "C10"]);
 const qualificationLevels = new Set([
@@ -45,6 +57,19 @@ export async function getJobhuntCandidate(userId: string) {
   ]);
   return {
     dateOfBirth: profile?.dateOfBirth ?? null,
+    residenceState: profile?.residenceState ?? null,
+    domicileState: profile?.domicileState ?? null,
+    gender: profile?.gender ?? null,
+    maritalStatus: profile?.maritalStatus ?? null,
+    socialCategory: profile?.socialCategory ?? null,
+    pwbd: profile?.pwbd ?? null,
+    disabilities: profile?.disabilities ?? [],
+    disabilityPercent: profile?.disabilityPercent ?? null,
+    exServiceman: profile?.exServiceman ?? null,
+    governmentEmployee: profile?.governmentEmployee ?? null,
+    languages: profile?.languages ?? [],
+    experienceYears: profile?.experienceYears ?? null,
+    experienceAreas: profile?.experienceAreas ?? [],
     qualifications,
     categories: categoriesForQualifications(qualifications).map((category) => category.code),
     preferences: {
@@ -60,48 +85,100 @@ export async function getJobhuntCandidate(userId: string) {
   };
 }
 
-export async function listVerifiedJobRecords(input: {
+export type Lifecycle = "upcoming" | "open" | "closed" | "exam_announced" | "completed" | "cancelled" | "archived" | "unknown";
+
+/** Stages a learner can still act on. "unknown" means the dates are not confirmed yet, not that it has closed. */
+export const ACTIONABLE_LIFECYCLES: Lifecycle[] = ["open", "upcoming", "unknown"];
+
+const publicNotice = inArray(jobhuntNotices.verificationState, ["verified", "indexed"]);
+
+/** SQL twin of effectiveLifecycle(): the stage as of today in India. */
+function effectiveLifecycleSql() {
+  const today = todayInIndia();
+  return sql<Lifecycle>`case
+    when ${jobhuntNotices.lifecycle} in ('open','upcoming','unknown') and ${jobhuntNotices.closeDate} < ${today} then 'closed'
+    when ${jobhuntNotices.lifecycle} = 'upcoming' and ${jobhuntNotices.openDate} <= ${today} then 'open'
+    when ${jobhuntNotices.lifecycle} = 'unknown' and ${jobhuntNotices.openDate} <= ${today} and ${jobhuntNotices.closeDate} is not null then 'open'
+    else ${jobhuntNotices.lifecycle} end`;
+}
+
+function listingWhere(input: {
   search?: string;
   sector?: string;
   state?: string;
   category?: string;
-  activeOnly?: boolean;
-  lifecycle?: "upcoming" | "open" | "closed" | "exam_announced" | "completed" | "cancelled" | "archived" | "unknown";
+  /** Stages as of today. Without it, everything except archived notices. */
+  lifecycles?: Lifecycle[];
 }) {
-  const clauses = [inArray(jobhuntNotices.verificationState, ["verified", "indexed"])];
-  if (input.activeOnly) {
-    const today = todayInIndia();
-    clauses.push(input.lifecycle
-      ? eq(jobhuntNotices.lifecycle, input.lifecycle)
-      : inArray(jobhuntNotices.lifecycle, ["open", "upcoming"]));
-    clauses.push(or(isNull(jobhuntNotices.closeDate), gte(jobhuntNotices.closeDate, today))!);
-  }
+  const clauses = [publicNotice];
+  if (input.lifecycles?.length) clauses.push(inArray(effectiveLifecycleSql(), input.lifecycles));
+  else clauses.push(ne(jobhuntNotices.lifecycle, "archived"));
   if (input.search?.trim()) {
-    const term = `%${input.search.trim()}%`;
+    const term = `%${input.search.trim().replace(/[\\%_]/g, "\\$&")}%`;
     clauses.push(or(
       ilike(jobhuntPosts.title, term),
       ilike(jobhuntNotices.title, term),
       ilike(jobhuntNotices.authority, term),
       ilike(jobhuntNotices.department, term),
+      ilike(jobhuntNotices.officialNumber, term),
       ilike(jobhuntNotices.sector, term),
       ilike(jobhuntPosts.description, term),
     )!);
   }
-  if (input.sector) clauses.push(eq(jobhuntNotices.sector, input.sector));
+  if (input.sector?.trim()) clauses.push(ilike(jobhuntNotices.sector, `%${input.sector.trim().replace(/[\\%_]/g, "\\$&")}%`));
   if (input.state) clauses.push(eq(jobhuntNotices.state, input.state));
   if (input.category && categoryCodes.has(input.category)) {
     clauses.push(sql`${jobhuntPosts.categories} @> ${JSON.stringify([input.category])}::jsonb`);
   }
-  const rows = await db.select({
-    post: jobhuntPosts,
-    notice: jobhuntNotices,
-    exam: jobhuntExams,
-  }).from(jobhuntPosts)
+  return and(...clauses)!;
+}
+
+/**
+ * Public notices (reviewed or auto-indexed) joined to their posts. Filtering, ordering and,
+ * when `page` is given, paging all happen in the database.
+ */
+export async function listVerifiedJobRecords(input: Parameters<typeof listingWhere>[0] & {
+  order?: "deadline" | "recent_close";
+  page?: { limit: number; offset: number };
+}): Promise<{ rows: JoinedJob[]; total: number }> {
+  const where = listingWhere(input);
+  const order = input.order === "recent_close"
+    ? [sql`${jobhuntNotices.closeDate} desc nulls last`, sql`${jobhuntNotices.publishedAt} desc nulls last`, jobhuntPosts.id]
+    : [sql`${jobhuntNotices.closeDate} asc nulls last`, sql`${jobhuntNotices.publishedAt} desc nulls last`, sql`${jobhuntNotices.lastSeenAt} desc nulls last`, jobhuntPosts.id];
+  const base = db.select({ post: jobhuntPosts, notice: jobhuntNotices, exam: jobhuntExams, reading: readingColumns })
+    .from(jobhuntPosts)
     .innerJoin(jobhuntNotices, eq(jobhuntNotices.id, jobhuntPosts.noticeId))
     .leftJoin(jobhuntExams, eq(jobhuntExams.id, jobhuntPosts.examId))
-    .where(and(...clauses))
-    .orderBy(jobhuntNotices.closeDate, jobhuntPosts.title);
-  return rows;
+    .leftJoin(...readingJoin)
+    .where(where)
+    .orderBy(...order);
+  if (!input.page) {
+    const rows = await base;
+    return { rows, total: rows.length };
+  }
+  const [rows, [counted]] = await Promise.all([
+    base.limit(input.page.limit).offset(input.page.offset),
+    db.select({ value: count() }).from(jobhuntPosts)
+      .innerJoin(jobhuntNotices, eq(jobhuntNotices.id, jobhuntPosts.noticeId))
+      .where(where),
+  ]);
+  return { rows, total: counted?.value ?? 0 };
+}
+
+/** True when at least one public notice exists, so the page can tell "no matches" from "nothing indexed yet". */
+export async function catalogueHasNotices() {
+  const [row] = await db.select({ id: jobhuntNotices.id }).from(jobhuntNotices)
+    .where(and(publicNotice, ne(jobhuntNotices.lifecycle, "archived"))).limit(1);
+  return Boolean(row);
+}
+
+/** The stage as of today: an "open" notice whose last date has passed reads as closed, and so on. */
+export function effectiveLifecycle(notice: { lifecycle: Lifecycle; openDate: string | null; closeDate: string | null }): Lifecycle {
+  const today = todayInIndia();
+  if ((notice.lifecycle === "open" || notice.lifecycle === "upcoming" || notice.lifecycle === "unknown") && notice.closeDate && notice.closeDate < today) return "closed";
+  if (notice.lifecycle === "upcoming" && notice.openDate && notice.openDate <= today) return "open";
+  if (notice.lifecycle === "unknown" && notice.openDate && notice.openDate <= today && notice.closeDate) return "open";
+  return notice.lifecycle;
 }
 
 export async function getVerifiedJobRecord(jobId: string): Promise<JoinedJob | null> {
@@ -109,12 +186,44 @@ export async function getVerifiedJobRecord(jobId: string): Promise<JoinedJob | n
     post: jobhuntPosts,
     notice: jobhuntNotices,
     exam: jobhuntExams,
+    reading: readingColumns,
   }).from(jobhuntPosts)
     .innerJoin(jobhuntNotices, eq(jobhuntNotices.id, jobhuntPosts.noticeId))
     .leftJoin(jobhuntExams, eq(jobhuntExams.id, jobhuntPosts.examId))
-    .where(and(eq(jobhuntPosts.id, jobId), inArray(jobhuntNotices.verificationState, ["verified", "indexed"])))
+    .leftJoin(...readingJoin)
+    .where(and(eq(jobhuntPosts.id, jobId), publicNotice))
     .limit(1);
   return row ?? null;
+}
+
+const CATEGORY_KEYS = ["general", "ews", "obc", "sc", "st"] as const;
+/** A post's rules with every field present, for the API. */
+export function rulesView(raw: PostRules | null | undefined) {
+  const r = raw ?? {};
+  const byCategory = (value: PostRules["vacanciesByCategory"]) =>
+    Object.fromEntries(CATEGORY_KEYS.map((key) => [key, typeof value?.[key] === "number" ? value[key] : null])) as Record<(typeof CATEGORY_KEYS)[number], number | null>;
+  return {
+    read: Object.keys(r).length > 0,
+    vacanciesByCategory: byCategory(r.vacanciesByCategory),
+    openToCategories: arrayOfStrings(r.openToCategories).filter((c) => (CATEGORY_KEYS as readonly string[]).includes(c)) as Array<(typeof CATEGORY_KEYS)[number]>,
+    pwbd: r.pwbd ?? null,
+    pwbdTypes: arrayOfStrings(r.pwbdTypes),
+    genders: arrayOfStrings(r.genders).filter((g) => g === "female" || g === "male" || g === "transgender") as Array<"female" | "male" | "transgender">,
+    unmarriedOnly: r.unmarriedOnly === true,
+    domicileState: r.domicileState ?? null,
+    languages: arrayOfStrings(r.languages),
+    experienceYears: typeof r.experienceYears === "number" ? r.experienceYears : null,
+    experienceSummary: r.experienceSummary ?? "",
+    physicalStandards: r.physicalStandards ?? "",
+    maximumAgeByCategory: byCategory(r.maximumAgeByCategory),
+    ageRelaxation: {
+      pwbd: r.ageRelaxation?.pwbd ?? null,
+      exServiceman: r.ageRelaxation?.exServiceman ?? null,
+      governmentEmployee: r.ageRelaxation?.governmentEmployee ?? null,
+      women: r.ageRelaxation?.women ?? null,
+    },
+    feeExempt: arrayOfStrings(r.feeExempt),
+  };
 }
 
 export function careerJobView(
@@ -123,10 +232,13 @@ export function careerJobView(
   saved: boolean,
   applicationStatus: string | null,
 ) {
-  const { post, notice, exam } = row;
+  const { post, notice, exam, reading } = row;
   const categories = arrayOfStrings(post.categories).filter((value) => categoryCodes.has(value));
   const requiredQualificationLevels = arrayOfStrings(post.requiredQualificationLevels)
     .filter((value) => qualificationLevels.has(value));
+  const lifecycle = effectiveLifecycle(notice);
+  const eligibility = evaluateJobEligibility(post, notice, candidate);
+  const locations = arrayOfStrings(post.locations);
   return {
     id: post.id,
     noticeId: notice.id,
@@ -140,14 +252,14 @@ export function careerJobView(
     vacancies: post.vacancies,
     employmentType: post.employmentType,
     payRange: post.payRange,
-    locations: arrayOfStrings(post.locations),
+    locations,
     publishedAt: notice.publishedAt,
     openDate: notice.openDate,
     closeDate: notice.closeDate,
     applicationFee: notice.applicationFee,
     officialNoticeUrl: notice.officialNoticeUrl,
     applicationUrl: notice.applicationUrl,
-    lifecycle: notice.lifecycle,
+    lifecycle,
     verificationState: notice.verificationState === "indexed" ? "indexed" as const : "verified" as const,
     lastVerifiedAt: notice.lastVerifiedAt?.toISOString() ?? null,
     sourceOrigin: notice.sourceId ? "official_portal" as const : "superadmin_catalogue" as const,
@@ -165,8 +277,25 @@ export function careerJobView(
     description: post.description,
     examId: exam?.id ?? null,
     examTitle: exam?.name ?? null,
-    eligibility: evaluateJobEligibility(post, notice, candidate),
+    eligibility,
+    rules: rulesView(post.eligibilityRules),
+    match: matchScore({
+      job: {
+        title: post.title,
+        text: [notice.title, notice.department ?? "", post.qualificationSummary, post.description, ...arrayOfStrings(post.requiredSubjects)].join(" "),
+        sector: notice.sector, governmentLevel: notice.governmentLevel, state: notice.state, locations,
+        employmentType: post.employmentType, lifecycle, closeDate: notice.closeDate,
+      },
+      eligibility,
+      candidate: { qualifications: candidate.qualifications, experienceAreas: candidate.experienceAreas },
+      preferences: candidate.preferences,
+      home: { residenceState: candidate.residenceState, domicileState: candidate.domicileState },
+      today: todayInIndia(),
+    }),
     saved,
     applicationStatus,
+    noticeReading: reading?.state === "read" && reading.readAt && reading.confidence
+      ? { readAt: reading.readAt.toISOString(), confidence: reading.confidence as "high" | "medium" | "low" }
+      : null,
   };
 }

@@ -20,7 +20,7 @@ import {
   UpdateJobhuntApplicationResponse,
 } from "@workspace/api-zod";
 import { requireStudent } from "../lib/auth";
-import { careerJobView, getJobhuntCandidate, getVerifiedJobRecord, type JoinedJob } from "../lib/jobhunt-data";
+import { careerJobView, getJobhuntCandidate, getVerifiedJobRecord, readingColumns, readingJoin, type JoinedJob } from "../lib/jobhunt-data";
 
 const router: IRouter = Router();
 router.use("/jobhunt", requireStudent);
@@ -51,11 +51,12 @@ function applicationView(
 router.get("/jobhunt/applications", async (req, res): Promise<void> => {
   const userId = req.learner!.id;
   const [rows, candidate, savedRows] = await Promise.all([
-    db.select({ application: careerApplications, post: jobhuntPosts, notice: jobhuntNotices, exam: jobhuntExams })
+    db.select({ application: careerApplications, post: jobhuntPosts, notice: jobhuntNotices, exam: jobhuntExams, reading: readingColumns })
       .from(careerApplications)
       .innerJoin(jobhuntPosts, eq(jobhuntPosts.id, careerApplications.jobId))
       .innerJoin(jobhuntNotices, eq(jobhuntNotices.id, jobhuntPosts.noticeId))
       .leftJoin(jobhuntExams, eq(jobhuntExams.id, jobhuntPosts.examId))
+      .leftJoin(...readingJoin)
       .where(and(eq(careerApplications.userId, userId), inArray(jobhuntNotices.verificationState, ["verified", "indexed"])))
       .orderBy(desc(careerApplications.updatedAt)),
     getJobhuntCandidate(userId),
@@ -64,7 +65,7 @@ router.get("/jobhunt/applications", async (req, res): Promise<void> => {
   const savedIds = new Set(savedRows.map((row) => row.jobId));
   const applications = rows.map((row) => applicationView(
     row.application,
-    { post: row.post, notice: row.notice, exam: row.exam },
+    { post: row.post, notice: row.notice, exam: row.exam, reading: row.reading },
     candidate,
     savedIds.has(row.application.jobId),
   ));

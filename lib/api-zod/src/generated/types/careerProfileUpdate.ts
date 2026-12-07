@@ -5,6 +5,10 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
+import type { CareerProfileUpdateGender } from './careerProfileUpdateGender';
+import type { CareerProfileUpdateGovernmentEmployee } from './careerProfileUpdateGovernmentEmployee';
+import type { CareerProfileUpdateMaritalStatus } from './careerProfileUpdateMaritalStatus';
+import type { CareerProfileUpdateSocialCategory } from './careerProfileUpdateSocialCategory';
 
 export interface CareerProfileUpdate {
   /** @nullable */
@@ -29,4 +33,43 @@ export interface CareerProfileUpdate {
      * @nullable
      */
   domicileState?: string | null;
+  /** @nullable */
+  gender?: CareerProfileUpdateGender;
+  /** @nullable */
+  maritalStatus?: CareerProfileUpdateMaritalStatus;
+  /** @nullable */
+  socialCategory?: CareerProfileUpdateSocialCategory;
+  /** @nullable */
+  pwbd?: boolean | null;
+  /**
+     * @maxItems 24
+     * @items.maxLength 8
+     */
+  disabilities?: string[];
+  /**
+     * @minimum 0
+     * @maximum 100
+     * @nullable
+     */
+  disabilityPercent?: number | null;
+  /** @nullable */
+  exServiceman?: boolean | null;
+  /** @nullable */
+  governmentEmployee?: CareerProfileUpdateGovernmentEmployee;
+  /**
+     * @maxItems 12
+     * @items.maxLength 40
+     */
+  languages?: string[];
+  /**
+     * @minimum 0
+     * @maximum 50
+     * @nullable
+     */
+  experienceYears?: number | null;
+  /**
+     * @maxItems 8
+     * @items.maxLength 80
+     */
+  experienceAreas?: string[];
 }

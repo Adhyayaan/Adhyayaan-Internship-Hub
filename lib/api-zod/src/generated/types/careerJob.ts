@@ -8,12 +8,19 @@
 import type { CareerCategoryCode } from './careerCategoryCode';
 import type { CareerJobApplicationStatus } from './careerJobApplicationStatus';
 import type { CareerJobLifecycle } from './careerJobLifecycle';
+import type { CareerJobMatch } from './careerJobMatch';
+import type { CareerJobNoticeReading } from './careerJobNoticeReading';
+import type { CareerJobRules } from './careerJobRules';
 import type { CareerJobSourceOrigin } from './careerJobSourceOrigin';
 import type { CareerJobVerificationState } from './careerJobVerificationState';
 import type { CareerQualificationLevel } from './careerQualificationLevel';
 import type { EligibilityResult } from './eligibilityResult';
 
 export interface CareerJob {
+  rules: CareerJobRules;
+  match: CareerJobMatch;
+  /** Set when the AI notice reader filled in this notice's details from the official document */
+  noticeReading: CareerJobNoticeReading;
   id: string;
   noticeId: string;
   title: string;

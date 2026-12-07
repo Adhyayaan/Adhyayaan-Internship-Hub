@@ -43,16 +43,30 @@ export function profileCompleteness(input: {
   nationality: string | null;
   residenceState: string | null;
   domicileState: string | null;
+  socialCategory?: string | null;
+  gender?: string | null;
+  pwbd?: boolean | null;
   qualifications: CareerQualification[];
   preferenceCount: number;
 }) {
   let score = 0;
   if (input.dateOfBirth) score += 10;
-  if (input.nationality) score += 10;
-  if (input.residenceState) score += 10;
-  if (input.domicileState) score += 10;
+  if (input.nationality) score += 5;
+  if (input.residenceState) score += 5;
+  if (input.domicileState) score += 5;
+  // Category, gender and disability decide who may apply to many posts.
+  if (input.socialCategory) score += 10;
+  if (input.gender) score += 5;
+  if (input.pwbd != null) score += 5;
   if (input.qualifications.some((qualification) => qualification.status === "completed")) score += 40;
   else if (input.qualifications.length) score += 20;
-  if (input.preferenceCount > 0) score += 20;
+  if (input.preferenceCount > 0) score += 15;
   return score;
+}
+
+/** Categories a post is open to, from the qualification levels its notice asks for. */
+export function categoriesForLevels(levels: string[]) {
+  const codes = new Set<CategoryCode>();
+  for (const level of levels) for (const code of levelCategories[level] ?? []) codes.add(code);
+  return careerCategoryCatalog.filter((category) => codes.has(category.code)).map((category) => category.code);
 }

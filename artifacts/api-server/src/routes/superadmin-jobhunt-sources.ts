@@ -14,6 +14,7 @@ import {
 } from "@workspace/api-zod";
 import { isOfficialPortalUrl } from "../lib/jobhunt-source-parser";
 import { refreshJobhuntSource } from "../lib/jobhunt-indexer";
+import { readerProgress } from "../lib/jobhunt-notice-reader";
 import { requireSuperadmin } from "../lib/auth";
 import { notifyUser } from "../lib/notifications";
 
@@ -36,7 +37,7 @@ router.get("/superadmin/jobhunt/sources", async (_req, res): Promise<void> => {
     latestSuccessAt: items.reduce<Date | null>((latest, source) =>
       source.lastSuccessAt && (!latest || source.lastSuccessAt > latest) ? source.lastSuccessAt : latest, null),
   })).sort((a, b) => a.state.localeCompare(b.state, "en-IN"));
-  res.json(ListSuperadminJobhuntSourcesResponse.parse({ sources, coverage }));
+  res.json(ListSuperadminJobhuntSourcesResponse.parse({ sources, coverage, reader: await readerProgress() }));
 });
 
 router.post("/superadmin/jobhunt/sources", async (req, res): Promise<void> => {
