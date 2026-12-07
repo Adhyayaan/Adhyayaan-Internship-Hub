@@ -2,13 +2,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import {
   AlertCircle, ArrowRight, BookOpenText, CalendarDays, Check, ClipboardPen, Clock3, Dumbbell, Flag, Loader2, Lock,
-  MessagesSquare, NotebookPen, TrendingUp, UserRound, Users,
+  Compass, MessagesSquare, NotebookPen, TrendingUp, UserRound, Users,
 } from 'lucide-react';
 import { Coach, CoachToggle, MODULE_MOVES, moduleContext } from '@/components/app/coach';
-import { useListEnrollments, useUpdateEnrollment, getListEnrollmentsQueryKey, type Enrollment } from '@workspace/api-client-react';
+import { getGetCourseStudyBookQueryKey, useGetCourseStudyBook, useListEnrollments, useUpdateEnrollment, getListEnrollmentsQueryKey, type Enrollment } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { CardSkeletons, Empty, ErrorPanel, PageHeader, SignInWall } from '@/components/app/bits';
+import { CardSkeletons, Empty, ErrorPanel, SignInWall } from '@/components/app/bits';
 import { errMsg, formatHours, formatIndiaDate, ordinal, pacingLabel, progressOf, statusLabel, useAuth, useInvalidateAll, useTitle } from '@/lib/app';
 
 /* Each pathway gets one brand colour so it is easy to recognise in the switcher and on its own card.
@@ -86,6 +86,13 @@ function Pathway({ e, tone }: { e: Enrollment; tone: Tone }) {
   const locked = statusLabel(e.status) === 'Awaiting mentor review';
   const moduleSchedule = new Map(e.pacing.moduleSchedule.map((item) => [item.moduleId, item]));
   const nextId = p.mods.find((m) => !e.completedModules.includes(m.id))?.id;
+  // Reading progress in the course's study book, when it has one.
+  const book = useGetCourseStudyBook(e.course.id, { query: { queryKey: getGetCourseStudyBookQueryKey(e.course.id), retry: false } });
+  const bookLessons = book.data?.modules.flatMap((m) => m.lessons) ?? [];
+  const readIds = new Set(book.data?.progress.filter((x) => x.read).map((x) => x.lessonId) ?? []);
+  const bookRead = bookLessons.filter((l) => readIds.has(l.id)).length;
+  const nextLesson = bookLessons.find((l) => !readIds.has(l.id));
+  const studyHref = nextLesson && bookRead > 0 ? `/study/${e.course.id}/${nextLesson.id}` : `/study/${e.course.id}`;
 
   const toggle = async (id: string) => {
     const next = e.completedModules.includes(id) ? e.completedModules.filter((x) => x !== id) : [...e.completedModules, id];
@@ -157,13 +164,17 @@ function Pathway({ e, tone }: { e: Enrollment; tone: Tone }) {
             <div className="relative flex min-w-0 items-center gap-4">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-foreground text-[hsl(var(--ledger))]" aria-hidden><BookOpenText className="h-6 w-6" /></span>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-primary-foreground/80">Your study book is ready</p>
-                <p className="font-display text-xl font-semibold">Read with Adhya, chapter by chapter</p>
-                <p className="mt-0.5 text-sm text-primary-foreground/80">Reading is your personal study record, separate from internship hours.</p>
+                <p className="text-xs font-semibold text-primary-foreground/80">{bookLessons.length ? `Study book · ${bookRead} of ${bookLessons.length} lessons read` : 'Your study book is ready'}</p>
+                <p className="font-display text-xl font-semibold">{nextLesson && bookRead > 0 ? `Up next: ${nextLesson.title}` : 'Read with Adhya, chapter by chapter'}</p>
+                {bookLessons.length > 0 ? (
+                  <div className="mt-2 h-1.5 max-w-xs overflow-hidden rounded-full bg-primary-foreground/20" role="img" aria-label={`${bookRead} of ${bookLessons.length} lessons read`}>
+                    <div className="h-full origin-left rounded-full bg-primary-foreground" style={{ transform: `scaleX(${bookRead / bookLessons.length})` }} />
+                  </div>
+                ) : <p className="mt-0.5 text-sm text-primary-foreground/80">Reading is your personal study record, separate from internship hours.</p>}
               </div>
             </div>
             <Button asChild className="relative mt-4 min-h-11 w-full shrink-0 bg-primary-foreground text-[hsl(var(--ledger))] hover:bg-primary-foreground/90 sm:mt-0 sm:w-auto" data-testid={`button-study-primary-${e.id}`}>
-              <Link href={`/study/${e.course.id}`}>Open study book <ArrowRight className="ml-2 h-4 w-4" /></Link>
+              <Link href={studyHref}>{bookRead > 0 ? 'Continue reading' : 'Open study book'} <ArrowRight className="ml-2 h-4 w-4" /></Link>
             </Button>
           </div>
 
@@ -334,7 +345,14 @@ export default function MyLearning() {
 
   return (
     <div>
-      <PageHeader kicker="My learning" title="Tick it when you can explain it" sub="Mark a module done once you could teach it back to a classmate. That is the cognitive bar — understand, apply, analyse." />
+      <header className="rise mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <p className="mb-1 font-mono text-[11px] uppercase tracking-[0.2em] text-accent">My learning</p>
+          <h1 className="font-display text-[clamp(1.75rem,4vw,2.4rem)] font-semibold leading-tight text-primary">Your pathways</h1>
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">Tick a module once you could teach it back to a classmate: understand, apply, analyse.</p>
+        </div>
+        {user && <Button asChild variant="outline" className="min-h-10 shrink-0 gap-2 rounded-full" data-testid="button-explore-more"><Link href="/explore"><Compass className="h-4 w-4" />Explore internships</Link></Button>}
+      </header>
       {isLoading ? <CardSkeletons n={2} h="h-64" /> : !user ? <SignInWall what="track your pathways" /> : q.isLoading ? <CardSkeletons n={2} h="h-64" /> : q.error ? <ErrorPanel error={q.error} onRetry={() => q.refetch()} /> : !items.length || !current ? (
         <Empty title="No pathways yet" body="Pick an internship blueprint and a 60 or 120 hour track to begin." action={<Button asChild data-testid="button-empty-explore"><Link href="/explore">Explore internships</Link></Button>} />
       ) : (

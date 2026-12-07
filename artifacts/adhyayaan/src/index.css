@@ -567,7 +567,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;op
 @media(prefers-reduced-motion:reduce){.support-enter,.support-message{animation:none}}
 
 /* Each course book carries its own authored presentation tokens. */
-.study-book{background-color:var(--book-background);color:var(--book-ink);padding:clamp(.25rem,1.2vw,1rem)}
+.study-book{color:var(--book-ink)}
 .study-book .study-surface{background-color:var(--book-surface);color:var(--book-ink)}
 .study-book .study-heading{color:var(--book-ink)}
 .study-book .study-accent{color:var(--book-accent)}

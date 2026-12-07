@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BookOpen, Check, ChevronDown, Circle, Clock3, Languages, ListTree, LockKeyhole, Pencil, Send } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BookOpen, CalendarDays, Check, ChevronDown, ChevronRight, Circle, Clock3, Info, Languages, Layers, ListTree, LockKeyhole, Pencil, Send, Target } from 'lucide-react';
 import { getGetCourseStudyBookLocaleQueryKey, getGetCourseStudyBookQueryKey, getListEnrollmentsQueryKey, useGetCourseStudyBook, useGetCourseStudyBookLocale, useListEnrollments, useSaveStudyProgress, useTeachStudy, type CourseStudyBook, type CourseStudyBookLesson, type CourseStudyBookModule, type Enrollment, type StudyBookBlock, type StudyProgress } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { ErrorPanel, Meter } from '@/components/app/bits';
 import { useToast } from '@/hooks/use-toast';
-import { authHref, errMsg, formatHours, formatIndiaDate, useAuth, useTitle } from '@/lib/app';
+import { authHref, errMsg, formatIndiaDate, useAuth, useTitle } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
 
 type FlatLesson = { module: CourseStudyBookModule; lesson: CourseStudyBook['modules'][number]['lessons'][number]; moduleIndex: number; lessonIndex: number; index: number };
@@ -62,85 +62,220 @@ function BookCover({ book, language, setLanguage, isSignedIn, enrollment, guideC
   const progress = useMemo(() => new Map<string, StudyProgress>(book.progress.map((entry) => [entry.lessonId, entry])), [book.progress]);
   const latest = [...book.progress].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).find((entry) => items.some((item) => item.lesson.id === entry.lessonId));
   const resume = latest ? items.find((item) => item.lesson.id === latest.lessonId) : items[0];
-  const readCount = book.progress.filter((entry) => entry.read).length;
+  const readCount = book.progress.filter((entry) => entry.read && items.some((item) => item.lesson.id === entry.lessonId)).length;
+  const nextUnread = items.find((item) => !progress.get(item.lesson.id)?.read);
+  const minutes = items.reduce((sum, item) => sum + item.lesson.minutes, 0);
+  const pct = items.length ? Math.round(readCount / items.length * 100) : 0;
+  const chaptersDone = book.modules.filter((module) => module.lessons.length > 0 && module.lessons.every((lesson) => progress.get(lesson.id)?.read)).length;
+  const minutesLeft = items.filter((item) => !progress.get(item.lesson.id)?.read).reduce((sum, item) => sum + item.lesson.minutes, 0);
+  const bookmarks = items.filter((item) => progress.get(item.lesson.id)?.bookmarked).length;
   const availableLanguages = Array.from(new Set(['en', ...book.availableLanguages]));
   const theme = book.presentation.theme;
+  const [introOpen, setIntroOpen] = useState(false);
   return (
-    <main className="study-book mx-auto max-w-6xl min-w-0 rounded-2xl" style={themeVars(book)} data-layout-id={book.presentation.layoutId} data-navigation-style={book.presentation.navigationStyle} data-display-style={theme.display}>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+    <main className="study-book min-w-0" style={themeVars(book)} data-layout-id={book.presentation.layoutId} data-navigation-style={book.presentation.navigationStyle} data-display-style={theme.display}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Link href={backHref} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-primary" data-testid="link-back-course"><ArrowLeft className="h-4 w-4" />{previewMode ? 'All course books' : 'Internship overview'}</Link>
         <div className="flex flex-wrap items-center gap-2">
           {editHref && <Button asChild type="button" variant="outline" className="min-h-11" data-testid="button-open-book-editor"><Link href={editHref}><Pencil className="mr-2 h-4 w-4" />Edit book</Link></Button>}
           <LanguageSelect languages={availableLanguages} language={language} onChange={setLanguage} />
         </div>
       </div>
-      <header className="study-cover relative isolate overflow-hidden rounded-[1.7rem] px-6 py-9 text-white shadow-sm sm:px-10 md:px-14 md:py-14" data-cover-style={book.presentation.coverStyle} style={{ backgroundColor: theme.ink }}>
-        <div className="absolute inset-y-0 right-0 hidden w-[34%] border-l border-white/15 md:block" aria-hidden />
-        <div className="absolute right-8 top-8 hidden h-44 w-44 rounded-full border border-white/15 md:block" aria-hidden />
-        <div className="relative max-w-3xl">
-          <p className="study-accent text-xs font-bold uppercase tracking-[.19em]" style={{ color: theme.secondary }}>{book.courseId} / Field guide · {book.presentation.layoutId}</p>
-          <h1 className="mt-4 max-w-3xl font-display text-4xl font-black leading-[1.06] tracking-tight sm:text-5xl md:text-6xl" data-testid="text-book-title">{book.title}</h1>
-          <p className="mt-5 max-w-2xl text-base leading-relaxed text-white/85 sm:text-lg">{book.introduction}</p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            {resume && <Button asChild size="lg" className="min-h-12 bg-white font-bold text-primary hover:bg-white/90" data-testid="button-open-study-book"><Link href={`${baseHref}/${resume.lesson.id}`}>{latest ? 'Resume your reading' : 'Open the first lesson'}<ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
-            <span className="text-sm text-white/80">{book.modules.length} chapters <span aria-hidden>·</span> {items.length} guided lessons</span>
+
+      <header className="study-cover relative isolate overflow-hidden rounded-[1.7rem] text-white shadow-sm" data-cover-style={book.presentation.coverStyle} style={{ backgroundColor: theme.ink }}>
+        <span aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full opacity-30 blur-3xl" style={{ backgroundColor: theme.secondary }} />
+        <span aria-hidden className="pointer-events-none absolute -bottom-32 left-1/3 h-72 w-72 rounded-full opacity-20 blur-3xl" style={{ backgroundColor: theme.accent }} />
+        <div className="relative grid gap-6 px-6 py-7 sm:px-9 md:py-9 lg:grid-cols-[minmax(0,1fr)_17rem]">
+          <div className="min-w-0">
+            <p className="study-accent text-xs font-bold uppercase tracking-[.19em]" style={{ color: theme.secondary }}>Study book · Course {book.courseId}</p>
+            <h1 className="mt-3 max-w-3xl font-display text-[clamp(1.85rem,4.6vw,3.1rem)] font-black leading-[1.07] tracking-tight" data-testid="text-book-title">{book.title}</h1>
+            <p className={`mt-4 max-w-2xl text-[15px] leading-relaxed text-white/85 sm:text-base ${introOpen ? '' : 'line-clamp-3'}`}>{book.introduction}</p>
+            {book.introduction.length > 220 && (
+              <button type="button" onClick={() => setIntroOpen((o) => !o)} className="mt-1 text-sm font-semibold text-white underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70" aria-expanded={introOpen}>{introOpen ? 'Show less' : 'Read more'}</button>
+            )}
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              {resume && <Button asChild size="lg" className="min-h-12 rounded-xl bg-white font-bold text-primary hover:bg-white/90" data-testid="button-open-study-book"><Link href={`${baseHref}/${resume.lesson.id}`}>{latest ? 'Resume reading' : 'Start reading'}<ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
+              <a href="#contents" className="inline-flex min-h-12 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-white ring-1 ring-white/30 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"><ListTree className="h-4 w-4" />Contents</a>
+            </div>
+            <p className="mt-5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-white/75">
+              <span className="inline-flex items-center gap-1.5"><Layers className="h-4 w-4" aria-hidden />{book.modules.length} chapters</span>
+              <span className="inline-flex items-center gap-1.5"><BookOpen className="h-4 w-4" aria-hidden />{items.length} lessons</span>
+              <span className="inline-flex items-center gap-1.5"><Clock3 className="h-4 w-4" aria-hidden />{readingTime(minutes)} of reading</span>
+            </p>
+            {!previewMode && (
+              <p className="mt-3 flex items-start gap-2 text-sm leading-relaxed text-white/75">
+                <CalendarDays className="mt-0.5 h-4 w-4 shrink-0" style={{ color: theme.secondary }} aria-hidden />
+                {enrollment
+                  ? <span>Your {enrollment.hours}-hour pathway sets a target week for each chapter.</span>
+                  : <span>Read freely. <Link href={backHref} className="font-semibold text-white underline underline-offset-2">Join a 60- or 120-hour pathway</Link> to get a target week for each chapter.</span>}
+              </p>
+            )}
+            {guideCurated && <p className="mt-4 inline-flex items-center gap-2 rounded-lg border border-white/25 bg-white/10 px-3 py-2 text-sm"><LockKeyhole className="h-4 w-4" /> Guide-curated edition · shown to learners assigned to this guide</p>}
           </div>
-          {guideCurated && <p className="mt-5 inline-flex items-center gap-2 rounded-lg border border-white/25 bg-white/10 px-3 py-2 text-sm"><LockKeyhole className="h-4 w-4" /> Guide-curated edition · shown to learners assigned to this guide</p>}
+          <div className="flex flex-col justify-center gap-5 rounded-2xl bg-white/10 p-5 ring-1 ring-white/15 backdrop-blur-sm" aria-label="Reading progress">
+            {previewMode ? (
+              <>
+                <p className="text-xs font-bold uppercase tracking-wider text-white/70">Learner view preview</p>
+                <p className="mt-2 text-sm leading-relaxed text-white/85">This read-only view does not record learner progress, bookmarks or adaptive practice.</p>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-4">
+                  <Ring value={pct} color={theme.secondary} />
+                  <div className="min-w-0">
+                    <p className="font-display text-2xl font-black leading-none">{readCount}<span className="text-base font-medium text-white/70"> / {items.length}</span></p>
+                    <p className="mt-1 text-xs text-white/75">lessons marked read</p>
+                  </div>
+                </div>
+                <dl className="space-y-2 border-y border-white/15 py-3 text-sm">
+                  <div className="flex items-center justify-between gap-2"><dt className="text-white/70">Chapters finished</dt><dd className="font-semibold">{chaptersDone} of {book.modules.length}</dd></div>
+                  <div className="flex items-center justify-between gap-2"><dt className="text-white/70">Reading left</dt><dd className="font-semibold">{minutesLeft ? readingTime(minutesLeft) : 'None'}</dd></div>
+                  <div className="flex items-center justify-between gap-2"><dt className="text-white/70">Bookmarked</dt><dd className="font-semibold">{bookmarks} {bookmarks === 1 ? 'lesson' : 'lessons'}</dd></div>
+                </dl>
+                {nextUnread && isSignedIn && (
+                  <Link href={`${baseHref}/${nextUnread.lesson.id}`} className="block rounded-xl bg-white/10 px-3 py-2.5 text-sm transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+                    <span className="block text-[11px] font-bold uppercase tracking-wider text-white/60">Up next</span>
+                    <span className="mt-0.5 line-clamp-2 font-semibold leading-snug">{nextUnread.lesson.title}</span>
+                  </Link>
+                )}
+                {!nextUnread && items.length > 0 && <p className="rounded-xl bg-white/10 px-3 py-2.5 text-sm font-semibold">Every lesson is read. Well done.</p>}
+                {!isSignedIn && <p className="text-xs leading-relaxed text-white/75">Sign in to keep your place and mark lessons read.</p>}
+              </>
+            )}
+          </div>
         </div>
       </header>
-      <section className="mt-5 grid gap-4 md:grid-cols-[1fr_290px]">
-        <aside className="study-surface rounded-2xl border border-[hsl(var(--turmeric))]/60 p-5" data-testid="text-editorial-note">
-          <p className="text-sm font-bold text-primary">A note before you begin</p>
-          <p className="mt-2 leading-relaxed text-foreground/85">{book.editorialNote}</p>
-        </aside>
-        <div className="study-surface rounded-2xl border p-5" aria-label="Reading progress">
-          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{previewMode ? 'Learner view preview' : 'Your reading record'}</p>
-          {previewMode ? <p className="mt-2 text-sm leading-relaxed text-muted-foreground">This read-only view does not record learner progress, bookmarks or adaptive practice.</p> : <><p className="mt-2 font-display text-3xl font-black text-primary">{readCount}<span className="text-lg font-medium text-muted-foreground"> / {items.length}</span></p><p className="mb-3 text-sm text-muted-foreground">lessons marked read</p><Meter value={items.length ? readCount / items.length * 100 : 0} /></>}
+
+      <details className="study-surface group mt-4 rounded-2xl border px-4 py-3" data-testid="text-editorial-note">
+        <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 text-sm font-bold text-primary [&::-webkit-details-marker]:hidden">
+          <Info className="h-4 w-4 shrink-0 text-accent" aria-hidden />A note before you begin
+          <span className="hidden truncate text-xs font-normal text-muted-foreground sm:inline">· how to use this book, sources and limits</span>
+          <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <p className="mt-2 pb-1 text-sm leading-relaxed text-foreground/85">{book.editorialNote}</p>
+      </details>
+
+      <section id="contents" className="mt-7 scroll-mt-24" aria-labelledby="contents-title">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+          <h2 id="contents-title" className="font-display text-2xl font-bold text-primary">Contents</h2>
+          {!previewMode && <p className="text-sm text-muted-foreground">{pct}% read</p>}
         </div>
+        <ol className="grid gap-4 md:grid-cols-2">
+          {book.modules.map((module, moduleIndex) => (
+            <ChapterCard key={module.id} module={module} index={moduleIndex} progress={progress} enrollment={enrollment} baseHref={baseHref}
+              upNext={!previewMode && isSignedIn && !!nextUnread && module.lessons.some((lesson) => lesson.id === nextUnread.lesson.id)} />
+          ))}
+        </ol>
       </section>
-      <p className="my-5 rounded-xl border-l-4 border-[hsl(var(--ledger))] bg-[hsl(var(--ledger-soft)/.65)] px-4 py-3 text-sm leading-relaxed">Each chapter connects subject knowledge to practice and reflection. Choose a lesson, try the activity, then explain your reasoning in the teach-back.</p>
-      <div className="mt-8 space-y-9">
-        {book.modules.map((module, moduleIndex) => (
-          <section key={module.id} className="min-w-0" aria-labelledby={`chapter-${module.id}`}>
-            <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-              <div><p className="text-xs font-bold uppercase tracking-[.16em] text-accent">Chapter {String(moduleIndex + 1).padStart(2, '0')} {module.extended ? '· Extended track' : '· Core track'}</p><h2 id={`chapter-${module.id}`} className="mt-1 font-display text-2xl font-bold text-primary">{module.title}</h2></div>
-              <ModuleTimeEstimate module={module} enrollment={enrollment} />
-            </div>
-            <ChapterPacing module={module} progress={progress} enrollment={enrollment} />
-            {module.objectives.length > 0 && <ul className="my-4 grid gap-2 sm:grid-cols-2">{module.objectives.map((objective, index) => <li key={objective} className="flex gap-2 text-sm leading-relaxed"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--ledger))]" />{objective}</li>)}</ul>}
-            <ol className="divide-y rounded-2xl border bg-card">
-              {module.lessons.map((lesson, lessonIndex) => <li key={lesson.id}>
-                  <Link href={`${baseHref}/${lesson.id}`} className="group flex min-h-16 items-center gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`link-lesson-${lesson.id}`}>
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary font-mono text-xs font-bold text-primary">{String(lessonIndex + 1).padStart(2, '0')}</span>
-                  <span className="min-w-0 flex-1"><span className="block font-semibold text-primary group-hover:text-accent">{lesson.title}</span><span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Clock3 className="h-3 w-3" />{lesson.minutes} min</span></span>
-                  {progress.get(lesson.id)?.read ? <Check className="h-4 w-4 shrink-0 text-[hsl(var(--ledger))]" aria-label="Read" /> : <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
-                </Link>
-              </li>)}
-            </ol>
-          </section>
-        ))}
-      </div>
       {!isSignedIn && <p className="mt-8 text-sm text-muted-foreground"><Link className="font-bold text-accent underline" href={authHref('login', here)}>Sign in</Link> to save reading marks and bookmarks. Reading is open to everyone.</p>}
     </main>
   );
 }
 
-function ChapterPacing({ module, progress, enrollment }: { module: CourseStudyBookModule; progress: Map<string, StudyProgress>; enrollment?: Enrollment }) {
-  const schedule = enrollment?.pacing.moduleSchedule.find((item) => item.moduleId === module.id);
-  const done = module.lessons.filter((lesson) => progress.get(lesson.id)?.read).length;
-  const percent = module.lessons.length ? Math.round(done / module.lessons.length * 100) : 0;
-  return <div className="grid gap-3 rounded-xl bg-secondary/60 p-3 sm:grid-cols-2" data-testid={`chapter-pacing-${module.id}`}>
-    <div><p className="text-xs font-bold uppercase tracking-wider text-[hsl(var(--ledger))]">Target</p><p className="mt-1 text-sm leading-relaxed">{schedule ? `Week ${schedule.startWeek}${schedule.startWeek !== schedule.endWeek ? `–${schedule.endWeek}` : ''} · by ${formatIndiaDate(schedule.endDate, true)} · ${formatHours(schedule.estimatedHours)} planned hours` : enrollment ? `This chapter is not scheduled in your ${enrollment.hours}-hour path.` : 'Join a 60- or 120-hour path to set your chapter target.'}</p></div>
-    <div><p className="text-xs font-bold uppercase tracking-wider text-accent">Achieved</p><p className="mt-1 text-sm leading-relaxed">{done === module.lessons.length && done > 0 ? `Chapter read · ${percent}%` : `${done} of ${module.lessons.length} lessons read · ${percent}%`}</p><div className="mt-2"><Meter value={percent} tone="accent" /></div></div>
-  </div>;
+function readingTime(minutes: number) {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = minutes / 60;
+  return `${Number.isInteger(hours) ? hours : hours.toFixed(1)} hours`;
 }
 
-function ModuleTimeEstimate({ module, enrollment }: { module: CourseStudyBookModule; enrollment?: Enrollment }) {
+function Ring({ value, color }: { value: number; color: string }) {
+  const r = 26;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className="relative inline-grid h-16 w-16 shrink-0 place-items-center" role="img" aria-label={`${value}% read`}>
+      <svg viewBox="0 0 64 64" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
+        <circle cx="32" cy="32" r={r} fill="none" stroke="rgb(255 255 255 / .18)" strokeWidth="6" />
+        <circle cx="32" cy="32" r={r} fill="none" stroke={color} strokeWidth="6" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - value / 100)} className="motion-safe:transition-[stroke-dashoffset] motion-safe:duration-700" />
+      </svg>
+      <span className="text-sm font-bold" aria-hidden>{value}%</span>
+    </span>
+  );
+}
+
+function ChapterCard({ module, index, progress, enrollment, baseHref, upNext }: { module: CourseStudyBookModule; index: number; progress: Map<string, StudyProgress>; enrollment?: Enrollment; baseHref: string; upNext: boolean }) {
   const schedule = enrollment?.pacing.moduleSchedule.find((item) => item.moduleId === module.id);
-  if (!enrollment) return <p className="text-sm text-muted-foreground">Chapter target is set by your 60- or 120-hour pathway.</p>;
-  const pathwayHours = enrollment.hours === 60 ? module.hours60 : module.hours120;
-  const hours = schedule?.estimatedHours ?? pathwayHours;
-  return <p className="text-sm font-semibold text-muted-foreground">{enrollment.hours}-hour path · {formatHours(hours)} planned hours</p>;
+  const total = module.lessons.length;
+  const done = module.lessons.filter((lesson) => progress.get(lesson.id)?.read).length;
+  const pct = total ? Math.round(done / total * 100) : 0;
+  const minutes = module.lessons.reduce((sum, lesson) => sum + lesson.minutes, 0);
+  const complete = total > 0 && done === total;
+  return (
+    <li className={`study-surface flex h-full min-w-0 flex-col rounded-2xl border p-4 sm:p-5 ${upNext ? 'ring-2 ring-accent/30' : ''}`} aria-labelledby={`chapter-${module.id}`}>
+      <div className="flex items-start gap-3">
+        <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl font-display text-lg font-black ${complete ? 'bg-[hsl(var(--ledger))] text-white' : 'bg-secondary text-primary'}`} aria-hidden>
+          {complete ? <Check className="h-5 w-5" strokeWidth={3} /> : String(index + 1).padStart(2, '0')}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-x-2 text-[11px] font-bold uppercase tracking-[.14em] text-accent">
+            Chapter {String(index + 1).padStart(2, '0')}{module.extended && <span className="text-muted-foreground">· Extended</span>}
+            {upNext && <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] tracking-wider text-accent-foreground">Up next</span>}
+          </p>
+          <h3 id={`chapter-${module.id}`} className="mt-0.5 font-display text-lg font-bold leading-snug text-primary">{module.title}</h3>
+          <p className="mt-1 text-xs text-muted-foreground">{total} {total === 1 ? 'lesson' : 'lessons'} · {minutes} min</p>
+        </div>
+      </div>
+      <div className="mt-3 rounded-xl bg-secondary/50 px-3 py-2.5" data-testid={`chapter-pacing-${module.id}`}>
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="font-semibold text-foreground">{complete ? 'Chapter read' : `${done} of ${total} read`}</span>
+          <span className="text-muted-foreground">
+            {schedule ? `Target: week ${schedule.startWeek}${schedule.endWeek !== schedule.startWeek ? `–${schedule.endWeek}` : ''} · by ${formatIndiaDate(schedule.endDate)}`
+              : enrollment ? `Not in your ${enrollment.hours}-hour path` : `${pct}%`}
+          </span>
+        </div>
+        <div className="mt-2"><Meter value={pct} tone="accent" /></div>
+      </div>
+      <ol className="mt-3 divide-y overflow-hidden rounded-xl border bg-card">
+        {module.lessons.map((lesson, lessonIndex) => {
+          const read = !!progress.get(lesson.id)?.read;
+          return (
+            <li key={lesson.id}>
+              <Link href={`${baseHref}/${lesson.id}`} className="group flex min-h-14 items-center gap-3 px-3 py-2.5 transition-colors hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" data-testid={`link-lesson-${lesson.id}`}>
+                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-[11px] font-bold ${read ? 'bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]' : 'bg-secondary text-primary'}`}>
+                  {read ? <Check className="h-3.5 w-3.5" strokeWidth={3} aria-label="Read" /> : lessonIndex + 1}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold leading-snug text-primary group-hover:text-accent">{lesson.title}</span>
+                  <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground"><Clock3 className="h-3 w-3" aria-hidden />{lesson.minutes} min</span>
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+      {module.objectives.length > 0 && (
+        <details className="group mt-auto pt-3">
+          <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-[hsl(var(--ledger))] [&::-webkit-details-marker]:hidden">
+            <Target className="h-4 w-4" aria-hidden />What you will learn ({module.objectives.length})
+            <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          <ul className="mt-1 space-y-1.5 pl-1">
+            {module.objectives.map((objective) => <li key={objective} className="flex gap-2 text-sm leading-relaxed"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--ledger))]" aria-hidden />{objective}</li>)}
+          </ul>
+        </details>
+      )}
+    </li>
+  );
+}
+
+/** A thin bar at the top of the window that fills as the learner scrolls through the lesson. */
+function ReadingBar() {
+  const [pct, setPct] = useState(0);
+  useEffect(() => {
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        setPct(max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0);
+      });
+    };
+    measure();
+    window.addEventListener('scroll', measure, { passive: true });
+    window.addEventListener('resize', measure);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', measure); window.removeEventListener('resize', measure); };
+  }, []);
+  return <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px]" aria-hidden><div className="h-full origin-left bg-accent" style={{ transform: `scaleX(${pct / 100})` }} /></div>;
 }
 
 function LessonReader({ book, lessonId, language, setLanguage, userId, enrollment, baseHref, editHref, previewMode }: { book: CourseStudyBook; lessonId: string; language: string; setLanguage: (value: string) => void; userId: string | null; enrollment?: Enrollment; baseHref: string; editHref?: string; previewMode: boolean }) {
@@ -177,41 +312,69 @@ function LessonReader({ book, lessonId, language, setLanguage, userId, enrollmen
   if (!current) return <div className="mx-auto max-w-xl py-16 text-center"><BookOpen className="mx-auto h-8 w-8 text-accent" /><h1 className="mt-4 font-display text-3xl font-bold text-primary">Lesson not found</h1><p className="mt-2 text-muted-foreground">This page is not part of the current edition.</p><Button asChild className="mt-5"><Link href={baseHref}>View contents</Link></Button></div>;
   const { module, lesson, moduleIndex, lessonIndex } = current;
   const marked = progress.get(lesson.id);
-  const applySave = (payload: { read?: boolean; bookmarked?: boolean }) => saveProgress.mutate({ courseId: book.courseId, data: { lessonId: lesson.id, ...payload } }, {
+  const schedule = enrollment?.pacing.moduleSchedule.find((item) => item.moduleId === module.id);
+  const applySave = (payload: { read?: boolean; bookmarked?: boolean }, then?: () => void) => saveProgress.mutate({ courseId: book.courseId, data: { lessonId: lesson.id, ...payload } }, {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: getGetCourseStudyBookQueryKey(book.courseId) });
       queryClient.invalidateQueries({ queryKey: getGetCourseStudyBookLocaleQueryKey(book.courseId, language) });
+      then?.();
     },
     onError: (error) => toast({ title: 'Could not save your study progress', description: errMsg(error), variant: 'destructive' }),
   });
-  return <main className="study-book mx-auto grid max-w-7xl min-w-0 gap-7 rounded-2xl lg:grid-cols-[270px_minmax(0,1fr)]" style={themeVars(book)} data-layout-id={book.presentation.layoutId} data-navigation-style={book.presentation.navigationStyle} data-display-style={book.presentation.theme.display}>
-    <aside className="hidden lg:block"><div className="sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto pr-2"><Contents book={book} lessons={lessons} current={lesson.id} progress={progress} enrollment={enrollment} baseHref={baseHref} /></div></aside>
+  const canSave = !previewMode && !!userId;
+  return <main className="study-book grid min-w-0 gap-7 lg:grid-cols-[16.5rem_minmax(0,1fr)] xl:gap-9" style={themeVars(book)} data-layout-id={book.presentation.layoutId} data-navigation-style={book.presentation.navigationStyle} data-display-style={book.presentation.theme.display}>
+    <ReadingBar />
+    <aside className="hidden lg:block"><div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain pb-4 pr-1"><Contents book={book} lessons={lessons} current={lesson.id} progress={progress} enrollment={enrollment} baseHref={baseHref} /></div></aside>
     <div className="min-w-0">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground"><Link href={baseHref} className="truncate hover:text-primary">{book.title}</Link><span aria-hidden>/</span><span className="truncate text-primary">Chapter {moduleIndex + 1}</span></nav>
+        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+          <Link href={baseHref} className="truncate hover:text-primary">{book.title}</Link>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span className="shrink-0 text-primary">Chapter {moduleIndex + 1}</span>
+        </nav>
         <div className="flex flex-wrap items-center gap-2">
           {editHref && <Button asChild type="button" variant="outline" className="min-h-11" data-testid="button-open-book-editor"><Link href={editHref}><Pencil className="mr-2 h-4 w-4" />Edit book</Link></Button>}
           <LanguageSelect languages={Array.from(new Set(['en', ...book.availableLanguages]))} language={language} onChange={setLanguage} />
-          <Sheet open={tocOpen} onOpenChange={setTocOpen}><SheetTrigger asChild><Button variant="outline" className="min-h-11 lg:hidden"><ListTree className="mr-2 h-4 w-4" />Contents</Button></SheetTrigger><SheetContent side="left" className="w-[90vw] max-w-sm overflow-y-auto"><SheetHeader><SheetTitle>{book.title}</SheetTitle></SheetHeader><div className="mt-5"><Contents book={book} lessons={lessons} current={lesson.id} progress={progress} enrollment={enrollment} baseHref={baseHref} onPick={() => setTocOpen(false)} /></div></SheetContent></Sheet>
+          <Sheet open={tocOpen} onOpenChange={setTocOpen}><SheetTrigger asChild><Button variant="outline" className="min-h-11 lg:hidden"><ListTree className="mr-2 h-4 w-4" />Contents</Button></SheetTrigger><SheetContent side="left" className="w-[90vw] max-w-sm overflow-y-auto"><SheetHeader className="sr-only"><SheetTitle>{book.title}</SheetTitle></SheetHeader><div className="mt-6"><Contents book={book} lessons={lessons} current={lesson.id} progress={progress} enrollment={enrollment} baseHref={baseHref} onPick={() => setTocOpen(false)} /></div></SheetContent></Sheet>
         </div>
       </div>
       <article className="mx-auto max-w-[52rem]" aria-labelledby="lesson-heading">
-        <header className="reader-paper study-surface px-5 py-7 sm:px-9" data-cover-style={book.presentation.coverStyle}>
-          <p className="text-xs font-bold uppercase tracking-[.16em] text-accent">Chapter {String(moduleIndex + 1).padStart(2, '0')} · Lesson {lessonIndex + 1} of {module.lessons.length}</p>
-          <p className="mt-3 text-sm text-muted-foreground">{module.title}</p>
-          <h1 id="lesson-heading" className="study-heading mt-1 font-display text-3xl font-black leading-tight sm:text-4xl" data-testid="text-lesson-title">{lesson.title}</h1>
-          <div className="mt-5 flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1 text-sm text-muted-foreground"><Clock3 className="h-4 w-4" />{lesson.minutes} min read</span><span className="flex-1" />
-            {previewMode ? <span className="text-sm text-muted-foreground">Read-only view · progress is not recorded</span> : userId ? <><Button type="button" variant={marked?.read ? 'default' : 'outline'} className="min-h-11" onClick={() => applySave({ read: !marked?.read })} disabled={saveProgress.isPending} aria-pressed={!!marked?.read} data-testid="button-toggle-read">{marked?.read ? <Check className="mr-2 h-4 w-4" /> : <Circle className="mr-2 h-4 w-4" />}{marked?.read ? 'Read' : 'Mark as read'}</Button><Button type="button" variant="outline" className="min-h-11" onClick={() => applySave({ bookmarked: !marked?.bookmarked })} disabled={saveProgress.isPending} aria-label={marked?.bookmarked ? 'Remove bookmark' : 'Bookmark lesson'} aria-pressed={!!marked?.bookmarked} data-testid="button-toggle-bookmark">{marked?.bookmarked ? <BookmarkCheck className="h-4 w-4 text-accent" /> : <Bookmark className="h-4 w-4" />}</Button></> : <Link href={authHref('login', location)} className="text-sm font-semibold text-accent underline">Sign in to save your reading</Link>}
+        <header className="reader-paper study-surface px-5 py-6 sm:px-9 sm:py-8" data-cover-style={book.presentation.coverStyle}>
+          <p className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-accent">
+            <span>Chapter {String(moduleIndex + 1).padStart(2, '0')}</span><span aria-hidden className="text-muted-foreground">·</span><span>Lesson {lessonIndex + 1} of {module.lessons.length}</span>
+          </p>
+          <p className="mt-2 text-sm font-medium text-muted-foreground">{module.title}</p>
+          <h1 id="lesson-heading" className="study-heading mt-1 font-display text-[clamp(1.7rem,4vw,2.4rem)] font-black leading-tight" data-testid="text-lesson-title">{lesson.title}</h1>
+          <div className="mt-5 flex flex-wrap items-center gap-2 border-t pt-4">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-foreground/80"><Clock3 className="h-3.5 w-3.5" aria-hidden />{lesson.minutes} min</span>
+            {schedule && <span className="inline-flex items-center gap-1.5 rounded-full bg-[hsl(var(--ledger-soft))] px-3 py-1 text-xs font-semibold text-[hsl(var(--ledger))]"><CalendarDays className="h-3.5 w-3.5" aria-hidden />Target: week {schedule.startWeek}{schedule.endWeek !== schedule.startWeek ? `–${schedule.endWeek}` : ''}</span>}
+            {marked?.read && <span className="inline-flex items-center gap-1.5 rounded-full bg-[hsl(var(--ledger-soft))] px-3 py-1 text-xs font-semibold text-[hsl(var(--ledger))]"><Check className="h-3.5 w-3.5" aria-hidden />Read</span>}
+            <span className="flex-1" />
+            {previewMode ? <span className="text-sm text-muted-foreground">Read-only view · progress is not recorded</span> : userId ? <>
+              <Button type="button" variant={marked?.read ? 'secondary' : 'outline'} className="min-h-10 rounded-full" onClick={() => applySave({ read: !marked?.read })} disabled={saveProgress.isPending} aria-pressed={!!marked?.read} data-testid="button-toggle-read">{marked?.read ? <Check className="mr-2 h-4 w-4" /> : <Circle className="mr-2 h-4 w-4" />}{marked?.read ? 'Marked read' : 'Mark as read'}</Button>
+              <Button type="button" variant="outline" size="icon" className="h-10 w-10 rounded-full" onClick={() => applySave({ bookmarked: !marked?.bookmarked })} disabled={saveProgress.isPending} aria-label={marked?.bookmarked ? 'Remove bookmark' : 'Bookmark lesson'} aria-pressed={!!marked?.bookmarked} data-testid="button-toggle-bookmark">{marked?.bookmarked ? <BookmarkCheck className="h-4 w-4 text-accent" /> : <Bookmark className="h-4 w-4" />}</Button>
+            </> : <Link href={authHref('login', location)} className="text-sm font-semibold text-accent underline">Sign in to save your reading</Link>}
           </div>
         </header>
-        {lessonIndex === 0 && module.objectives.length > 0 && <section className="mt-5 rounded-xl border-l-4 border-[hsl(var(--ledger))] bg-[hsl(var(--ledger-soft)/.65)] p-5"><h2 className="text-sm font-bold text-[hsl(var(--ledger))]">By the end of this chapter, you can</h2><ul className="mt-3 space-y-2">{module.objectives.map((objective) => <li key={objective} className="flex gap-2 text-sm leading-relaxed"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--ledger))]" />{objective}</li>)}</ul></section>}
+        {lessonIndex === 0 && module.objectives.length > 0 && <section className="mt-5 rounded-2xl border-l-4 border-[hsl(var(--ledger))] bg-[hsl(var(--ledger-soft)/.65)] p-5"><h2 className="flex items-center gap-2 text-sm font-bold text-[hsl(var(--ledger))]"><Target className="h-4 w-4" aria-hidden />By the end of this chapter, you can</h2><ul className="mt-3 space-y-2">{module.objectives.map((objective) => <li key={objective} className="flex gap-2 text-sm leading-relaxed"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--ledger))]" />{objective}</li>)}</ul></section>}
         <div className="reader-prose mt-7 space-y-7 px-1 sm:px-3">{lesson.blocks.map((block, index) => <ContentBlock key={`${lesson.id}-${index}`} block={block} index={index} />)}</div>
         <div className="mt-10 rounded-2xl border bg-card p-5 sm:p-7"><TeachBack courseId={book.courseId} module={module} questions={lesson.questions} language={language} userId={userId} previewMode={previewMode} /></div>
+        {canSave && !marked?.read && (
+          <div className="mt-8 flex flex-col items-start gap-3 rounded-2xl border border-[hsl(var(--ledger))]/30 bg-[hsl(var(--ledger-soft)/.5)] p-5 sm:flex-row sm:items-center sm:justify-between" data-testid="panel-finish-lesson">
+            <div>
+              <p className="font-semibold text-primary">Finished this lesson?</p>
+              <p className="text-sm text-muted-foreground">Mark it read to keep your reading record up to date.</p>
+            </div>
+            <Button type="button" className="min-h-11 shrink-0 rounded-xl" disabled={saveProgress.isPending} onClick={() => applySave({ read: true }, next ? () => navigate(`${baseHref}/${next.lesson.id}`) : undefined)} data-testid="button-finish-lesson">
+              <Check className="mr-2 h-4 w-4" />{next ? 'Mark read and continue' : 'Mark read'}{next && <ArrowRight className="ml-2 h-4 w-4" />}
+            </Button>
+          </div>
+        )}
         <nav className="mt-8 grid gap-3 border-t pt-5 sm:grid-cols-2" aria-label="Lesson navigation">
-          {prev ? <Link href={`${baseHref}/${prev.lesson.id}`} className="ink-card lift min-h-20 p-4" data-testid="link-prev-lesson"><span className="flex items-center gap-1 text-xs text-muted-foreground"><ArrowLeft className="h-3 w-3" />Previous lesson</span><span className="mt-1 block font-semibold text-primary">{prev.lesson.title}</span></Link> : <span />}
-          {next ? <Link href={`${baseHref}/${next.lesson.id}`} className="ink-card lift min-h-20 p-4 text-right" data-testid="link-next-lesson"><span className="flex items-center justify-end gap-1 text-xs text-muted-foreground">Next lesson<ArrowRight className="h-3 w-3" /></span><span className="mt-1 block font-semibold text-primary">{next.lesson.title}</span></Link> : <Link href={baseHref} className="ink-card lift min-h-20 p-4 text-right">Back to contents</Link>}
+          {prev ? <Link href={`${baseHref}/${prev.lesson.id}`} className="ink-card lift group min-h-20 p-4" data-testid="link-prev-lesson"><span className="flex items-center gap-1 text-xs text-muted-foreground"><ArrowLeft className="h-3 w-3" />Previous lesson</span><span className="mt-1 block font-semibold leading-snug text-primary">{prev.lesson.title}</span></Link> : <span className="hidden sm:block" />}
+          {next ? <Link href={`${baseHref}/${next.lesson.id}`} className="ink-card lift group min-h-20 p-4 text-right" data-testid="link-next-lesson"><span className="flex items-center justify-end gap-1 text-xs text-muted-foreground">Next lesson<ArrowRight className="h-3 w-3" /></span><span className="mt-1 block font-semibold leading-snug text-primary">{next.lesson.title}</span></Link> : <Link href={baseHref} className="ink-card lift flex min-h-20 items-center justify-end gap-2 p-4 text-right font-semibold text-primary"><ListTree className="h-4 w-4" />Back to contents</Link>}
         </nav>
-        <p className="mt-4 text-center text-xs text-muted-foreground">Use the left and right arrow keys to turn pages.</p>
+        <p className="mt-4 hidden text-center text-xs text-muted-foreground sm:block">Use the left and right arrow keys to turn pages.</p>
       </article>
     </div>
   </main>;
@@ -220,9 +383,43 @@ function LessonReader({ book, lessonId, language, setLanguage, userId, enrollmen
 function Contents({ book, lessons, current, progress, enrollment, baseHref, onPick }: { book: CourseStudyBook; lessons: FlatLesson[]; current: string; progress: Map<string, StudyProgress>; enrollment?: Enrollment; baseHref: string; onPick?: () => void }) {
   const count = lessons.filter((item) => progress.get(item.lesson.id)?.read).length;
   return <nav aria-label="Book contents" data-navigation-style={book.presentation.navigationStyle} data-testid="nav-contents">
-    <p className="text-xs font-bold uppercase tracking-[.18em] text-accent">Contents</p><p className="mt-1 font-display text-lg font-bold text-primary">{book.title}</p>
-    <div className="mt-3"><Meter value={lessons.length ? count / lessons.length * 100 : 0} /></div><p className="mt-1 text-xs text-muted-foreground">{count} of {lessons.length} lessons read</p>
-    <ol className="mt-5 space-y-5">{book.modules.map((module, moduleIndex) => <li key={module.id}><p className="text-sm font-bold text-primary">{String(moduleIndex + 1).padStart(2, '0')} · {module.title}</p><p className="mt-1 text-xs text-muted-foreground">{enrollment?.pacing.moduleSchedule.find((item) => item.moduleId === module.id) ? `Target: week ${enrollment.pacing.moduleSchedule.find((item) => item.moduleId === module.id)?.startWeek}–${enrollment.pacing.moduleSchedule.find((item) => item.moduleId === module.id)?.endWeek}` : 'No chapter target assigned'}</p><ul className="mt-2 space-y-1 border-l pl-2">{module.lessons.map((lesson) => <li key={lesson.id}><Link href={`${baseHref}/${lesson.id}`} onClick={onPick} aria-current={current === lesson.id ? 'page' : undefined} className={`flex min-h-10 items-start gap-2 rounded-md px-2 py-2 text-sm leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${current === lesson.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-secondary hover:text-primary'}`} data-testid={`link-toc-${lesson.id}`}>{progress.get(lesson.id)?.read ? <Check className="mt-0.5 h-4 w-4 shrink-0" aria-label="Read" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 opacity-40" aria-label="Unread" />}<span>{lesson.title}</span></Link></li>)}</ul></li>)}</ol>
+    <div className="study-surface rounded-2xl border p-4">
+      <p className="text-[11px] font-bold uppercase tracking-[.18em] text-accent">Contents</p>
+      <Link href={baseHref} onClick={onPick} className="mt-1 block font-display text-base font-bold leading-snug text-primary hover:text-accent">{book.title}</Link>
+      <div className="mt-3"><Meter value={lessons.length ? count / lessons.length * 100 : 0} tone="accent" /></div>
+      <p className="mt-1.5 text-xs text-muted-foreground">{count} of {lessons.length} lessons read</p>
+    </div>
+    <ol className="mt-4 space-y-3">
+      {book.modules.map((module, moduleIndex) => {
+        const schedule = enrollment?.pacing.moduleSchedule.find((item) => item.moduleId === module.id);
+        const complete = module.lessons.length > 0 && module.lessons.every((lesson) => progress.get(lesson.id)?.read);
+        const here = module.lessons.some((lesson) => lesson.id === current);
+        return <li key={module.id}>
+          <div className="flex items-start gap-2.5 px-1">
+            <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-[10px] font-bold ${complete ? 'bg-[hsl(var(--ledger))] text-white' : here ? 'bg-accent text-accent-foreground' : 'bg-secondary text-primary'}`} aria-hidden>
+              {complete ? <Check className="h-3 w-3" strokeWidth={3} /> : moduleIndex + 1}
+            </span>
+            <div className="min-w-0">
+              <p className={`text-sm leading-snug ${here ? 'font-bold text-primary' : 'font-semibold text-foreground/80'}`}>{module.title}</p>
+              {schedule && <p className="mt-0.5 text-[11px] text-muted-foreground">Target: week {schedule.startWeek}{schedule.endWeek !== schedule.startWeek ? `–${schedule.endWeek}` : ''}</p>}
+            </div>
+          </div>
+          <ul className="ml-[1.05rem] mt-1 space-y-0.5 border-l pl-2.5">
+            {module.lessons.map((lesson) => {
+              const on = current === lesson.id;
+              const read = !!progress.get(lesson.id)?.read;
+              return <li key={lesson.id}>
+                <Link href={`${baseHref}/${lesson.id}`} onClick={onPick} aria-current={on ? 'page' : undefined}
+                  className={`flex min-h-9 items-start gap-2 rounded-lg px-2 py-1.5 text-[13px] leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${on ? 'bg-primary font-semibold text-primary-foreground' : 'text-muted-foreground hover:bg-secondary hover:text-primary'}`} data-testid={`link-toc-${lesson.id}`}>
+                  {read ? <Check className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${on ? '' : 'text-[hsl(var(--ledger))]'}`} aria-label="Read" /> : <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-40" aria-label="Unread" />}
+                  <span>{lesson.title}</span>
+                </Link>
+              </li>;
+            })}
+          </ul>
+        </li>;
+      })}
+    </ol>
   </nav>;
 }
 
