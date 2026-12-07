@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { MentorshipThreadHours } from './mentorshipThreadHours';
+import type { MentorshipThreadLastMessage } from './mentorshipThreadLastMessage';
 
 export interface MentorshipThread {
   enrollmentId: string;
@@ -26,6 +27,7 @@ export interface MentorshipThread {
   lastMessagePreview: string | null;
   /** @nullable */
   lastMessageAt: Date | null;
+  lastMessage: MentorshipThreadLastMessage | null;
   messageCount: number;
   unreadCount: number;
 }

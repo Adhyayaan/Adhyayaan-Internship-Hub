@@ -179,12 +179,32 @@ function visibleHistory(enrollment: EnrollmentRow, user: Learner) {
   return user.role === "guide" ? currentAssignmentHistory(enrollment) : undefined;
 }
 
+const lastMessageFields = {
+  id: mentorshipMessages.id,
+  senderId: mentorshipMessages.senderId,
+  kind: mentorshipMessages.kind,
+  deletedAt: mentorshipMessages.deletedAt,
+  createdAt: mentorshipMessages.createdAt,
+  ciphertext: mentorshipMessages.ciphertext,
+  archivedText: sql<string | null>`case when ${mentorshipMessages.ciphertext} is null and ${mentorshipMessages.deletedAt} is null
+    then left(coalesce(nullif(${mentorshipMessages.body}, ''), nullif(${mentorshipMessages.meetingAgenda}, ''), (
+      select case when ${mentorshipAttachments.contentType} like 'audio/%' then 'Voice note'
+        else 'Shared ' || ${mentorshipAttachments.fileName} end
+      from ${mentorshipAttachments}
+      where ${mentorshipAttachments.messageId} = ${mentorshipMessages.id}
+      order by ${mentorshipAttachments.createdAt}, ${mentorshipAttachments.id} limit 1
+    )), 160) end`,
+};
+
+type LastMessageRow = Pick<MentorshipMessage, "id" | "senderId" | "kind" | "deletedAt" | "createdAt" | "ciphertext">
+  & { archivedText: string | null };
+
 function threadView(
   enrollment: EnrollmentRow,
   student: PersonSummary,
   guide: PersonSummary | null,
   user: Learner,
-  latest?: { kind: "text" | "meeting" | "question" | "question_response"; deletedAt: Date | null; createdAt: Date },
+  latest?: LastMessageRow,
   messageCount = 0,
   unreadCount = 0,
 ) {
@@ -206,6 +226,13 @@ function threadView(
     canSend: canSendMentorshipMessage(user, enrollment) && !!guide,
     lastMessagePreview,
     lastMessageAt: latest?.createdAt ?? null,
+    lastMessage: latest ? {
+      id: latest.id,
+      senderId: latest.senderId,
+      kind: latest.kind,
+      ciphertext: latest.deletedAt ? null : latest.ciphertext,
+      archivedText: latest.archivedText,
+    } : null,
     messageCount,
     unreadCount,
   };
@@ -218,11 +245,7 @@ async function buildThread(
   const access = await loadEnrollmentAccess(enrollment.id, user);
   if (!access) return null;
   const history = and(eq(mentorshipMessages.enrollmentId, enrollment.id), visibleHistory(access.enrollment, user));
-  const [latest] = await db.select({
-    kind: mentorshipMessages.kind,
-    deletedAt: mentorshipMessages.deletedAt,
-    createdAt: mentorshipMessages.createdAt,
-  }).from(mentorshipMessages).where(history)
+  const [latest] = await db.select(lastMessageFields).from(mentorshipMessages).where(history)
     .orderBy(desc(mentorshipMessages.createdAt), desc(mentorshipMessages.id)).limit(1);
   const [summary] = await db.select({
     total: count(),
@@ -261,9 +284,7 @@ router.get("/mentorship/threads", async (req, res): Promise<void> => {
   const peopleById = new Map(people.map((person) => [person.id, person]));
   const latestRows = await db.selectDistinctOn([mentorshipMessages.enrollmentId], {
     enrollmentId: mentorshipMessages.enrollmentId,
-    kind: mentorshipMessages.kind,
-    deletedAt: mentorshipMessages.deletedAt,
-    createdAt: mentorshipMessages.createdAt,
+    ...lastMessageFields,
   }).from(mentorshipMessages)
     .where(listHistory)
     .orderBy(mentorshipMessages.enrollmentId, desc(mentorshipMessages.createdAt), desc(mentorshipMessages.id));
@@ -308,6 +329,9 @@ router.get("/mentorship/threads", async (req, res): Promise<void> => {
     );
     return value ? [value] : [];
   });
+  result.sort((left, right) =>
+    (right.lastMessageAt?.getTime() ?? 0) - (left.lastMessageAt?.getTime() ?? 0)
+    || (right.lastMessage?.id ?? "").localeCompare(left.lastMessage?.id ?? ""));
   res.set("Cache-Control", "private, no-store");
   res.json(ListMentorshipThreadsResponse.parse(result));
 });

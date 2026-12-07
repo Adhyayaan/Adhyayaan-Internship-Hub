@@ -3672,6 +3672,13 @@ export const ListMentorshipThreadsResponseItem = zod.object({
   "canSend": zod.boolean(),
   "lastMessagePreview": zod.string().nullable(),
   "lastMessageAt": zod.coerce.date().nullable(),
+  "lastMessage": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "senderId": zod.string().uuid(),
+  "kind": zod.enum(['text', 'meeting', 'question', 'question_response']),
+  "ciphertext": zod.string().nullable().describe('End-to-end encrypted content for browser-side previews.'),
+  "archivedText": zod.string().nullable().describe('A short preview of an older plaintext message.')
+}),zod.null()]),
   "messageCount": zod.number().int(),
   "unreadCount": zod.number().int()
 })
@@ -3938,6 +3945,13 @@ export const MarkMentorshipThreadReadResponse = zod.object({
   "canSend": zod.boolean(),
   "lastMessagePreview": zod.string().nullable(),
   "lastMessageAt": zod.coerce.date().nullable(),
+  "lastMessage": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "senderId": zod.string().uuid(),
+  "kind": zod.enum(['text', 'meeting', 'question', 'question_response']),
+  "ciphertext": zod.string().nullable().describe('End-to-end encrypted content for browser-side previews.'),
+  "archivedText": zod.string().nullable().describe('A short preview of an older plaintext message.')
+}),zod.null()]),
   "messageCount": zod.number().int(),
   "unreadCount": zod.number().int()
 })
@@ -3971,6 +3985,13 @@ export const ListMentorshipMessagesResponse = zod.object({
   "canSend": zod.boolean(),
   "lastMessagePreview": zod.string().nullable(),
   "lastMessageAt": zod.coerce.date().nullable(),
+  "lastMessage": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "senderId": zod.string().uuid(),
+  "kind": zod.enum(['text', 'meeting', 'question', 'question_response']),
+  "ciphertext": zod.string().nullable().describe('End-to-end encrypted content for browser-side previews.'),
+  "archivedText": zod.string().nullable().describe('A short preview of an older plaintext message.')
+}),zod.null()]),
   "messageCount": zod.number().int(),
   "unreadCount": zod.number().int()
 }),

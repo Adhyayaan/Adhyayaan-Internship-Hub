@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getGetMentorshipThreadKeysQueryKey, getGetMyChatKeyQueryKey, getMentorshipThreadKeys, getMyChatKey,
-  registerMentorshipDevice, type MentorshipThreadParticipantKey,
+  registerMentorshipDevice, type MentorshipThreadKeyBackup, type MentorshipThreadParticipantKey,
 } from '@workspace/api-client-react';
 import {
   changeDevicePin, chatRosterFingerprint, ciphertextKeyId, createChatDevice, decryptDeviceMessage,
@@ -85,6 +85,88 @@ export function useMentorshipDevice(userId?: string) {
   });
 }
 
+const unlockedDeviceKey = (userId?: string, record?: StoredChatDevice) =>
+  ['mentorship-open-chat-device', userId, record?.id, record?.iv] as const;
+
+const browserTabId = Math.random().toString(36);
+
+export function useUnlockedMentorshipDevice(userId?: string) {
+  const qc = useQueryClient();
+  const deviceQuery = useMentorshipDevice(userId);
+  const record = deviceQuery.data;
+  const queryKey = unlockedDeviceKey(userId, record);
+  const openDevice = useQuery<OpenChatDevice | null>({
+    queryKey,
+    queryFn: () => openChatDevice(userId!, record!),
+    enabled: !!userId && !!record && !record.pinSalt,
+    staleTime: Infinity,
+  });
+  const channel = useRef<BroadcastChannel | null>(null);
+
+  function forget() {
+    qc.setQueriesData<OpenChatDevice | null>({ queryKey: ['mentorship-open-chat-device', userId] }, null);
+  }
+
+  useEffect(() => {
+    if (!userId || typeof BroadcastChannel === 'undefined') return;
+    const updates = new BroadcastChannel(`adhyayaan-chat-lock-${userId}`);
+    channel.current = updates;
+    updates.onmessage = ({ data }) => {
+      if (data?.source === browserTabId) return;
+      qc.setQueriesData<OpenChatDevice | null>({ queryKey: ['mentorship-open-chat-device', userId] }, null);
+      if (data?.type === 'pin-changed') void qc.invalidateQueries({ queryKey: deviceQueryKey(userId) });
+    };
+    return () => { updates.close(); channel.current = null; };
+  }, [qc, userId]);
+
+  async function unlock(pin: string) {
+    if (!userId || !record) throw new Error('This device’s chat key has not loaded.');
+    qc.setQueryData(queryKey, await openChatDevice(userId, record, pin));
+  }
+
+  async function setPin(previous?: string, next?: string) {
+    if (!openDevice.data || !userId || !record) throw new Error('Open secure chat before changing its PIN.');
+    const updated = await changeDevicePin(userId, record, previous, next);
+    await storeRequest(DEVICES, 'readwrite', (store) => store.put(updated, userId));
+    qc.setQueryData(unlockedDeviceKey(userId, updated), openDevice.data);
+    qc.setQueryData(deviceQueryKey(userId), updated);
+    channel.current?.postMessage({ source: browserTabId, type: 'pin-changed' });
+  }
+
+  function lock() {
+    forget();
+    channel.current?.postMessage({ source: browserTabId, type: 'lock' });
+  }
+
+  const refresh = useCallback(() => {
+    void qc.invalidateQueries({ queryKey: deviceQueryKey(userId) });
+    void qc.invalidateQueries({ queryKey: ['mentorship-open-chat-device', userId] });
+  }, [qc, userId]);
+
+  return { record, key: openDevice.data ?? null, error: deviceQuery.error ?? openDevice.error, unlock, setPin, lock, refresh };
+}
+
+const archiveIdentityQueryKey = (userId?: string) => ['mentorship-open-archive', userId] as const;
+
+export function useMentorshipArchiveIdentity(userId?: string) {
+  return useQuery({
+    queryKey: archiveIdentityQueryKey(userId),
+    queryFn: async () => (await storeRequest<ArchiveIdentity | undefined>(IDENTITIES, 'readonly', (store) => store.get(userId!))) ?? null,
+    enabled: !!userId,
+    staleTime: Infinity,
+  }).data;
+}
+
+export async function openMentorshipArchiveBackup(
+  identity: ArchiveIdentity, userId: string, enrollmentId: string, backup: MentorshipThreadKeyBackup,
+) {
+  if (identity.historyKey) return openThreadKeyBackup(identity, userId, enrollmentId, backup);
+  if (!backup.ephemeralPublicKey || backup.recipientKeyId !== identity.keyId) return null;
+  return unwrapThreadKey({ ...backup, ephemeralPublicKey: backup.ephemeralPublicKey }, identity.privateKey, {
+    enrollmentId, recipientId: userId, recipientKeyId: backup.recipientKeyId, threadKeyId: backup.threadKeyId,
+  });
+}
+
 /** Legacy unlocks are removed on sign-out. The public-facing device identity stays on this browser. */
 export async function clearSecureChatKeys(): Promise<void> {
   try { await storeRequest(IDENTITIES, 'readwrite', (store) => store.clear()); }
@@ -117,41 +199,11 @@ export interface SecureThread {
 
 export function useSecureThread(enrollmentId: string, userId?: string): SecureThread {
   const qc = useQueryClient();
-  const deviceQuery = useMentorshipDevice(userId);
-  const device = deviceQuery.data;
-  const channel = useRef<BroadcastChannel | null>(null);
-  const [opened, setOpened] = useState<{ userId: string; record: StoredChatDevice; key: OpenChatDevice } | null>(null);
-  const [deviceError, setDeviceError] = useState('');
-  const [archive, setArchive] = useState<{ userId: string; identity: ArchiveIdentity } | null>(null);
+  const browser = useUnlockedMentorshipDevice(userId);
+  const { key: currentDevice, refresh: refreshDevice } = browser;
   const [history, setHistory] = useState<{ enrollmentId: string; identity: ArchiveIdentity; keys: Map<string, CryptoKey> } | null>(null);
   const [verification, setVerification] = useState<{ key: string; code: string; verified: boolean } | null>(null);
   const [fingerprint, setFingerprint] = useState<{ roster: string; code: string } | null>(null);
-  const currentDevice = opened && device && opened.userId === userId && opened.record.id === device.id
-    && opened.record.iv === device.iv ? opened.key : null;
-
-  useEffect(() => {
-    if (!userId || typeof BroadcastChannel === 'undefined') return;
-    const updates = new BroadcastChannel(`adhyayaan-chat-lock-${userId}`);
-    channel.current = updates;
-    updates.onmessage = (event) => {
-      setOpened(null);
-      setArchive(null);
-      if (event.data === 'pin-changed') void qc.invalidateQueries({ queryKey: deviceQueryKey(userId) });
-    };
-    return () => { updates.close(); channel.current = null; };
-  }, [qc, userId]);
-
-  useEffect(() => {
-    if (!userId || !device || device.pinSalt) return;
-    let cancelled = false;
-    setDeviceError('');
-    void openChatDevice(userId, device).then((key) => {
-      if (!cancelled) setOpened({ userId, record: device, key });
-    }).catch((error: unknown) => {
-      if (!cancelled) setDeviceError(error instanceof Error ? error.message : 'Could not open this device’s chat key.');
-    });
-    return () => { cancelled = true; };
-  }, [device, userId]);
 
   const keysQuery = useQuery({
     queryKey: [...getGetMentorshipThreadKeysQueryKey(enrollmentId), userId],
@@ -193,18 +245,10 @@ export function useSecureThread(enrollmentId: string, userId?: string): SecureTh
     staleTime: 60_000,
   });
   const archiveRecord = archiveQuery.data?.key;
-  const archiveIdentity = archive?.userId === userId ? archive?.identity ?? null : null;
+  const unlockedArchive = useMentorshipArchiveIdentity(currentDevice ? userId : undefined);
+  const archiveIdentity = unlockedArchive?.keyId === archiveRecord?.keyId ? unlockedArchive : null;
   const historicalKeys = archiveIdentity && history?.identity === archiveIdentity && history.enrollmentId === enrollmentId
     ? history.keys : EMPTY_HISTORY;
-
-  useEffect(() => {
-    if (!userId || !currentDevice || !archiveRecord) return;
-    let cancelled = false;
-    void storeRequest<ArchiveIdentity | undefined>(IDENTITIES, 'readonly', (store) => store.get(userId)).then((identity) => {
-      if (!cancelled && identity?.keyId === archiveRecord.keyId) setArchive({ userId, identity });
-    }).catch(() => { /* An earlier history unlock is optional. */ });
-    return () => { cancelled = true; };
-  }, [archiveRecord, currentDevice, userId]);
 
   useEffect(() => {
     if (!userId || !keys || !archiveIdentity) return;
@@ -213,14 +257,8 @@ export function useSecureThread(enrollmentId: string, userId?: string): SecureTh
       const recovered = new Map<string, CryptoKey>();
       await Promise.all(keys.backups.map(async (backup) => {
         try {
-          if (archiveIdentity.historyKey) {
-            const key = await openThreadKeyBackup(archiveIdentity, userId, enrollmentId, backup);
-            if (key) recovered.set(backup.threadKeyId, key);
-          } else if (backup.ephemeralPublicKey && backup.recipientKeyId === archiveIdentity.keyId) {
-            recovered.set(backup.threadKeyId, await unwrapThreadKey({ ...backup, ephemeralPublicKey: backup.ephemeralPublicKey },
-              archiveIdentity.privateKey, { enrollmentId, recipientId: userId, recipientKeyId: backup.recipientKeyId,
-                threadKeyId: backup.threadKeyId }));
-          }
+          const key = await openMentorshipArchiveBackup(archiveIdentity, userId, enrollmentId, backup);
+          if (key) recovered.set(backup.threadKeyId, key);
         } catch { /* A damaged backup cannot block the rest of the conversation history. */ }
       }));
       if (!cancelled) setHistory({ enrollmentId, identity: archiveIdentity, keys: recovered });
@@ -234,30 +272,11 @@ export function useSecureThread(enrollmentId: string, userId?: string): SecureTh
     const identity = archiveRecord.recoveryCodeProtected
       ? await unlockRecoveryIdentity(userId, archiveRecord, secret.trim())
       : { keyId: archiveRecord.keyId, privateKey: await unlockIdentity(userId, archiveRecord, secret.trim()) };
-    setArchive({ userId, identity });
+    qc.setQueryData(archiveIdentityQueryKey(userId), identity);
     try { await storeRequest(IDENTITIES, 'readwrite', (store) => store.put(identity, userId)); }
     catch { /* Keep the old history open in this tab. */ }
   };
 
-  const unlock = async (pin: string) => {
-    if (!userId || !device) throw new Error('This device’s chat key has not loaded.');
-    setOpened({ userId, record: device, key: await openChatDevice(userId, device, pin) });
-  };
-
-  const setPin = async (previous?: string, next?: string) => {
-    if (!currentDevice || !userId || !device) throw new Error('Open secure chat before changing its PIN.');
-    const updated = await changeDevicePin(userId, device, previous, next);
-    await storeRequest(DEVICES, 'readwrite', (store) => store.put(updated, userId));
-    qc.setQueryData(deviceQueryKey(userId), updated);
-    setOpened({ userId, record: updated, key: currentDevice });
-    channel.current?.postMessage('pin-changed');
-  };
-
-  const lock = () => {
-    setOpened(null);
-    setArchive(null);
-    channel.current?.postMessage('lock');
-  };
   const securityCode = roster && fingerprint?.roster === roster ? fingerprint.code : '';
   const previousCode = verification?.key === verificationKey ? verification.code : '';
   const verify = async () => {
@@ -268,9 +287,9 @@ export function useSecureThread(enrollmentId: string, userId?: string): SecureTh
   };
 
   const refresh = useCallback(() => {
-    void qc.invalidateQueries({ queryKey: deviceQueryKey(userId) });
+    refreshDevice();
     void qc.invalidateQueries({ queryKey: getGetMentorshipThreadKeysQueryKey(enrollmentId) });
-  }, [enrollmentId, qc, userId]);
+  }, [enrollmentId, qc, refreshDevice]);
 
   const encrypt = useCallback(async (context: Omit<MessageContext, 'enrollmentId'>, payload: SecurePayload) => {
     if (!currentDevice) throw new Error('Unlock chat on this browser before sending.');
@@ -293,19 +312,19 @@ export function useSecureThread(enrollmentId: string, userId?: string): SecureTh
     return decryptPayload(key, fullContext, ciphertext);
   }, [currentDevice, enrollmentId, historicalKeys, keys]);
 
-  const failed = deviceQuery.error ?? keysQuery.error;
-  const status: SecureChatStatus = failed || deviceError ? 'error'
-    : device?.pinSalt && !currentDevice ? 'locked'
+  const failed = browser.error ?? keysQuery.error;
+  const status: SecureChatStatus = failed ? 'error'
+    : browser.record?.pinSalt && !currentDevice ? 'locked'
     : !currentDevice || !keys ? 'loading'
     : roster ? 'ready' : 'waiting';
   const archiveProtection = archiveRecord ? archiveRecord.recoveryCodeProtected ? 'recovery' : 'pin' : null;
 
   return {
-    status, error: failed?.message || deviceError, counterpart, unlocked: !!currentDevice && !!keys,
-    hasPin: !!device?.pinSalt, securityCode, verified: !!securityCode && securityCode === previousCode && !!verification?.verified,
+    status, error: failed?.message ?? '', counterpart, unlocked: !!currentDevice && !!keys,
+    hasPin: !!browser.record?.pinSalt, securityCode, verified: !!securityCode && securityCode === previousCode && !!verification?.verified,
     securityCodeChanged: !!securityCode && !!previousCode && securityCode !== previousCode,
     archiveProtection, archiveUnlocked: !!archiveIdentity,
-    enablePin: (pin) => setPin(undefined, pin), removePin: (pin) => setPin(pin),
-    unlock, verify, lock, openArchive, encrypt, decrypt, refresh,
+    enablePin: (pin) => browser.setPin(undefined, pin), removePin: (pin) => browser.setPin(pin),
+    unlock: browser.unlock, verify, lock: browser.lock, openArchive, encrypt, decrypt, refresh,
   };
 }

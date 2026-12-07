@@ -229,6 +229,8 @@ export * from './mentorshipThreadHours';
 export * from './mentorshipThreadKeyBackup';
 export * from './mentorshipThreadKeyBackupInput';
 export * from './mentorshipThreadKeys';
+export * from './mentorshipThreadLastMessage';
+export * from './mentorshipThreadLastMessageKind';
 export * from './mentorshipThreadParticipantKey';
 export * from './mentorshipThreadParticipantKeyRole';
 export * from './mentorshipUploadInput';
