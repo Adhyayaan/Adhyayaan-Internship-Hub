@@ -694,3 +694,31 @@ table {
 }
 @media (hover:none){.msg-tools{margin-top:.375rem}}
 @media (prefers-reduced-motion:reduce){.msg-tools{transition:none}}
+
+/* Dashboard welcome banner - "Midnight Navy, Make Today Shine". Colours are scoped here; the global theme is untouched. */
+.welcome-banner{
+  --wb-bg:#20245E;--wb-panel:#303571;--wb-gold:#FFCE70;--wb-support:#D2D4EA;--wb-eyebrow:#BFC3E3;--wb-meta:#E4E5F4;--wb-divider:#5A5F90;
+  background:var(--wb-bg);color:var(--wb-meta);
+}
+.welcome-banner .wb-panel{background:var(--wb-panel);color:var(--wb-meta)}
+.wb-headline{font-size:clamp(1.75rem,1.1rem + 2.4vw,2.75rem);line-height:1.1;letter-spacing:-.022em}
+.wb-enter{animation:wbEnter .4s cubic-bezier(.2,.7,.2,1) both}
+@keyframes wbEnter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.wb-float{animation:wbFloat 5.6s ease-in-out infinite}
+@keyframes wbFloat{0%,100%{transform:translateY(-3px)}50%{transform:translateY(3px)}}
+.wb-rays{transform-box:view-box;animation:wbSpin 28s linear infinite}
+@keyframes wbSpin{to{transform:rotate(360deg)}}
+.wb-cloud{animation:wbDrift 8s ease-in-out infinite alternate}
+.wb-cloud-b{animation-duration:9.6s;animation-delay:-3s}
+.wb-cloud-c{animation-duration:7.2s;animation-delay:-5s}
+@keyframes wbDrift{from{transform:translateX(-5px)}to{transform:translateX(5px)}}
+.wb-blink{transform-box:fill-box;transform-origin:center;animation:wbBlink 5.2s ease-in-out infinite}
+@keyframes wbBlink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.12)}}
+.wb-sparkle{animation:wbTwinkle 3.6s ease-in-out infinite}
+@keyframes wbTwinkle{0%,100%{opacity:.3}50%{opacity:1}}
+.wb-paused *{animation-play-state:paused!important}
+@media (prefers-reduced-motion:reduce){
+  .wb-enter,.wb-float,.wb-rays,.wb-cloud,.wb-blink,.wb-sparkle{animation:none!important}
+  .wb-sparkle{opacity:.8}
+  .wb-pause{display:none}
+}
