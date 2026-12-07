@@ -31,7 +31,7 @@ import { sendChatTyping, subscribeChatRealtime } from '@/lib/chat-realtime';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { SecureChatGate, SecureChatNotice } from '@/components/chat/secure-chat-gate';
-import { decryptFile, DEVICE_MESSAGE_PREFIX, encryptFile, type SecureAttachment, type SecurePayload } from '@/lib/chat-crypto';
+import { decryptFile, encryptFile, type SecureAttachment, type SecurePayload } from '@/lib/chat-crypto';
 import { useSecureThread, type SecureThread } from '@/lib/secure-chat';
 import { useMentorshipPreviews } from '@/lib/mentorship-previews';
 
@@ -83,7 +83,7 @@ const MEET_DURATIONS = ['30', '45', '60', '90'] as const;
 /* ------------------------------------------------------------------ */
 
 const RASTER_IMAGES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
-const UNREADABLE = 'This message could not be opened on this browser.';
+const UNREADABLE = 'This earlier message was encrypted for one browser only. It becomes readable here once its sender opens this chat in that browser.';
 
 /** What the page needs from secure chat below the page component. */
 const SecureChatContext = createContext<{ encrypt: SecureThread['encrypt']; files: Map<string, SecureAttachment>; viewerId: string } | null>(null);
@@ -873,6 +873,23 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
     return () => { cancelled = true; };
   }, [data, opened, secure.decrypt, secure.unlocked]);
 
+  // Messages this person wrote that only a key kept in this browser opens move to the account key,
+  // so they open in every browser. Each message is tried once per page visit.
+  const moving = useRef(new Set<string>());
+  const { isEarlier, moveToAccountKey } = secure;
+  useEffect(() => {
+    if (!data || !user || !canSend) return;
+    for (const message of data.messages) {
+      const entry = opened.get(message.id);
+      if (message.senderId !== user.id || message.deletedAt || !message.ciphertext || moving.current.has(message.id)
+        || entry?.ciphertext !== message.ciphertext || !entry.payload || !isEarlier(message.ciphertext)) continue;
+      moving.current.add(message.id);
+      void moveToAccountKey({ messageId: message.id, senderId: user.id, kind: message.kind }, entry.payload)
+        .then(() => qc.invalidateQueries({ queryKey: key }))
+        .catch(() => { /* It stays readable here and is tried again on the next visit. */ });
+    }
+  }, [canSend, data, isEarlier, key, moveToAccountKey, opened, qc, user]);
+
   const shownMessages = useMemo(() => (data?.messages ?? []).map((message) => present(message, opened.get(message.id))), [data, opened]);
   const secureFiles = useMemo(() => {
     const files = new Map<string, SecureAttachment>();
@@ -1233,7 +1250,8 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
             <button type="button" onClick={() => { setMessageSearchOpen((open) => !open); setMessageSearch(''); }} aria-label={messageSearchOpen ? 'Close message search' : 'Search this conversation'} aria-expanded={messageSearchOpen} className={`grid h-10 w-10 place-items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${messageSearchOpen ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-muted-foreground hover:bg-secondary hover:text-primary'}`} data-testid="button-toggle-message-search"><Search className="h-4 w-4" /></button>
           </div>
         </header>
-        <SecureChatNotice secure={secure} hasArchive={messages.some((message) => !!message.ciphertext && !message.ciphertext.startsWith(`${DEVICE_MESSAGE_PREFIX}.`))} />
+        <SecureChatNotice secure={secure} hasUnreadable={messages.some((message) => !!message.ciphertext && !message.deletedAt
+          && opened.get(message.id)?.ciphertext === message.ciphertext && !opened.get(message.id)?.payload)} />
         {!thread.guideId && <div role="status" data-testid="status-guide-pending" className="flex shrink-0 gap-3 border-b border-accent/20 bg-accent/5 px-4 py-3 text-sm"><LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-accent" /><p><strong>Guide assignment pending.</strong> The programme team will match a guide. You can read this space, but cannot send messages yet.</p></div>}
         {nextMeeting && <div className="shrink-0 border-b border-border bg-[hsl(var(--ledger-soft))]/60 px-3 py-3 sm:px-5" data-testid="banner-next-meeting">
           <MeetingDetails message={nextMeeting} title={meetingTitle} now={now} viewerId={user.id} compact />
@@ -1273,7 +1291,7 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
                       </div>;
                     }
                     return <MessageCard key={message.id} message={message} own={message.senderId === user.id} startsGroup={startsGroup}
-                      canReply={canReply} canEdit={canReply && !!message.ciphertext?.startsWith(`${DEVICE_MESSAGE_PREFIX}.`) && !!opened.get(message.id)?.payload}
+                      canReply={canReply} canEdit={canReply && !!message.ciphertext && secure.isCurrent(message.ciphertext) && !!opened.get(message.id)?.payload}
                       replyPreview={message.replyToMessageId ? messagesById.get(message.replyToMessageId) : undefined} onPreview={openPreview}
                       onReply={() => startReply(message)} onSaveEdit={(body) => saveMessage(message.id, body)} onDelete={() => removeMessage(message.id)}
                       onReact={(reaction) => void reactToMessage(message.id, reaction)} busy={messageActionsBusy} meetingTitle={meetingTitle} now={now} highlighted={highlightId === message.id} />;

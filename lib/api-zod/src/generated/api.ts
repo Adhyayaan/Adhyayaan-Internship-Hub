@@ -3805,7 +3805,20 @@ export const RegisterMentorshipDeviceResponse = zod.void()
 
 
 /**
- * The signed-in user's secure chat key. A browser-generated recovery code protects new private-key backups.
+ * The secret that opens the signed-in user's chat key. The server derives it from the user ID, so chat opens in any browser.
+ */
+export const getMyChatSecretResponseSecretMin = 43;
+export const getMyChatSecretResponseSecretMax = 43;
+
+
+
+export const GetMyChatSecretResponse = zod.object({
+  "secret": zod.string().min(getMyChatSecretResponseSecretMin).max(getMyChatSecretResponseSecretMax)
+})
+
+
+/**
+ * The signed-in user's secure chat key, encrypted with the account's chat secret.
  */
 export const GetMyChatKeyResponse = zod.object({
   "key": zod.union([zod.object({
@@ -3823,13 +3836,13 @@ export const GetMyChatKeyResponse = zod.object({
 
 
 /**
- * Saves a recovery-code-protected identity, conditional on the previous key ID.
+ * Saves an identity protected by the account's chat secret, conditional on the previous key ID.
  */
 export const saveMyChatKeyBodyPublicKeyMin = 80;
 export const saveMyChatKeyBodyPublicKeyMax = 200;
 
 export const saveMyChatKeyBodyEncryptedPrivateKeyMin = 100;
-export const saveMyChatKeyBodyEncryptedPrivateKeyMax = 1000;
+export const saveMyChatKeyBodyEncryptedPrivateKeyMax = 4000;
 
 export const saveMyChatKeyBodyIvMin = 16;
 export const saveMyChatKeyBodyIvMax = 16;
@@ -4669,6 +4682,26 @@ export const SendSupportGroupMessageResponse = zod.object({
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date()
 })
+
+
+/**
+ * Moves one of the sender's earlier messages, which only an older browser could open, to the current conversation key so that it opens in every browser.
+ */
+export const ReencryptMentorshipMessageParams = zod.object({
+  "enrollmentId": zod.coerce.string().uuid(),
+  "messageId": zod.coerce.string().uuid()
+})
+
+export const reencryptMentorshipMessageBodyCiphertextMin = 60;
+export const reencryptMentorshipMessageBodyCiphertextMax = 65536;
+
+
+
+export const ReencryptMentorshipMessageBody = zod.object({
+  "ciphertext": zod.string().min(reencryptMentorshipMessageBodyCiphertextMin).max(reencryptMentorshipMessageBodyCiphertextMax)
+})
+
+export const ReencryptMentorshipMessageResponse = zod.void()
 
 
 export const EditSupportGroupMessageParams = zod.object({

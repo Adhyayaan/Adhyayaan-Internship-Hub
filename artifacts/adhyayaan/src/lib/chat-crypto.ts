@@ -33,6 +33,10 @@ export class WrongPinError extends Error {
   constructor() { super('That PIN is not correct.'); this.name = 'WrongPinError'; }
 }
 
+export class WrongSecretError extends Error {
+  constructor(message = 'That recovery code did not open this chat key.') { super(message); this.name = 'WrongSecretError'; }
+}
+
 export class DecryptError extends Error {
   constructor(message = 'This message could not be decrypted on this device.') { super(message); this.name = 'DecryptError'; }
 }
@@ -97,13 +101,31 @@ export async function unlockIdentity(userId: string, record: ChatIdentityRecord,
 }
 
 export type RecoveryRecord = Omit<ChatIdentityRecord, 'iterations'>;
+/** A key record that an account key replaced, kept sealed exactly as it was stored. Its own PIN or recovery code opens it. */
+export type ArchivedChatKey = RecoveryRecord & { iterations: number; recoveryCodeProtected: boolean };
 export type RecoveredIdentity = {
   keyId: string;
   publicKey: string;
   privateKey: CryptoKey;
   historyKey: CryptoKey;
   legacy?: { keyId: string; privateKey: CryptoKey };
+  archived?: ArchivedChatKey;
 };
+
+/** Keeps the sealed record small enough for the server's size limit. A record nested deeper than this is dropped. */
+const MAX_ARCHIVED_KEY_LENGTH = 1_400;
+
+function archivedChatKey(value: unknown): ArchivedChatKey | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const record = value as Record<string, unknown>;
+  const strings = ['keyId', 'publicKey', 'encryptedPrivateKey', 'iv', 'salt'] as const;
+  if (!strings.every((field) => typeof record[field] === 'string')) return undefined;
+  if (typeof record.iterations !== 'number' || typeof record.recoveryCodeProtected !== 'boolean') return undefined;
+  return {
+    keyId: record.keyId as string, publicKey: record.publicKey as string, encryptedPrivateKey: record.encryptedPrivateKey as string,
+    iv: record.iv as string, salt: record.salt as string, iterations: record.iterations, recoveryCodeProtected: record.recoveryCodeProtected,
+  };
+}
 
 export function newRecoveryCode(): string {
   return toB64(random(32));
@@ -122,7 +144,9 @@ function recoveryAad(userId: string, record: Pick<RecoveryRecord, 'keyId' | 'pub
   return text(JSON.stringify(['adhyayaan/chat-identity/v2', userId, record.keyId, record.publicKey]));
 }
 
-export async function createRecoveryIdentity(userId: string, code: string, previous?: { record: ChatIdentityRecord; pin: string }) {
+export async function createRecoveryIdentity(
+  userId: string, code: string, previous?: { record: ChatIdentityRecord; pin: string }, replaced?: ArchivedChatKey,
+) {
   const legacyBytes = previous ? await openLegacyIdentity(userId, previous.record, previous.pin) : null;
   try {
     const pair = await subtle().generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair;
@@ -134,10 +158,12 @@ export async function createRecoveryIdentity(userId: string, code: string, previ
       const iv = random(12);
       const record = { keyId, publicKey, salt: toB64(salt), iv: toB64(iv) };
       const legacy = previous && legacyBytes ? { keyId: previous.record.keyId, pkcs8: toB64(legacyBytes) } : undefined;
+      const fits = replaced ? JSON.stringify(replaced).length <= MAX_ARCHIVED_KEY_LENGTH : false;
+      const archived = replaced && fits ? archivedChatKey(replaced) : undefined;
       const historyKey = await recoveryKey(code, salt, 'adhyayaan/chat-history/v2');
       const sealed = await subtle().encrypt({ name: 'AES-GCM', iv, additionalData: recoveryAad(userId, record) },
-        await recoveryKey(code, salt, 'adhyayaan/chat-identity/v2'), text(JSON.stringify({ pkcs8: toB64(pkcs8), legacy })));
-      const identity: RecoveredIdentity = { keyId, publicKey, historyKey, privateKey: await importPrivateKey(pkcs8) };
+        await recoveryKey(code, salt, 'adhyayaan/chat-identity/v2'), text(JSON.stringify({ pkcs8: toB64(pkcs8), legacy, archived })));
+      const identity: RecoveredIdentity = { keyId, publicKey, historyKey, privateKey: await importPrivateKey(pkcs8), archived };
       if (legacy && legacyBytes) identity.legacy = { keyId: legacy.keyId, privateKey: await importPrivateKey(legacyBytes) };
       return { record: { ...record, encryptedPrivateKey: toB64(sealed) }, identity };
     } finally { pkcs8.fill(0); }
@@ -152,21 +178,34 @@ export async function unlockRecoveryIdentity(userId: string, record: RecoveryRec
     plain = await subtle().decrypt({ name: 'AES-GCM', iv: fromB64(record.iv), additionalData: recoveryAad(userId, record) },
       key, fromB64(record.encryptedPrivateKey));
   } catch {
-    throw new Error('That recovery code did not open this chat key.');
+    throw new WrongSecretError();
   }
   const importEncoded = async (encoded: string) => {
     const bytes = fromB64(encoded);
     try { return await importPrivateKey(bytes); } finally { bytes.fill(0); }
   };
   try {
-    const payload = JSON.parse(dec.decode(plain)) as { pkcs8: string; legacy?: { keyId: string; pkcs8: string } };
+    const payload = JSON.parse(dec.decode(plain)) as { pkcs8: string; legacy?: { keyId: string; pkcs8: string }; archived?: unknown };
     const identity: RecoveredIdentity = {
       keyId: record.keyId, publicKey: record.publicKey, privateKey: await importEncoded(payload.pkcs8),
-      historyKey: await recoveryKey(code, salt, 'adhyayaan/chat-history/v2'),
+      historyKey: await recoveryKey(code, salt, 'adhyayaan/chat-history/v2'), archived: archivedChatKey(payload.archived),
     };
     if (payload.legacy) identity.legacy = { keyId: payload.legacy.keyId, privateKey: await importEncoded(payload.legacy.pkcs8) };
     return identity;
   } finally { new Uint8Array(plain).fill(0); }
+}
+
+/**
+ * The account's chat key, opened with the secret the server derives from the user ID. Any browser the
+ * person signs in to gets the same secret, so it opens the same key and reads the same history.
+ * When it replaces an older key that a PIN or recovery code protects, the older record travels with it.
+ */
+export function createAccountIdentity(userId: string, accountSecret: string, replaced?: ArchivedChatKey) {
+  return createRecoveryIdentity(userId, accountSecret, undefined, replaced);
+}
+
+export function unlockAccountIdentity(userId: string, record: RecoveryRecord, accountSecret: string) {
+  return unlockRecoveryIdentity(userId, record, accountSecret);
 }
 
 export type VerifiedParticipant = { userId: string; publicKey: string };

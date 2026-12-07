@@ -1537,6 +1537,14 @@ export interface ChatKeyStatus {
   key: ChatIdentityKey | null;
 }
 
+export interface ChatSecret {
+  /**
+     * @minLength 43
+     * @maxLength 43
+     */
+  secret: string;
+}
+
 export interface ChatIdentityKeyInput {
   keyId: string;
   /**
@@ -1546,7 +1554,7 @@ export interface ChatIdentityKeyInput {
   publicKey: string;
   /**
      * @minLength 100
-     * @maxLength 1000
+     * @maxLength 4000
      */
   encryptedPrivateKey: string;
   /**

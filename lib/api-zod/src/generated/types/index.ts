@@ -95,6 +95,7 @@ export * from './chatReactionInput';
 export * from './chatReactionInputReaction';
 export * from './chatReactionReaction';
 export * from './chatReactionUpdateResponse';
+export * from './chatSecret';
 export * from './course';
 export * from './courseStudyBook';
 export * from './courseStudyBookLesson';
