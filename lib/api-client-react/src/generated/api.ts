@@ -55,6 +55,8 @@ import type {
   CareerQualification,
   CareerQualificationInput,
   CareerQualificationUpdate,
+  ChatIdentityKeyInput,
+  ChatKeyStatus,
   ChatMessageEditInput,
   ChatReactionInput,
   ChatReactionUpdateResponse,
@@ -104,13 +106,19 @@ import type {
   MarkNotificationsReadResult,
   MeetEvent,
   MeetEventInput,
+  MentorshipEncryptedEditInput,
+  MentorshipEncryptedMessageInput,
+  MentorshipEncryptedResponseInput,
+  MentorshipEncryptedUploadInput,
+  MentorshipEncryptedUploadResponse,
   MentorshipMessage,
-  MentorshipMessageInput,
   MentorshipMessagesResponse,
   MentorshipNotificationPreference,
   MentorshipNotificationPreferenceInput,
   MentorshipQuestionResponseInput,
   MentorshipThread,
+  MentorshipThreadKeys,
+  MentorshipThreadKeysInput,
   MentorshipUploadInput,
   MentorshipUploadResponse,
   Notification,
@@ -119,6 +127,11 @@ import type {
   NotificationList,
   NotificationPreferences,
   NotificationPreferencesInput,
+  PasswordResetInput,
+  PasswordResetRequestInput,
+  PasswordResetRequested,
+  PasswordResetTokenInput,
+  PasswordResetTokenStatus,
   PortfolioUploadInput,
   PracticeAnswers,
   PracticeAttempt,
@@ -5518,6 +5531,458 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getCreateNotificationAnnouncementMutationOptions(options), queryClient);
     }
 
+export const getGetMyChatKeyUrl = () => {
+
+
+
+
+  return `/api/mentorship/chat-key`
+}
+
+/**
+ * The signed-in user's secure chat key. The private key is encrypted with the user's chat PIN, which the server never receives.
+ */
+export const getMyChatKey = async ( options?: Parameters<typeof customFetch>[1]): Promise<ChatKeyStatus> => {
+
+  return customFetch<ChatKeyStatus>(getGetMyChatKeyUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyChatKeyQueryKey = () => {
+    return [
+    `/api/mentorship/chat-key`
+    ] as const;
+    }
+
+
+export const getGetMyChatKeyQueryOptions = <TData = Awaited<ReturnType<typeof getMyChatKey>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyChatKey>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyChatKeyQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyChatKey>>> = ({ signal }) => getMyChatKey({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyChatKey>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMyChatKeyQueryResult = NonNullable<Awaited<ReturnType<typeof getMyChatKey>>>
+export type GetMyChatKeyQueryError = ErrorType<void>
+
+
+export function useGetMyChatKey<TData = Awaited<ReturnType<typeof getMyChatKey>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyChatKey>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyChatKey>>,
+          TError,
+          Awaited<ReturnType<typeof getMyChatKey>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyChatKey<TData = Awaited<ReturnType<typeof getMyChatKey>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyChatKey>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyChatKey>>,
+          TError,
+          Awaited<ReturnType<typeof getMyChatKey>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyChatKey<TData = Awaited<ReturnType<typeof getMyChatKey>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyChatKey>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetMyChatKey<TData = Awaited<ReturnType<typeof getMyChatKey>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyChatKey>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMyChatKeyQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveMyChatKeyUrl = () => {
+
+
+
+
+  return `/api/mentorship/chat-key`
+}
+
+/**
+ * Sets up secure chat, or replaces the key after a forgotten PIN. Replacing it removes every conversation key shared with the old key.
+ */
+export const saveMyChatKey = async (chatIdentityKeyInput: ChatIdentityKeyInput, options?: Parameters<typeof customFetch>[1]): Promise<ChatKeyStatus> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ChatKeyStatus>(getSaveMyChatKeyUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatIdentityKeyInput)
+  }
+);}
+
+
+
+
+
+export const getSaveMyChatKeyMutationKey = () => ['saveMyChatKey'] as const;
+
+export const getSaveMyChatKeyMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMyChatKey>>, TError,SaveMyChatKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveMyChatKey>>, TError,SaveMyChatKeyMutationVariables, TContext> => {
+
+const mutationKey = getSaveMyChatKeyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveMyChatKey>>, SaveMyChatKeyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveMyChatKey(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveMyChatKeyMutationResult = NonNullable<Awaited<ReturnType<typeof saveMyChatKey>>>
+    export type SaveMyChatKeyMutationBody = BodyType<ChatIdentityKeyInput>
+    export type SaveMyChatKeyMutationError = ErrorType<void>
+    export type SaveMyChatKeyMutationVariables = {data: BodyType<ChatIdentityKeyInput>}
+
+    export const useSaveMyChatKey = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMyChatKey>>, TError,SaveMyChatKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveMyChatKey>>,
+        TError,
+        SaveMyChatKeyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveMyChatKeyMutationOptions(options), queryClient);
+    }
+
+export const getGetMentorshipThreadKeysUrl = (enrollmentId: string,) => {
+
+
+
+
+  return `/api/mentorship/threads/${enrollmentId}/keys`
+}
+
+export const getMentorshipThreadKeys = async (enrollmentId: string, options?: Parameters<typeof customFetch>[1]): Promise<MentorshipThreadKeys> => {
+
+  return customFetch<MentorshipThreadKeys>(getGetMentorshipThreadKeysUrl(enrollmentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMentorshipThreadKeysQueryKey = (enrollmentId: string,) => {
+    return [
+    `/api/mentorship/threads/${enrollmentId}/keys`
+    ] as const;
+    }
+
+
+export const getGetMentorshipThreadKeysQueryOptions = <TData = Awaited<ReturnType<typeof getMentorshipThreadKeys>>, TError = ErrorType<void>>(enrollmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMentorshipThreadKeys>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMentorshipThreadKeysQueryKey(enrollmentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMentorshipThreadKeys>>> = ({ signal }) => getMentorshipThreadKeys(enrollmentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: enrollmentId !== null && enrollmentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMentorshipThreadKeys>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMentorshipThreadKeysQueryResult = NonNullable<Awaited<ReturnType<typeof getMentorshipThreadKeys>>>
+export type GetMentorshipThreadKeysQueryError = ErrorType<void>
+
+
+export function useGetMentorshipThreadKeys<TData = Awaited<ReturnType<typeof getMentorshipThreadKeys>>, TError = ErrorType<void>>(
+ enrollmentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMentorshipThreadKeys>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMentorshipThreadKeys>>,
+          TError,
+          Awaited<ReturnType<typeof getMentorshipThreadKeys>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMentorshipThreadKeys<TData = Awaited<ReturnType<typeof getMentorshipThreadKeys>>, TError = ErrorType<void>>(
+ enrollmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMentorshipThreadKeys>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMentorshipThreadKeys>>,
+          TError,
+          Awaited<ReturnType<typeof getMentorshipThreadKeys>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMentorshipThreadKeys<TData = Awaited<ReturnType<typeof getMentorshipThreadKeys>>, TError = ErrorType<void>>(
+ enrollmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMentorshipThreadKeys>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetMentorshipThreadKeys<TData = Awaited<ReturnType<typeof getMentorshipThreadKeys>>, TError = ErrorType<void>>(
+ enrollmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMentorshipThreadKeys>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMentorshipThreadKeysQueryOptions(enrollmentId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getShareMentorshipThreadKeysUrl = (enrollmentId: string,) => {
+
+
+
+
+  return `/api/mentorship/threads/${enrollmentId}/keys`
+}
+
+/**
+ * Stores the conversation key wrapped for participants who do not have it yet. A valid wrapped key is never overwritten.
+ */
+export const shareMentorshipThreadKeys = async (enrollmentId: string,
+    mentorshipThreadKeysInput: MentorshipThreadKeysInput, options?: Parameters<typeof customFetch>[1]): Promise<MentorshipThreadKeys> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MentorshipThreadKeys>(getShareMentorshipThreadKeysUrl(enrollmentId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(mentorshipThreadKeysInput)
+  }
+);}
+
+
+
+
+
+export const getShareMentorshipThreadKeysMutationKey = () => ['shareMentorshipThreadKeys'] as const;
+
+export const getShareMentorshipThreadKeysMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareMentorshipThreadKeys>>, TError,ShareMentorshipThreadKeysMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof shareMentorshipThreadKeys>>, TError,ShareMentorshipThreadKeysMutationVariables, TContext> => {
+
+const mutationKey = getShareMentorshipThreadKeysMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof shareMentorshipThreadKeys>>, ShareMentorshipThreadKeysMutationVariables> = (props) => {
+          const {enrollmentId,data} = props ?? {};
+
+          return  shareMentorshipThreadKeys(enrollmentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ShareMentorshipThreadKeysMutationResult = NonNullable<Awaited<ReturnType<typeof shareMentorshipThreadKeys>>>
+    export type ShareMentorshipThreadKeysMutationBody = BodyType<MentorshipThreadKeysInput>
+    export type ShareMentorshipThreadKeysMutationError = ErrorType<void>
+    export type ShareMentorshipThreadKeysMutationVariables = {enrollmentId: string;data: BodyType<MentorshipThreadKeysInput>}
+
+    export const useShareMentorshipThreadKeys = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareMentorshipThreadKeys>>, TError,ShareMentorshipThreadKeysMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof shareMentorshipThreadKeys>>,
+        TError,
+        ShareMentorshipThreadKeysMutationVariables,
+        TContext
+      > => {
+      return useMutation(getShareMentorshipThreadKeysMutationOptions(options), queryClient);
+    }
+
+export const getEncryptLegacyMentorshipMessageUrl = (enrollmentId: string,
+    messageId: string,) => {
+
+
+
+
+  return `/api/mentorship/threads/${enrollmentId}/messages/${messageId}/encrypt`
+}
+
+/**
+ * Replaces a message saved before secure chat with its encrypted form and deletes the readable text.
+ */
+export const encryptLegacyMentorshipMessage = async (enrollmentId: string,
+    messageId: string,
+    mentorshipEncryptedEditInput: MentorshipEncryptedEditInput, options?: Parameters<typeof customFetch>[1]): Promise<MentorshipMessage> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MentorshipMessage>(getEncryptLegacyMentorshipMessageUrl(enrollmentId,messageId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(mentorshipEncryptedEditInput)
+  }
+);}
+
+
+
+
+
+export const getEncryptLegacyMentorshipMessageMutationKey = () => ['encryptLegacyMentorshipMessage'] as const;
+
+export const getEncryptLegacyMentorshipMessageMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof encryptLegacyMentorshipMessage>>, TError,EncryptLegacyMentorshipMessageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof encryptLegacyMentorshipMessage>>, TError,EncryptLegacyMentorshipMessageMutationVariables, TContext> => {
+
+const mutationKey = getEncryptLegacyMentorshipMessageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof encryptLegacyMentorshipMessage>>, EncryptLegacyMentorshipMessageMutationVariables> = (props) => {
+          const {enrollmentId,messageId,data} = props ?? {};
+
+          return  encryptLegacyMentorshipMessage(enrollmentId,messageId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EncryptLegacyMentorshipMessageMutationResult = NonNullable<Awaited<ReturnType<typeof encryptLegacyMentorshipMessage>>>
+    export type EncryptLegacyMentorshipMessageMutationBody = BodyType<MentorshipEncryptedEditInput>
+    export type EncryptLegacyMentorshipMessageMutationError = ErrorType<void>
+    export type EncryptLegacyMentorshipMessageMutationVariables = {enrollmentId: string;messageId: string;data: BodyType<MentorshipEncryptedEditInput>}
+
+    export const useEncryptLegacyMentorshipMessage = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof encryptLegacyMentorshipMessage>>, TError,EncryptLegacyMentorshipMessageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof encryptLegacyMentorshipMessage>>,
+        TError,
+        EncryptLegacyMentorshipMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEncryptLegacyMentorshipMessageMutationOptions(options), queryClient);
+    }
+
 export const getListMentorshipMessagesUrl = (enrollmentId: string,) => {
 
 
@@ -5622,7 +6087,7 @@ export const getSendMentorshipMessageUrl = (enrollmentId: string,) => {
 }
 
 export const sendMentorshipMessage = async (enrollmentId: string,
-    mentorshipMessageInput: MentorshipMessageInput, options?: Parameters<typeof customFetch>[1]): Promise<MentorshipMessage> => {
+    mentorshipEncryptedMessageInput: MentorshipEncryptedMessageInput, options?: Parameters<typeof customFetch>[1]): Promise<MentorshipMessage> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -5643,7 +6108,7 @@ return customFetch<MentorshipMessage>(getSendMentorshipMessageUrl(enrollmentId),
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(mentorshipMessageInput)
+    body: JSON.stringify(mentorshipEncryptedMessageInput)
   }
 );}
 
@@ -5681,9 +6146,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type SendMentorshipMessageMutationResult = NonNullable<Awaited<ReturnType<typeof sendMentorshipMessage>>>
-    export type SendMentorshipMessageMutationBody = BodyType<MentorshipMessageInput>
+    export type SendMentorshipMessageMutationBody = BodyType<MentorshipEncryptedMessageInput>
     export type SendMentorshipMessageMutationError = ErrorType<void>
-    export type SendMentorshipMessageMutationVariables = {enrollmentId: string;data: BodyType<MentorshipMessageInput>}
+    export type SendMentorshipMessageMutationVariables = {enrollmentId: string;data: BodyType<MentorshipEncryptedMessageInput>}
 
     export const useSendMentorshipMessage = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendMentorshipMessage>>, TError,SendMentorshipMessageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -5707,7 +6172,7 @@ export const getEditMentorshipMessageUrl = (enrollmentId: string,
 
 export const editMentorshipMessage = async (enrollmentId: string,
     messageId: string,
-    chatMessageEditInput: ChatMessageEditInput, options?: Parameters<typeof customFetch>[1]): Promise<MentorshipMessage> => {
+    mentorshipEncryptedEditInput: MentorshipEncryptedEditInput, options?: Parameters<typeof customFetch>[1]): Promise<MentorshipMessage> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -5728,7 +6193,7 @@ return customFetch<MentorshipMessage>(getEditMentorshipMessageUrl(enrollmentId,m
     ...options,
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(chatMessageEditInput)
+    body: JSON.stringify(mentorshipEncryptedEditInput)
   }
 );}
 
@@ -5766,9 +6231,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type EditMentorshipMessageMutationResult = NonNullable<Awaited<ReturnType<typeof editMentorshipMessage>>>
-    export type EditMentorshipMessageMutationBody = BodyType<ChatMessageEditInput>
+    export type EditMentorshipMessageMutationBody = BodyType<MentorshipEncryptedEditInput>
     export type EditMentorshipMessageMutationError = ErrorType<void>
-    export type EditMentorshipMessageMutationVariables = {enrollmentId: string;messageId: string;data: BodyType<ChatMessageEditInput>}
+    export type EditMentorshipMessageMutationVariables = {enrollmentId: string;messageId: string;data: BodyType<MentorshipEncryptedEditInput>}
 
     export const useEditMentorshipMessage = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof editMentorshipMessage>>, TError,EditMentorshipMessageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -5947,7 +6412,7 @@ export const getAnswerMentorshipQuestionUrl = (enrollmentId: string,
 
 export const answerMentorshipQuestion = async (enrollmentId: string,
     questionId: string,
-    mentorshipQuestionResponseInput: MentorshipQuestionResponseInput, options?: Parameters<typeof customFetch>[1]): Promise<MentorshipMessage> => {
+    mentorshipEncryptedResponseInput: MentorshipEncryptedResponseInput, options?: Parameters<typeof customFetch>[1]): Promise<MentorshipMessage> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -5968,7 +6433,7 @@ return customFetch<MentorshipMessage>(getAnswerMentorshipQuestionUrl(enrollmentI
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(mentorshipQuestionResponseInput)
+    body: JSON.stringify(mentorshipEncryptedResponseInput)
   }
 );}
 
@@ -6006,9 +6471,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type AnswerMentorshipQuestionMutationResult = NonNullable<Awaited<ReturnType<typeof answerMentorshipQuestion>>>
-    export type AnswerMentorshipQuestionMutationBody = BodyType<MentorshipQuestionResponseInput>
+    export type AnswerMentorshipQuestionMutationBody = BodyType<MentorshipEncryptedResponseInput>
     export type AnswerMentorshipQuestionMutationError = ErrorType<void>
-    export type AnswerMentorshipQuestionMutationVariables = {enrollmentId: string;questionId: string;data: BodyType<MentorshipQuestionResponseInput>}
+    export type AnswerMentorshipQuestionMutationVariables = {enrollmentId: string;questionId: string;data: BodyType<MentorshipEncryptedResponseInput>}
 
     export const useAnswerMentorshipQuestion = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerMentorshipQuestion>>, TError,AnswerMentorshipQuestionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -6029,8 +6494,11 @@ export const getRequestMentorshipUploadUrl = (enrollmentId: string,) => {
   return `/api/mentorship/threads/${enrollmentId}/uploads`
 }
 
+/**
+ * Upload links for encrypted files. The name and type of the file travel only inside the encrypted message.
+ */
 export const requestMentorshipUpload = async (enrollmentId: string,
-    mentorshipUploadInput: MentorshipUploadInput, options?: Parameters<typeof customFetch>[1]): Promise<MentorshipUploadResponse> => {
+    mentorshipEncryptedUploadInput: MentorshipEncryptedUploadInput, options?: Parameters<typeof customFetch>[1]): Promise<MentorshipEncryptedUploadResponse> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -6046,12 +6514,12 @@ export const requestMentorshipUpload = async (enrollmentId: string,
     }
     return headers;
   };
-return customFetch<MentorshipUploadResponse>(getRequestMentorshipUploadUrl(enrollmentId),
+return customFetch<MentorshipEncryptedUploadResponse>(getRequestMentorshipUploadUrl(enrollmentId),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(mentorshipUploadInput)
+    body: JSON.stringify(mentorshipEncryptedUploadInput)
   }
 );}
 
@@ -6089,9 +6557,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type RequestMentorshipUploadMutationResult = NonNullable<Awaited<ReturnType<typeof requestMentorshipUpload>>>
-    export type RequestMentorshipUploadMutationBody = BodyType<MentorshipUploadInput>
+    export type RequestMentorshipUploadMutationBody = BodyType<MentorshipEncryptedUploadInput>
     export type RequestMentorshipUploadMutationError = ErrorType<void>
-    export type RequestMentorshipUploadMutationVariables = {enrollmentId: string;data: BodyType<MentorshipUploadInput>}
+    export type RequestMentorshipUploadMutationVariables = {enrollmentId: string;data: BodyType<MentorshipEncryptedUploadInput>}
 
     export const useRequestMentorshipUpload = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestMentorshipUpload>>, TError,RequestMentorshipUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -9370,6 +9838,255 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getCompleteInitialPasswordChangeMutationOptions(options), queryClient);
+    }
+
+export const getRequestPasswordResetUrl = () => {
+
+
+
+
+  return `/api/auth/password/forgot`
+}
+
+/**
+ * Emails a one-time reset link if an account uses this address. The reply is the same whether or not it does.
+ */
+export const requestPasswordReset = async (passwordResetRequestInput: PasswordResetRequestInput, options?: Parameters<typeof customFetch>[1]): Promise<PasswordResetRequested> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PasswordResetRequested>(getRequestPasswordResetUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(passwordResetRequestInput)
+  }
+);}
+
+
+
+
+
+export const getRequestPasswordResetMutationKey = () => ['requestPasswordReset'] as const;
+
+export const getRequestPasswordResetMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestPasswordReset>>, TError,RequestPasswordResetMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestPasswordReset>>, TError,RequestPasswordResetMutationVariables, TContext> => {
+
+const mutationKey = getRequestPasswordResetMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestPasswordReset>>, RequestPasswordResetMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestPasswordReset(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestPasswordResetMutationResult = NonNullable<Awaited<ReturnType<typeof requestPasswordReset>>>
+    export type RequestPasswordResetMutationBody = BodyType<PasswordResetRequestInput>
+    export type RequestPasswordResetMutationError = ErrorType<void>
+    export type RequestPasswordResetMutationVariables = {data: BodyType<PasswordResetRequestInput>}
+
+    export const useRequestPasswordReset = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestPasswordReset>>, TError,RequestPasswordResetMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestPasswordReset>>,
+        TError,
+        RequestPasswordResetMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestPasswordResetMutationOptions(options), queryClient);
+    }
+
+export const getCheckPasswordResetTokenUrl = () => {
+
+
+
+
+  return `/api/auth/password/reset/check`
+}
+
+export const checkPasswordResetToken = async (passwordResetTokenInput: PasswordResetTokenInput, options?: Parameters<typeof customFetch>[1]): Promise<PasswordResetTokenStatus> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PasswordResetTokenStatus>(getCheckPasswordResetTokenUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(passwordResetTokenInput)
+  }
+);}
+
+
+
+
+
+export const getCheckPasswordResetTokenMutationKey = () => ['checkPasswordResetToken'] as const;
+
+export const getCheckPasswordResetTokenMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkPasswordResetToken>>, TError,CheckPasswordResetTokenMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkPasswordResetToken>>, TError,CheckPasswordResetTokenMutationVariables, TContext> => {
+
+const mutationKey = getCheckPasswordResetTokenMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkPasswordResetToken>>, CheckPasswordResetTokenMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  checkPasswordResetToken(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckPasswordResetTokenMutationResult = NonNullable<Awaited<ReturnType<typeof checkPasswordResetToken>>>
+    export type CheckPasswordResetTokenMutationBody = BodyType<PasswordResetTokenInput>
+    export type CheckPasswordResetTokenMutationError = ErrorType<void>
+    export type CheckPasswordResetTokenMutationVariables = {data: BodyType<PasswordResetTokenInput>}
+
+    export const useCheckPasswordResetToken = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkPasswordResetToken>>, TError,CheckPasswordResetTokenMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkPasswordResetToken>>,
+        TError,
+        CheckPasswordResetTokenMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckPasswordResetTokenMutationOptions(options), queryClient);
+    }
+
+export const getResetPasswordUrl = () => {
+
+
+
+
+  return `/api/auth/password/reset`
+}
+
+export const resetPassword = async (passwordResetInput: PasswordResetInput, options?: Parameters<typeof customFetch>[1]): Promise<Session> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Session>(getResetPasswordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(passwordResetInput)
+  }
+);}
+
+
+
+
+
+export const getResetPasswordMutationKey = () => ['resetPassword'] as const;
+
+export const getResetPasswordMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetPassword>>, TError,ResetPasswordMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resetPassword>>, TError,ResetPasswordMutationVariables, TContext> => {
+
+const mutationKey = getResetPasswordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resetPassword>>, ResetPasswordMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  resetPassword(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResetPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof resetPassword>>>
+    export type ResetPasswordMutationBody = BodyType<PasswordResetInput>
+    export type ResetPasswordMutationError = ErrorType<void>
+    export type ResetPasswordMutationVariables = {data: BodyType<PasswordResetInput>}
+
+    export const useResetPassword = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetPassword>>, TError,ResetPasswordMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resetPassword>>,
+        TError,
+        ResetPasswordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResetPasswordMutationOptions(options), queryClient);
     }
 
 export const getLogoutUrl = () => {

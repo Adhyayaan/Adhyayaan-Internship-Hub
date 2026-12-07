@@ -36,4 +36,11 @@ export interface MentorshipMessage {
   /** @nullable */
   deletedAt: Date | null;
   createdAt: Date;
+  /**
+     * End-to-end encrypted content. When set, body, meeting fields and question options are empty.
+     * @nullable
+     */
+  ciphertext: string | null;
+  /** @nullable */
+  encryptionVersion: number | null;
 }

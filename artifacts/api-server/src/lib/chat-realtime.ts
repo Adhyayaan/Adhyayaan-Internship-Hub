@@ -48,6 +48,7 @@ type RoomKind = "mentorship" | "support-group";
 type ChatEvent =
   | { id: string; type: "mentorship.message"; roomId: string; messageId: string }
   | { id: string; type: "mentorship.read"; roomId: string; actorId: string }
+  | { id: string; type: "mentorship.keys"; roomId: string }
   | { id: string; type: "mentorship.typing"; roomId: string; actorId: string; name: string; typing: boolean }
   | { id: string; type: "mentorship.notification"; recipientId: string; roomId: string; messageId: string }
   | { id: string; type: "support-group.message"; roomId: string; messageId: string }
@@ -321,6 +322,7 @@ function mentorshipMessageForViewer(
       size: attachment.size,
       downloadUrl: `/api/mentorship/attachments/${attachment.id}`,
       isImage: attachment.contentType.startsWith("image/"),
+      encrypted: attachment.encrypted,
     })),
   };
 }
@@ -444,6 +446,10 @@ async function dispatch(event: ChatEvent) {
     return;
   }
 
+  if (event.type === "mentorship.keys") {
+    publishToRoom(key, { type: event.type, enrollmentId: event.roomId });
+    return;
+  }
   if (event.type === "mentorship.read") {
     publishToRoom(key, { type: event.type, enrollmentId: event.roomId, userId: event.actorId }, event.actorId);
     return;
@@ -519,6 +525,11 @@ export function publishMentorshipRealtimeMessage(enrollmentId: string, messageId
 
 export function publishMentorshipRealtimeRead(enrollmentId: string, actorId: string) {
   void publishChatEvent({ id: randomUUID(), type: "mentorship.read", roomId: enrollmentId, actorId });
+}
+
+/** A participant's chat key or the conversation key changed: open apps reload the keys. */
+export function publishMentorshipRealtimeKeys(enrollmentId: string) {
+  void publishChatEvent({ id: randomUUID(), type: "mentorship.keys", roomId: enrollmentId });
 }
 
 export function publishMentorshipRealtimeTyping(enrollmentId: string, actorId: string, name: string, typing: boolean) {

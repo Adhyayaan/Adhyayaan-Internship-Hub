@@ -17,7 +17,7 @@ import AiStudio from '@/pages/ai';
 import LivePractice from '@/pages/ai-live';
 import Profile from '@/pages/profile';
 import StudyPage from '@/pages/study';
-import { AuthSplash, CompleteProfile, Login, Register, Welcome } from '@/pages/auth';
+import { AuthSplash, CompleteProfile, ForgotPassword, Login, Register, ResetPassword, Welcome } from '@/pages/auth';
 import { assessmentHref, authHref, useAuth } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
 import Assessment, { AssessmentGuide, LearningReportPage } from '@/pages/assessment';
@@ -49,17 +49,21 @@ function Router() {
   const [loc] = useLocation();
   const here = useHere();
   const { user, isLoading } = useAuth();
-  if (!isLoading && user?.mustChangePassword && loc !== '/change-password') return <Redirect to="/change-password" replace />;
+  // A reset link must open even for a signed-in account, or its token would be lost in a redirect.
+  const recovering = loc === '/reset-password' || loc === '/forgot-password';
+  if (!isLoading && user?.mustChangePassword && loc !== '/change-password' && !recovering) return <Redirect to="/change-password" replace />;
   // Students who signed up with Google add their college and discipline before anything else.
   const needsProfile = !!user && !user.isGuide && !user.isAdmin && !user.isSuperadmin && !user.mustChangePassword && (!user.college.trim() || !user.discipline.trim());
-  if (!isLoading && needsProfile && loc !== '/complete-profile') return <Redirect to={`/complete-profile?next=${encodeURIComponent(here)}`} replace />;
+  if (!isLoading && needsProfile && loc !== '/complete-profile' && !recovering) return <Redirect to={`/complete-profile?next=${encodeURIComponent(here)}`} replace />;
   if (loc === '/complete-profile') return <RoutedErrorBoundary><CompleteProfile /></RoutedErrorBoundary>;
-  if (loc === '/login' || loc === '/register') {
+  if (loc === '/login' || loc === '/register' || loc === '/forgot-password' || loc === '/reset-password') {
     return (
       <RoutedErrorBoundary>
         <Switch>
           <Route path="/login" component={Login} />
           <Route path="/register" component={Register} />
+          <Route path="/forgot-password" component={ForgotPassword} />
+          <Route path="/reset-password" component={ResetPassword} />
         </Switch>
       </RoutedErrorBoundary>
     );

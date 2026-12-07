@@ -927,6 +927,85 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/NotificationAnnouncementResult" }
         "403": { description: Superadmin access required }
+  /mentorship/chat-key:
+    get:
+      operationId: getMyChatKey
+      description: The signed-in user's secure chat key. The private key is encrypted with the user's chat PIN, which the server never receives.
+      responses:
+        "200":
+          description: The key, or null when secure chat is not set up
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChatKeyStatus" }
+        "401": { description: Sign in first }
+    put:
+      operationId: saveMyChatKey
+      description: Sets up secure chat, or replaces the key after a forgotten PIN. Replacing it removes every conversation key shared with the old key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChatIdentityKeyInput" }
+      responses:
+        "200":
+          description: The saved key
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChatKeyStatus" }
+        "400": { description: Invalid key }
+        "401": { description: Sign in first }
+  /mentorship/threads/{enrollmentId}/keys:
+    parameters:
+      - { name: enrollmentId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMentorshipThreadKeys
+      responses:
+        "200":
+          description: Participants' public keys and the conversation key wrapped for the signed-in user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MentorshipThreadKeys" }
+        "401": { description: Sign in first }
+        "403": { description: Student or assigned guide access required }
+    put:
+      operationId: shareMentorshipThreadKeys
+      description: Stores the conversation key wrapped for participants who do not have it yet. A valid wrapped key is never overwritten.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MentorshipThreadKeysInput" }
+      responses:
+        "200":
+          description: Updated key state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MentorshipThreadKeys" }
+        "400": { description: Invalid wrapped key }
+        "401": { description: Sign in first }
+        "403": { description: Student or assigned guide access required }
+        "409": { description: The conversation already uses a different key }
+  /mentorship/threads/{enrollmentId}/messages/{messageId}/encrypt:
+    parameters:
+      - { name: enrollmentId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: messageId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: encryptLegacyMentorshipMessage
+      description: Replaces a message saved before secure chat with its encrypted form and deletes the readable text.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MentorshipEncryptedEditInput" }
+      responses:
+        "200":
+          description: The encrypted message
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MentorshipMessage" }
+        "400": { description: Invalid ciphertext }
+        "403": { description: Student or assigned guide access required }
+        "404": { description: Message not found or already encrypted }
   /mentorship/threads/{enrollmentId}/messages:
     parameters:
       - { name: enrollmentId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -947,7 +1026,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/MentorshipMessageInput" }
+            schema: { $ref: "#/components/schemas/MentorshipEncryptedMessageInput" }
       responses:
         "201":
           description: Message saved and sent to the course conversation
@@ -968,7 +1047,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/ChatMessageEditInput" }
+            schema: { $ref: "#/components/schemas/MentorshipEncryptedEditInput" }
       responses:
         "200":
           description: Updated text message
@@ -1020,7 +1099,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/MentorshipQuestionResponseInput" }
+            schema: { $ref: "#/components/schemas/MentorshipEncryptedResponseInput" }
       responses:
         "201":
           description: Formative response saved as a private conversation message
@@ -1036,17 +1115,18 @@ paths:
       - { name: enrollmentId, in: path, required: true, schema: { type: string, format: uuid } }
     post:
       operationId: requestMentorshipUpload
+      description: Upload links for encrypted files. The name and type of the file travel only inside the encrypted message.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/MentorshipUploadInput" }
+            schema: { $ref: "#/components/schemas/MentorshipEncryptedUploadInput" }
       responses:
         "201":
           description: Short-lived private upload URL and signed attachment token
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/MentorshipUploadResponse" }
+              schema: { $ref: "#/components/schemas/MentorshipEncryptedUploadResponse" }
         "400": { description: Unsupported file type or size }
         "401": { description: Sign in first }
         "403": { description: Student or assigned guide access required }
@@ -1610,6 +1690,54 @@ paths:
         "400": { description: New password does not meet the length requirement }
         "401": { description: Sign in first }
         "409": { description: This account does not need an initial password change }
+  /auth/password/forgot:
+    post:
+      operationId: requestPasswordReset
+      description: Emails a one-time reset link if an account uses this address. The reply is the same whether or not it does.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordResetRequestInput" }
+      responses:
+        "202":
+          description: If the account exists, a reset link is on its way
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PasswordResetRequested" }
+        "400": { description: Invalid email }
+        "429": { description: Too many attempts }
+  /auth/password/reset/check:
+    post:
+      operationId: checkPasswordResetToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordResetTokenInput" }
+      responses:
+        "200":
+          description: Whether the reset link can still be used
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PasswordResetTokenStatus" }
+        "429": { description: Too many attempts }
+  /auth/password/reset:
+    post:
+      operationId: resetPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordResetInput" }
+      responses:
+        "200":
+          description: Password changed; every other session is signed out and this browser is signed in
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { description: "The link is invalid or expired, or the password is too short" }
+        "429": { description: Too many attempts }
   /auth/logout:
     post:
       operationId: logout
@@ -2948,7 +3076,7 @@ components:
           items: { type: string, maxLength: 4096 }
     MentorshipAttachment:
       type: object
-      required: [id, fileName, contentType, size, downloadUrl, isImage]
+      required: [id, fileName, contentType, size, downloadUrl, isImage, encrypted]
       properties:
         id: { type: string, format: uuid }
         fileName: { type: string }
@@ -2956,9 +3084,10 @@ components:
         size: { type: integer }
         downloadUrl: { type: string }
         isImage: { type: boolean }
+        encrypted: { type: boolean, description: "The file is encrypted; its name, type and key are in the message ciphertext" }
     MentorshipMessage:
       type: object
-      required: [id, enrollmentId, senderId, senderName, senderRole, kind, body, meetingUrl, meetingStartsAt, meetingAgenda, question, replyToMessageId, attachments, reactions, readByCount, editedAt, deletedAt, createdAt]
+      required: [id, enrollmentId, senderId, senderName, senderRole, kind, body, meetingUrl, meetingStartsAt, meetingAgenda, question, replyToMessageId, attachments, reactions, readByCount, editedAt, deletedAt, createdAt, ciphertext, encryptionVersion]
       properties:
         id: { type: string, format: uuid }
         enrollmentId: { type: string, format: uuid }
@@ -2981,6 +3110,8 @@ components:
         editedAt: { type: ["string", "null"], format: date-time }
         deletedAt: { type: ["string", "null"], format: date-time }
         createdAt: { type: string, format: date-time }
+        ciphertext: { type: ["string", "null"], description: "End-to-end encrypted content. When set, body, meeting fields and question options are empty." }
+        encryptionVersion: { type: ["integer", "null"] }
     MentorshipQuestion:
       type: object
       required: [type, options]
@@ -3053,6 +3184,122 @@ components:
           type: array
           maxItems: 5
           items: { type: string, maxLength: 4096 }
+    MentorshipEncryptedMessageInput:
+      type: object
+      required: [id, kind, ciphertext]
+      properties:
+        id: { type: string, format: uuid, description: Chosen by the sender because it is part of the encrypted data }
+        kind: { type: string, enum: [text, meeting, question] }
+        ciphertext: { type: string, minLength: 60, maxLength: 65536 }
+        replyToMessageId: { type: string, format: uuid }
+        uploadTokens:
+          type: array
+          maxItems: 5
+          items: { type: string, maxLength: 4096 }
+    MentorshipEncryptedEditInput:
+      type: object
+      required: [ciphertext]
+      properties:
+        ciphertext: { type: string, minLength: 60, maxLength: 65536 }
+    MentorshipEncryptedResponseInput:
+      type: object
+      required: [id, ciphertext]
+      properties:
+        id: { type: string, format: uuid }
+        ciphertext: { type: string, minLength: 60, maxLength: 65536 }
+    MentorshipEncryptedUploadInput:
+      type: object
+      required: [size]
+      properties:
+        size: { type: integer, minimum: 17, maximum: 10485776 }
+    MentorshipEncryptedUploadResponse:
+      type: object
+      required: [uploadUrl, uploadToken, expiresAt, attachmentId]
+      properties:
+        uploadUrl: { type: string, format: uri }
+        uploadToken: { type: string }
+        expiresAt: { type: string, format: date-time }
+        attachmentId: { type: string, format: uuid }
+    ChatIdentityKey:
+      type: object
+      required: [keyId, publicKey, encryptedPrivateKey, iv, salt, iterations, createdAt, replacedEarlierKey]
+      properties:
+        keyId: { type: string, format: uuid }
+        publicKey: { type: string }
+        encryptedPrivateKey: { type: string }
+        iv: { type: string }
+        salt: { type: string }
+        iterations: { type: integer }
+        createdAt: { type: string, format: date-time }
+        replacedEarlierKey: { type: boolean }
+    ChatKeyStatus:
+      type: object
+      required: [key]
+      properties:
+        key:
+          anyOf:
+            - { $ref: "#/components/schemas/ChatIdentityKey" }
+            - { type: "null" }
+    ChatIdentityKeyInput:
+      type: object
+      required: [keyId, publicKey, encryptedPrivateKey, iv, salt, iterations]
+      properties:
+        keyId: { type: string, format: uuid }
+        publicKey: { type: string, minLength: 80, maxLength: 200 }
+        encryptedPrivateKey: { type: string, minLength: 100, maxLength: 400 }
+        iv: { type: string, minLength: 16, maxLength: 16 }
+        salt: { type: string, minLength: 22, maxLength: 22 }
+        iterations: { type: integer, minimum: 100000, maximum: 5000000 }
+    MentorshipThreadParticipantKey:
+      type: object
+      required: [userId, name, role, keyId, publicKey, keyCreatedAt, keyReplacedEarlierKey, hasThreadKey]
+      properties:
+        userId: { type: string, format: uuid }
+        name: { type: string }
+        role: { type: string, enum: [student, guide] }
+        keyId: { type: ["string", "null"], format: uuid }
+        publicKey: { type: ["string", "null"] }
+        keyCreatedAt: { type: ["string", "null"], format: date-time }
+        keyReplacedEarlierKey: { type: boolean }
+        hasThreadKey: { type: boolean }
+    MentorshipThreadKeyWrap:
+      type: object
+      required: [threadKeyId, recipientKeyId, ephemeralPublicKey, iv, wrappedKey]
+      properties:
+        threadKeyId: { type: string, format: uuid }
+        recipientKeyId: { type: string, format: uuid }
+        ephemeralPublicKey: { type: string }
+        iv: { type: string }
+        wrappedKey: { type: string }
+    MentorshipThreadKeys:
+      type: object
+      required: [threadKeyId, participants, myWrap]
+      properties:
+        threadKeyId: { type: ["string", "null"], format: uuid }
+        participants: { type: array, items: { $ref: "#/components/schemas/MentorshipThreadParticipantKey" } }
+        myWrap:
+          anyOf:
+            - { $ref: "#/components/schemas/MentorshipThreadKeyWrap" }
+            - { type: "null" }
+    MentorshipThreadKeyWrapInput:
+      type: object
+      required: [userId, threadKeyId, recipientKeyId, ephemeralPublicKey, iv, wrappedKey]
+      properties:
+        userId: { type: string, format: uuid }
+        threadKeyId: { type: string, format: uuid }
+        recipientKeyId: { type: string, format: uuid }
+        ephemeralPublicKey: { type: string, minLength: 80, maxLength: 200 }
+        iv: { type: string, minLength: 16, maxLength: 16 }
+        wrappedKey: { type: string, minLength: 40, maxLength: 80 }
+    MentorshipThreadKeysInput:
+      type: object
+      required: [wraps]
+      properties:
+        wraps:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items: { $ref: "#/components/schemas/MentorshipThreadKeyWrapInput" }
     ChatReaction:
       type: object
       required: [reaction, count, selected]
@@ -3380,6 +3627,33 @@ components:
           anyOf:
             - { $ref: "#/components/schemas/User" }
             - { type: "null" }
+    PasswordResetRequestInput:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+    PasswordResetRequested:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    PasswordResetTokenInput:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, minLength: 20, maxLength: 128 }
+    PasswordResetTokenStatus:
+      type: object
+      required: [valid, email]
+      properties:
+        valid: { type: boolean }
+        email: { type: ["string", "null"], description: "The account email, partly hidden" }
+    PasswordResetInput:
+      type: object
+      required: [token, newPassword]
+      properties:
+        token: { type: string, minLength: 20, maxLength: 128 }
+        newPassword: { type: string, minLength: 10, maxLength: 128 }
     LoginInput:
       type: object
       required: [email, password]

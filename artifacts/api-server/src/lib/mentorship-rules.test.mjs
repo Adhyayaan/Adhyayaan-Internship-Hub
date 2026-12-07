@@ -87,17 +87,20 @@ test("multiple-choice responses must match a displayed option", () => {
   assert.equal(isValidMentorshipQuestionResponse(question, "Guess"), false);
 });
 
-test("generated API contracts accept question prompts and linked student replies", () => {
+test("generated API contracts carry questions and replies only as ciphertext", () => {
   const questionId = "11111111-1111-4111-8111-111111111111";
   const enrollmentId = "22222222-2222-4222-8222-222222222222";
   const guideId = "33333333-3333-4333-8333-333333333333";
   const studentId = "44444444-4444-4444-8444-444444444444";
+  const ciphertext = `v1.${questionId}.${"A".repeat(16)}.${"B".repeat(80)}`;
+  assert.equal(SendMentorshipMessageBody.safeParse({ id: questionId, kind: "question", ciphertext }).success, true);
   assert.equal(SendMentorshipMessageBody.safeParse({
     kind: "question",
     body: "How would you compare these findings?",
     question: { type: "multiple_choice", options: ["Compare both groups", "Ask a follow-up"] },
-  }).success, true);
-  assert.equal(AnswerMentorshipQuestionBody.safeParse({ response: "Compare both groups." }).success, true);
+  }).success, false, "plain-text messages are refused");
+  assert.equal(AnswerMentorshipQuestionBody.safeParse({ id: "55555555-5555-4555-8555-555555555555", ciphertext }).success, true);
+  assert.equal(AnswerMentorshipQuestionBody.safeParse({ response: "Compare both groups." }).success, false);
 
   const baseMessage = {
     id: questionId,
@@ -105,7 +108,9 @@ test("generated API contracts accept question prompts and linked student replies
     senderId: guideId,
     senderName: "Guide",
     senderRole: "guide",
-    body: "How would you compare these findings?",
+    body: "",
+    ciphertext,
+    encryptionVersion: 1,
     meetingUrl: null,
     meetingStartsAt: null,
     meetingAgenda: "",
@@ -119,7 +124,7 @@ test("generated API contracts accept question prompts and linked student replies
   assert.equal(SendMentorshipMessageResponse.safeParse({
     ...baseMessage,
     kind: "question",
-    question: { type: "multiple_choice", options: ["Compare both groups", "Ask a follow-up"] },
+    question: null,
     replyToMessageId: null,
   }).success, true);
   assert.equal(AnswerMentorshipQuestionResponse.safeParse({
@@ -129,7 +134,6 @@ test("generated API contracts accept question prompts and linked student replies
     senderName: "Learner",
     senderRole: "student",
     kind: "question_response",
-    body: "Compare both groups.",
     question: null,
     replyToMessageId: questionId,
   }).success, true);

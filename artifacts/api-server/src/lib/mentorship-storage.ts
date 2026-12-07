@@ -3,8 +3,16 @@ import type { File } from "@google-cloud/storage";
 import { objectStorageClient } from "./app-storage-client";
 import {
   isAllowedMentorshipAttachment,
+  MAX_MENTORSHIP_ATTACHMENT_BYTES,
   sanitizeMentorshipFileName,
 } from "./mentorship-rules";
+import { ENCRYPTED_CONTENT_TYPE, ENCRYPTION_OVERHEAD_BYTES } from "./mentorship-keys";
+
+/** An end-to-end encrypted file: opaque bytes, at most the largest attachment plus the AES-GCM tag. */
+function isAllowedEncryptedUpload(contentType: string, size: number): boolean {
+  return contentType === ENCRYPTED_CONTENT_TYPE && Number.isInteger(size)
+    && size > ENCRYPTION_OVERHEAD_BYTES && size <= MAX_MENTORSHIP_ATTACHMENT_BYTES + ENCRYPTION_OVERHEAD_BYTES;
+}
 
 const SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
 const UPLOAD_TTL_MS = 15 * 60 * 1000;
@@ -17,6 +25,8 @@ export interface MentorshipUploadClaims {
   contentType: string;
   size: number;
   expiresAt: number;
+  /** Set for end-to-end encrypted mentorship files. */
+  encrypted?: boolean;
 }
 
 function storageLocation(objectPath: string) {
@@ -52,7 +62,7 @@ function signClaims(claims: MentorshipUploadClaims): string {
 
 export function verifyMentorshipUploadToken(
   token: string,
-  expected: { enrollmentId: string; userId: string },
+  expected: { enrollmentId: string; userId: string; encrypted?: boolean },
 ): MentorshipUploadClaims | null {
   try {
     const secret = process.env.SESSION_SECRET;
@@ -68,7 +78,10 @@ export function verifyMentorshipUploadToken(
       || claims.userId !== expected.userId
       || claims.expiresAt <= Date.now()
       || !claims.objectPath.startsWith("/objects/mentor-chat/")
-      || !isAllowedMentorshipAttachment(claims.contentType, claims.size)) return null;
+      || !!claims.encrypted !== !!expected.encrypted
+      || !(claims.encrypted
+        ? isAllowedEncryptedUpload(claims.contentType, claims.size)
+        : isAllowedMentorshipAttachment(claims.contentType, claims.size))) return null;
     return claims;
   } catch {
     return null;
@@ -76,10 +89,10 @@ export function verifyMentorshipUploadToken(
 }
 
 export async function createMentorshipUpload(
-  input: { enrollmentId: string; userId: string; fileName: string; contentType: string; size: number },
+  input: { enrollmentId: string; userId: string; fileName: string; contentType: string; size: number; encrypted?: boolean },
 ) {
   const contentType = input.contentType.trim().toLowerCase();
-  if (!isAllowedMentorshipAttachment(contentType, input.size)) {
+  if (input.encrypted ? !isAllowedEncryptedUpload(contentType, input.size) : !isAllowedMentorshipAttachment(contentType, input.size)) {
     throw new Error("Unsupported file type or size.");
   }
   const { bucketName, objectName } = storageLocation(`/objects/mentor-chat/${randomUUID()}`);
@@ -108,8 +121,10 @@ export async function createMentorshipUpload(
     contentType,
     size: input.size,
     expiresAt,
+    ...(input.encrypted ? { encrypted: true } : {}),
   };
   return {
+    objectId,
     uploadUrl: result.signed_url,
     uploadToken: signClaims(claims),
     expiresAt: new Date(expiresAt),

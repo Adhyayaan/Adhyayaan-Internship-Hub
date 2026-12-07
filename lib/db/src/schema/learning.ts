@@ -90,3 +90,16 @@ export const insertEnrollmentSchema = createInsertSchema(enrollments);
 export const insertWorkLogSchema = createInsertSchema(workLogs);
 export type Learner = typeof learners.$inferSelect;
 export type LearningEnrollment = typeof enrollments.$inferSelect;
+/**
+ * One-time password reset links. Only the SHA-256 of the token is stored; the token itself is
+ * sent by email and is valid for 30 minutes.
+ */
+export const passwordResetTokens = pgTable("password_reset_tokens", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  requestedIp: text("requested_ip"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("password_reset_tokens_user").on(t.userId, t.createdAt)]);

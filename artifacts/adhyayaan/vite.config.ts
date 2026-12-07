@@ -59,6 +59,8 @@ export default defineConfig({
     allowedHosts: true,
     proxy: {
       "/api": { target: `http://127.0.0.1:${apiPort}` },
+      // Chat realtime (messages, read receipts, secure chat key changes).
+      "/ws": { target: `ws://127.0.0.1:${apiPort}`, ws: true },
     },
     fs: {
       strict: true,
