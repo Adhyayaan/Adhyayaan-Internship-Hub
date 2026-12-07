@@ -9,7 +9,8 @@
     "serve": "vite preview --config vite.config.ts --host 0.0.0.0",
     "test:date-format": "node --experimental-strip-types --test src/lib/date-format.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test:chat-crypto": "node --experimental-strip-types --test src/lib/chat-crypto.test.mjs"
+    "test:chat-crypto": "node --experimental-strip-types --test src/lib/chat-crypto.test.mjs",
+    "test:live-turns": "node --experimental-strip-types --test src/lib/live-turns.test.mjs"
   },
   "devDependencies": {
     "@hookform/resolvers": "^3.10.0",

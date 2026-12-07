@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearch } from 'wouter';
-import { ArrowLeft, Briefcase, Captions, CaptionsOff, Headphones, Loader2, MessagesSquare, Mic, MicOff, PhoneOff, RotateCcw, Settings2 } from 'lucide-react';
+import { ArrowLeft, Briefcase, Captions, CaptionsOff, Hand, Headphones, Loader2, MessagesSquare, Mic, MicOff, PhoneOff, RotateCcw, Settings2, Volume2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getGetLiveUsageQueryKey, getListAiMessagesQueryKey, reportLiveSession, startLiveSession, useGetLiveUsage,
@@ -13,13 +13,15 @@ import { PageHeader, SignInWall } from '@/components/app/bits';
 import { ReadAloudButton } from '@/components/app/read-aloud';
 import { errMsg, useAuth, useTitle } from '@/lib/app';
 import { AI_LANGS, type AiLang } from '@/lib/ai-languages';
-import { LiveCall, liveSupported, openMic, type EndReason, type LiveStatus } from '@/lib/live-call';
+import { LiveCall, liveSupported, openMic, unlockAudio, type EndReason, type LiveStatus } from '@/lib/live-call';
 
 type Mode = 'interview' | 'english';
 type Setup = {
   mode: Mode; language: AiLang; minutes: 5 | 10 | 15;
   role: string; kind: 'hr' | 'technical' | 'mixed';
   level: 'beginner' | 'intermediate' | 'advanced'; topic: string; corrections: 'live' | 'end';
+  /** With earphones the learner can talk over Adhya; on a speaker the mic waits while she talks. */
+  earphones: boolean;
 };
 type Phase =
   | { kind: 'setup' }
@@ -30,7 +32,7 @@ type Phase =
   | { kind: 'reportFailed'; message: string; id: string; seconds: number; transcript: LiveTurn[] };
 
 const STORE = 'adhyayaan.live.setup';
-const DEFAULTS: Setup = { mode: 'interview', language: 'en', minutes: 10, role: '', kind: 'mixed', level: 'intermediate', topic: 'Introducing yourself', corrections: 'end' };
+const DEFAULTS: Setup = { mode: 'interview', language: 'en', minutes: 10, role: '', kind: 'mixed', level: 'intermediate', topic: 'Introducing yourself', corrections: 'end', earphones: false };
 const ROLES = ['Software developer intern', 'Data analyst', 'Marketing executive', 'Customer support associate', 'Lab assistant', 'Teaching assistant'];
 const TOPICS = ['Introducing yourself', 'My college and course', 'Hobbies and free time', 'Talking about a project', 'A phone call at work', 'Group discussion'];
 const AVATAR = `${import.meta.env.BASE_URL}api/study-media/mentor-avatar.png`;
@@ -60,6 +62,8 @@ export default function LivePractice() {
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const call = useRef<LiveCall | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
+  /** Set synchronously on the first tap, so a double tap cannot open two sessions. */
+  const startingRef = useRef(false);
 
   const setSetup = (patch: Partial<Setup>) => setSetupState((s) => {
     const next = { ...s, ...patch };
@@ -108,11 +112,15 @@ export default function LivePractice() {
   };
 
   const start = async () => {
-    if (starting) return;
+    if (startingRef.current || call.current) return;
+    startingRef.current = true;
+    // Inside the tap: phones only allow sound that starts from a tap.
+    const audioContext = unlockAudio();
+    const stopStarting = () => { startingRef.current = false; setStarting(false); };
     setError('');
     setStarting(true);
     let mic: MediaStream;
-    try { mic = await openMic(); } catch (e) { setError(errMsg(e)); setStarting(false); return; }
+    try { mic = await openMic(); } catch (e) { void audioContext?.close().catch(() => {}); setError(errMsg(e)); stopStarting(); return; }
     const body: LiveSessionInput = {
       mode: setup.mode, language: setup.language, minutes: setup.minutes as LiveSessionInput['minutes'],
       ...(setup.mode === 'interview' ? { interview: { role: setup.role.trim(), kind: setup.kind } } : { english: { level: setup.level, topic: setup.topic.trim(), corrections: setup.corrections } }),
@@ -120,18 +128,19 @@ export default function LivePractice() {
     let session;
     try { session = await startLiveSession(body); } catch (e) {
       mic.getTracks().forEach((t) => t.stop());
+      void audioContext?.close().catch(() => {});
       setError(errMsg(e));
-      setStarting(false);
+      stopStarting();
       refresh();
       return;
     }
     const c: LiveCall = new LiveCall(mic, audio.current!, session, {
       onChange: rerender,
       onEnd: (reason, message) => finished(c, session.id, reason, message),
-    });
+    }, { earphones: setup.earphones, language: setup.mode === 'english' ? 'en' : setup.language, audioContext });
     call.current = c;
     setPhase({ kind: 'live' });
-    setStarting(false);
+    stopStarting();
     try { await c.connect(); } catch (e) { c.end('error', errMsg(e)); }
   };
 
@@ -273,6 +282,12 @@ function SetupView({ setup, onChange, usage, usageLoading, error, starting, onSt
             disabled={(m) => m * 60 > remaining && m !== 5} />
         </div>
 
+        <Segmented label="How will you hear Adhya?" value={setup.earphones ? 'earphones' : 'speaker'} onChange={(v) => onChange({ earphones: v === 'earphones' })} testid="button-live-audio"
+          options={[{ id: 'speaker', label: 'Phone or laptop speaker' }, { id: 'earphones', label: 'Earphones' }]} />
+        <p className="-mt-4 text-xs leading-relaxed text-muted-foreground" data-testid="text-live-audio-hint">
+          {setup.earphones ? 'You can talk over Adhya to interrupt her, as in a real conversation.' : 'Your microphone pauses while Adhya speaks, so she does not hear herself. Tap “Interrupt” to cut in.'}
+        </p>
+
         {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" data-testid="live-error">{error}</p>}
 
         <div className="flex flex-col gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
@@ -293,7 +308,7 @@ function SetupView({ setup, onChange, usage, usageLoading, error, starting, onSt
           {[
             'Allow the microphone when the browser asks.',
             setup.mode === 'interview' ? 'Adhya greets you and asks the first question. Answer out loud, as in a real interview.' : 'Adhya greets you and starts chatting about your topic. Just talk.',
-            'You can interrupt at any time. Adhya stops and listens.',
+            setup.earphones ? 'You can interrupt at any time. Adhya stops and listens.' : 'Wait for Adhya to finish, or tap Interrupt. Then answer.',
             'When time is up, or when you end it, you get a feedback report.',
           ].map((t, i) => (
             <li key={i} className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-secondary font-mono text-xs font-semibold text-primary">{i + 1}</span><span>{t}</span></li>
@@ -374,14 +389,16 @@ function LiveView({ call, setup }: { call: LiveCall | null; setup: Setup }) {
           {status === 'connecting' && <span className="absolute inset-6 animate-spin rounded-full border-2 border-transparent border-t-accent motion-reduce:animate-none" aria-hidden />}
           <img src={AVATAR} alt="Adhya" className="relative h-28 w-28 rounded-full border-4 border-card object-cover shadow-md" />
         </div>
-        <p className="mt-4 font-display text-xl font-semibold text-primary" aria-live="polite" data-testid="live-status">{call?.muted && status === 'listening' ? 'You are muted' : STATUS[status]}</p>
+        <p className="mt-4 font-display text-xl font-semibold text-primary" aria-live="polite" data-testid="live-status">{call?.muted && status === 'listening' ? 'You are muted' : status === 'listening' ? 'Your turn. Go ahead' : STATUS[status]}</p>
+        {call?.hint && <p className="mt-2 rounded-full bg-[hsl(var(--turmeric))]/15 px-3 py-1 text-sm text-foreground" role="status" data-testid="live-hint">{call.hint}</p>}
+        {call?.needsTap && <Button type="button" className="mt-3 min-h-11 rounded-full" onClick={() => call.playVoice()} data-testid="button-live-tap-sound"><Volume2 className="mr-2 h-4 w-4" />Tap to hear Adhya</Button>}
         <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
           <span ref={meter} className="flex h-3 items-end gap-0.5" aria-hidden style={{ ['--lv' as string]: 0 }}>
             {[0.08, 0.2, 0.35, 0.5, 0.7].map((t, i) => (
               <span key={i} className="w-1 rounded-full bg-current transition-opacity" style={{ height: `${40 + i * 15}%`, opacity: `calc(0.2 + 0.8 * clamp(0, (var(--lv) - ${t}) * 20, 1))` }} />
             ))}
           </span>
-          {call?.muted ? 'Microphone muted' : 'Your microphone'}
+          {call?.muted ? 'Microphone muted' : call && !call.earphones && (status === 'speaking' || status === 'thinking') ? 'Microphone waits while Adhya talks' : 'Your microphone'}
         </p>
         {status === 'connecting' && <p className="mt-3 max-w-xs text-center text-sm text-muted-foreground">Allow the microphone if the browser asks. Adhya will start speaking in a moment.</p>}
       </div>
@@ -398,17 +415,21 @@ function LiveView({ call, setup }: { call: LiveCall | null; setup: Setup }) {
         </div>
       )}
 
-      <div className="flex items-center justify-center gap-3 border-t px-4 py-4">
+      <div className="flex flex-wrap items-center justify-center gap-2 border-t px-3 py-4 sm:gap-3 sm:px-4">
         <Button type="button" variant="outline" size="lg" className="min-h-12 rounded-full" onClick={() => setCaptions((c) => !c)} aria-pressed={captions} data-testid="button-live-captions">
           {captions ? <CaptionsOff className="h-4 w-4 sm:mr-2" /> : <Captions className="h-4 w-4 sm:mr-2" />}<span className="sr-only sm:not-sr-only">{captions ? 'Hide captions' : 'Show captions'}</span>
         </Button>
+        {call && !call.earphones && <Button type="button" variant="outline" size="lg" className="min-h-12 rounded-full" disabled={!call.canInterrupt || status === 'closing'}
+          onClick={() => call.interrupt()} data-testid="button-live-interrupt">
+          <Hand className="h-4 w-4 sm:mr-2" /><span className="sr-only sm:not-sr-only">Interrupt</span>
+        </Button>}
         <Button type="button" variant={call?.muted ? 'default' : 'outline'} size="lg" className="min-h-12 rounded-full" disabled={!call || status === 'closing'}
           onClick={() => call?.setMuted(!call.muted)} aria-pressed={!!call?.muted} data-testid="button-live-mute">
           {call?.muted ? <MicOff className="h-4 w-4 sm:mr-2" /> : <Mic className="h-4 w-4 sm:mr-2" />}<span className="sr-only sm:not-sr-only">{call?.muted ? 'Unmute' : 'Mute'}</span>
         </Button>
         <Button type="button" size="lg" className="min-h-12 rounded-full bg-destructive px-6 text-destructive-foreground hover:bg-destructive/90" disabled={!call}
           onClick={() => call?.end('user')} data-testid="button-live-end">
-          <PhoneOff className="mr-2 h-4 w-4" />End and get feedback
+          <PhoneOff className="mr-2 h-4 w-4" /><span className="sm:hidden">End</span><span className="hidden sm:inline">End and get feedback</span>
         </Button>
       </div>
     </section>
