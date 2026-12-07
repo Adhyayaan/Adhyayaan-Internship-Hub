@@ -14,6 +14,7 @@ import {
 import { logger } from "../lib/logger";
 import { googleAccountStatus, unlinkGoogleAccount } from "../lib/google-calendar";
 import { sendMail } from "../lib/mailer";
+import { publishChatSessionRevocation } from "../lib/chat-realtime";
 import {
   RESET_REQUESTED_MESSAGE, RESET_REQUESTS_PER_HOUR, RESET_TOKEN_TTL_MS, appOrigin, hashResetToken, isWellFormedResetToken,
   maskEmail, newResetToken, passwordChangedEmail, resetEmail, resetLink,
@@ -68,6 +69,7 @@ router.post("/auth/initial-password", limiter, async (req, res): Promise<void> =
     .returning();
   if (!user) { res.status(409).json({ error: "The initial password was already changed. Sign in again." }); return; }
   await db.delete(learnerSessions).where(eq(learnerSessions.userId, user.id));
+  await publishChatSessionRevocation(user.id);
   await createSession(req, res, user.id);
   res.json(GetSessionResponse.parse({ user: publicUser(user) }));
 });
@@ -136,9 +138,17 @@ router.post("/auth/password/reset", limiter, async (req, res): Promise<void> => 
   const passwordHash = await hashPassword(parsed.data.newPassword);
   const tokenHash = hashResetToken(parsed.data.token);
   const user = await db.transaction(async (tx) => {
-    // Marking the token used in the same statement that checks it lets only one request win.
-    const [claimed] = await tx.update(passwordResetTokens).set({ usedAt: new Date() })
-      .where(and(eq(passwordResetTokens.tokenHash, tokenHash), isNull(passwordResetTokens.usedAt), gt(passwordResetTokens.expiresAt, new Date())))
+    const [candidate] = await tx.select({ userId: passwordResetTokens.userId })
+      .from(passwordResetTokens).where(eq(passwordResetTokens.tokenHash, tokenHash)).limit(1);
+    if (!candidate) return null;
+    // All issuers and consumers take the account lock before changing any of its tokens.
+    const [account] = await tx.select({ id: learners.id }).from(learners)
+      .where(eq(learners.id, candidate.userId)).for("update").limit(1);
+    if (!account) return null;
+    const now = new Date();
+    const [claimed] = await tx.update(passwordResetTokens).set({ usedAt: now })
+      .where(and(eq(passwordResetTokens.tokenHash, tokenHash), eq(passwordResetTokens.userId, account.id),
+        isNull(passwordResetTokens.usedAt), gt(passwordResetTokens.expiresAt, now)))
       .returning();
     if (!claimed) return null;
     const [updated] = await tx.update(learners).set({ passwordHash, mustChangePassword: false })
@@ -149,6 +159,7 @@ router.post("/auth/password/reset", limiter, async (req, res): Promise<void> => 
     return updated;
   });
   if (!user) { res.status(400).json({ error: invalid }); return; }
+  await publishChatSessionRevocation(user.id);
   await createSession(req, res, user.id);
   const origin = appOrigin();
   if (origin) void sendMail({ to: user.email, ...passwordChangedEmail(user.name, `${origin}/forgot-password`) });
@@ -315,6 +326,7 @@ router.get("/auth/google/callback", async (req, res): Promise<void> => {
 
 router.post("/auth/logout", async (req, res): Promise<void> => {
   await clearSession(req, res);
+  if (req.learner) void publishChatSessionRevocation(req.learner.id);
   res.json({ success: true });
 });
 export default router;

@@ -175,12 +175,16 @@ router.post("/ai/live/sessions", requireStudent, startLimit, async (req, res): P
   }
   const input = parsed.data;
   const userId = req.learner!.id;
+  const day = today();
   const remaining = DAILY_SECONDS - used(userId);
   if (remaining < MIN_START_SECONDS) {
     res.status(429).json({ error: "You have used today's live practice time. It resets at midnight." });
     return;
   }
   const maxSeconds = Math.min(input.minutes * 60, remaining);
+  const reserved = Math.min(remaining, maxSeconds + GRACE_SECONDS);
+  addUsage(userId, day, reserved);
+  let started = false;
 
   try {
     const who = await learnerContext(req);
@@ -198,11 +202,7 @@ router.post("/ai/live/sessions", requireStudent, startLimit, async (req, res): P
     }
 
     const id = randomUUID();
-    const reserved = maxSeconds + GRACE_SECONDS;
-    const day = today();
-    sessions.set(id, { userId, day, input, maxSeconds, reserved, startedAt: Date.now(), reported: false });
-    addUsage(userId, day, reserved);
-    res.status(201).json(StartLiveSessionResponse.parse({
+    const response = StartLiveSessionResponse.parse({
       id,
       clientSecret: data.value,
       expiresAt: data.expires_at ?? Math.floor(Date.now() / 1000) + 120,
@@ -210,10 +210,15 @@ router.post("/ai/live/sessions", requireStudent, startLimit, async (req, res): P
       model: MODEL,
       maxSeconds,
       remainingSeconds: Math.max(0, DAILY_SECONDS - used(userId)),
-    }));
+    });
+    sessions.set(id, { userId, day, input, maxSeconds, reserved, startedAt: Date.now(), reported: false });
+    started = true;
+    res.status(201).json(response);
   } catch (error) {
     req.log.error({ err: error }, "Live session request failed");
     res.status(502).json({ error: "Live practice could not start right now. Please try again." });
+  } finally {
+    if (!started) addUsage(userId, day, -reserved);
   }
 });
 

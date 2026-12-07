@@ -51,11 +51,16 @@ export function useInvalidateAll() {
 export function useResetForSession() {
   const qc = useQueryClient();
   return (session: Session) => {
+    const sessionKey = getGetSessionQueryKey();
+    const previous = qc.getQueryData<Session>(sessionKey);
     qc.removeQueries({ predicate: (q) => typeof q.queryKey[0] === 'string' && /^\/api\/(study\/|assessment(?:\/|$)|admin\/|guide\/)/.test(q.queryKey[0]) });
+    if (previous?.user?.id !== session.user?.id) {
+      qc.removeQueries({ predicate: (q) => typeof q.queryKey[0] === 'string' && q.queryKey[0].startsWith('/api/mentorship/') });
+    }
     [getGetDashboardQueryKey(), getListEnrollmentsQueryKey(), getListLogsQueryKey(), getListAiMessagesQueryKey(), getListPracticeQueryKey()].forEach(
       (k) => qc.removeQueries({ queryKey: k }),
     );
-    qc.setQueryData(getGetSessionQueryKey(), session);
+    qc.setQueryData(sessionKey, session);
   };
 }
 
@@ -71,7 +76,7 @@ export function useSignOut() {
   const signOut = async () => {
     await logout.mutateAsync();
     setLeaving(true);
-    // Forget unlocked secure chat keys, so the next person on this browser needs the chat PIN.
+    // Clear unlocked archive keys. The chat device keeps its own local encryption keys.
     await clearSecureChatKeys();
     await qc.cancelQueries();
     window.location.replace(import.meta.env.BASE_URL);

@@ -18,5 +18,4 @@ export interface MentorshipThreadParticipantKey {
   /** @nullable */
   keyCreatedAt: Date | null;
   keyReplacedEarlierKey: boolean;
-  hasThreadKey: boolean;
 }

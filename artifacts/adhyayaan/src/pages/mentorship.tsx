@@ -16,7 +16,7 @@ import {
   useAnswerMentorshipQuestion, useDownloadMentorshipAttachment, useListMentorshipMessages, useListMentorshipThreads,
   useDeleteMentorshipMessage, useEditMentorshipMessage, useToggleMentorshipMessageReaction,
   useGetMentorshipNotificationPreference, useRequestMentorshipUpload, useSendMentorshipMessage,
-  useUpdateMentorshipNotificationPreference, encryptLegacyMentorshipMessage,
+  useUpdateMentorshipNotificationPreference, markMentorshipThreadRead,
   type ChatReactionInputReaction,
   type MentorshipAttachment, type MentorshipMessage, type MentorshipMessagesResponse, type MentorshipThread,
 } from '@workspace/api-client-react';
@@ -27,11 +27,11 @@ import { EmptyPanel, ErrorPanel, PageSkeleton } from '@/components/assessment/pa
 import { MessageToolbar, ReactionPills } from '@/components/chat/message-controls';
 import { SessionTimePicker } from '@/components/chat/session-time-picker';
 import { AudioNotePlayer, VoiceNoteRecorder } from '@/components/chat/voice-note';
-import { markChatRead, sendChatTyping, subscribeChatRealtime } from '@/lib/chat-realtime';
+import { sendChatTyping, subscribeChatRealtime } from '@/lib/chat-realtime';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { SecureChatGate, SecureChatNotice } from '@/components/chat/secure-chat-gate';
-import { ciphertextKeyId, decryptFile, decryptPayload, encryptFile, type SecureAttachment, type SecurePayload } from '@/lib/chat-crypto';
+import { decryptFile, DEVICE_MESSAGE_PREFIX, encryptFile, type SecureAttachment, type SecurePayload } from '@/lib/chat-crypto';
 import { useSecureThread, type SecureThread } from '@/lib/secure-chat';
 
 const ACCEPTED = [
@@ -82,12 +82,13 @@ const MEET_DURATIONS = ['30', '45', '60', '90'] as const;
 /* ------------------------------------------------------------------ */
 
 const RASTER_IMAGES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
-const UNREADABLE = 'This message could not be decrypted on this device. It may have been sent with a secure chat key that was later reset.';
+const UNREADABLE = 'This message could not be opened on this browser.';
 
 /** What the page needs from secure chat below the page component. */
 const SecureChatContext = createContext<{ encrypt: SecureThread['encrypt']; files: Map<string, SecureAttachment>; viewerId: string } | null>(null);
 
 type Opened = { ciphertext: string; payload: SecurePayload | null };
+const EMPTY_OPENED = new Map<string, Opened>();
 
 /** A message as the server sent it, with its decrypted content filled in. */
 function present(message: MentorshipMessage, opened: Opened | undefined): MentorshipMessage {
@@ -107,19 +108,6 @@ function present(message: MentorshipMessage, opened: Opened | undefined): Mentor
       const file = files.get(attachment.id);
       return file ? [{ ...attachment, fileName: file.name, contentType: file.type, size: file.size, isImage: RASTER_IMAGES.has(file.type) }] : [];
     }),
-  };
-}
-
-/** The readable content of a message saved before secure chat, ready to encrypt. */
-function legacyPayload(message: MentorshipMessage): SecurePayload {
-  return {
-    v: 1,
-    body: message.body,
-    meetingUrl: message.meetingUrl,
-    meetingStartsAt: message.meetingStartsAt,
-    meetingAgenda: message.meetingAgenda,
-    question: message.question ? { type: message.question.type, options: message.question.options } : null,
-    attachments: message.attachments.map((file) => ({ id: file.id, name: file.fileName, type: file.contentType, size: file.size })),
   };
 }
 
@@ -606,8 +594,8 @@ function QuestionCard({ message, responses, isGuide, canAnswer, enrollmentId }: 
         </div>
       </form></Form>}
       {isGuide && !latest && <p className="mt-3 rounded-xl bg-background px-3 py-2.5 text-xs text-muted-foreground">The learner can respond here. Their latest response will stay with this question.</p>}
-      {!canAnswer && !isGuide && <p className="mt-3 rounded-xl bg-background px-3 py-2.5 text-xs text-muted-foreground">The learner can respond after a guide is assigned.</p>}
-      {latest && <div className="mt-4 rounded-2xl border-l-4 border-[hsl(var(--ledger))] bg-[hsl(var(--ledger-soft))]/50 p-3.5" data-testid={`question-response-${message.id}`}>
+      {!canAnswer && !isGuide && <p className="mt-3 rounded-xl bg-background px-3 py-2.5 text-xs text-muted-foreground">Verify your guide to respond to this question.</p>}
+      {latest && <div id={`message-${latest.id}`} className="mt-4 rounded-2xl border-l-4 border-[hsl(var(--ledger))] bg-[hsl(var(--ledger-soft))]/50 p-3.5" data-testid={`question-response-${message.id}`}>
         <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-bold text-primary">{latest.senderName}{latest.senderId === message.senderId ? '' : ' · Learner response'}</p><time className="text-[11px] text-muted-foreground" dateTime={latest.createdAt}>{when(latest.createdAt)}</time></div>
         <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{latest.body}</p>
         {changedExisting && <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[hsl(var(--ledger))]"><CheckCircle2 className="h-3.5 w-3.5" />Updated response</p>}
@@ -647,9 +635,11 @@ function MeetingDetails({ message, title, now, viewerId, compact = false }: { me
   </div>;
 }
 
-function MessageCard({ message, own, startsGroup, replyPreview, onPreview, onReply, onSaveEdit, onDelete, onReact, busy, meetingTitle, now, highlighted }: {
+function MessageCard({ message, own, canReply, canEdit, startsGroup, replyPreview, onPreview, onReply, onSaveEdit, onDelete, onReact, busy, meetingTitle, now, highlighted }: {
   message: MentorshipMessage;
   own: boolean;
+  canReply: boolean;
+  canEdit: boolean;
   startsGroup: boolean;
   replyPreview?: MentorshipMessage;
   onPreview: (url: string, name: string) => void;
@@ -669,7 +659,7 @@ function MessageCard({ message, own, startsGroup, replyPreview, onPreview, onRep
     if (!draft.trim() || draft.trim() === message.body) { setEditing(false); return; }
     try { await onSaveEdit(draft.trim()); setEditing(false); } catch { /* The thread shows the save error; keep the draft open. */ }
   }
-  const meeting = message.kind === 'meeting' && !message.deletedAt;
+  const meeting = message.kind === 'meeting' && !message.deletedAt && !!message.meetingUrl;
   const navy = own && !meeting;
   return <div id={`message-${message.id}`} className={`flex w-full scroll-mt-24 items-end gap-2 ${own ? 'justify-end' : 'justify-start'} ${startsGroup ? 'mt-4' : 'mt-1'}`} data-testid={`message-row-${message.id}`}>
     {!own && (startsGroup ? <Avatar name={message.senderName} seed={message.senderId} size="sm" className="mb-5" /> : <span className="w-8 shrink-0" aria-hidden />)}
@@ -682,7 +672,7 @@ function MessageCard({ message, own, startsGroup, replyPreview, onPreview, onRep
             <p className={`mt-0.5 max-w-full truncate ${navy ? 'text-primary-foreground/75' : 'text-muted-foreground'}`}>{replyPreview ? describe(replyPreview) : 'Message'}</p>
           </div>}
           {message.deletedAt ? <p className={`text-sm italic ${navy ? 'text-primary-foreground/70' : 'text-muted-foreground'}`} data-testid={`text-deleted-message-${message.id}`}>This message was deleted.</p>
-            : editing ? <div className="min-w-[min(20rem,70vw)] space-y-2">
+            : editing && canEdit ? <div className="min-w-[min(20rem,70vw)] space-y-2">
               <textarea value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={5000} rows={3} autoFocus
                 className="min-h-20 w-full resize-y rounded-xl border border-input bg-background px-3 py-2 text-sm leading-relaxed text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label="Edit message" data-testid={`input-edit-message-${message.id}`} />
@@ -704,12 +694,12 @@ function MessageCard({ message, own, startsGroup, replyPreview, onPreview, onRep
             </span>}
           </p>
         </article>
-        {!message.deletedAt && !editing && <MessageToolbar
+        {!message.deletedAt && (!editing || !canEdit) && <MessageToolbar
           floating
           className={own ? 'right-3' : 'left-3'}
           messageId={message.id}
-          canReply={message.kind !== 'question_response'}
-          canEdit={own && message.kind === 'text'}
+          canReply={canReply && message.kind !== 'question_response'}
+          canEdit={canEdit && own && message.kind === 'text'}
           canDelete={own && message.kind === 'text'}
           onReply={onReply}
           onEdit={() => { setDraft(message.body); setEditing(true); }}
@@ -793,6 +783,10 @@ function ContextPanel({ thread, isGuide, viewerId, messages, responsesByQuestion
 
 export default function MentorshipThreadPage() {
   const { enrollmentId = '' } = useParams<{ enrollmentId: string }>();
+  return <MentorshipConversation key={enrollmentId} enrollmentId={enrollmentId} />;
+}
+
+function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
   const { user, isLoading: authLoading } = useAuth();
   const qc = useQueryClient();
   const key = useMemo(() => getListMentorshipMessagesQueryKey(enrollmentId), [enrollmentId]);
@@ -806,8 +800,9 @@ export default function MentorshipThreadPage() {
   const toggleReaction = useToggleMentorshipMessageReaction();
   const createMeet = useCreateMentorshipMeetEvent();
   const secure = useSecureThread(enrollmentId, user?.id);
-  const [opened, setOpened] = useState<Map<string, Opened>>(() => new Map());
-  const migrating = useRef(new Set<string>());
+  const [decrypted, setDecrypted] = useState<{ decrypt: SecureThread['decrypt']; entries: Map<string, Opened> } | null>(null);
+  const opened = decrypted?.decrypt === secure.decrypt ? decrypted.entries : EMPTY_OPENED;
+  const lastReceipt = useRef<{ createdAt: string; id: string } | null>(null);
   const calendarStatus = useGetGoogleAccount({ query: { queryKey: getGetGoogleAccountQueryKey(), enabled: !!user?.isGuide, staleTime: 60_000 } });
   const calendarConnected = !!calendarStatus.data?.calendarConnected;
   const now = useNow();
@@ -848,7 +843,7 @@ export default function MentorshipThreadPage() {
   const meetingMode = meetingForm.watch('mode');
   const data = q.data;
   const thread = data?.thread;
-  const canSend = !!thread?.canSend && !!thread.guideId && !!user;
+  const canSend = secure.status === 'ready' && !!thread?.canSend && !!thread.guideId && !!user;
   const messageActionsBusy = editMessage.isPending || deleteMessage.isPending || toggleReaction.isPending;
 
   useTitle(thread ? `${thread.courseTitle} conversation` : 'Mentorship conversation');
@@ -879,43 +874,26 @@ export default function MentorshipThreadPage() {
 
   const refreshKeys = secure.refresh;
 
-  // Decrypt new and edited messages with the conversation key.
-  useEffect(() => { setOpened(new Map()); }, [enrollmentId, secure.threadKey]);
   useEffect(() => {
-    const threadKey = secure.threadKey;
-    if (!threadKey || !data) return;
+    if (!secure.unlocked || !data) return;
+    const decrypt = secure.decrypt;
     const pending = data.messages.filter((message) => message.ciphertext && !message.deletedAt && opened.get(message.id)?.ciphertext !== message.ciphertext);
     if (!pending.length) return;
     let cancelled = false;
     void Promise.all(pending.map(async (message) => {
       const ciphertext = message.ciphertext!;
-      if (ciphertextKeyId(ciphertext) !== secure.threadKeyId) return [message.id, { ciphertext, payload: null }] as const;
       try {
-        const payload = await decryptPayload(threadKey, { enrollmentId, messageId: message.id, senderId: message.senderId, kind: message.kind }, ciphertext);
+        const payload = await decrypt({ messageId: message.id, senderId: message.senderId, kind: message.kind }, ciphertext);
         return [message.id, { ciphertext, payload }] as const;
       } catch { return [message.id, { ciphertext, payload: null }] as const; }
     })).then((entries) => {
       if (cancelled) return;
-      setOpened((current) => { const next = new Map(current); for (const [id, value] of entries) next.set(id, value); return next; });
+      const next = new Map(opened);
+      for (const [id, value] of entries) next.set(id, value);
+      setDecrypted({ decrypt, entries: next });
     });
     return () => { cancelled = true; };
-  }, [data, enrollmentId, opened, secure.threadKey, secure.threadKeyId]);
-
-  // Messages saved before secure chat: encrypt them, after which the server deletes the readable copy.
-  useEffect(() => {
-    if (secure.status !== 'ready' || !data) return;
-    const legacy = data.messages.filter((message) => !message.ciphertext && !message.deletedAt && !migrating.current.has(message.id));
-    if (!legacy.length) return;
-    void (async () => {
-      for (const message of legacy) {
-        migrating.current.add(message.id);
-        try {
-          const ciphertext = await secure.encrypt({ messageId: message.id, senderId: message.senderId, kind: message.kind }, legacyPayload(message));
-          cacheIncomingMessage(await encryptLegacyMentorshipMessage(enrollmentId, message.id, { ciphertext }));
-        } catch { /* Already encrypted by the other participant, or offline: the next visit tries again. */ }
-      }
-    })();
-  }, [cacheIncomingMessage, data, enrollmentId, secure]);
+  }, [data, opened, secure.decrypt, secure.unlocked]);
 
   const shownMessages = useMemo(() => (data?.messages ?? []).map((message) => present(message, opened.get(message.id))), [data, opened]);
   const secureFiles = useMemo(() => {
@@ -965,10 +943,6 @@ export default function MentorshipThreadPage() {
       if (event.type === 'mentorship.message' && event.enrollmentId === enrollmentId && event.message) {
         const message = event.message as MentorshipMessage;
         cacheIncomingMessage(message);
-        if (message.senderId !== user.id && document.visibilityState === 'visible') {
-          markChatRead(room);
-          qc.setQueryData<MentorshipThread[]>(threadKey, (current) => current?.map((item) => item.enrollmentId === enrollmentId ? { ...item, unreadCount: 0 } : item));
-        }
         return;
       }
       if (event.type === 'mentorship.notification' && event.enrollmentId === enrollmentId && event.message) {
@@ -977,19 +951,12 @@ export default function MentorshipThreadPage() {
       }
       if (event.type === 'mentorship.keys' && event.enrollmentId === enrollmentId) {
         refreshKeys();
+        void qc.invalidateQueries({ queryKey: key });
+        void qc.invalidateQueries({ queryKey: threadKey });
         return;
       }
-      if (event.type === 'mentorship.read' && event.enrollmentId === enrollmentId && typeof event.userId === 'string') {
-        const readerId = event.userId;
-        qc.setQueryData<MentorshipMessagesResponse>(key, (current) => current ? ({
-          ...current,
-          messages: current.messages.map((message) => message.senderId === user.id && readerId !== user.id
-            ? { ...message, readByCount: 1 }
-            : message),
-        }) : current);
-        if (readerId === user.id) {
-          qc.setQueryData<MentorshipThread[]>(threadKey, (current) => current?.map((item) => item.enrollmentId === enrollmentId ? { ...item, unreadCount: 0 } : item));
-        }
+      if (event.type === 'mentorship.read' && event.enrollmentId === enrollmentId) {
+        void qc.invalidateQueries({ queryKey: key });
         return;
       }
       if (event.type === 'mentorship.typing' && event.enrollmentId === enrollmentId && typeof event.name === 'string') {
@@ -1010,6 +977,43 @@ export default function MentorshipThreadPage() {
       if (peerTypingTimeout.current) clearTimeout(peerTypingTimeout.current);
     };
   }, [cacheIncomingMessage, enrollmentId, key, qc, refreshKeys, threadKey, user]);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!secure.unlocked || !data || !user || !list || messageSearch.trim()) return;
+    const readable = new Map(data.messages.filter((message) =>
+      message.senderId !== user.id && !message.deletedAt
+      && (!message.ciphertext || (opened.get(message.id)?.ciphertext === message.ciphertext && opened.get(message.id)?.payload)),
+    ).map((message) => [`message-${message.id}`, message]));
+    if (!readable.size) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (document.visibilityState !== 'visible') return;
+      let latest = lastReceipt.current;
+      for (const entry of entries) {
+        const message = entry.isIntersecting ? readable.get(entry.target.id) : undefined;
+        if (message && (!latest || message.createdAt > latest.createdAt
+          || (message.createdAt === latest.createdAt && message.id > latest.id))) latest = message;
+      }
+      if (!latest || latest === lastReceipt.current) return;
+      const receipt = latest;
+      lastReceipt.current = receipt;
+      void markMentorshipThreadRead(enrollmentId, { messageId: receipt.id })
+        .then(() => qc.invalidateQueries({ queryKey: threadKey }))
+        .catch(() => { if (lastReceipt.current === receipt) lastReceipt.current = null; });
+    }, { root: list });
+    const observe = () => {
+      observer.disconnect();
+      for (const element of list.querySelectorAll('[id^="message-"]')) {
+        if (readable.has(element.id)) observer.observe(element);
+      }
+    };
+    observe();
+    document.addEventListener('visibilitychange', observe);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', observe);
+    };
+  }, [data, enrollmentId, messageSearch, opened, qc, secure.unlocked, threadKey, user]);
 
   // Keep the newest message in view. Scroll only the message list, so the page itself does not jump.
   const scrollToLatest = useCallback((smooth = true) => {
@@ -1224,7 +1228,7 @@ export default function MentorshipThreadPage() {
   const toolButton = 'inline-flex min-h-10 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
 
   const threadAside = <aside className="hidden min-h-0 min-w-0 lg:block"><ThreadList threads={threadsQuery.data} selectedId={enrollmentId} loading={threadsQuery.isLoading} error={threadsQuery.isError ? errMsg(threadsQuery.error) : undefined} onRetry={() => void threadsQuery.refetch()} isGuide={isGuide} className="h-full" /></aside>;
-  if (secure.status !== 'ready' || !secureContext) return <main className="flex min-w-0 flex-col gap-3">
+  if (!secure.unlocked || !secureContext) return <main className="flex min-w-0 flex-col gap-3">
     <Link href="/mentorship" className="inline-flex min-h-10 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-muted-foreground transition-colors hover:text-primary lg:hidden" data-testid="link-back-mentorship"><ArrowLeft className="h-4 w-4" />All conversations</Link>
     <div className="grid min-w-0 gap-4 lg:h-[calc(100dvh-10rem)] lg:min-h-[34rem] lg:grid-cols-[minmax(15rem,18rem)_minmax(0,1fr)]">
       {threadAside}
@@ -1255,7 +1259,7 @@ export default function MentorshipThreadPage() {
             <button type="button" onClick={() => { setMessageSearchOpen((open) => !open); setMessageSearch(''); }} aria-label={messageSearchOpen ? 'Close message search' : 'Search this conversation'} aria-expanded={messageSearchOpen} className={`grid h-10 w-10 place-items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${messageSearchOpen ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-muted-foreground hover:bg-secondary hover:text-primary'}`} data-testid="button-toggle-message-search"><Search className="h-4 w-4" /></button>
           </div>
         </header>
-        <SecureChatNotice secure={secure} />
+        <SecureChatNotice secure={secure} hasArchive={messages.some((message) => !!message.ciphertext && !message.ciphertext.startsWith(`${DEVICE_MESSAGE_PREFIX}.`))} />
         {!thread.guideId && <div role="status" data-testid="status-guide-pending" className="flex shrink-0 gap-3 border-b border-accent/20 bg-accent/5 px-4 py-3 text-sm"><LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-accent" /><p><strong>Guide assignment pending.</strong> The programme team will match a guide. You can read this space, but cannot send messages yet.</p></div>}
         {nextMeeting && <div className="shrink-0 border-b border-border bg-[hsl(var(--ledger-soft))]/60 px-3 py-3 sm:px-5" data-testid="banner-next-meeting">
           <MeetingDetails message={nextMeeting} title={meetingTitle} now={now} viewerId={user.id} compact />
@@ -1284,16 +1288,18 @@ export default function MentorshipThreadPage() {
                     const previous = dayMessages[index - 1];
                     const startsGroup = !previous || previous.senderId !== message.senderId || previous.kind !== 'text' || message.kind !== 'text'
                       || Date.parse(message.createdAt) - Date.parse(previous.createdAt) > 5 * 60_000;
+                    const canReply = canSend && (!thread.guideAssignedAt || message.createdAt >= thread.guideAssignedAt);
                     if (message.kind === 'question' && message.question) {
                       return <div key={message.id} id={`message-${message.id}`} className={`mt-4 w-full scroll-mt-24 sm:max-w-[min(44rem,92%)] ${highlightId === message.id ? 'rounded-3xl ring-4 ring-[hsl(var(--turmeric))]/70' : ''}`}>
                         <div className="group relative">
-                          <QuestionCard message={message} responses={responsesByQuestion.get(message.id) ?? []} isGuide={isGuide} canAnswer={user.id === thread.studentId && thread.canSend} enrollmentId={enrollmentId} />
-                          {!message.deletedAt && <MessageToolbar floating className="right-4" messageId={message.id} canReply onReply={() => startReply(message)} canEdit={false} canDelete={false} onEdit={() => {}} onDelete={async () => {}} onReact={(reaction) => void reactToMessage(message.id, reaction)} busy={messageActionsBusy} />}
+                          <QuestionCard message={message} responses={responsesByQuestion.get(message.id) ?? []} isGuide={isGuide} canAnswer={user.id === thread.studentId && canReply} enrollmentId={enrollmentId} />
+                          {!message.deletedAt && <MessageToolbar floating className="right-4" messageId={message.id} canReply={canReply} onReply={() => startReply(message)} canEdit={false} canDelete={false} onEdit={() => {}} onDelete={async () => {}} onReact={(reaction) => void reactToMessage(message.id, reaction)} busy={messageActionsBusy} />}
                         </div>
                         {!message.deletedAt && <ReactionPills messageId={message.id} values={message.reactions} onToggle={(reaction) => void reactToMessage(message.id, reaction)} disabled={messageActionsBusy} />}
                       </div>;
                     }
                     return <MessageCard key={message.id} message={message} own={message.senderId === user.id} startsGroup={startsGroup}
+                      canReply={canReply} canEdit={canReply && !!message.ciphertext?.startsWith(`${DEVICE_MESSAGE_PREFIX}.`) && !!opened.get(message.id)?.payload}
                       replyPreview={message.replyToMessageId ? messagesById.get(message.replyToMessageId) : undefined} onPreview={openPreview}
                       onReply={() => startReply(message)} onSaveEdit={(body) => saveMessage(message.id, body)} onDelete={() => removeMessage(message.id)}
                       onReact={(reaction) => void reactToMessage(message.id, reaction)} busy={messageActionsBusy} meetingTitle={meetingTitle} now={now} highlighted={highlightId === message.id} />;

@@ -55,6 +55,7 @@ type ChatEvent =
   | { id: string; type: "support-group.read"; roomId: string; actorId: string }
   | { id: string; type: "support-group.typing"; roomId: string; actorId: string; name: string; typing: boolean }
   | { id: string; type: "support-group.revoked"; roomId: string; userId: string }
+  | { id: string; type: "session.revoked"; userId: string }
   | { id: string; type: "notification.created"; recipientId: string; notification: UserNotification }
   | { id: string; type: "notification.refresh" };
 
@@ -67,6 +68,7 @@ type ClientCommand =
 type Connection = {
   socket: WebSocket;
   user: Learner;
+  sessionToken: string;
   rooms: Set<string>;
   alive: boolean;
   typingWindowStart: number;
@@ -125,15 +127,17 @@ function rejectUpgrade(socket: Socket, status: number, message: string) {
   socket.destroy();
 }
 
-async function authorizeRoom(user: Learner, room: { kind: RoomKind; id: string }): Promise<boolean> {
+async function authorizeRoom(user: Learner, room: { kind: RoomKind; id: string }, messageCreatedAt?: Date): Promise<boolean> {
   if (room.kind === "mentorship") {
     if (user.role !== "student" && user.role !== "guide") return false;
     if (user.role === "student" && user.assessmentRequired && !user.assessmentCompletedAt) return false;
     const [enrollment] = await db.select({
       userId: enrollments.userId,
       guideId: enrollments.guideId,
+      assignmentStart: enrollments.mentorshipGuideAssignedAt,
     }).from(enrollments).where(eq(enrollments.id, room.id)).limit(1);
-    return !!enrollment && canAccessMentorshipThread(user, enrollment);
+    return !!enrollment && canAccessMentorshipThread(user, enrollment)
+      && !(user.role === "guide" && enrollment.assignmentStart && messageCreatedAt && messageCreatedAt < enrollment.assignmentStart);
   }
 
   if (user.role !== "student" && user.role !== "guide") return false;
@@ -187,24 +191,47 @@ function parseCommand(raw: RawData): ClientCommand | null {
   }
 }
 
+function canConnect(user: Learner | null): user is Learner {
+  return !!user && !user.mustChangePassword && (user.role === "guide"
+    || (user.role === "student" && (!user.assessmentRequired || !!user.assessmentCompletedAt)));
+}
+
+async function refreshConnection(connection: Connection): Promise<boolean> {
+  const user = await getLearnerForSessionToken(connection.sessionToken);
+  if (!canConnect(user) || user.role !== connection.user.role) {
+    removeConnection(connection);
+    connection.socket.close(1008, "Chat session ended");
+    return false;
+  }
+  connection.user = user;
+  return connection.socket.readyState === WebSocket.OPEN;
+}
+
+async function refreshRoom(connection: Connection, room: { kind: RoomKind; id: string }, messageCreatedAt?: Date): Promise<boolean> {
+  if (!await refreshConnection(connection)) return false;
+  if (await authorizeRoom(connection.user, room, messageCreatedAt)) return true;
+  if (!messageCreatedAt) removeFromRoom(connection, roomKey(room));
+  return false;
+}
+
 async function handleCommand(connection: Connection, command: ClientCommand) {
   const key = roomKey(command.room);
+  if (command.type === "unsubscribe") {
+    removeFromRoom(connection, key);
+    return;
+  }
+  if (!await refreshRoom(connection, command.room)) {
+    send(connection, { type: "error", code: "access_denied", room: command.room });
+    return;
+  }
   if (command.type === "subscribe") {
     if (connection.rooms.has(key)) return;
     if (connection.rooms.size >= MAX_ROOMS_PER_SOCKET) {
       send(connection, { type: "error", code: "room_limit", message: "Too many chat spaces are open." });
       return;
     }
-    if (!await authorizeRoom(connection.user, command.room)) {
-      send(connection, { type: "error", code: "access_denied", room: command.room });
-      return;
-    }
     addToRoom(connection, key);
     send(connection, { type: "subscribed", room: command.room });
-    return;
-  }
-  if (command.type === "unsubscribe") {
-    removeFromRoom(connection, key);
     return;
   }
   if (!connection.rooms.has(key)) {
@@ -212,33 +239,8 @@ async function handleCommand(connection: Connection, command: ClientCommand) {
     return;
   }
   if (command.type === "read") {
-    if (command.room.kind === "mentorship") {
-      const [latest] = await db.select({
-        id: mentorshipMessages.id,
-        senderId: mentorshipMessages.senderId,
-        createdAt: mentorshipMessages.createdAt,
-      }).from(mentorshipMessages)
-        .where(eq(mentorshipMessages.enrollmentId, command.room.id))
-        .orderBy(desc(mentorshipMessages.createdAt), desc(mentorshipMessages.id)).limit(1);
-      if (!latest || latest.senderId === connection.user.id) return;
-      const [previous] = await db.select().from(mentorshipThreadReads)
-        .where(and(
-          eq(mentorshipThreadReads.enrollmentId, command.room.id),
-          eq(mentorshipThreadReads.userId, connection.user.id),
-        )).limit(1);
-      if (readPositionIncludesMessage(previous?.lastReadAt ?? null, previous?.lastReadMessageId ?? null, latest.createdAt, latest.id)) return;
-      await db.insert(mentorshipThreadReads).values({
-        enrollmentId: command.room.id,
-        userId: connection.user.id,
-        lastReadAt: latest.createdAt,
-        lastReadMessageId: latest.id,
-      }).onConflictDoUpdate({
-        target: [mentorshipThreadReads.enrollmentId, mentorshipThreadReads.userId],
-        set: { lastReadAt: latest.createdAt, lastReadMessageId: latest.id },
-      });
-      await publishChatEvent({ id: randomUUID(), type: "mentorship.read", roomId: command.room.id, actorId: connection.user.id });
-      return;
-    }
+    // Mentorship receipts are submitted over HTTP once the client has displayed a specific message.
+    if (command.room.kind === "mentorship") return;
     const [latest] = await db.select({
       id: supportGroupMessages.id,
       senderId: supportGroupMessages.senderId,
@@ -371,18 +373,21 @@ function supportGroupMessageForViewer(
   };
 }
 
-function publishToRoom(key: string, event: Record<string, unknown>, exceptUserId?: string) {
-  const subscribers = rooms.get(key);
-  if (!subscribers) return;
-  for (const connection of [...subscribers]) {
+function publishToRoom(subscribers: Connection[], event: Record<string, unknown>, exceptUserId?: string) {
+  for (const connection of subscribers) {
     if (connection.user.id !== exceptUserId) send(connection, event);
   }
 }
 
 async function dispatch(event: ChatEvent) {
+  if (event.type === "session.revoked") {
+    await Promise.all([...userConnections.get(event.userId) ?? []].map(refreshConnection));
+    return;
+  }
+
   if (event.type === "notification.created") {
     for (const connection of userConnections.get(event.recipientId) ?? []) {
-      send(connection, { type: event.type, notification: event.notification });
+      if (await refreshConnection(connection)) send(connection, { type: event.type, notification: event.notification });
     }
     return;
   }
@@ -397,7 +402,8 @@ async function dispatch(event: ChatEvent) {
     if (!recipients?.size) return;
     const row = await loadMentorshipMessage(event.messageId);
     if (!row) return;
-    for (const connection of recipients ?? []) {
+    for (const connection of recipients) {
+      if (!await refreshRoom(connection, { kind: "mentorship", id: event.roomId }, row.message.createdAt)) continue;
       send(connection, {
         type: "mentorship.notification",
         enrollmentId: event.roomId,
@@ -416,12 +422,17 @@ async function dispatch(event: ChatEvent) {
     return;
   }
 
-  const key = event.type.startsWith("mentorship.") ? `mentorship:${event.roomId}` : `support-group:${event.roomId}`;
-  const subscribers = rooms.get(key);
-  if (!subscribers?.size) return;
+  const kind = event.type.startsWith("mentorship.") ? "mentorship" : "support-group";
+  const room = { kind, id: event.roomId } as const;
+  const candidates = [...rooms.get(roomKey(room)) ?? []];
+  if (!candidates.length) return;
+  const mentorshipMessage = event.type === "mentorship.message" ? await loadMentorshipMessage(event.messageId) : null;
+  const allowed = await Promise.all(candidates.map((connection) => refreshRoom(connection, room, mentorshipMessage?.message.createdAt)));
+  const subscribers = candidates.filter((connection, index) => allowed[index]);
+  if (!subscribers.length) return;
 
   if (event.type === "mentorship.message") {
-    const row = await loadMentorshipMessage(event.messageId);
+    const row = mentorshipMessage;
     if (!row) return;
     for (const connection of [...subscribers]) {
       send(connection, {
@@ -447,23 +458,23 @@ async function dispatch(event: ChatEvent) {
   }
 
   if (event.type === "mentorship.keys") {
-    publishToRoom(key, { type: event.type, enrollmentId: event.roomId });
+    publishToRoom(subscribers, { type: event.type, enrollmentId: event.roomId });
     return;
   }
   if (event.type === "mentorship.read") {
-    publishToRoom(key, { type: event.type, enrollmentId: event.roomId, userId: event.actorId }, event.actorId);
+    publishToRoom(subscribers, { type: event.type, enrollmentId: event.roomId, userId: event.actorId }, event.actorId);
     return;
   }
   if (event.type === "support-group.read") {
-    publishToRoom(key, { type: event.type, groupId: event.roomId, userId: event.actorId }, event.actorId);
+    publishToRoom(subscribers, { type: event.type, groupId: event.roomId, userId: event.actorId }, event.actorId);
     return;
   }
   if (event.type === "mentorship.typing") {
-    publishToRoom(key, { type: event.type, enrollmentId: event.roomId, userId: event.actorId, name: event.name, typing: event.typing }, event.actorId);
+    publishToRoom(subscribers, { type: event.type, enrollmentId: event.roomId, userId: event.actorId, name: event.name, typing: event.typing }, event.actorId);
     return;
   }
   if (event.type === "support-group.typing") {
-    publishToRoom(key, { type: event.type, groupId: event.roomId, userId: event.actorId, name: event.name, typing: event.typing }, event.actorId);
+    publishToRoom(subscribers, { type: event.type, groupId: event.roomId, userId: event.actorId, name: event.name, typing: event.typing }, event.actorId);
   }
 }
 
@@ -517,6 +528,16 @@ async function connectListener() {
     logger.warn({ err: error }, "Could not connect the PostgreSQL chat event listener");
     scheduleListenerReconnect();
   }
+}
+
+export async function publishChatSessionRevocation(userId: string): Promise<void> {
+  const event = { id: randomUUID(), type: "session.revoked", userId } as const;
+  try {
+    await dispatch(event);
+  } catch (error) {
+    logger.warn({ err: error }, "Could not revalidate local chat sessions");
+  }
+  await publishChatEvent(event);
 }
 
 export function publishMentorshipRealtimeMessage(enrollmentId: string, messageId: string) {
@@ -581,7 +602,12 @@ export function startChatRealtime(server: Server): () => void {
         continue;
       }
       connection.alive = false;
-      connection.socket.ping();
+      void refreshConnection(connection).then((valid) => {
+        if (valid) connection.socket.ping();
+      }).catch((error: unknown) => {
+        logger.warn({ err: error }, "Could not revalidate a chat session");
+        connection.socket.terminate();
+      });
     }
   }, 30_000);
 
@@ -628,6 +654,7 @@ export function startChatRealtime(server: Server): () => void {
       const connection: Connection = {
         socket: webSocket,
         user,
+        sessionToken: token,
         rooms: new Set(),
         alive: true,
         typingWindowStart: Date.now(),

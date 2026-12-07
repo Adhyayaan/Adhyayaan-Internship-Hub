@@ -6,23 +6,17 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export interface MentorshipThreadKeyWrapInput {
-  userId: string;
+export interface MentorshipThreadKeyBackupInput {
   threadKeyId: string;
   recipientKeyId: string;
-  /**
-     * @minLength 80
-     * @maxLength 200
-     */
-  ephemeralPublicKey: string;
   /**
      * @minLength 16
      * @maxLength 16
      */
   iv: string;
   /**
-     * @minLength 40
-     * @maxLength 80
+     * @minLength 64
+     * @maxLength 64
      */
   wrappedKey: string;
 }

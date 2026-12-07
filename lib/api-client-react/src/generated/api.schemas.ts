@@ -1385,6 +1385,8 @@ export interface MentorshipThread {
   guideId: string | null;
   /** @nullable */
   guideName: string | null;
+  /** @nullable */
+  guideAssignedAt: string | null;
   canSend: boolean;
   /** @nullable */
   lastMessagePreview: string | null;
@@ -1499,6 +1501,7 @@ export interface ChatIdentityKey {
   iv: string;
   salt: string;
   iterations: number;
+  recoveryCodeProtected: boolean;
   createdAt: string;
   replacedEarlierKey: boolean;
 }
@@ -1516,7 +1519,7 @@ export interface ChatIdentityKeyInput {
   publicKey: string;
   /**
      * @minLength 100
-     * @maxLength 400
+     * @maxLength 1000
      */
   encryptedPrivateKey: string;
   /**
@@ -1529,11 +1532,8 @@ export interface ChatIdentityKeyInput {
      * @maxLength 22
      */
   salt: string;
-  /**
-     * @minimum 100000
-     * @maximum 5000000
-     */
-  iterations: number;
+  /** @nullable */
+  previousKeyId: string | null;
 }
 
 export type MentorshipThreadParticipantKeyRole = typeof MentorshipThreadParticipantKeyRole[keyof typeof MentorshipThreadParticipantKeyRole];
@@ -1555,51 +1555,65 @@ export interface MentorshipThreadParticipantKey {
   /** @nullable */
   keyCreatedAt: string | null;
   keyReplacedEarlierKey: boolean;
-  hasThreadKey: boolean;
 }
 
-export interface MentorshipThreadKeyWrap {
+export interface MentorshipThreadKeyBackup {
   threadKeyId: string;
   recipientKeyId: string;
-  ephemeralPublicKey: string;
+  /** @nullable */
+  ephemeralPublicKey: string | null;
   iv: string;
   wrappedKey: string;
+}
+
+export interface MentorshipDeviceInput {
+  userId: string;
+  /**
+     * @minLength 122
+     * @maxLength 122
+     */
+  publicKey: string;
+  /**
+     * @minLength 122
+     * @maxLength 122
+     */
+  signingPublicKey: string;
+}
+
+export interface MentorshipChatDevice {
+  id: string;
+  userId: string;
+  publicKey: string;
+  signingPublicKey: string;
 }
 
 export interface MentorshipThreadKeys {
   /** @nullable */
   threadKeyId: string | null;
+  /** @nullable */
+  deviceRosterId: string | null;
+  devices: MentorshipChatDevice[];
   participants: MentorshipThreadParticipantKey[];
-  myWrap: MentorshipThreadKeyWrap | null;
+  backups: MentorshipThreadKeyBackup[];
 }
 
-export interface MentorshipThreadKeyWrapInput {
-  userId: string;
+export interface MentorshipThreadKeyBackupInput {
   threadKeyId: string;
   recipientKeyId: string;
-  /**
-     * @minLength 80
-     * @maxLength 200
-     */
-  ephemeralPublicKey: string;
   /**
      * @minLength 16
      * @maxLength 16
      */
   iv: string;
   /**
-     * @minLength 40
-     * @maxLength 80
+     * @minLength 64
+     * @maxLength 64
      */
   wrappedKey: string;
 }
 
-export interface MentorshipThreadKeysInput {
-  /**
-     * @minItems 1
-     * @maxItems 4
-     */
-  wraps: MentorshipThreadKeyWrapInput[];
+export interface MentorshipReadInput {
+  messageId: string;
 }
 
 export type ChatReactionInputReaction = typeof ChatReactionInputReaction[keyof typeof ChatReactionInputReaction];

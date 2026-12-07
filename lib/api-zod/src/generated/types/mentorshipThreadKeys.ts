@@ -5,12 +5,16 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
-import type { MentorshipThreadKeyWrap } from './mentorshipThreadKeyWrap';
+import type { MentorshipChatDevice } from './mentorshipChatDevice';
+import type { MentorshipThreadKeyBackup } from './mentorshipThreadKeyBackup';
 import type { MentorshipThreadParticipantKey } from './mentorshipThreadParticipantKey';
 
 export interface MentorshipThreadKeys {
   /** @nullable */
   threadKeyId: string | null;
+  /** @nullable */
+  deviceRosterId: string | null;
+  devices: MentorshipChatDevice[];
   participants: MentorshipThreadParticipantKey[];
-  myWrap: MentorshipThreadKeyWrap | null;
+  backups: MentorshipThreadKeyBackup[];
 }

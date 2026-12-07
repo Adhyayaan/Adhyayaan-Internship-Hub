@@ -927,10 +927,26 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/NotificationAnnouncementResult" }
         "403": { description: Superadmin access required }
+  /mentorship/devices/{deviceId}:
+    parameters:
+      - { name: deviceId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: registerMentorshipDevice
+      description: Publishes a browser's chat public key for the signed-in participant.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MentorshipDeviceInput" }
+      responses:
+        "204": { description: Device registered }
+        "400": { description: Invalid public key }
+        "403": { description: Student or guide access required }
+        "409": { description: Device identity conflicts or the account has reached its device limit }
   /mentorship/chat-key:
     get:
       operationId: getMyChatKey
-      description: The signed-in user's secure chat key. The private key is encrypted with the user's chat PIN, which the server never receives.
+      description: The signed-in user's secure chat key. A browser-generated recovery code protects new private-key backups.
       responses:
         "200":
           description: The key, or null when secure chat is not set up
@@ -940,7 +956,7 @@ paths:
         "401": { description: Sign in first }
     put:
       operationId: saveMyChatKey
-      description: Sets up secure chat, or replaces the key after a forgotten PIN. Replacing it removes every conversation key shared with the old key.
+      description: Saves a recovery-code-protected identity, conditional on the previous key ID.
       requestBody:
         required: true
         content:
@@ -961,51 +977,44 @@ paths:
       operationId: getMentorshipThreadKeys
       responses:
         "200":
-          description: Participants' public keys and the conversation key wrapped for the signed-in user
+          description: Participants' devices and archived key backups belonging to the signed-in user
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MentorshipThreadKeys" }
         "401": { description: Sign in first }
         "403": { description: Student or assigned guide access required }
     put:
-      operationId: shareMentorshipThreadKeys
-      description: Stores the conversation key wrapped for participants who do not have it yet. A valid wrapped key is never overwritten.
+      operationId: backUpMentorshipThreadKey
+      description: Stores the signed-in participant's encrypted copy of the current conversation key.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/MentorshipThreadKeysInput" }
+            schema: { $ref: "#/components/schemas/MentorshipThreadKeyBackupInput" }
       responses:
-        "200":
-          description: Updated key state
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/MentorshipThreadKeys" }
-        "400": { description: Invalid wrapped key }
-        "401": { description: Sign in first }
+        "204": { description: Key backed up }
+        "400": { description: Invalid backup }
         "403": { description: Student or assigned guide access required }
-        "409": { description: The conversation already uses a different key }
-  /mentorship/threads/{enrollmentId}/messages/{messageId}/encrypt:
+        "409": { description: The conversation key has changed }
+  /mentorship/threads/{enrollmentId}/read:
     parameters:
       - { name: enrollmentId, in: path, required: true, schema: { type: string, format: uuid } }
-      - { name: messageId, in: path, required: true, schema: { type: string, format: uuid } }
     post:
-      operationId: encryptLegacyMentorshipMessage
-      description: Replaces a message saved before secure chat with its encrypted form and deletes the readable text.
+      operationId: markMentorshipThreadRead
+      description: Advances the read receipt through a message displayed by the client.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/MentorshipEncryptedEditInput" }
+            schema: { $ref: "#/components/schemas/MentorshipReadInput" }
       responses:
         "200":
-          description: The encrypted message
+          description: Updated thread
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/MentorshipMessage" }
-        "400": { description: Invalid ciphertext }
+              schema: { $ref: "#/components/schemas/MentorshipThread" }
         "403": { description: Student or assigned guide access required }
-        "404": { description: Message not found or already encrypted }
+        "404": { description: Message not found }
   /mentorship/threads/{enrollmentId}/messages:
     parameters:
       - { name: enrollmentId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1013,7 +1022,7 @@ paths:
       operationId: listMentorshipMessages
       responses:
         "200":
-          description: Private conversation history; opening it marks messages through the latest message as read
+          description: Private conversation history
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MentorshipMessagesResponse" }
@@ -3137,7 +3146,7 @@ components:
         response: { type: string, minLength: 1, maxLength: 3000 }
     MentorshipThread:
       type: object
-      required: [enrollmentId, courseId, courseTitle, hours, status, studentId, studentName, guideId, guideName, canSend, lastMessagePreview, lastMessageAt, messageCount, unreadCount]
+      required: [enrollmentId, courseId, courseTitle, hours, status, studentId, studentName, guideId, guideName, guideAssignedAt, canSend, lastMessagePreview, lastMessageAt, messageCount, unreadCount]
       properties:
         enrollmentId: { type: string, format: uuid }
         courseId: { type: string }
@@ -3148,6 +3157,7 @@ components:
         studentName: { type: string }
         guideId: { type: ["string", "null"], format: uuid }
         guideName: { type: ["string", "null"] }
+        guideAssignedAt: { type: ["string", "null"], format: date-time }
         canSend: { type: boolean }
         lastMessagePreview: { type: ["string", "null"] }
         lastMessageAt: { type: ["string", "null"], format: date-time }
@@ -3222,7 +3232,7 @@ components:
         attachmentId: { type: string, format: uuid }
     ChatIdentityKey:
       type: object
-      required: [keyId, publicKey, encryptedPrivateKey, iv, salt, iterations, createdAt, replacedEarlierKey]
+      required: [keyId, publicKey, encryptedPrivateKey, iv, salt, iterations, recoveryCodeProtected, createdAt, replacedEarlierKey]
       properties:
         keyId: { type: string, format: uuid }
         publicKey: { type: string }
@@ -3230,6 +3240,7 @@ components:
         iv: { type: string }
         salt: { type: string }
         iterations: { type: integer }
+        recoveryCodeProtected: { type: boolean }
         createdAt: { type: string, format: date-time }
         replacedEarlierKey: { type: boolean }
     ChatKeyStatus:
@@ -3242,17 +3253,17 @@ components:
             - { type: "null" }
     ChatIdentityKeyInput:
       type: object
-      required: [keyId, publicKey, encryptedPrivateKey, iv, salt, iterations]
+      required: [keyId, publicKey, encryptedPrivateKey, iv, salt, previousKeyId]
       properties:
         keyId: { type: string, format: uuid }
         publicKey: { type: string, minLength: 80, maxLength: 200 }
-        encryptedPrivateKey: { type: string, minLength: 100, maxLength: 400 }
+        encryptedPrivateKey: { type: string, minLength: 100, maxLength: 1000 }
         iv: { type: string, minLength: 16, maxLength: 16 }
         salt: { type: string, minLength: 22, maxLength: 22 }
-        iterations: { type: integer, minimum: 100000, maximum: 5000000 }
+        previousKeyId: { type: ["string", "null"], format: uuid }
     MentorshipThreadParticipantKey:
       type: object
-      required: [userId, name, role, keyId, publicKey, keyCreatedAt, keyReplacedEarlierKey, hasThreadKey]
+      required: [userId, name, role, keyId, publicKey, keyCreatedAt, keyReplacedEarlierKey]
       properties:
         userId: { type: string, format: uuid }
         name: { type: string }
@@ -3261,45 +3272,52 @@ components:
         publicKey: { type: ["string", "null"] }
         keyCreatedAt: { type: ["string", "null"], format: date-time }
         keyReplacedEarlierKey: { type: boolean }
-        hasThreadKey: { type: boolean }
-    MentorshipThreadKeyWrap:
+    MentorshipThreadKeyBackup:
       type: object
       required: [threadKeyId, recipientKeyId, ephemeralPublicKey, iv, wrappedKey]
       properties:
         threadKeyId: { type: string, format: uuid }
         recipientKeyId: { type: string, format: uuid }
-        ephemeralPublicKey: { type: string }
+        ephemeralPublicKey: { type: ["string", "null"] }
         iv: { type: string }
         wrappedKey: { type: string }
-    MentorshipThreadKeys:
+    MentorshipDeviceInput:
       type: object
-      required: [threadKeyId, participants, myWrap]
-      properties:
-        threadKeyId: { type: ["string", "null"], format: uuid }
-        participants: { type: array, items: { $ref: "#/components/schemas/MentorshipThreadParticipantKey" } }
-        myWrap:
-          anyOf:
-            - { $ref: "#/components/schemas/MentorshipThreadKeyWrap" }
-            - { type: "null" }
-    MentorshipThreadKeyWrapInput:
-      type: object
-      required: [userId, threadKeyId, recipientKeyId, ephemeralPublicKey, iv, wrappedKey]
+      required: [userId, publicKey, signingPublicKey]
       properties:
         userId: { type: string, format: uuid }
+        publicKey: { type: string, minLength: 122, maxLength: 122 }
+        signingPublicKey: { type: string, minLength: 122, maxLength: 122 }
+    MentorshipChatDevice:
+      type: object
+      required: [id, userId, publicKey, signingPublicKey]
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        publicKey: { type: string }
+        signingPublicKey: { type: string }
+    MentorshipThreadKeys:
+      type: object
+      required: [threadKeyId, participants, backups, deviceRosterId, devices]
+      properties:
+        threadKeyId: { type: ["string", "null"], format: uuid }
+        deviceRosterId: { type: ["string", "null"], format: uuid }
+        devices: { type: array, items: { $ref: "#/components/schemas/MentorshipChatDevice" } }
+        participants: { type: array, items: { $ref: "#/components/schemas/MentorshipThreadParticipantKey" } }
+        backups: { type: array, items: { $ref: "#/components/schemas/MentorshipThreadKeyBackup" } }
+    MentorshipThreadKeyBackupInput:
+      type: object
+      required: [threadKeyId, recipientKeyId, iv, wrappedKey]
+      properties:
         threadKeyId: { type: string, format: uuid }
         recipientKeyId: { type: string, format: uuid }
-        ephemeralPublicKey: { type: string, minLength: 80, maxLength: 200 }
         iv: { type: string, minLength: 16, maxLength: 16 }
-        wrappedKey: { type: string, minLength: 40, maxLength: 80 }
-    MentorshipThreadKeysInput:
+        wrappedKey: { type: string, minLength: 64, maxLength: 64 }
+    MentorshipReadInput:
       type: object
-      required: [wraps]
+      required: [messageId]
       properties:
-        wraps:
-          type: array
-          minItems: 1
-          maxItems: 4
-          items: { $ref: "#/components/schemas/MentorshipThreadKeyWrapInput" }
+        messageId: { type: string, format: uuid }
     ChatReaction:
       type: object
       required: [reaction, count, selected]

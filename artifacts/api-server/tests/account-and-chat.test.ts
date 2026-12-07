@@ -1,0 +1,227 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import test from "node:test";
+import { WebSocket } from "ws";
+import type { MentorshipMessagesResponse, MentorshipThreadKeys } from "@workspace/api-zod";
+import {
+  createChatDevice, createRecoveryIdentity, decryptDeviceMessage, deriveVerifiedThreadKey, encryptDeviceMessage,
+  encryptPayload, newRecoveryCode, openChatDevice, sealThreadKeyBackup,
+} from "../../adhyayaan/src/lib/chat-crypto";
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+if (!databaseUrl || new URL(databaseUrl).pathname !== "/adhyayaan_test"
+  || !["127.0.0.1", "localhost"].includes(new URL(databaseUrl).hostname)) {
+  throw new Error("Set TEST_DATABASE_URL to the local adhyayaan_test database.");
+}
+process.env.DATABASE_URL = databaseUrl;
+process.env.NODE_ENV = "production";
+process.env.PUBLIC_APP_ORIGIN = "https://example.test";
+process.env.AI_INTEGRATIONS_OPENAI_BASE_URL = "http://127.0.0.1:1";
+process.env.AI_INTEGRATIONS_OPENAI_API_KEY = "test-config";
+process.env.LIVE_DAILY_MINUTES = "5";
+delete process.env.SMTP_HOST;
+
+const [{ default: app }, { startChatRealtime }, schema, { hashPassword }, { newResetToken }, { inArray }] = await Promise.all([
+  import("../src/app"), import("../src/lib/chat-realtime"), import("@workspace/db"), import("../src/lib/auth"),
+  import("../src/lib/password-reset"), import("drizzle-orm"),
+]);
+
+const { db, pool, learners, enrollments, internshipGuides, mentorshipMessages, passwordResetTokens } = schema;
+
+test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_000 }, async (t) => {
+  const server = createServer(app);
+  const stopRealtime = startChatRealtime(server);
+  const sockets: WebSocket[] = [];
+  const accounts: string[] = [];
+  t.after(async () => {
+    for (const socket of sockets) socket.terminate();
+    stopRealtime();
+    try {
+      await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+      if (accounts.length) await db.delete(learners).where(inArray(learners.id, accounts));
+    } finally { await pool.end(); }
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const origin = `http://127.0.0.1:${address.port}`;
+
+  const request = (path: string, cookie?: string, method = "GET", body?: unknown) => fetch(`${origin}/api${path}`, {
+    method, headers: { ...(cookie ? { Cookie: cookie } : {}), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  async function expected(response: Response, status: number) {
+    assert.equal(response.status, status, response.status === status ? undefined : await response.text());
+    return response;
+  }
+
+  const password = "test account password";
+  const passwordHash = await hashPassword(password);
+  async function account(role: typeof learners.$inferSelect.role) {
+    const id = randomUUID();
+    const email = `${id}@example.test`;
+    await db.insert(learners).values({ id, email, role, passwordHash, name: role, college: "Test College", discipline: "General" });
+    accounts.push(id);
+    const login = await expected(await request("/auth/login", undefined, "POST", { email, password }), 200);
+    const cookie = login.headers.get("set-cookie")?.split(";")[0];
+    assert.ok(cookie);
+    return { id, cookie };
+  }
+
+  await t.test("reset concurrent links and disconnect the old signed-in socket", async () => {
+    const student = await account("student");
+    const socket = new WebSocket(`ws://127.0.0.1:${address.port}/ws`, { headers: { Cookie: student.cookie }, origin });
+    sockets.push(socket);
+    await once(socket, "open");
+    const closed = once(socket, "close");
+    const links = [newResetToken(), newResetToken()];
+    await db.insert(passwordResetTokens).values(links.map(({ tokenHash }) => ({
+      id: randomUUID(), userId: student.id, tokenHash, expiresAt: new Date(Date.now() + 60_000),
+    })));
+    const resets = await Promise.all(links.map(({ token }) => request("/auth/password/reset", undefined, "POST",
+      { token, newPassword: "new account password" })));
+    assert.deepEqual(resets.map((response) => response.status).sort(), [200, 400]);
+    const [closeCode] = await closed;
+    assert.equal(closeCode, 1008);
+    assert.deepEqual(await (await request("/auth/me", student.cookie)).json(), { user: null });
+  });
+
+  await t.test("read receipts, archived content and reassignment are scoped to the current guide", async () => {
+    const [student, guide, replacement, admin] = await Promise.all([
+      account("student"), account("guide"), account("guide"), account("superadmin"),
+    ]);
+    const enrollmentId = randomUUID();
+    const path = `/mentorship/threads/${enrollmentId}`;
+    await db.insert(enrollments).values({ id: enrollmentId, userId: student.id, guideId: guide.id, courseId: "01", hours: 60 });
+    await db.insert(internshipGuides).values({ userId: replacement.id, supportedCourseIds: ["01"] });
+    const archiveId = randomUUID();
+    await db.insert(mentorshipMessages).values({
+      id: archiveId, enrollmentId, senderId: student.id, senderRole: "student", kind: "text", body: "Historical message",
+    });
+    const archive = await expected(await request(`${path}/messages`, guide.cookie), 200);
+    assert.equal(((await archive.json()) as MentorshipMessagesResponse).thread.unreadCount, 1);
+    const receipt = await expected(await request(`${path}/read`, guide.cookie, "POST", { messageId: archiveId }), 200);
+    assert.equal(((await receipt.json()) as MentorshipMessagesResponse["thread"]).unreadCount, 0);
+    await expected(await request(`${path}/messages/${archiveId}/encrypt`, student.cookie, "POST", {}), 410);
+
+    async function setup(user: { id: string; cookie: string }) {
+      const created = await createRecoveryIdentity(user.id, newRecoveryCode());
+      await expected(await request("/mentorship/chat-key", user.cookie, "PUT", { ...created.record, previousKeyId: null }), 200);
+      return created.identity;
+    }
+    const [studentKey, guideKey, replacementKey] = await Promise.all([setup(student), setup(guide), setup(replacement)]);
+    const getKeys = async (cookie: string) => await (await expected(await request(`${path}/keys`, cookie), 200)).json() as MentorshipThreadKeys;
+    const oldThread = await getKeys(student.cookie);
+    assert.ok(oldThread.threadKeyId);
+    const key = await deriveVerifiedThreadKey(studentKey.privateKey, { userId: student.id, publicKey: studentKey.publicKey },
+      { userId: guide.id, publicKey: guideKey.publicKey }, enrollmentId, oldThread.threadKeyId);
+    const backup = await sealThreadKeyBackup(studentKey, student.id, enrollmentId, oldThread.threadKeyId, key);
+    await expected(await request(`${path}/keys`, student.cookie, "PUT", backup), 204);
+    const messageId = randomUUID();
+    const ciphertext = await encryptPayload(key, oldThread.threadKeyId,
+      { enrollmentId, messageId, senderId: student.id, kind: "text" }, { v: 1, body: "Verified message" });
+    await expected(await request(`${path}/messages`, student.cookie, "POST", { id: messageId, kind: "text", ciphertext }), 201);
+
+    await expected(await request(`/superadmin/accounts/${guide.id}/role`, admin.cookie, "PATCH", { role: "student" }), 200);
+    await expected(await request(`/admin/enrollments/${enrollmentId}/assign-guide`, admin.cookie, "POST"), 200);
+    const newThread = await getKeys(student.cookie);
+    assert.ok(newThread.threadKeyId);
+    assert.notEqual(newThread.threadKeyId, oldThread.threadKeyId);
+    assert.deepEqual(newThread.backups.map((entry) => entry.threadKeyId), [oldThread.threadKeyId]);
+    assert.deepEqual((await getKeys(replacement.cookie)).backups, []);
+    await expected(await request(`${path}/messages`, guide.cookie), 403);
+    const replacementHistory = await expected(await request(`${path}/messages`, replacement.cookie), 200);
+    assert.deepEqual(((await replacementHistory.json()) as MentorshipMessagesResponse).messages, []);
+
+    const newKey = await deriveVerifiedThreadKey(studentKey.privateKey, { userId: student.id, publicKey: studentKey.publicKey },
+      { userId: replacement.id, publicKey: replacementKey.publicKey }, enrollmentId, newThread.threadKeyId);
+    const newMessageId = randomUUID();
+    const newCiphertext = await encryptPayload(newKey, newThread.threadKeyId,
+      { enrollmentId, messageId: newMessageId, senderId: student.id, kind: "text" }, { v: 1, body: "New guide message" });
+    await expected(await request(`${path}/messages`, student.cookie, "POST", { id: newMessageId, kind: "text", ciphertext: newCiphertext }), 201);
+    const history = await expected(await request(`${path}/messages`, replacement.cookie), 200);
+    assert.deepEqual(((await history.json()) as MentorshipMessagesResponse).messages.map(({ id }) => id), [newMessageId]);
+  });
+
+  await t.test("registered browsers exchange encrypted messages without a PIN or recovery code", async () => {
+    const [student, guide] = await Promise.all([account("student"), account("guide")]);
+    const enrollmentId = randomUUID();
+    const path = `/mentorship/threads/${enrollmentId}`;
+    await db.insert(enrollments).values({ id: enrollmentId, userId: student.id, guideId: guide.id, courseId: "01", hours: 60 });
+    async function register(user: { id: string; cookie: string }) {
+      const stored = await createChatDevice(user.id);
+      const body = { userId: user.id, publicKey: stored.publicKey, signingPublicKey: stored.signingPublicKey };
+      await expected(await request(`/mentorship/devices/${stored.id}`, user.cookie, "PUT", body), 204);
+      await expected(await request(`/mentorship/devices/${stored.id}`, user.cookie, "PUT", body), 204);
+      return openChatDevice(user.id, stored);
+    }
+    const getKeys = async () => await (await expected(await request(`${path}/keys`, student.cookie), 200)).json() as MentorshipThreadKeys;
+    const sender = await register(student);
+    assert.equal((await getKeys()).deviceRosterId, null);
+    const receiver = await register(guide);
+    const receiverTablet = await register(guide);
+    const { devices, deviceRosterId } = await getKeys();
+    assert.ok(deviceRosterId);
+    assert.equal(devices.length, 3);
+    for (const user of [student, guide]) {
+      const archive = await (await expected(await request("/mentorship/chat-key", user.cookie), 200)).json();
+      assert.deepEqual(archive, { key: null });
+    }
+    const id = randomUUID();
+    const context = { enrollmentId, messageId: id, senderId: student.id, kind: "text" as const };
+    const ciphertext = await encryptDeviceMessage(sender, devices, deviceRosterId, context, { v: 1, body: "Automatically encrypted" });
+    await expected(await request(`${path}/messages`, student.cookie, "POST", { id, kind: "text", ciphertext }), 201);
+    const saved = await (await expected(await request(`${path}/messages`, guide.cookie), 200)).json() as MentorshipMessagesResponse;
+    const [message] = saved.messages;
+    assert.equal(message?.encryptionVersion, 3);
+    assert.ok(message?.ciphertext);
+    assert.equal(message.body, "");
+    assert.equal((await decryptDeviceMessage(receiver, context, message.ciphertext, devices)).body, "Automatically encrypted");
+    assert.equal((await decryptDeviceMessage(receiverTablet, context, message.ciphertext, devices)).body, "Automatically encrypted");
+
+    const edited = await encryptDeviceMessage(sender, devices, deviceRosterId, context, { v: 1, body: "Edited on the same device" });
+    await expected(await request(`${path}/messages/${id}`, student.cookie, "PATCH", { ciphertext: edited }), 200);
+    const refreshed = await (await expected(await request(`${path}/messages`, guide.cookie), 200)).json() as MentorshipMessagesResponse;
+    assert.equal((await decryptDeviceMessage(receiver, context, refreshed.messages[0]!.ciphertext!, devices)).body, "Edited on the same device");
+  });
+
+  await t.test("live practice reserves time while the provider is pending and releases a failed reservation", async (live) => {
+    const learner = await account("student");
+    let notifyStarted!: () => void;
+    let finishRequest!: () => void;
+    const started = new Promise<void>((resolve) => { notifyStarted = resolve; });
+    const finish = new Promise<void>((resolve) => { finishRequest = resolve; });
+    let calls = 0;
+    const provider = createServer(async (_req, res) => {
+      if (++calls === 1) {
+        notifyStarted();
+        await finish;
+        res.writeHead(503).end();
+        return;
+      }
+      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ value: "test-session" }));
+    });
+    live.after(async () => {
+      finishRequest();
+      await new Promise<void>((resolve) => provider.close(() => resolve()));
+    });
+    provider.listen(0, "127.0.0.1");
+    await once(provider, "listening");
+    const providerAddress = provider.address();
+    assert.ok(providerAddress && typeof providerAddress === "object");
+    process.env.AI_INTEGRATIONS_OPENAI_BASE_URL = `http://127.0.0.1:${providerAddress.port}`;
+    const start = () => request("/ai/live/sessions", learner.cookie, "POST", {
+      mode: "interview", language: "en", minutes: 5, interview: { role: "Intern", kind: "hr" },
+    });
+    const first = start();
+    await started;
+    await expected(await start(), 429);
+    assert.equal(calls, 1);
+    finishRequest();
+    await expected(await first, 502);
+    await expected(await start(), 201);
+  });
+});

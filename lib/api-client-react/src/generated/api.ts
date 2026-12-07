@@ -106,6 +106,7 @@ import type {
   MarkNotificationsReadResult,
   MeetEvent,
   MeetEventInput,
+  MentorshipDeviceInput,
   MentorshipEncryptedEditInput,
   MentorshipEncryptedMessageInput,
   MentorshipEncryptedResponseInput,
@@ -116,9 +117,10 @@ import type {
   MentorshipNotificationPreference,
   MentorshipNotificationPreferenceInput,
   MentorshipQuestionResponseInput,
+  MentorshipReadInput,
   MentorshipThread,
+  MentorshipThreadKeyBackupInput,
   MentorshipThreadKeys,
-  MentorshipThreadKeysInput,
   MentorshipUploadInput,
   MentorshipUploadResponse,
   Notification,
@@ -5531,6 +5533,92 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getCreateNotificationAnnouncementMutationOptions(options), queryClient);
     }
 
+export const getRegisterMentorshipDeviceUrl = (deviceId: string,) => {
+
+
+
+
+  return `/api/mentorship/devices/${deviceId}`
+}
+
+/**
+ * Publishes a browser's chat public key for the signed-in participant.
+ */
+export const registerMentorshipDevice = async (deviceId: string,
+    mentorshipDeviceInput: MentorshipDeviceInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getRegisterMentorshipDeviceUrl(deviceId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(mentorshipDeviceInput)
+  }
+);}
+
+
+
+
+
+export const getRegisterMentorshipDeviceMutationKey = () => ['registerMentorshipDevice'] as const;
+
+export const getRegisterMentorshipDeviceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerMentorshipDevice>>, TError,RegisterMentorshipDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof registerMentorshipDevice>>, TError,RegisterMentorshipDeviceMutationVariables, TContext> => {
+
+const mutationKey = getRegisterMentorshipDeviceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registerMentorshipDevice>>, RegisterMentorshipDeviceMutationVariables> = (props) => {
+          const {deviceId,data} = props ?? {};
+
+          return  registerMentorshipDevice(deviceId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegisterMentorshipDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof registerMentorshipDevice>>>
+    export type RegisterMentorshipDeviceMutationBody = BodyType<MentorshipDeviceInput>
+    export type RegisterMentorshipDeviceMutationError = ErrorType<void>
+    export type RegisterMentorshipDeviceMutationVariables = {deviceId: string;data: BodyType<MentorshipDeviceInput>}
+
+    export const useRegisterMentorshipDevice = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerMentorshipDevice>>, TError,RegisterMentorshipDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof registerMentorshipDevice>>,
+        TError,
+        RegisterMentorshipDeviceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRegisterMentorshipDeviceMutationOptions(options), queryClient);
+    }
+
 export const getGetMyChatKeyUrl = () => {
 
 
@@ -5540,7 +5628,7 @@ export const getGetMyChatKeyUrl = () => {
 }
 
 /**
- * The signed-in user's secure chat key. The private key is encrypted with the user's chat PIN, which the server never receives.
+ * The signed-in user's secure chat key. A browser-generated recovery code protects new private-key backups.
  */
 export const getMyChatKey = async ( options?: Parameters<typeof customFetch>[1]): Promise<ChatKeyStatus> => {
 
@@ -5638,7 +5726,7 @@ export const getSaveMyChatKeyUrl = () => {
 }
 
 /**
- * Sets up secure chat, or replaces the key after a forgotten PIN. Replacing it removes every conversation key shared with the old key.
+ * Saves a recovery-code-protected identity, conditional on the previous key ID.
  */
 export const saveMyChatKey = async (chatIdentityKeyInput: ChatIdentityKeyInput, options?: Parameters<typeof customFetch>[1]): Promise<ChatKeyStatus> => {
 
@@ -5809,7 +5897,7 @@ export function useGetMentorshipThreadKeys<TData = Awaited<ReturnType<typeof get
 
 
 
-export const getShareMentorshipThreadKeysUrl = (enrollmentId: string,) => {
+export const getBackUpMentorshipThreadKeyUrl = (enrollmentId: string,) => {
 
 
 
@@ -5818,10 +5906,10 @@ export const getShareMentorshipThreadKeysUrl = (enrollmentId: string,) => {
 }
 
 /**
- * Stores the conversation key wrapped for participants who do not have it yet. A valid wrapped key is never overwritten.
+ * Stores the signed-in participant's encrypted copy of the current conversation key.
  */
-export const shareMentorshipThreadKeys = async (enrollmentId: string,
-    mentorshipThreadKeysInput: MentorshipThreadKeysInput, options?: Parameters<typeof customFetch>[1]): Promise<MentorshipThreadKeys> => {
+export const backUpMentorshipThreadKey = async (enrollmentId: string,
+    mentorshipThreadKeyBackupInput: MentorshipThreadKeyBackupInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -5837,12 +5925,12 @@ export const shareMentorshipThreadKeys = async (enrollmentId: string,
     }
     return headers;
   };
-return customFetch<MentorshipThreadKeys>(getShareMentorshipThreadKeysUrl(enrollmentId),
+return customFetch<void>(getBackUpMentorshipThreadKeyUrl(enrollmentId),
   {
     ...options,
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(mentorshipThreadKeysInput)
+    body: JSON.stringify(mentorshipThreadKeyBackupInput)
   }
 );}
 
@@ -5850,13 +5938,13 @@ return customFetch<MentorshipThreadKeys>(getShareMentorshipThreadKeysUrl(enrollm
 
 
 
-export const getShareMentorshipThreadKeysMutationKey = () => ['shareMentorshipThreadKeys'] as const;
+export const getBackUpMentorshipThreadKeyMutationKey = () => ['backUpMentorshipThreadKey'] as const;
 
-export const getShareMentorshipThreadKeysMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareMentorshipThreadKeys>>, TError,ShareMentorshipThreadKeysMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof shareMentorshipThreadKeys>>, TError,ShareMentorshipThreadKeysMutationVariables, TContext> => {
+export const getBackUpMentorshipThreadKeyMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof backUpMentorshipThreadKey>>, TError,BackUpMentorshipThreadKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof backUpMentorshipThreadKey>>, TError,BackUpMentorshipThreadKeyMutationVariables, TContext> => {
 
-const mutationKey = getShareMentorshipThreadKeysMutationKey();
+const mutationKey = getBackUpMentorshipThreadKeyMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -5866,10 +5954,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof shareMentorshipThreadKeys>>, ShareMentorshipThreadKeysMutationVariables> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof backUpMentorshipThreadKey>>, BackUpMentorshipThreadKeyMutationVariables> = (props) => {
           const {enrollmentId,data} = props ?? {};
 
-          return  shareMentorshipThreadKeys(enrollmentId,data,requestOptions)
+          return  backUpMentorshipThreadKey(enrollmentId,data,requestOptions)
         }
 
 
@@ -5879,37 +5967,35 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type ShareMentorshipThreadKeysMutationResult = NonNullable<Awaited<ReturnType<typeof shareMentorshipThreadKeys>>>
-    export type ShareMentorshipThreadKeysMutationBody = BodyType<MentorshipThreadKeysInput>
-    export type ShareMentorshipThreadKeysMutationError = ErrorType<void>
-    export type ShareMentorshipThreadKeysMutationVariables = {enrollmentId: string;data: BodyType<MentorshipThreadKeysInput>}
+    export type BackUpMentorshipThreadKeyMutationResult = NonNullable<Awaited<ReturnType<typeof backUpMentorshipThreadKey>>>
+    export type BackUpMentorshipThreadKeyMutationBody = BodyType<MentorshipThreadKeyBackupInput>
+    export type BackUpMentorshipThreadKeyMutationError = ErrorType<void>
+    export type BackUpMentorshipThreadKeyMutationVariables = {enrollmentId: string;data: BodyType<MentorshipThreadKeyBackupInput>}
 
-    export const useShareMentorshipThreadKeys = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareMentorshipThreadKeys>>, TError,ShareMentorshipThreadKeysMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+    export const useBackUpMentorshipThreadKey = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof backUpMentorshipThreadKey>>, TError,BackUpMentorshipThreadKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof shareMentorshipThreadKeys>>,
+        Awaited<ReturnType<typeof backUpMentorshipThreadKey>>,
         TError,
-        ShareMentorshipThreadKeysMutationVariables,
+        BackUpMentorshipThreadKeyMutationVariables,
         TContext
       > => {
-      return useMutation(getShareMentorshipThreadKeysMutationOptions(options), queryClient);
+      return useMutation(getBackUpMentorshipThreadKeyMutationOptions(options), queryClient);
     }
 
-export const getEncryptLegacyMentorshipMessageUrl = (enrollmentId: string,
-    messageId: string,) => {
+export const getMarkMentorshipThreadReadUrl = (enrollmentId: string,) => {
 
 
 
 
-  return `/api/mentorship/threads/${enrollmentId}/messages/${messageId}/encrypt`
+  return `/api/mentorship/threads/${enrollmentId}/read`
 }
 
 /**
- * Replaces a message saved before secure chat with its encrypted form and deletes the readable text.
+ * Advances the read receipt through a message displayed by the client.
  */
-export const encryptLegacyMentorshipMessage = async (enrollmentId: string,
-    messageId: string,
-    mentorshipEncryptedEditInput: MentorshipEncryptedEditInput, options?: Parameters<typeof customFetch>[1]): Promise<MentorshipMessage> => {
+export const markMentorshipThreadRead = async (enrollmentId: string,
+    mentorshipReadInput: MentorshipReadInput, options?: Parameters<typeof customFetch>[1]): Promise<MentorshipThread> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -5925,12 +6011,12 @@ export const encryptLegacyMentorshipMessage = async (enrollmentId: string,
     }
     return headers;
   };
-return customFetch<MentorshipMessage>(getEncryptLegacyMentorshipMessageUrl(enrollmentId,messageId),
+return customFetch<MentorshipThread>(getMarkMentorshipThreadReadUrl(enrollmentId),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(mentorshipEncryptedEditInput)
+    body: JSON.stringify(mentorshipReadInput)
   }
 );}
 
@@ -5938,13 +6024,13 @@ return customFetch<MentorshipMessage>(getEncryptLegacyMentorshipMessageUrl(enrol
 
 
 
-export const getEncryptLegacyMentorshipMessageMutationKey = () => ['encryptLegacyMentorshipMessage'] as const;
+export const getMarkMentorshipThreadReadMutationKey = () => ['markMentorshipThreadRead'] as const;
 
-export const getEncryptLegacyMentorshipMessageMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof encryptLegacyMentorshipMessage>>, TError,EncryptLegacyMentorshipMessageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof encryptLegacyMentorshipMessage>>, TError,EncryptLegacyMentorshipMessageMutationVariables, TContext> => {
+export const getMarkMentorshipThreadReadMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markMentorshipThreadRead>>, TError,MarkMentorshipThreadReadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markMentorshipThreadRead>>, TError,MarkMentorshipThreadReadMutationVariables, TContext> => {
 
-const mutationKey = getEncryptLegacyMentorshipMessageMutationKey();
+const mutationKey = getMarkMentorshipThreadReadMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -5954,10 +6040,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof encryptLegacyMentorshipMessage>>, EncryptLegacyMentorshipMessageMutationVariables> = (props) => {
-          const {enrollmentId,messageId,data} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markMentorshipThreadRead>>, MarkMentorshipThreadReadMutationVariables> = (props) => {
+          const {enrollmentId,data} = props ?? {};
 
-          return  encryptLegacyMentorshipMessage(enrollmentId,messageId,data,requestOptions)
+          return  markMentorshipThreadRead(enrollmentId,data,requestOptions)
         }
 
 
@@ -5967,20 +6053,20 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type EncryptLegacyMentorshipMessageMutationResult = NonNullable<Awaited<ReturnType<typeof encryptLegacyMentorshipMessage>>>
-    export type EncryptLegacyMentorshipMessageMutationBody = BodyType<MentorshipEncryptedEditInput>
-    export type EncryptLegacyMentorshipMessageMutationError = ErrorType<void>
-    export type EncryptLegacyMentorshipMessageMutationVariables = {enrollmentId: string;messageId: string;data: BodyType<MentorshipEncryptedEditInput>}
+    export type MarkMentorshipThreadReadMutationResult = NonNullable<Awaited<ReturnType<typeof markMentorshipThreadRead>>>
+    export type MarkMentorshipThreadReadMutationBody = BodyType<MentorshipReadInput>
+    export type MarkMentorshipThreadReadMutationError = ErrorType<void>
+    export type MarkMentorshipThreadReadMutationVariables = {enrollmentId: string;data: BodyType<MentorshipReadInput>}
 
-    export const useEncryptLegacyMentorshipMessage = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof encryptLegacyMentorshipMessage>>, TError,EncryptLegacyMentorshipMessageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+    export const useMarkMentorshipThreadRead = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markMentorshipThreadRead>>, TError,MarkMentorshipThreadReadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof encryptLegacyMentorshipMessage>>,
+        Awaited<ReturnType<typeof markMentorshipThreadRead>>,
         TError,
-        EncryptLegacyMentorshipMessageMutationVariables,
+        MarkMentorshipThreadReadMutationVariables,
         TContext
       > => {
-      return useMutation(getEncryptLegacyMentorshipMessageMutationOptions(options), queryClient);
+      return useMutation(getMarkMentorshipThreadReadMutationOptions(options), queryClient);
     }
 
 export const getListMentorshipMessagesUrl = (enrollmentId: string,) => {

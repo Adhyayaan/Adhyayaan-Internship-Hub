@@ -13,6 +13,7 @@ export interface ChatIdentityKey {
   iv: string;
   salt: string;
   iterations: number;
+  recoveryCodeProtected: boolean;
   createdAt: Date;
   replacedEarlierKey: boolean;
 }

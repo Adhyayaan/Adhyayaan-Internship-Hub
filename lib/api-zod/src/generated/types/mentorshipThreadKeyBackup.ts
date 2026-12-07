@@ -6,10 +6,11 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export interface MentorshipThreadKeyWrap {
+export interface MentorshipThreadKeyBackup {
   threadKeyId: string;
   recipientKeyId: string;
-  ephemeralPublicKey: string;
+  /** @nullable */
+  ephemeralPublicKey: string | null;
   iv: string;
   wrappedKey: string;
 }
