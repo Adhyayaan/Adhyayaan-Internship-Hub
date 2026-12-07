@@ -7695,6 +7695,70 @@ export const AskAiResponse = zod.object({
 })
 
 
+export const askAdhyaAgentBodyMessageMax = 1500;
+
+export const askAdhyaAgentBodyPathMax = 300;
+
+export const askAdhyaAgentBodyPageTitleMax = 200;
+
+export const askAdhyaAgentBodyTargetsItemIdMax = 100;
+
+export const askAdhyaAgentBodyTargetsItemLabelMax = 120;
+
+export const askAdhyaAgentBodyTargetsItemKindMax = 20;
+
+export const askAdhyaAgentBodyTargetsMax = 120;
+
+export const askAdhyaAgentBodyHistoryItemContentMax = 2500;
+
+export const askAdhyaAgentBodyHistoryMax = 12;
+
+
+
+export const AskAdhyaAgentBody = zod.object({
+  "message": zod.string().min(1).max(askAdhyaAgentBodyMessageMax),
+  "language": zod.enum(['en', 'bn', 'hi']),
+  "path": zod.string().max(askAdhyaAgentBodyPathMax),
+  "pageTitle": zod.string().max(askAdhyaAgentBodyPageTitleMax),
+  "targets": zod.array(zod.object({
+  "id": zod.string().max(askAdhyaAgentBodyTargetsItemIdMax),
+  "label": zod.string().max(askAdhyaAgentBodyTargetsItemLabelMax),
+  "kind": zod.string().max(askAdhyaAgentBodyTargetsItemKindMax)
+})).max(askAdhyaAgentBodyTargetsMax),
+  "history": zod.array(zod.object({
+  "role": zod.enum(['user', 'assistant']),
+  "content": zod.string().max(askAdhyaAgentBodyHistoryItemContentMax)
+})).max(askAdhyaAgentBodyHistoryMax)
+})
+
+export const AskAdhyaAgentResponse = zod.object({
+  "reply": zod.string(),
+  "navigate": zod.object({
+  "path": zod.string(),
+  "label": zod.string()
+}).nullable(),
+  "steps": zod.array(zod.object({
+  "text": zod.string(),
+  "path": zod.string().nullable(),
+  "target": zod.string().nullable()
+})),
+  "action": zod.union([zod.object({
+  "kind": zod.enum(['save_job', 'unsave_job', 'track_application', 'enroll_course', 'log_work', 'mark_notifications_read']),
+  "summary": zod.string(),
+  "jobId": zod.string().nullable(),
+  "courseId": zod.string().nullable(),
+  "enrollmentId": zod.string().nullable(),
+  "title": zod.string().nullable(),
+  "status": zod.string().nullable(),
+  "hours": zod.number().nullable(),
+  "date": zod.string().nullable(),
+  "activity": zod.string().nullable(),
+  "learning": zod.string().nullable()
+}),zod.null()]),
+  "checkin": zod.union([zod.literal('understand'),zod.literal('analyze'),zod.literal(null)]).nullable()
+})
+
+
 export const ListAiConversationsResponse = zod.object({
   "conversations": zod.array(zod.object({
   "id": zod.string(),

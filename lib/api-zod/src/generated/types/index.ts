@@ -7,6 +7,17 @@
  */
 
 export * from './activity';
+export * from './adhyaAgentAction';
+export * from './adhyaAgentActionKind';
+export * from './adhyaAgentReply';
+export * from './adhyaAgentReplyCheckin';
+export * from './adhyaAgentReplyNavigate';
+export * from './adhyaAgentReplyStepsItem';
+export * from './adhyaAgentRequest';
+export * from './adhyaAgentRequestHistoryItem';
+export * from './adhyaAgentRequestHistoryItemRole';
+export * from './adhyaAgentRequestLanguage';
+export * from './adhyaAgentRequestTargetsItem';
 export * from './adminCourseProgress';
 export * from './adminDailyHours';
 export * from './adminDirectory';
