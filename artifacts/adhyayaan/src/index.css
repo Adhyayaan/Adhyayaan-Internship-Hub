@@ -722,3 +722,102 @@ table {
   .wb-sparkle{opacity:.8}
   .wb-pause{display:none}
 }
+
+/* Explore — "Modern Minimal" internship cards (scoped to .mm-*; global theme untouched).
+   Hover / keyboard focus lift the card, turn the orbits, lift the discipline tile and nudge the arrows. */
+.mm-grid{display:grid;gap:1.25rem;grid-template-columns:repeat(auto-fill,minmax(max(min(100%,290px),calc((100% - 3*1.25rem)/4)),1fr))}
+.mm-chips{scrollbar-width:none}
+.mm-chips::-webkit-scrollbar{display:none}
+.mm-art{background:var(--mm-bg)}
+.mm-card{--mm-ease:cubic-bezier(.2,.75,.25,1);border-color:#E7E3DC;box-shadow:0 1px 2px rgba(32,36,94,.04);transition:transform 240ms var(--mm-ease),box-shadow 240ms var(--mm-ease),border-color 240ms var(--mm-ease)}
+.mm-card:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #20245E,0 12px 28px -12px rgba(32,36,94,.28)}
+.mm-orbit,.mm-orbit-dots{transform-box:view-box;transform-origin:50% 50%;transition:transform 900ms var(--mm-ease,ease)}
+.mm-tile{transition:transform 400ms var(--mm-ease,ease),background-color 240ms}
+.mm-foot{background:#20245E;transition:background-color 240ms ease}
+.mm-foot-arrow,.mm-corner{transition:transform 240ms var(--mm-ease,ease),background-color 240ms}
+.mm-d-bar,.mm-d-col,.mm-d-screen{transform-box:fill-box;transform-origin:50% 100%;transition:transform 420ms var(--mm-ease,ease)}
+.mm-d-screen{transform-origin:0 50%}
+.mm-d-bar2{transition-delay:50ms}.mm-d-bar3{transition-delay:100ms}
+.mm-d-page,.mm-d-ribbon,.mm-d-pin,.mm-d-sun,.mm-d-bubble,.mm-d-bub,.mm-d-left,.mm-d-right{transform-box:fill-box;transform-origin:50% 50%;transition:transform 450ms var(--mm-ease,ease),opacity 300ms}
+.mm-d-spin{transform-box:fill-box;transform-origin:50% 50%;transition:transform 800ms var(--mm-ease,ease)}
+.mm-d-pulse{stroke-dasharray:1;stroke-dashoffset:0}
+.mm-press{transition:transform 120ms ease}
+.mm-press:active{transform:scale(.98)}
+@media (hover:hover){
+  .mm-card:hover{border-color:#D3CEC4;box-shadow:0 14px 30px -14px rgba(32,36,94,.28)}
+}
+@media (hover:hover){a.mm-card:hover,a.mm-card:focus-visible{transform:translateY(-3px)}}
+a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms}
+:is(a.mm-card:hover,a.mm-card:focus-visible) .mm-orbit{transform:rotate(28deg)}
+:is(a.mm-card:hover,a.mm-card:focus-visible) .mm-orbit-dots{transform:rotate(-34deg)}
+:is(.mm-card:hover,.mm-card:focus-visible) .mm-tile{transform:translateY(-4px) scale(1.04);background-color:rgba(255,255,255,.9)}
+:is(.mm-card:hover,.mm-card:focus-visible) .mm-foot{background:#2A2F72}
+:is(.mm-card:hover,.mm-card:focus-visible) .mm-foot-arrow{transform:translateX(4px)}
+:is(.mm-card:hover,.mm-card:focus-visible) .mm-corner{transform:translate(2px,-2px);background-color:#fff}
+:is(.mm-card:hover,.mm-card:focus-visible) .mm-d-bar{transform:scaleY(1.12)}
+:is(.mm-card:hover,.mm-card:focus-visible) .mm-d-col{transform:scaleY(1.08)}
+:is(.mm-card:hover,.mm-card:focus-visible) .mm-d-screen{transform:scaleX(1.6)}
+:is(.mm-card:hover,.mm-card:focus-visible) .mm-d-page{transform:rotate(-4deg)}
+:is(.mm-card:hover,.mm-card:focus-visible) .mm-d-ribbon{transform:translateY(1.5px)}
+:is(.mm-card:hover,.mm-card:focus-visible) .mm-d-spin{transform:rotate(180deg)}
+:is(.mm-card:hover,.mm-card:focus-visible) .mm-d-pin{transform:translateY(-2px)}
+:is(.mm-card:hover,.mm-card:focus-visible) .mm-d-sun{transform:translateY(-1.5px) scale(1.2)}
+:is(.mm-card:hover,.mm-card:focus-visible) .mm-d-bubble{transform:translate(1px,-1.5px)}
+:is(.mm-card:hover,.mm-card:focus-visible) .mm-d-bub{transform:translateY(-3px);opacity:.6}
+:is(.mm-card:hover,.mm-card:focus-visible) .mm-d-left{transform:translateX(1.5px)}
+:is(.mm-card:hover,.mm-card:focus-visible) .mm-d-right{transform:translateX(-1.5px)}
+:is(.mm-card:hover,.mm-card:focus-visible) .mm-d-pulse{animation:mm-pulse 900ms var(--mm-ease) both}
+@keyframes mm-pulse{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.mm-enter{animation:mm-enter 320ms cubic-bezier(.2,.75,.25,1) both}
+@keyframes mm-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  .mm-card,.mm-orbit,.mm-orbit-dots,.mm-tile,.mm-foot-arrow,.mm-corner,.mm-press,
+  .mm-card [class*="mm-d-"]{transition:none!important;animation:none!important}
+  .mm-enter{animation:none}
+  a.mm-card:hover,a.mm-card:focus-visible,a.mm-card:active,.mm-press:active,
+  .mm-card :is(.mm-orbit,.mm-orbit-dots,.mm-tile,.mm-foot-arrow,.mm-corner,[class*="mm-d-"]){transform:none!important}
+}
+
+/* Explore — "Discovery Universe" header. Sized from the banner's own width (container query),
+   so the sidebar and page padding are accounted for. */
+.xh{container-type:inline-size;background:#20245E}
+.xh-in{padding:clamp(16px,2.4cqi,26px) clamp(16px,3cqi,34px) clamp(10px,1.2cqi,12px)}
+.xh-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"eyebrow art" "body body";column-gap:12px;align-items:end}
+.xh-eyebrow{grid-area:eyebrow;padding-bottom:4px}
+.xh-body{grid-area:body;margin-top:8px}
+.xh-art{grid-area:art;width:clamp(88px,30cqi,118px)}
+.xh-title{font-size:clamp(28px,calc(16.8px + 2.88cqi),46px);line-height:1.08;letter-spacing:-.025em}
+.xh-num{font-size:clamp(26px,calc(18px + 1.4cqi),33px);letter-spacing:-.02em}
+.xh-metric-col{padding:0 clamp(14px,3cqi,28px)}
+.xh-metric-col:first-child{padding-left:0}
+@container (min-width:600px){
+  .xh-grid{grid-template-columns:minmax(0,1fr) clamp(180px,32cqi,360px);grid-template-areas:"eyebrow art" "body art";column-gap:24px;align-items:start}
+  .xh-eyebrow{padding-bottom:0}
+  .xh-body{margin-top:8px}
+  .xh-art{width:auto;max-width:248px;justify-self:center;align-self:center;margin:-10px 0}
+  .xh-art svg{width:100%}
+}
+.xh-enter{animation:xh-enter 420ms cubic-bezier(.2,.75,.25,1) both}
+@keyframes xh-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.xh-metric{animation:xh-fade 340ms ease-out both}
+@keyframes xh-fade{from{opacity:0}to{opacity:1}}
+.xh-orbit-a,.xh-orbit-b{transform-box:view-box;transform-origin:130px 118px;animation:xh-spin 32s linear infinite}
+.xh-orbit-b{animation-duration:36s;animation-direction:reverse}
+@keyframes xh-spin{to{transform:rotate(360deg)}}
+.xh-float{animation:xh-float 5.5s ease-in-out infinite}
+@keyframes xh-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.xh-spark{animation:xh-spark 5s ease-in-out infinite}
+@keyframes xh-spark{0%,100%{opacity:.25}50%{opacity:.95}}
+.xh-lift{transition:transform 400ms cubic-bezier(.2,.75,.25,1)}
+.xh-glow{opacity:.78;transition:opacity 400ms ease}
+@media (hover:hover){
+  .xh-art:hover .xh-lift{transform:translateY(-3px)}
+  .xh-art:hover .xh-glow{opacity:1}
+}
+.xh[data-paused] .xh-anim{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){
+  .xh-enter,.xh-metric,.xh-anim{animation:none!important}
+  .xh-lift,.xh-glow{transition:none}
+  .xh-art:hover .xh-lift{transform:none}
+  .xh-pause{display:none}
+}
