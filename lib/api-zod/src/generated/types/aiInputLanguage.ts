@@ -12,4 +12,5 @@ export type AiInputLanguage = typeof AiInputLanguage[keyof typeof AiInputLanguag
 export const AiInputLanguage = {
   en: 'en',
   bn: 'bn',
+  hi: 'hi',
 } as const;

@@ -8,11 +8,14 @@ type StreamEvent =
 /** Thrown for failed AI requests; `data.error` is what `errMsg` shows. */
 export class AiStreamError extends Error {
   data: { error: string };
-  constructor(message: string) {
+  constructor(message: string, readonly status = 0, readonly code = '') {
     super(message);
     this.data = { error: message };
   }
 }
+
+/** The conversation already has its maximum number of questions. */
+export const isConversationFull = (e: unknown) => e instanceof AiStreamError && e.code === 'conversation_full';
 
 /**
  * Asks the AI mentor and reports the answer as it is written.
@@ -28,8 +31,8 @@ export async function streamAi(input: AiInput, { onText, signal }: { onText: (te
     signal,
   });
   if (!res.ok || !res.body) {
-    const body = await res.json().catch(() => null) as { error?: string } | null;
-    throw new AiStreamError(body?.error ?? 'The AI mentor could not respond right now. Please retry shortly.');
+    const body = await res.json().catch(() => null) as { error?: string; code?: string } | null;
+    throw new AiStreamError(body?.error ?? 'The AI mentor could not respond right now. Please retry shortly.', res.status, body?.code ?? '');
   }
 
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();

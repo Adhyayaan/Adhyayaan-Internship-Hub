@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { AiInputLanguage } from './aiInputLanguage';
+import type { AiInputSource } from './aiInputSource';
 import type { AiInputTool } from './aiInputTool';
 
 export interface AiInput {
@@ -17,4 +18,15 @@ export interface AiInput {
   message: string;
   courseId?: string;
   language: AiInputLanguage;
+  /**
+     * Continue this conversation. Leave out to start a new one (at most 5 questions each).
+     * @maxLength 64
+     */
+  conversationId?: string;
+  /**
+     * Title for a new conversation; defaults to the start of the question
+     * @maxLength 120
+     */
+  title?: string;
+  source?: AiInputSource;
 }

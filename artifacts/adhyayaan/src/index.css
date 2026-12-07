@@ -452,6 +452,8 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;op
 @keyframes authEnter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:639px){.auth-panel{padding:1.25rem;border-radius:1.15rem}}
 .prose-ai p{margin:.4rem 0}.prose-ai ul{list-style:disc;padding-left:1.2rem;margin:.4rem 0}.prose-ai ol{list-style:decimal;padding-left:1.2rem}.prose-ai h3{font-family:var(--app-font-sans);font-weight:700;margin-top:.6rem}.prose-ai code{font-family:ui-monospace,monospace;font-size:.85em;background:hsl(var(--muted));padding:0 .25rem;border-radius:.25rem}
+/* Diagrams inside AI answers draw their own markers and spacing. */
+.prose-ai figure ul,.prose-ai figure ol{list-style:none;padding-left:0;margin:0}.prose-ai figure p{margin:0}
 
 /* ---- Study book: "survey ledger" reading room ---- */
 :root{--ledger:178 42% 30%;--ledger-soft:176 34% 92%;--turmeric:40 88% 52%;--paper:42 58% 97%;--rule:38 30% 86%}

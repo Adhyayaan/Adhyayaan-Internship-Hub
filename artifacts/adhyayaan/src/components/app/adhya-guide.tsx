@@ -4,7 +4,9 @@ import { useGetCourse, getGetCourseQueryKey, useGetStudyBook, getGetStudyBookQue
 import { ArrowUp, MessageCircle, Minimize2, RotateCcw, Square, X } from 'lucide-react';
 import { Md } from '@/components/app/bits';
 import { VoiceButton } from '@/components/app/voice-input';
-import { isAbort, streamAi } from '@/lib/ai-stream';
+import { ReadAloudButton } from '@/components/app/read-aloud';
+import { isAbort, isConversationFull, streamAi } from '@/lib/ai-stream';
+import { AI_LANGS, replyIn, type AiLang } from '@/lib/ai-languages';
 import { errMsg } from '@/lib/app';
 
 type Level = 'understand' | 'analyze';
@@ -37,7 +39,7 @@ export function AdhyaGuide() {
   const enrollments = useListEnrollments({ query: { enabled: true, queryKey: getListEnrollmentsQueryKey() } });
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
-  const [language, setLanguage] = useState<'en' | 'bn'>('en');
+  const [language, setLanguage] = useState<AiLang>('en');
   const [level, setLevel] = useState<Level | null>(null);
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
@@ -126,6 +128,8 @@ export function AdhyaGuide() {
   }, [open]);
 
   /** Streams Adhya's reply into `onText`. Returns the full reply, or '' when it failed or was stopped. */
+  /** Each check-in (question, then feedback on the answer) is one saved conversation. */
+  const conversation = useRef<string | null>(null);
   const run = async (message: string, next: Exclude<Phase, 'idle'>, onText: (text: string) => void, retry: () => void) => {
     controller.current?.abort();
     const abort = new AbortController();
@@ -134,19 +138,24 @@ export function AdhyaGuide() {
     setStopped(false);
     setPhase(next);
     try {
-      const result = await streamAi({
+      const ask = () => streamAi({
         tool: 'tutor',
         language,
+        source: 'adhya',
+        title: 'Adhya check-in',
         ...(courseId ? { courseId } : {}),
+        ...(conversation.current ? { conversationId: conversation.current } : {}),
         message: [
           'You are Adhya, a warm, concise formative mentor for final-year students learning through real internship project work in West Bengal.',
-          `Reply in ${language === 'bn' ? 'Bangla (Bengali script), keeping technical terms in English where natural' : 'English'}.`,
+          `Reply in ${replyIn(language)}.`,
           'Stay grounded in the supplied course or lesson context. Ask one focused, accessible question. Do not invent progress or claim an assessment was saved. Use Socratic prompts; never shame the learner.',
           `Current screen: ${location}`,
           `Context:\n${contextual.slice(0, 6500)}`,
           message,
         ].join('\n\n'),
       }, { signal: abort.signal, onText });
+      const result = await ask().catch((e: unknown) => { if (!isConversationFull(e)) throw e; conversation.current = null; return ask(); });
+      conversation.current = result.conversationId ?? null;
       onText(result.content);
       return result.content;
     } catch (cause) {
@@ -170,6 +179,7 @@ export function AdhyaGuide() {
   };
 
   const startCheckIn = async (selected: Level) => {
+    conversation.current = null; // a new check-in is a new conversation
     setLevel(selected);
     setQuestion('');
     setAnswer('');
@@ -223,14 +233,14 @@ export function AdhyaGuide() {
           <div className="flex items-center justify-between px-4 pt-3">
             <span className="text-xs text-muted-foreground">Choose your check-in language</span>
             <div className="flex rounded-full bg-secondary p-0.5" role="group" aria-label="Check-in language">
-              {(['en', 'bn'] as const).map((lang) => <button key={lang} type="button" onClick={() => setLanguage(lang)} aria-pressed={language === lang} className={`rounded-full px-2.5 py-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${language === lang ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}>{lang === 'en' ? 'English' : 'বাংলা'}</button>)}
+              {AI_LANGS.map(({ id: lang, label }) => <button key={lang} type="button" onClick={() => setLanguage(lang)} aria-pressed={language === lang} className={`rounded-full px-2.5 py-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${language === lang ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`} data-testid={`button-adhya-lang-${lang}`}>{label}</button>)}
             </div>
           </div>
           <div ref={scrollRef} className="max-h-[min(60dvh,30rem)] space-y-3 overflow-y-auto px-4 py-3">
             {!level && <div className="rounded-2xl rounded-tl-sm bg-secondary/70 p-3 text-sm leading-relaxed text-foreground">Hi, I’m Adhya. Want to pause and test an idea together? I’ll ask first—nothing starts until you choose.</div>}
-            {question && <div className="rounded-2xl rounded-tl-sm bg-secondary/70 p-3 text-sm leading-relaxed" aria-live="polite" aria-busy={phase === 'asking'} data-testid="text-adhya-question"><p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-accent">{level === 'understand' ? 'A gentle check' : 'Think it through'}</p><Md text={question} /></div>}
+            {question && <div className="rounded-2xl rounded-tl-sm bg-secondary/70 p-3 text-sm leading-relaxed" aria-live="polite" aria-busy={phase === 'asking'} data-testid="text-adhya-question"><p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-accent">{level === 'understand' ? 'A gentle check' : 'Think it through'}</p><Md text={question} />{phase !== 'asking' && <div className="mt-2"><ReadAloudButton text={question} testid="button-adhya-listen-question" /></div>}</div>}
             {answer.trim() && (feedback || phase === 'feedback') && <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-sm text-primary-foreground" data-testid="text-adhya-answer">{answer.trim()}</p>}
-            {feedback && <div className="rounded-2xl rounded-tl-sm border border-[hsl(var(--ledger))]/25 bg-[hsl(var(--ledger-soft))] p-3 text-sm leading-relaxed" aria-live="polite" aria-busy={phase === 'feedback'} data-testid="text-adhya-feedback"><p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-[hsl(var(--ledger))]">Let’s reason it out</p><Md text={feedback} />{stopped && <p className="mt-2 text-xs italic text-muted-foreground">Stopped here.</p>}</div>}
+            {feedback && <div className="rounded-2xl rounded-tl-sm border border-[hsl(var(--ledger))]/25 bg-[hsl(var(--ledger-soft))] p-3 text-sm leading-relaxed" aria-live="polite" aria-busy={phase === 'feedback'} data-testid="text-adhya-feedback"><p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-[hsl(var(--ledger))]">Let’s reason it out</p><Md text={feedback} />{stopped && <p className="mt-2 text-xs italic text-muted-foreground">Stopped here.</p>}{phase !== 'feedback' && <div className="mt-2"><ReadAloudButton text={feedback} testid="button-adhya-listen-feedback" /></div>}</div>}
             {((phase === 'asking' && !question) || (phase === 'feedback' && !feedback)) && <div className="space-y-2 rounded-2xl bg-secondary/60 p-3" aria-live="polite" aria-label="Adhya is thinking"><div className="h-3 w-2/3 animate-pulse rounded bg-muted" /><div className="h-3 w-full animate-pulse rounded bg-muted" /><div className="h-3 w-4/5 animate-pulse rounded bg-muted" /></div>}
             {busy && <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />{(phase === 'asking' ? question : feedback) ? 'Adhya is writing…' : 'Adhya is thinking…'}</span>

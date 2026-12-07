@@ -63,6 +63,17 @@ export const workLogs = pgTable("learning_work_logs", {
   activity: text("activity").notNull(),
   learning: text("learning").notNull(),
 });
+/** A chat with the AI mentor: up to five questions and their answers. */
+export const aiConversations = pgTable("learning_ai_conversations", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  /** Where it started: studio, coach, adhya or live. */
+  source: text("source").notNull().default("studio"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("learning_ai_conversation_user_updated").on(t.userId, t.updatedAt)]);
+
 export const aiMessages = pgTable("learning_ai_messages", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
@@ -70,8 +81,10 @@ export const aiMessages = pgTable("learning_ai_messages", {
   content: text("content").notNull(),
   tool: text("tool").notNull(),
   courseId: text("course_id").notNull().default(""),
+  /** Null for messages saved before conversations existed. */
+  conversationId: text("conversation_id").references(() => aiConversations.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [index("learning_ai_message_conversation").on(t.conversationId, t.createdAt)]);
 export const insertLearnerSchema = createInsertSchema(learners);
 export const insertEnrollmentSchema = createInsertSchema(enrollments);
 export const insertWorkLogSchema = createInsertSchema(workLogs);

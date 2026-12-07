@@ -3206,6 +3206,152 @@ export interface Dashboard {
   activity: Activity[];
 }
 
+export interface LiveUsage {
+  usedSeconds: number;
+  limitSeconds: number;
+  remainingSeconds: number;
+}
+
+export type LiveSessionInputMode = typeof LiveSessionInputMode[keyof typeof LiveSessionInputMode];
+
+
+export const LiveSessionInputMode = {
+  interview: 'interview',
+  english: 'english',
+} as const;
+
+export type LiveSessionInputLanguage = typeof LiveSessionInputLanguage[keyof typeof LiveSessionInputLanguage];
+
+
+export const LiveSessionInputLanguage = {
+  en: 'en',
+  bn: 'bn',
+  hi: 'hi',
+} as const;
+
+export type LiveSessionInputMinutes = typeof LiveSessionInputMinutes[keyof typeof LiveSessionInputMinutes];
+
+
+export const LiveSessionInputMinutes = {
+  NUMBER_5: 5,
+  NUMBER_10: 10,
+  NUMBER_15: 15,
+} as const;
+
+export type LiveSessionInputInterviewKind = typeof LiveSessionInputInterviewKind[keyof typeof LiveSessionInputInterviewKind];
+
+
+export const LiveSessionInputInterviewKind = {
+  hr: 'hr',
+  technical: 'technical',
+  mixed: 'mixed',
+} as const;
+
+export type LiveSessionInputInterview = {
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  role: string;
+  kind: LiveSessionInputInterviewKind;
+};
+
+export type LiveSessionInputEnglishLevel = typeof LiveSessionInputEnglishLevel[keyof typeof LiveSessionInputEnglishLevel];
+
+
+export const LiveSessionInputEnglishLevel = {
+  beginner: 'beginner',
+  intermediate: 'intermediate',
+  advanced: 'advanced',
+} as const;
+
+export type LiveSessionInputEnglishCorrections = typeof LiveSessionInputEnglishCorrections[keyof typeof LiveSessionInputEnglishCorrections];
+
+
+export const LiveSessionInputEnglishCorrections = {
+  live: 'live',
+  end: 'end',
+} as const;
+
+export type LiveSessionInputEnglish = {
+  level: LiveSessionInputEnglishLevel;
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  topic: string;
+  corrections: LiveSessionInputEnglishCorrections;
+};
+
+export interface LiveSessionInput {
+  mode: LiveSessionInputMode;
+  language: LiveSessionInputLanguage;
+  minutes: LiveSessionInputMinutes;
+  interview?: LiveSessionInputInterview;
+  english?: LiveSessionInputEnglish;
+}
+
+export interface LiveSession {
+  id: string;
+  clientSecret: string;
+  expiresAt: number;
+  callUrl: string;
+  model: string;
+  maxSeconds: number;
+  remainingSeconds: number;
+}
+
+export type LiveTurnRole = typeof LiveTurnRole[keyof typeof LiveTurnRole];
+
+
+export const LiveTurnRole = {
+  user: 'user',
+  assistant: 'assistant',
+} as const;
+
+export interface LiveTurn {
+  role: LiveTurnRole;
+  /** @maxLength 4000 */
+  text: string;
+}
+
+export interface LiveReportInput {
+  /**
+     * @minimum 0
+     * @maximum 3600
+     */
+  durationSeconds: number;
+  /** @maxItems 300 */
+  transcript: LiveTurn[];
+}
+
+export interface LiveScore {
+  label: string;
+  /**
+     * @minimum 1
+     * @maximum 5
+     */
+  score: number;
+  note: string;
+}
+
+export interface LiveRephrase {
+  said: string;
+  better: string;
+  why: string;
+}
+
+export interface LiveReport {
+  headline: string;
+  overall: string;
+  scores: LiveScore[];
+  strengths: string[];
+  improvements: string[];
+  rephrasings: LiveRephrase[];
+  nextSteps: string[];
+  messageId: string;
+}
+
 export type AiInputTool = typeof AiInputTool[keyof typeof AiInputTool];
 
 
@@ -3223,6 +3369,16 @@ export type AiInputLanguage = typeof AiInputLanguage[keyof typeof AiInputLanguag
 export const AiInputLanguage = {
   en: 'en',
   bn: 'bn',
+  hi: 'hi',
+} as const;
+
+export type AiInputSource = typeof AiInputSource[keyof typeof AiInputSource];
+
+
+export const AiInputSource = {
+  studio: 'studio',
+  coach: 'coach',
+  adhya: 'adhya',
 } as const;
 
 export interface AiInput {
@@ -3234,6 +3390,17 @@ export interface AiInput {
   message: string;
   courseId?: string;
   language: AiInputLanguage;
+  /**
+     * Continue this conversation. Leave out to start a new one (at most 5 questions each).
+     * @maxLength 64
+     */
+  conversationId?: string;
+  /**
+     * Title for a new conversation; defaults to the start of the question
+     * @maxLength 120
+     */
+  title?: string;
+  source?: AiInputSource;
 }
 
 export interface AiMessage {
@@ -3242,6 +3409,35 @@ export interface AiMessage {
   content: string;
   tool: string;
   createdAt: string;
+  /** @nullable */
+  conversationId?: string | null;
+}
+
+export type AiConversationSource = typeof AiConversationSource[keyof typeof AiConversationSource];
+
+
+export const AiConversationSource = {
+  studio: 'studio',
+  coach: 'coach',
+  adhya: 'adhya',
+  live: 'live',
+} as const;
+
+export interface AiConversation {
+  id: string;
+  title: string;
+  source: AiConversationSource;
+  questionCount: number;
+  maxQuestions: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiConversationList {
+  conversations: AiConversation[];
+  /** Questions saved before conversations existed, shown as "Earlier chats" */
+  earlierCount: number;
+  maxQuestions: number;
 }
 
 export type PracticeInputLanguage = typeof PracticeInputLanguage[keyof typeof PracticeInputLanguage];

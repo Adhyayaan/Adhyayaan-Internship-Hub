@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { openai } from "@workspace/integrations-openai-ai-server";
+import { ai, BOOK_MODEL } from "../lib/openrouter";
 import { batchProcess } from "@workspace/integrations-openai-ai-server/batch";
 import {
   db,
@@ -493,8 +493,8 @@ async function generateJson(prompt: string, name: string) {
   let lastError: unknown;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      const response = await openai.chat.completions.create({
-        model: "gpt-5.6-terra",
+      const response = await ai.chat.completions.create({
+        model: BOOK_MODEL,
         max_completion_tokens: 8192,
         response_format: { type: "json_object" },
         messages: [
