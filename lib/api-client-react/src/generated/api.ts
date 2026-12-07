@@ -84,6 +84,8 @@ import type {
   InitialPasswordChangeInput,
   JobhuntBulkPublishInput,
   JobhuntBulkPublishResult,
+  JobhuntInsights,
+  JobhuntSavedSyllabus,
   JobhuntSource,
   JobhuntSourceDirectory,
   JobhuntSourceInput,
@@ -124,6 +126,7 @@ import type {
   MentorshipThreadKeys,
   MentorshipUploadInput,
   MentorshipUploadResponse,
+  NoticeSyllabus,
   Notification,
   NotificationAnnouncementInput,
   NotificationAnnouncementResult,
@@ -3484,6 +3487,300 @@ export function useListJobhuntSavedJobs<TData = Awaited<ReturnType<typeof listJo
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListJobhuntSavedJobsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetJobhuntInsightsUrl = () => {
+
+
+
+
+  return `/api/jobhunt/insights`
+}
+
+/**
+ * Overview numbers for the signed-in student, from notices scored against their profile.
+ */
+export const getJobhuntInsights = async ( options?: Parameters<typeof customFetch>[1]): Promise<JobhuntInsights> => {
+
+  return customFetch<JobhuntInsights>(getGetJobhuntInsightsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetJobhuntInsightsQueryKey = () => {
+    return [
+    `/api/jobhunt/insights`
+    ] as const;
+    }
+
+
+export const getGetJobhuntInsightsQueryOptions = <TData = Awaited<ReturnType<typeof getJobhuntInsights>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobhuntInsights>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetJobhuntInsightsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getJobhuntInsights>>> = ({ signal }) => getJobhuntInsights({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getJobhuntInsights>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetJobhuntInsightsQueryResult = NonNullable<Awaited<ReturnType<typeof getJobhuntInsights>>>
+export type GetJobhuntInsightsQueryError = ErrorType<void>
+
+
+export function useGetJobhuntInsights<TData = Awaited<ReturnType<typeof getJobhuntInsights>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobhuntInsights>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJobhuntInsights>>,
+          TError,
+          Awaited<ReturnType<typeof getJobhuntInsights>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetJobhuntInsights<TData = Awaited<ReturnType<typeof getJobhuntInsights>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobhuntInsights>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJobhuntInsights>>,
+          TError,
+          Awaited<ReturnType<typeof getJobhuntInsights>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetJobhuntInsights<TData = Awaited<ReturnType<typeof getJobhuntInsights>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobhuntInsights>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetJobhuntInsights<TData = Awaited<ReturnType<typeof getJobhuntInsights>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobhuntInsights>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetJobhuntInsightsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetJobhuntSavedSyllabusUrl = () => {
+
+
+
+
+  return `/api/jobhunt/syllabus`
+}
+
+/**
+ * The syllabus of each saved notice and one combined study map. Missing syllabi are prepared in the background; poll while any item is preparing.
+ */
+export const getJobhuntSavedSyllabus = async ( options?: Parameters<typeof customFetch>[1]): Promise<JobhuntSavedSyllabus> => {
+
+  return customFetch<JobhuntSavedSyllabus>(getGetJobhuntSavedSyllabusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetJobhuntSavedSyllabusQueryKey = () => {
+    return [
+    `/api/jobhunt/syllabus`
+    ] as const;
+    }
+
+
+export const getGetJobhuntSavedSyllabusQueryOptions = <TData = Awaited<ReturnType<typeof getJobhuntSavedSyllabus>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobhuntSavedSyllabus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetJobhuntSavedSyllabusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getJobhuntSavedSyllabus>>> = ({ signal }) => getJobhuntSavedSyllabus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getJobhuntSavedSyllabus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetJobhuntSavedSyllabusQueryResult = NonNullable<Awaited<ReturnType<typeof getJobhuntSavedSyllabus>>>
+export type GetJobhuntSavedSyllabusQueryError = ErrorType<void>
+
+
+export function useGetJobhuntSavedSyllabus<TData = Awaited<ReturnType<typeof getJobhuntSavedSyllabus>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobhuntSavedSyllabus>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJobhuntSavedSyllabus>>,
+          TError,
+          Awaited<ReturnType<typeof getJobhuntSavedSyllabus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetJobhuntSavedSyllabus<TData = Awaited<ReturnType<typeof getJobhuntSavedSyllabus>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobhuntSavedSyllabus>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJobhuntSavedSyllabus>>,
+          TError,
+          Awaited<ReturnType<typeof getJobhuntSavedSyllabus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetJobhuntSavedSyllabus<TData = Awaited<ReturnType<typeof getJobhuntSavedSyllabus>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobhuntSavedSyllabus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetJobhuntSavedSyllabus<TData = Awaited<ReturnType<typeof getJobhuntSavedSyllabus>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobhuntSavedSyllabus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetJobhuntSavedSyllabusQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetJobhuntJobSyllabusUrl = (id: string,) => {
+
+
+
+
+  return `/api/jobhunt/jobs/${id}/syllabus`
+}
+
+/**
+ * The syllabus of one notice. It is prepared once the student saves the notice.
+ */
+export const getJobhuntJobSyllabus = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<NoticeSyllabus> => {
+
+  return customFetch<NoticeSyllabus>(getGetJobhuntJobSyllabusUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetJobhuntJobSyllabusQueryKey = (id: string,) => {
+    return [
+    `/api/jobhunt/jobs/${id}/syllabus`
+    ] as const;
+    }
+
+
+export const getGetJobhuntJobSyllabusQueryOptions = <TData = Awaited<ReturnType<typeof getJobhuntJobSyllabus>>, TError = ErrorType<void>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobhuntJobSyllabus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetJobhuntJobSyllabusQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getJobhuntJobSyllabus>>> = ({ signal }) => getJobhuntJobSyllabus(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getJobhuntJobSyllabus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetJobhuntJobSyllabusQueryResult = NonNullable<Awaited<ReturnType<typeof getJobhuntJobSyllabus>>>
+export type GetJobhuntJobSyllabusQueryError = ErrorType<void>
+
+
+export function useGetJobhuntJobSyllabus<TData = Awaited<ReturnType<typeof getJobhuntJobSyllabus>>, TError = ErrorType<void>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobhuntJobSyllabus>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJobhuntJobSyllabus>>,
+          TError,
+          Awaited<ReturnType<typeof getJobhuntJobSyllabus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetJobhuntJobSyllabus<TData = Awaited<ReturnType<typeof getJobhuntJobSyllabus>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobhuntJobSyllabus>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJobhuntJobSyllabus>>,
+          TError,
+          Awaited<ReturnType<typeof getJobhuntJobSyllabus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetJobhuntJobSyllabus<TData = Awaited<ReturnType<typeof getJobhuntJobSyllabus>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobhuntJobSyllabus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetJobhuntJobSyllabus<TData = Awaited<ReturnType<typeof getJobhuntJobSyllabus>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobhuntJobSyllabus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetJobhuntJobSyllabusQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

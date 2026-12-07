@@ -246,6 +246,33 @@ export const jobhuntNoticeReadings = pgTable("jobhunt_notice_readings", {
   index("jobhunt_notice_readings_due").on(table.state, table.nextAttemptAt),
 ]);
 
+export type SyllabusSection = { title: string; topics: string[] };
+export type SyllabusStage = { name: string; detail: string };
+
+/**
+ * The syllabus for a notice, prepared when a student saves it. `official_notice` means the notice
+ * prints it (quotes in `evidence`); `ai_outline` means the notice does not, and the AI prepared a
+ * study outline from the post and the usual exam pattern, which the app labels as such.
+ */
+export const jobhuntNoticeSyllabi = pgTable("jobhunt_notice_syllabi", {
+  noticeId: text("notice_id").primaryKey().references(() => jobhuntNotices.id, { onDelete: "cascade" }),
+  state: text("state", { enum: ["pending", "ready", "failed"] }).notNull().default("pending"),
+  source: text("source", { enum: ["official_notice", "ai_outline"] }),
+  examName: text("exam_name"),
+  sections: jsonb("sections").$type<SyllabusSection[]>().notNull().default([]),
+  stages: jsonb("stages").$type<SyllabusStage[]>().notNull().default([]),
+  evidence: jsonb("evidence").$type<string[]>().notNull().default([]),
+  note: text("note").notNull().default(""),
+  documentUrl: text("document_url"),
+  model: text("model"),
+  attempts: integer("attempts").notNull().default(0),
+  error: text("error"),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  preparedAt: timestamp("prepared_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const savedCareerJobs = pgTable("jobhunt_saved_jobs", {
   userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
   jobId: text("job_id").notNull().references(() => jobhuntPosts.id, { onDelete: "cascade" }),
@@ -299,3 +326,4 @@ export type JobhuntNotice = typeof jobhuntNotices.$inferSelect;
 export type JobhuntPost = typeof jobhuntPosts.$inferSelect;
 export type CareerApplication = typeof careerApplications.$inferSelect;
 export type JobhuntNoticeReading = typeof jobhuntNoticeReadings.$inferSelect;
+export type JobhuntNoticeSyllabus = typeof jobhuntNoticeSyllabi.$inferSelect;

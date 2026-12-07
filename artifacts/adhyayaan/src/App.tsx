@@ -40,6 +40,7 @@ import MentorshipThreadPage from '@/pages/mentorship';
 import { GuideSupportPage, SupportGroupPage, SupportGroupsPage } from '@/pages/support-groups';
 import { JobHuntApplications, JobHuntExamDetail, JobHuntExams, JobHuntHome, JobHuntJobDetail, JobHuntJobs, JobHuntSaved } from '@/pages/jobhunt';
 import { JobHuntProfile } from '@/pages/jobhunt-profile';
+import { JobHuntSyllabus } from '@/pages/jobhunt-syllabus';
 import NotificationsPage from '@/pages/notifications';
 import { CalendarConnectNotice } from '@/components/app/calendar-connect-notice';
 import { useChatAccount } from '@/lib/secure-chat';
@@ -113,6 +114,7 @@ function Router() {
           <Route path="/jobhunt/recommended" component={() => <JobHuntJobs recommended />} />
           <Route path="/jobhunt/saved" component={JobHuntSaved} />
           <Route path="/jobhunt/applications" component={JobHuntApplications} />
+          <Route path="/jobhunt/syllabus" component={JobHuntSyllabus} />
           <Route path="/jobhunt/exams/:id" component={JobHuntExamDetail} />
           <Route path="/jobhunt/exams" component={JobHuntExams} />
           <Route path="/jobhunt" component={JobHuntHome} />
