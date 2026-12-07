@@ -284,8 +284,11 @@ async function loadMentorshipMessage(messageId: string) {
   const [row] = await db.select({
     message: mentorshipMessages,
     senderName: learners.name,
+    studentId: enrollments.userId,
+    guideId: enrollments.guideId,
   }).from(mentorshipMessages)
     .innerJoin(learners, eq(learners.id, mentorshipMessages.senderId))
+    .innerJoin(enrollments, eq(enrollments.id, mentorshipMessages.enrollmentId))
     .where(eq(mentorshipMessages.id, messageId)).limit(1);
   if (!row) return null;
   const [attachments, reactions, reads, questionRows] = await Promise.all([
@@ -422,27 +425,35 @@ async function dispatch(event: ChatEvent) {
     return;
   }
 
-  const kind = event.type.startsWith("mentorship.") ? "mentorship" : "support-group";
-  const room = { kind, id: event.roomId } as const;
-  const candidates = [...rooms.get(roomKey(room)) ?? []];
-  if (!candidates.length) return;
-  const mentorshipMessage = event.type === "mentorship.message" ? await loadMentorshipMessage(event.messageId) : null;
-  const allowed = await Promise.all(candidates.map((connection) => refreshRoom(connection, room, mentorshipMessage?.message.createdAt)));
-  const subscribers = candidates.filter((connection, index) => allowed[index]);
-  if (!subscribers.length) return;
-
   if (event.type === "mentorship.message") {
-    const row = mentorshipMessage;
-    if (!row) return;
-    for (const connection of [...subscribers]) {
-      send(connection, {
+    if (!connections.size) return;
+    const row = await loadMentorshipMessage(event.messageId);
+    if (!row || row.message.enrollmentId !== event.roomId) return;
+    const room = { kind: "mentorship", id: event.roomId } as const;
+    const key = roomKey(room);
+    const recipients = new Set([
+      ...(userConnections.get(row.studentId) ?? []),
+      ...(row.guideId ? userConnections.get(row.guideId) ?? [] : []),
+    ]);
+    await Promise.all(Array.from(recipients, async (connection) => {
+      if (!await refreshRoom(connection, room, row.message.createdAt)) return;
+      send(connection, { type: "mentorship.thread-updated", enrollmentId: event.roomId });
+      if (connection.rooms.has(key)) send(connection, {
         type: "mentorship.message",
         enrollmentId: event.roomId,
         message: mentorshipMessageForViewer(row, connection.user.id),
       });
-    }
+    }));
     return;
   }
+
+  const kind = event.type.startsWith("mentorship.") ? "mentorship" : "support-group";
+  const room = { kind, id: event.roomId } as const;
+  const candidates = [...rooms.get(roomKey(room)) ?? []];
+  if (!candidates.length) return;
+  const allowed = await Promise.all(candidates.map((connection) => refreshRoom(connection, room)));
+  const subscribers = candidates.filter((connection, index) => allowed[index]);
+  if (!subscribers.length) return;
 
   if (event.type === "support-group.message") {
     const row = await loadSupportGroupMessage(event.messageId);

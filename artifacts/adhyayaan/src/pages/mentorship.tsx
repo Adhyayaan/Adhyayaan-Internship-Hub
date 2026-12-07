@@ -33,6 +33,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { SecureChatGate, SecureChatNotice } from '@/components/chat/secure-chat-gate';
 import { decryptFile, DEVICE_MESSAGE_PREFIX, encryptFile, type SecureAttachment, type SecurePayload } from '@/lib/chat-crypto';
 import { useSecureThread, type SecureThread } from '@/lib/secure-chat';
+import { useMentorshipPreviews } from '@/lib/mentorship-previews';
 
 const ACCEPTED = [
   'image/jpeg',
@@ -111,15 +112,6 @@ function present(message: MentorshipMessage, opened: Opened | undefined): Mentor
   };
 }
 
-/** Preview for the conversation list. The server never sees content, so this names the kind only. */
-function kindPreview(message: MentorshipMessage) {
-  if (message.deletedAt) return 'Message deleted';
-  if (message.kind === 'meeting') return 'Google Meet session';
-  if (message.kind === 'question') return 'Learning question';
-  if (message.kind === 'question_response') return 'Question response';
-  return 'Encrypted message';
-}
-
 /** Decrypts a downloaded file in the browser. Files shared before secure chat are returned as they are. */
 async function readSecureFile(attachment: MentorshipAttachment, blob: Blob, files: Map<string, SecureAttachment> | undefined): Promise<Blob> {
   if (!attachment.encrypted) return blob;
@@ -168,15 +160,10 @@ function clock(date: string) {
   return Number.isNaN(value.getTime()) ? '' : value.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 }
 
-/** Short time for the conversation list: time today, weekday this week, otherwise the date. */
-function shortWhen(date: string | null) {
-  if (!date) return '';
+/** Time is visible for every message. Older messages include their date. */
+function shortWhen(date: string) {
   const value = new Date(date);
-  if (Number.isNaN(value.getTime())) return '';
-  const now = new Date();
-  if (value.toDateString() === now.toDateString()) return clock(date);
-  if (now.getTime() - value.getTime() < 6 * 86_400_000) return value.toLocaleDateString('en-IN', { weekday: 'short' });
-  return value.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  return value.toDateString() === new Date().toDateString() ? clock(date) : when(date);
 }
 
 function initials(name: string) {
@@ -278,7 +265,7 @@ function useNow(intervalMs = 60_000) {
 /* Conversation list                                                   */
 /* ------------------------------------------------------------------ */
 
-function ThreadRow({ thread, selected = false, isGuide = false }: { thread: MentorshipThread; selected?: boolean; isGuide?: boolean }) {
+function ThreadRow({ thread, messagePreview, selected = false, isGuide = false }: { thread: MentorshipThread; messagePreview: string; selected?: boolean; isGuide?: boolean }) {
   const name = isGuide ? thread.studentName : thread.guideName || 'Guide assignment pending';
   const unread = thread.unreadCount > 0;
   return <Link aria-current={selected ? 'page' : undefined} href={`/mentorship/${thread.enrollmentId}`}
@@ -291,27 +278,30 @@ function ThreadRow({ thread, selected = false, isGuide = false }: { thread: Ment
     <span className="min-w-0 flex-1">
       <span className="flex min-w-0 items-baseline justify-between gap-2">
         <span className={`min-w-0 truncate text-sm ${unread || selected ? 'font-black' : 'font-bold'} ${selected ? '' : 'text-primary'}`}>{name}</span>
-        <span className={`shrink-0 text-[11px] tabular-nums ${selected ? 'text-primary-foreground/70' : unread ? 'font-bold text-[hsl(var(--ledger))]' : 'text-muted-foreground'}`}>{shortWhen(thread.lastMessageAt)}</span>
+        {thread.lastMessageAt && <time dateTime={thread.lastMessageAt} title={when(thread.lastMessageAt)}
+          className={`shrink-0 text-[11px] tabular-nums ${selected ? 'text-primary-foreground/70' : unread ? 'font-bold text-[hsl(var(--ledger))]' : 'text-muted-foreground'}`}
+          data-testid={`time-mentorship-thread-${thread.enrollmentId}`}>{shortWhen(thread.lastMessageAt)}</time>}
       </span>
       <span className={`mt-0.5 block truncate text-xs ${selected ? 'text-primary-foreground/75' : 'text-muted-foreground'}`}>{thread.courseTitle} · {thread.hours} h</span>
       <span className="mt-1 flex min-w-0 items-center justify-between gap-2">
-        <span className={`min-w-0 flex-1 truncate text-xs ${selected ? 'text-primary-foreground/85' : unread ? 'font-semibold text-foreground' : 'text-foreground/65'}`}>{thread.lastMessagePreview || 'Start a private project conversation'}</span>
+        <span className={`min-w-0 flex-1 truncate text-xs ${selected ? 'text-primary-foreground/85' : unread ? 'font-semibold text-foreground' : 'text-foreground/65'}`}>{messagePreview}</span>
         {unread && <span className={`grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[10px] font-bold ${selected ? 'bg-primary-foreground text-primary' : 'bg-accent text-accent-foreground'}`} data-testid={`status-unread-${thread.enrollmentId}`}>{thread.unreadCount}</span>}
       </span>
     </span>
   </Link>;
 }
 
-function ThreadList({ threads, selectedId, loading, error, onRetry, isGuide = false, className = '' }: {
-  threads?: MentorshipThread[]; selectedId?: string; loading?: boolean; error?: string; onRetry?: () => void; isGuide?: boolean; className?: string;
+function ThreadList({ threads, userId, selectedId, loading, error, onRetry, isGuide = false, className = '' }: {
+  threads?: MentorshipThread[]; userId?: string; selectedId?: string; loading?: boolean; error?: string; onRetry?: () => void; isGuide?: boolean; className?: string;
 }) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const messagePreview = useMentorshipPreviews(userId, threads);
   const unreadTotal = (threads ?? []).filter((thread) => thread.unreadCount > 0).length;
-  const filtered = (threads ?? []).filter((thread) => {
+  const term = search.trim().toLowerCase();
+  const filtered = (threads ?? []).map((thread) => ({ thread, preview: messagePreview(thread) })).filter(({ thread, preview }) => {
     if (filter === 'unread' && thread.unreadCount === 0) return false;
-    const haystack = [thread.studentName, thread.guideName, thread.courseTitle, thread.lastMessagePreview].join(' ').toLowerCase();
-    return haystack.includes(search.trim().toLowerCase());
+    return !term || [thread.studentName, thread.guideName, thread.courseTitle, preview].join(' ').toLowerCase().includes(term);
   });
   return <section className={`flex min-w-0 flex-col overflow-hidden rounded-3xl border border-border bg-card ${className}`} aria-label="Mentorship conversations">
     <header className="space-y-3 border-b border-border px-4 pb-3 pt-4">
@@ -336,7 +326,7 @@ function ThreadList({ threads, selectedId, loading, error, onRetry, isGuide = fa
         : error ? <div className="rounded-xl bg-destructive/5 p-4"><p className="text-sm font-semibold text-foreground">Conversations did not load</p><p className="mt-1 text-xs text-muted-foreground">{error}</p><button type="button" onClick={onRetry} className="mt-3 min-h-10 text-sm font-bold text-primary underline underline-offset-4" data-testid="button-retry-mentorship-threads">Try again</button></div>
           : !threads?.length ? <div className="px-3 py-9 text-center"><MessageCircle className="mx-auto h-6 w-6 text-[hsl(var(--ledger))]" /><p className="mt-3 text-sm font-semibold text-primary">No conversations yet</p><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{isGuide ? 'Learner pathways assigned to you will appear here.' : 'Your guide space appears here when you join an internship pathway.'}</p></div>
             : !filtered.length ? <p className="px-3 py-8 text-center text-sm text-muted-foreground">{search ? <>No conversations match “{search}”.</> : 'No unread conversations.'}</p>
-              : filtered.map((thread) => <ThreadRow key={thread.enrollmentId} thread={thread} selected={selectedId === thread.enrollmentId} isGuide={isGuide} />)}
+              : filtered.map(({ thread, preview }) => <ThreadRow key={thread.enrollmentId} thread={thread} messagePreview={preview} selected={selectedId === thread.enrollmentId} isGuide={isGuide} />)}
     </div>
   </section>;
 }
@@ -412,7 +402,7 @@ export function MentorshipListPage() {
       </div>
     </header>
     <div className="grid min-w-0 gap-4 lg:h-[calc(100dvh-22rem)] lg:min-h-[30rem] lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)]">
-      <ThreadList threads={q.data} loading={q.isLoading} error={q.isError ? errMsg(q.error) : undefined} onRetry={() => void q.refetch()} isGuide={isGuide} className="lg:h-full" />
+      <ThreadList threads={q.data} userId={user?.id} loading={q.isLoading} error={q.isError ? errMsg(q.error) : undefined} onRetry={() => void q.refetch()} isGuide={isGuide} className="lg:h-full" />
       <section className="relative hidden min-w-0 overflow-hidden rounded-3xl border border-border bg-card lg:flex lg:flex-col" aria-label="Conversation selection">
         <div className="alpona-dots absolute inset-0 opacity-30" aria-hidden />
         <div className="relative grid flex-1 place-items-center p-8">
@@ -553,6 +543,7 @@ function QuestionCard({ message, responses, isGuide, canAnswer, enrollmentId }: 
         messages.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
         return { ...current, messages };
       });
+      void qc.invalidateQueries({ queryKey: getListMentorshipThreadsQueryKey() });
       responseForm.reset({ response: clean });
       setSavedNotice(latest ? 'Your response has been updated.' : 'Your response is saved.');
     } catch (cause) { setError(errMsg(cause)); }
@@ -848,29 +839,16 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
 
   useTitle(thread ? `${thread.courseTitle} conversation` : 'Mentorship conversation');
 
-  const cacheIncomingMessage = useCallback((message: MentorshipMessage) => {
-    if (!user) return;
-    let isNew = false;
+  const cacheIncomingMessage = useCallback((message: MentorshipMessage, refreshList = false) => {
     qc.setQueryData<MentorshipMessagesResponse>(key, (current) => {
       if (!current) return current;
-      isNew = !current.messages.some((item) => item.id === message.id);
       const messages = current.messages.filter((item) => item.id !== message.id);
       messages.push(message);
       messages.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
       return { ...current, messages };
     });
-    qc.setQueryData<MentorshipThread[]>(threadKey, (current) => current?.map((item) => {
-      if (item.enrollmentId !== enrollmentId) return item;
-      const messageIsLatest = !item.lastMessageAt || message.createdAt >= item.lastMessageAt;
-      const preview = kindPreview(message);
-      return {
-        ...item,
-        ...(messageIsLatest ? { lastMessagePreview: preview, lastMessageAt: message.createdAt } : {}),
-        messageCount: item.messageCount + (isNew ? 1 : 0),
-        unreadCount: item.unreadCount + (isNew && message.senderId !== user.id ? 1 : 0),
-      };
-    }));
-  }, [enrollmentId, key, qc, threadKey, user]);
+    if (refreshList) void qc.invalidateQueries({ queryKey: threadKey });
+  }, [key, qc, threadKey]);
 
   const refreshKeys = secure.refresh;
 
@@ -943,10 +921,6 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
       if (event.type === 'mentorship.message' && event.enrollmentId === enrollmentId && event.message) {
         const message = event.message as MentorshipMessage;
         cacheIncomingMessage(message);
-        return;
-      }
-      if (event.type === 'mentorship.notification' && event.enrollmentId === enrollmentId && event.message) {
-        cacheIncomingMessage(event.message as MentorshipMessage);
         return;
       }
       if (event.type === 'mentorship.keys' && event.enrollmentId === enrollmentId) {
@@ -1064,14 +1038,14 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
       if (!original || !user) throw new Error('This message cannot be edited on this device.');
       const ciphertext = await secure.encrypt({ messageId, senderId: user.id, kind: 'text' }, { ...original, body: body.trim() });
       const message = await editMessage.mutateAsync({ enrollmentId, messageId, data: { ciphertext } });
-      cacheIncomingMessage(message);
+      cacheIncomingMessage(message, true);
     } catch (error) { setSendError(errMsg(error)); throw error; }
   }
   async function removeMessage(messageId: string) {
     setSendError('');
     try {
       const message = await deleteMessage.mutateAsync({ enrollmentId, messageId });
-      cacheIncomingMessage(message);
+      cacheIncomingMessage(message, true);
     } catch (error) { setSendError(errMsg(error)); throw error; }
   }
   async function reactToMessage(messageId: string, reaction: ChatReactionInputReaction) {
@@ -1104,7 +1078,7 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
       const ciphertext = await secure.encrypt({ messageId: id, senderId: user.id, kind: 'text' }, { v: 1, body: clean, attachments: files.map((item) => item.file) });
       const uploadTokens = files.map((item) => item.token);
       const saved = await send.mutateAsync({ enrollmentId, data: { id, kind: 'text', ciphertext, ...(uploadTokens.length ? { uploadTokens } : {}), ...(replyingTo ? { replyToMessageId: replyingTo.id } : {}) } });
-      cacheIncomingMessage(saved);
+      cacheIncomingMessage(saved, true);
       messageForm.reset({ body: '' }); setReplyingTo(null); setPendingFiles([]); setVoiceNote(null); setUploadStatus(''); setUploadFailed(false);
     } catch (error) { setSendError(errMsg(error)); }
     finally { setUploading(false); }
@@ -1132,7 +1106,7 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
       const id = crypto.randomUUID();
       const ciphertext = await secure.encrypt({ messageId: id, senderId: user.id, kind: 'meeting' }, { v: 1, body: '', meetingUrl, meetingStartsAt: meetingStartsAt ?? null, meetingAgenda: agenda });
       const saved = await send.mutateAsync({ enrollmentId, data: { id, kind: 'meeting', ciphertext } });
-      cacheIncomingMessage(saved);
+      cacheIncomingMessage(saved, true);
       meetingForm.reset({ mode: calendarConnected ? 'create' : 'link', ...MEETING_DEFAULTS }); setMeetingOpen(false); setSendError('');
     } catch (error) {
       if (values.mode === 'create') {
@@ -1156,7 +1130,7 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
         question: { type: values.type, options: values.type === 'multiple_choice' ? options : [] },
       });
       const saved = await send.mutateAsync({ enrollmentId, data: { id, kind: 'question', ciphertext } });
-      cacheIncomingMessage(saved);
+      cacheIncomingMessage(saved, true);
       questionForm.reset({ prompt: '', type: 'open_response', optionsText: '' });
       setQuestionOpen(false);
     } catch (error) { setQuestionError(errMsg(error)); }
@@ -1227,7 +1201,7 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
     .sort((a, b) => (a.message.meetingStartsAt ?? '').localeCompare(b.message.meetingStartsAt ?? ''))[0]?.message;
   const toolButton = 'inline-flex min-h-10 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
 
-  const threadAside = <aside className="hidden min-h-0 min-w-0 lg:block"><ThreadList threads={threadsQuery.data} selectedId={enrollmentId} loading={threadsQuery.isLoading} error={threadsQuery.isError ? errMsg(threadsQuery.error) : undefined} onRetry={() => void threadsQuery.refetch()} isGuide={isGuide} className="h-full" /></aside>;
+  const threadAside = <aside className="hidden min-h-0 min-w-0 lg:block"><ThreadList threads={threadsQuery.data} userId={user?.id} selectedId={enrollmentId} loading={threadsQuery.isLoading} error={threadsQuery.isError ? errMsg(threadsQuery.error) : undefined} onRetry={() => void threadsQuery.refetch()} isGuide={isGuide} className="h-full" /></aside>;
   if (!secure.unlocked || !secureContext) return <main className="flex min-w-0 flex-col gap-3">
     <Link href="/mentorship" className="inline-flex min-h-10 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-muted-foreground transition-colors hover:text-primary lg:hidden" data-testid="link-back-mentorship"><ArrowLeft className="h-4 w-4" />All conversations</Link>
     <div className="grid min-w-0 gap-4 lg:h-[calc(100dvh-10rem)] lg:min-h-[34rem] lg:grid-cols-[minmax(15rem,18rem)_minmax(0,1fr)]">

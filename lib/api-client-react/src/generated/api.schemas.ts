@@ -1373,6 +1373,32 @@ export const MentorshipThreadHours = {
   NUMBER_120: 120,
 } as const;
 
+export type MentorshipThreadLastMessageKind = typeof MentorshipThreadLastMessageKind[keyof typeof MentorshipThreadLastMessageKind];
+
+
+export const MentorshipThreadLastMessageKind = {
+  text: 'text',
+  meeting: 'meeting',
+  question: 'question',
+  question_response: 'question_response',
+} as const;
+
+export interface MentorshipThreadLastMessage {
+  id: string;
+  senderId: string;
+  kind: MentorshipThreadLastMessageKind;
+  /**
+     * End-to-end encrypted content for browser-side previews.
+     * @nullable
+     */
+  ciphertext: string | null;
+  /**
+     * A short preview of an older plaintext message.
+     * @nullable
+     */
+  archivedText: string | null;
+}
+
 export interface MentorshipThread {
   enrollmentId: string;
   courseId: string;
@@ -1392,6 +1418,7 @@ export interface MentorshipThread {
   lastMessagePreview: string | null;
   /** @nullable */
   lastMessageAt: string | null;
+  lastMessage: MentorshipThreadLastMessage | null;
   messageCount: number;
   unreadCount: number;
 }

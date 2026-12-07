@@ -3146,7 +3146,7 @@ components:
         response: { type: string, minLength: 1, maxLength: 3000 }
     MentorshipThread:
       type: object
-      required: [enrollmentId, courseId, courseTitle, hours, status, studentId, studentName, guideId, guideName, guideAssignedAt, canSend, lastMessagePreview, lastMessageAt, messageCount, unreadCount]
+      required: [enrollmentId, courseId, courseTitle, hours, status, studentId, studentName, guideId, guideName, guideAssignedAt, canSend, lastMessagePreview, lastMessageAt, lastMessage, messageCount, unreadCount]
       properties:
         enrollmentId: { type: string, format: uuid }
         courseId: { type: string }
@@ -3161,8 +3161,21 @@ components:
         canSend: { type: boolean }
         lastMessagePreview: { type: ["string", "null"] }
         lastMessageAt: { type: ["string", "null"], format: date-time }
+        lastMessage:
+          anyOf:
+            - { $ref: "#/components/schemas/MentorshipThreadLastMessage" }
+            - { type: "null" }
         messageCount: { type: integer }
         unreadCount: { type: integer }
+    MentorshipThreadLastMessage:
+      type: object
+      required: [id, senderId, kind, ciphertext, archivedText]
+      properties:
+        id: { type: string, format: uuid }
+        senderId: { type: string, format: uuid }
+        kind: { type: string, enum: [text, meeting, question, question_response] }
+        ciphertext: { type: ["string", "null"], description: End-to-end encrypted content for browser-side previews. }
+        archivedText: { type: ["string", "null"], description: A short preview of an older plaintext message. }
     MentorshipNotificationPreference:
       type: object
       required: [browserNotificationsEnabled]
