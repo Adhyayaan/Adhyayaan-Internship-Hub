@@ -77,7 +77,6 @@ import { getMentorshipCounterpartId } from "../lib/mentorship-notifications";
 import {
   canAccessMentorshipThread,
   canSendMentorshipMessage,
-  MAX_MENTORSHIP_ATTACHMENT_BYTES,
   sanitizeMentorshipFileName,
 } from "../lib/mentorship-rules";
 import {
@@ -85,7 +84,6 @@ import {
   CIPHERTEXT_VERSION,
   ciphertextThreadKeyId,
   ENCRYPTED_CONTENT_TYPE,
-  ENCRYPTION_OVERHEAD_BYTES,
   encryptedPreview,
   isValidRecoveryBackup,
   isBase64Url,
@@ -608,10 +606,6 @@ router.post("/mentorship/threads/:enrollmentId/uploads", async (req, res): Promi
   }
   if (!access.guide || !canSendMentorshipMessage(req.learner!, access.enrollment)) {
     res.status(403).json({ error: "A guide must be assigned before you can send messages." });
-    return;
-  }
-  if (parsed.data.size > MAX_MENTORSHIP_ATTACHMENT_BYTES + ENCRYPTION_OVERHEAD_BYTES) {
-    res.status(400).json({ error: `Use a file up to ${MAX_MENTORSHIP_ATTACHMENT_BYTES / (1024 * 1024)} MB.` });
     return;
   }
   try {

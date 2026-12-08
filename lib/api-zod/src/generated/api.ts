@@ -4901,7 +4901,7 @@ export const RequestMentorshipUploadParams = zod.object({
 })
 
 export const requestMentorshipUploadBodySizeMin = 17;
-export const requestMentorshipUploadBodySizeMax = 10485776;
+export const requestMentorshipUploadBodySizeMax = 52428816;
 
 
 
@@ -4913,7 +4913,8 @@ export const RequestMentorshipUploadResponse = zod.object({
   "uploadUrl": zod.string().url(),
   "uploadToken": zod.string(),
   "expiresAt": zod.coerce.date(),
-  "attachmentId": zod.string().uuid()
+  "attachmentId": zod.string().uuid(),
+  "chunkSize": zod.number().int().min(1).optional()
 })
 
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chatAttachmentType, chatMediaKind, splitChatLinks } from './chat-media.ts';
+import { chatAttachmentType, chatMediaKind, splitChatLinks, uploadChatCiphertext } from './chat-media.ts';
 
 test('links preserve chat text, balanced URL punctuation, and the destination', () => {
   const message = 'Read (https://en.wikipedia.org/wiki/Cell_(biology)), then www.example.test.\nSee you!';
@@ -26,4 +26,20 @@ test('chat media recognises mobile file names and only previews supported media 
   for (const type of ['image/svg+xml', 'text/html', 'application/pdf', 'audio/webm']) {
     assert.equal(chatMediaKind(type), null);
   }
+});
+
+test('large encrypted uploads respect the negotiated part size and report progress', async (t) => {
+  const uploaded = [];
+  const progress = [];
+  const signerUrl = 'https://portal.example.test/upload-content?token=test';
+  t.mock.method(globalThis, 'fetch', async (value, options) => {
+    const url = new URL(value);
+    assert.equal(url.searchParams.get('token'), 'test');
+    assert.equal(options.headers['Content-Type'], 'application/octet-stream');
+    uploaded.push([url.searchParams.get('part'), Array.from(options.body)]);
+    return new Response(null, { status: 204 });
+  });
+  await uploadChatCiphertext(signerUrl, new Uint8Array([5, 2, 1, 9, 8]), 2, (percent) => progress.push(percent));
+  assert.deepEqual(uploaded, [['0', [5, 2]], ['1', [1, 9]], ['2', [8]]]);
+  assert.deepEqual(progress, [40, 80, 100]);
 });

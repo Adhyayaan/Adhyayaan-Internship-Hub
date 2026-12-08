@@ -3712,7 +3712,7 @@ components:
       type: object
       required: [size]
       properties:
-        size: { type: integer, minimum: 17, maximum: 10485776 }
+        size: { type: integer, minimum: 17, maximum: 52428816 }
     MentorshipEncryptedUploadResponse:
       type: object
       required: [uploadUrl, uploadToken, expiresAt, attachmentId]
@@ -3721,6 +3721,7 @@ components:
         uploadToken: { type: string }
         expiresAt: { type: string, format: date-time }
         attachmentId: { type: string, format: uuid }
+        chunkSize: { type: integer, minimum: 1 }
     ChatIdentityKey:
       type: object
       required: [keyId, publicKey, encryptedPrivateKey, iv, salt, iterations, recoveryCodeProtected, createdAt, replacedEarlierKey]
