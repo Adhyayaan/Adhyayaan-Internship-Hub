@@ -83,6 +83,146 @@ paths:
               schema: { $ref: "#/components/schemas/LearningReport" }
         "401": { description: Sign in to view reports }
         "404": { description: Report not found }
+  /learning-profile:
+    get:
+      operationId: getLearningProfile
+      responses:
+        "200":
+          description: Own learning profile progress, consent, context and sittings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LearningProfileState" }
+        "401": { description: Sign in to view your learning profile }
+  /learning-profile/consent:
+    post:
+      operationId: saveLearningProfileConsent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LearningProfileConsentInput" }
+      responses:
+        "200":
+          description: Consent and test language saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LearningProfileState" }
+        "400": { description: Invalid language or consent version }
+        "401": { description: Sign in first }
+  /learning-profile/context:
+    put:
+      operationId: saveLearningProfileContext
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LearningProfileContext" }
+      responses:
+        "200":
+          description: About-you answers saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LearningProfileState" }
+        "400": { description: Invalid answers }
+        "401": { description: Sign in first }
+        "409": { description: Give consent first }
+  /learning-profile/sittings/{sitting}/start:
+    parameters:
+      - { name: sitting, in: path, required: true, schema: { type: integer, enum: [1, 2] } }
+    post:
+      operationId: startLearningProfileSitting
+      responses:
+        "200":
+          description: Open attempt for the sitting, with localised items and saved answers but no answer keys
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LearningProfileAttempt" }
+        "401": { description: Sign in first }
+        "409":
+          description: Consent, about-you answers or sitting 1 needed first, or the sitting is already done
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LearningProfileError" }
+  /learning-profile/attempts/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: saveLearningProfileResponses
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LearningProfileResponsesInput" }
+      responses:
+        "200":
+          description: Answers saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LearningProfileSaveResult" }
+        "400": { description: Unknown item or answer }
+        "401": { description: Sign in first }
+        "404": { description: Attempt not found }
+        "409": { description: Attempt already submitted }
+  /learning-profile/attempts/{id}/submit:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: submitLearningProfileAttempt
+      responses:
+        "200":
+          description: Sitting scored; the updated report
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LearningProfileReport" }
+        "400":
+          description: Some items are not answered yet
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LearningProfileError" }
+        "401": { description: Sign in first }
+        "404": { description: Attempt not found }
+  /learning-profile/feedback:
+    post:
+      operationId: saveLearningProfileFeedback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LearningProfileFeedbackInput" }
+      responses:
+        "200":
+          description: Feedback saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LearningProfileReport" }
+        "400": { description: Unknown insight or answer }
+        "401": { description: Sign in first }
+        "404": { description: No profile yet }
+  /learning-profile/report:
+    get:
+      operationId: getLearningProfileReport
+      responses:
+        "200":
+          description: Own learning profile report in the chosen language
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LearningProfileReport" }
+        "401": { description: Sign in first }
+        "404": { description: No completed sitting yet }
+  /learning-profile/learners/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getLearnerProfileSummary
+      responses:
+        "200":
+          description: Support summary for a learner's guide, or for admins; no raw trait scores
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LearnerProfileSummary" }
+        "401": { description: Sign in first }
+        "403": { description: Only the learner's guide or an admin can view this }
+        "404": { description: No profile yet }
   /admin/learners:
     get:
       operationId: listAdminLearners
@@ -2326,6 +2466,227 @@ components:
         id: { type: string }
         version: { type: integer }
         completedAt: { type: string }
+    LearningProfileLanguage:
+      type: string
+      enum: [en, bn, hi]
+    LearningProfileError:
+      type: object
+      required: [code, error]
+      properties:
+        code: { type: string, enum: [CONSENT_REQUIRED, CONTEXT_REQUIRED, SITTING_ONE_REQUIRED, SITTING_DONE, INCOMPLETE] }
+        error: { type: string }
+        missing: { type: integer }
+    LearningProfileConsentInput:
+      type: object
+      required: [language, consentVersion]
+      additionalProperties: false
+      properties:
+        language: { $ref: "#/components/schemas/LearningProfileLanguage" }
+        consentVersion: { type: string, maxLength: 20 }
+    LearningProfileContext:
+      type: object
+      required: [yearOfStudy, goals, weeklyHours, device, learningLanguage, englishComfort, workExperience, helpWanted, connectivity]
+      additionalProperties: false
+      properties:
+        yearOfStudy: { type: string, enum: ["1", "2", "3", "4", pg, graduated] }
+        goals: { type: array, minItems: 1, maxItems: 5, uniqueItems: true, items: { type: string, enum: [job, government, higherStudies, business, unsure] } }
+        weeklyHours: { type: string, enum: [lt3, 3to6, 6to10, gt10] }
+        device: { type: string, enum: [phone, computer, both] }
+        learningLanguage: { $ref: "#/components/schemas/LearningProfileLanguage" }
+        englishComfort: { type: string, enum: [easy, some, hard] }
+        workExperience: { type: array, minItems: 1, maxItems: 5, uniqueItems: true, items: { type: string, enum: [none, internship, partTime, family, volunteer] } }
+        helpWanted: { type: array, minItems: 1, maxItems: 6, uniqueItems: true, items: { type: string, enum: [concepts, exams, projects, career, communication, time] } }
+        connectivity: { type: string, enum: [good, patchy, poor] }
+    LearningProfilePartSummary:
+      type: object
+      required: [id, title, minutes, itemCount]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        minutes: { type: integer }
+        itemCount: { type: integer }
+    LearningProfileSitting:
+      type: object
+      required: [sitting, status, minutes, parts, attemptId, answered, total, completedAt, quality]
+      properties:
+        sitting: { type: integer }
+        status: { type: string, enum: [locked, available, inProgress, done] }
+        minutes: { type: integer }
+        parts: { type: array, items: { $ref: "#/components/schemas/LearningProfilePartSummary" } }
+        attemptId: { type: ["string", "null"] }
+        answered: { type: integer }
+        total: { type: integer }
+        completedAt: { type: ["string", "null"] }
+        quality: { type: ["string", "null"], enum: [good, usable, retake, null] }
+    LearningProfileState:
+      type: object
+      required: [bankVersion, consentVersion, language, reviewedLanguages, consentedAt, context, prefill, sittings, coreCompletedAt, fullCompletedAt, dueAt, hasLegacyReport]
+      properties:
+        bankVersion: { type: integer }
+        consentVersion: { type: string, description: Current consent text version the client must show }
+        language: { $ref: "#/components/schemas/LearningProfileLanguage" }
+        reviewedLanguages: { type: array, items: { $ref: "#/components/schemas/LearningProfileLanguage" } }
+        consentedAt: { type: ["string", "null"] }
+        context:
+          anyOf:
+            - { $ref: "#/components/schemas/LearningProfileContext" }
+            - { type: "null" }
+        prefill:
+          type: object
+          required: [name, college, discipline]
+          properties:
+            name: { type: string }
+            college: { type: string }
+            discipline: { type: string }
+        sittings: { type: array, items: { $ref: "#/components/schemas/LearningProfileSitting" } }
+        coreCompletedAt: { type: ["string", "null"] }
+        fullCompletedAt: { type: ["string", "null"] }
+        dueAt: { type: ["string", "null"] }
+        hasLegacyReport: { type: boolean }
+    LearningProfileItem:
+      type: object
+      required: [id, kind, text, options]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [likert, check, interest, reasoning, scenario] }
+        text: { type: string }
+        options: { type: array, items: { type: string }, description: Choices for reasoning and scenario items; empty for rating items }
+    LearningProfilePart:
+      type: object
+      required: [id, title, intro, responseScale, labels, minutes, timeLimitSec, items]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        intro: { type: string }
+        responseScale: { type: string, enum: [likeMe, interest, choice] }
+        labels: { type: array, items: { type: string } }
+        minutes: { type: integer }
+        timeLimitSec: { type: ["integer", "null"] }
+        items: { type: array, items: { $ref: "#/components/schemas/LearningProfileItem" } }
+    LearningProfileResponse:
+      type: object
+      required: [itemId, value, ms]
+      additionalProperties: false
+      properties:
+        itemId: { type: string, maxLength: 20 }
+        value: { type: ["integer", "null"], minimum: 0, maximum: 4 }
+        ms: { type: integer, minimum: 0, maximum: 3600000 }
+    LearningProfileAttempt:
+      type: object
+      required: [id, sitting, language, parts, responses, startedAt]
+      properties:
+        id: { type: string }
+        sitting: { type: integer }
+        language: { $ref: "#/components/schemas/LearningProfileLanguage" }
+        parts: { type: array, items: { $ref: "#/components/schemas/LearningProfilePart" } }
+        responses: { type: array, items: { $ref: "#/components/schemas/LearningProfileResponse" } }
+        startedAt: { type: string }
+    LearningProfileResponsesInput:
+      type: object
+      required: [responses]
+      additionalProperties: false
+      properties:
+        responses: { type: array, minItems: 1, maxItems: 60, items: { $ref: "#/components/schemas/LearningProfileResponse" } }
+    LearningProfileSaveResult:
+      type: object
+      required: [answered, total]
+      properties:
+        answered: { type: integer }
+        total: { type: integer }
+    LearningProfileFeedbackInput:
+      type: object
+      required: [insight, fit]
+      additionalProperties: false
+      properties:
+        insight: { type: string, maxLength: 40 }
+        fit: { type: integer, minimum: 0, maximum: 2 }
+    LearningProfileScale:
+      type: object
+      required: [id, group, title, score, band, text, fit]
+      properties:
+        id: { type: string }
+        group: { type: string, enum: [personality, learning] }
+        title: { type: string }
+        score: { type: integer }
+        band: { type: string, enum: [lower, typical, higher] }
+        text: { type: string }
+        fit: { type: ["integer", "null"] }
+    LearningProfileReport:
+      type: object
+      required: [language, coreCompletedAt, fullCompletedAt, dueAt, quality, scales, firstLook, interests, reasoning, adapt, fitOptions]
+      properties:
+        language: { $ref: "#/components/schemas/LearningProfileLanguage" }
+        coreCompletedAt: { type: ["string", "null"] }
+        fullCompletedAt: { type: ["string", "null"] }
+        dueAt: { type: ["string", "null"] }
+        quality:
+          type: object
+          required: [core, full]
+          properties:
+            core: { type: ["string", "null"], enum: [good, usable, retake, null] }
+            full: { type: ["string", "null"], enum: [good, usable, retake, null] }
+        scales: { type: array, items: { $ref: "#/components/schemas/LearningProfileScale" } }
+        firstLook: { type: array, items: { type: string } }
+        interests:
+          anyOf:
+            - type: object
+              required: [code, differentiated, types]
+              properties:
+                code: { type: string }
+                differentiated: { type: boolean }
+                types:
+                  type: array
+                  items:
+                    type: object
+                    required: [type, title, score, text]
+                    properties:
+                      type: { type: string }
+                      title: { type: string }
+                      score: { type: integer }
+                      text: { type: string }
+            - { type: "null" }
+        reasoning:
+          anyOf:
+            - type: object
+              required: [band, text, correct, total, skills]
+              properties:
+                band: { type: string, enum: [building, solid, strong] }
+                text: { type: string }
+                correct: { type: integer }
+                total: { type: integer }
+                skills:
+                  type: array
+                  items:
+                    type: object
+                    required: [skill, title, correct, total]
+                    properties:
+                      skill: { type: string }
+                      title: { type: string }
+                      correct: { type: integer }
+                      total: { type: integer }
+            - { type: "null" }
+        adapt:
+          type: array
+          items:
+            type: object
+            required: [key, text]
+            properties:
+              key: { type: string }
+              text: { type: string }
+        fitOptions: { type: array, items: { type: string } }
+    LearnerProfileSummary:
+      type: object
+      required: [learnerId, coreCompletedAt, fullCompletedAt, quality, headline, strengths, support, interests, goals]
+      properties:
+        learnerId: { type: string }
+        coreCompletedAt: { type: ["string", "null"] }
+        fullCompletedAt: { type: ["string", "null"] }
+        quality: { type: ["string", "null"] }
+        headline: { type: string }
+        strengths: { type: array, items: { type: string } }
+        support: { type: array, items: { type: string } }
+        interests: { type: array, items: { type: string } }
+        goals: { type: array, items: { type: string } }
     AssessmentWorkspace:
       type: object
       required: [version, partCount, questionCount, nextRetakeAt, draft, reports]

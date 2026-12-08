@@ -181,8 +181,9 @@ export function authHref(kind: 'login' | 'register', next?: string | null) {
   return n && n !== '/' ? `/${kind}?next=${encodeURIComponent(n)}` : `/${kind}`;
 }
 
+/** Where students go to build their learning profile; `next` is where they return afterwards. */
 export function assessmentHref(next?: string | null) {
   const n = safeNext(next, '/');
-  if (/^\/assessment(?:\?|#|$)/.test(n)) return n;
-  return n !== '/' && !/^\/assessment(?:[/?#]|$)/.test(n) ? `/assessment?next=${encodeURIComponent(n)}` : '/assessment';
+  if (/^\/onboarding(?:\?|#|$)/.test(n)) return n;
+  return n !== '/' && !/^\/(?:assessment|onboarding|learning-profile\/test)(?:[/?#]|$)/.test(n) ? `/onboarding?next=${encodeURIComponent(n)}` : '/onboarding';
 }

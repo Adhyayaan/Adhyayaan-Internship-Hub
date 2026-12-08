@@ -7,14 +7,14 @@ import {
 } from 'lucide-react';
 import type { Enrollment, User } from '@workspace/api-client-react';
 import {
-  getGetAssessmentQueryKey, getGetDashboardQueryKey, getGetGoogleAccountQueryKey, getGetLearningReportQueryKey,
-  useDisconnectGoogleAccount, useGetAssessment, useGetDashboard, useGetGoogleAccount, useGetLearningReport,
+  getGetAssessmentQueryKey, getGetDashboardQueryKey, getGetGoogleAccountQueryKey,
+  useDisconnectGoogleAccount, useGetAssessment, useGetLearningProfile, useGetLearningProfileReport, getGetLearningProfileQueryKey, getGetLearningProfileReportQueryKey, useGetDashboard, useGetGoogleAccount,
 } from '@workspace/api-client-react';
+import { profileNextStep } from '@/pages/learning-profile';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { ErrorPanel, Ring, SignInWall } from '@/components/app/bits';
-import { fmtRetakeTime } from '@/components/assessment/parts';
 import { GoogleMark } from '@/components/app/google-mark';
 import { errMsg, pacingLabel, progressOf, statusLabel, useAuth, useSignOut, useTitle } from '@/lib/app';
 
@@ -217,76 +217,72 @@ function InternshipsCard({ enrollments, loading }: { enrollments?: Enrollment[];
 }
 
 function LearningProfileCard() {
+  const state = useGetLearningProfile({ query: { queryKey: getGetLearningProfileQueryKey() } });
+  const hasCore = !!state.data?.coreCompletedAt;
+  const profile = useGetLearningProfileReport({ query: { queryKey: getGetLearningProfileReportQueryKey(), enabled: hasCore } });
+  // Reports from the earlier assessment stay readable.
   const assessment = useGetAssessment({ query: { queryKey: getGetAssessmentQueryKey() } });
   const reports = assessment.data?.reports ?? [];
-  const latestId = reports[0]?.id ?? '';
-  const latest = useGetLearningReport(latestId, { query: { enabled: !!latestId, queryKey: getGetLearningReportQueryKey(latestId) } });
-  const wait = assessment.data?.nextRetakeAt;
-  const assessmentLabel = wait ? 'View assessment' : assessment.data?.draft ? 'Resume assessment' : reports.length ? 'Retake assessment' : 'Take assessment';
-  const report = latest.data;
+  const next = profileNextStep(state.data);
+  const r = profile.data;
   return (
     <section id="learning-reports" aria-labelledby="profile-learning-reports" className="ink-card rise min-w-0 scroll-mt-20 overflow-hidden [animation-delay:180ms]">
       <div className="p-5 sm:p-7">
-        <SectionTitle id="profile-learning-reports" icon={<Sparkles className="h-5 w-5" />} tone="accent" title="Learning profile" sub="What your latest learning report suggests. It is a snapshot, not a grade." />
-        {assessment.isLoading ? <Skeleton className="mt-5 h-40 rounded-xl" /> : assessment.error ? (
-          <div className="mt-5"><ErrorPanel error={assessment.error} onRetry={() => assessment.refetch()} /></div>
-        ) : !reports.length ? (
+        <SectionTitle id="profile-learning-reports" icon={<Sparkles className="h-5 w-5" />} tone="accent" title="Learning profile" sub="How you work and learn right now. It is a snapshot, not a grade." />
+        {state.isLoading || (hasCore && profile.isLoading) ? <Skeleton className="mt-5 h-40 rounded-xl" /> : state.error ? (
+          <div className="mt-5"><ErrorPanel error={state.error} onRetry={() => state.refetch()} /></div>
+        ) : !hasCore || !r ? (
           <div className="relative mt-5 overflow-hidden rounded-xl bg-secondary p-5 text-center">
             <div className="alpona-dots absolute inset-0 opacity-40" aria-hidden />
             <div className="relative">
               <Ring size={64} />
-              <p className="mt-3 font-semibold text-primary">No report yet</p>
-              <p className="mt-1 text-sm text-muted-foreground">Complete the assessment to see your strengths and ideas to explore here.</p>
+              <p className="mt-3 font-semibold text-primary">{reports.length ? 'Try the new learning profile' : 'No profile yet'}</p>
+              <p className="mt-1 text-sm text-muted-foreground">About {state.data?.sittings[0]?.minutes ?? 8} minutes. Adhyayaan then adapts explanations, pace and practice to you.</p>
             </div>
           </div>
-        ) : latest.isLoading ? <Skeleton className="mt-5 h-40 rounded-xl" /> : latest.error || !report ? (
-          <div className="mt-5"><ErrorPanel error={latest.error} onRetry={() => latest.refetch()} /></div>
         ) : (
-          <div className="mt-5 space-y-5">
-            <p className="text-sm text-muted-foreground">Latest report · <time dateTime={report.completedAt}>{fmtDate(report.completedAt)}</time></p>
-            {report.strengths.length > 0 && (
+          <div className="mt-5 space-y-4">
+            {r.adapt.length > 0 && (
               <div>
-                <h3 className="text-sm font-bold text-primary">Strengths to use</h3>
+                <h3 className="text-sm font-bold text-primary">How Adhyayaan adapts to you</h3>
                 <ul className="mt-2 space-y-2">
-                  {report.strengths.slice(0, 3).map((s, i) => (
-                    <li key={i} className="flex gap-2.5 text-sm">
+                  {r.adapt.slice(0, 3).map((a) => (
+                    <li key={a.key} className="flex gap-2.5 text-sm">
                       <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--ledger))] text-primary-foreground" aria-hidden><Check className="h-3 w-3" strokeWidth={3} /></span>
-                      <span>{s}</span>
+                      <span>{a.text}</span>
                     </li>
                   ))}
                 </ul>
               </div>
             )}
-            {report.careers.length > 0 && (
+            {r.interests?.differentiated && (
               <div>
-                <h3 className="flex items-center gap-1.5 text-sm font-bold text-primary"><Compass className="h-4 w-4 text-accent" aria-hidden />Career ideas to explore</h3>
+                <h3 className="flex items-center gap-1.5 text-sm font-bold text-primary"><Compass className="h-4 w-4 text-accent" aria-hidden />Work you enjoy</h3>
                 <ul className="mt-2 flex flex-wrap gap-2">
-                  {report.careers.slice(0, 4).map((c, i) => (
-                    <li key={c.title} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${TONE[COURSE_TONES[i % COURSE_TONES.length]!].chip}`}>{c.title}</li>
+                  {r.interests.types.slice(0, 3).map((t, i) => (
+                    <li key={t.type} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${TONE[COURSE_TONES[i % COURSE_TONES.length]!].chip}`}>{t.title}</li>
                   ))}
                 </ul>
-                <p className="mt-2 text-xs text-muted-foreground">Ideas to explore. They do not decide your career.</p>
               </div>
             )}
           </div>
         )}
-        {!assessment.isLoading && !assessment.error && (
+        {!state.isLoading && !state.error && (
           <div className="mt-6 flex flex-wrap gap-2">
-            {report && <Button asChild className="min-h-11"><Link href={`/profile/reports/${report.id}`} data-testid="link-profile-latest-report">Open full report <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
-            <Button asChild variant={report ? 'outline' : 'default'} className="min-h-11"><Link href="/assessment" data-testid="link-profile-assessment">{assessmentLabel}</Link></Button>
+            {hasCore && <Button asChild className="min-h-11"><Link href="/learning-profile" data-testid="link-profile-learning-profile">Open learning profile <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
+            {next && <Button asChild variant={hasCore ? 'outline' : 'default'} className="min-h-11"><Link href={next.href} data-testid="link-profile-assessment">{next.kind === 'core' ? (next.inProgress ? 'Continue part 1' : 'Start part 1') : next.inProgress ? 'Continue part 2' : 'Start part 2'}</Link></Button>}
           </div>
         )}
-        {wait && <p className="mt-3 text-sm text-muted-foreground" data-testid="text-profile-retake-wait">Next retake: <time dateTime={wait}>{fmtRetakeTime(wait)}</time>.</p>}
       </div>
       {reports.length > 0 && (
         <div className="border-t border-border bg-background/50 px-5 py-4 sm:px-7">
-          <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">All reports</h3>
+          <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Earlier assessment reports</h3>
           <ul className="mt-1 divide-y divide-border">
-            {reports.map((r, index) => (
-              <li key={r.id}>
-                <Link href={`/profile/reports/${r.id}`} className="flex min-h-11 items-center gap-3 py-2 text-sm text-primary hover:underline">
+            {reports.map((rep) => (
+              <li key={rep.id}>
+                <Link href={`/profile/reports/${rep.id}`} className="flex min-h-11 items-center gap-3 py-2 text-sm text-primary hover:underline">
                   <FileText aria-hidden className="h-4 w-4 shrink-0 text-accent" />
-                  <span className="grow">{index === 0 ? 'Latest report' : 'Earlier report'} · {fmtDate(r.completedAt, true)}</span>
+                  <span className="grow">Assessment report · {fmtDate(rep.completedAt, true)}</span>
                   <ArrowRight aria-hidden className="h-4 w-4 shrink-0" />
                 </Link>
               </li>
@@ -294,16 +290,9 @@ function LearningProfileCard() {
           </ul>
         </div>
       )}
-      <div className="border-t border-border px-5 py-3 sm:px-7">
-        <Link href="/assessment/guide" className="text-sm font-medium text-primary underline underline-offset-2">How we use your answers</Link>
-      </div>
     </section>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* Guides, admins and superadmins                                      */
-/* ------------------------------------------------------------------ */
 
 function StaffProfile({ user }: { user: User }) {
   return (

@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { LearnerProfileSummaryCard } from '@/components/learning-profile/summary-card';
 import { Link, useLocation, useParams } from 'wouter';
 import {
   Activity, ArrowLeft, ArrowRight, BookOpenCheck, Brain, CalendarClock, ChartNoAxesCombined, CircleAlert,
@@ -430,7 +431,9 @@ function StudentDetail({ summary, onBack }: { summary: Summary; onBack: () => vo
         </Panel>
       </div>
 
-      <Panel kicker="Audited access" title="Learning reports" icon={<FileText className="h-4 w-4" />}>
+      <LearnerProfileSummaryCard learnerId={learner.id} />
+
+      <Panel kicker="Audited access" title="Earlier assessment reports" icon={<FileText className="h-4 w-4" />}>
         {learner.reports.length ? <ul className="grid gap-2 sm:grid-cols-2">
           {[...learner.reports].sort((a, b) => b.completedAt.localeCompare(a.completedAt)).map((r) => (
             <li key={r.id}><Link href={`/guide/learners/${learner.id}/reports/${r.id}`} className="flex min-h-12 items-center justify-between gap-2 rounded-xl border border-border bg-background/50 px-3 py-2 text-sm hover:border-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

@@ -93,6 +93,16 @@ import type {
   JobhuntSourceInput,
   JobhuntSourceRefreshResponse,
   JobhuntSourceUpdateInput,
+  LearnerProfileSummary,
+  LearningProfileAttempt,
+  LearningProfileConsentInput,
+  LearningProfileContext,
+  LearningProfileError,
+  LearningProfileFeedbackInput,
+  LearningProfileReport,
+  LearningProfileResponsesInput,
+  LearningProfileSaveResult,
+  LearningProfileState,
   LearningReport,
   ListAdminLearnersParams,
   ListJobhuntExamsParams,
@@ -609,6 +619,756 @@ export function useGetLearningReport<TData = Awaited<ReturnType<typeof getLearni
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetLearningReportQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetLearningProfileUrl = () => {
+
+
+
+
+  return `/api/learning-profile`
+}
+
+export const getLearningProfile = async ( options?: Parameters<typeof customFetch>[1]): Promise<LearningProfileState> => {
+
+  return customFetch<LearningProfileState>(getGetLearningProfileUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLearningProfileQueryKey = () => {
+    return [
+    `/api/learning-profile`
+    ] as const;
+    }
+
+
+export const getGetLearningProfileQueryOptions = <TData = Awaited<ReturnType<typeof getLearningProfile>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearningProfile>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLearningProfileQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLearningProfile>>> = ({ signal }) => getLearningProfile({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLearningProfile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLearningProfileQueryResult = NonNullable<Awaited<ReturnType<typeof getLearningProfile>>>
+export type GetLearningProfileQueryError = ErrorType<void>
+
+
+export function useGetLearningProfile<TData = Awaited<ReturnType<typeof getLearningProfile>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearningProfile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLearningProfile>>,
+          TError,
+          Awaited<ReturnType<typeof getLearningProfile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLearningProfile<TData = Awaited<ReturnType<typeof getLearningProfile>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearningProfile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLearningProfile>>,
+          TError,
+          Awaited<ReturnType<typeof getLearningProfile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLearningProfile<TData = Awaited<ReturnType<typeof getLearningProfile>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearningProfile>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetLearningProfile<TData = Awaited<ReturnType<typeof getLearningProfile>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearningProfile>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLearningProfileQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveLearningProfileConsentUrl = () => {
+
+
+
+
+  return `/api/learning-profile/consent`
+}
+
+export const saveLearningProfileConsent = async (learningProfileConsentInput: LearningProfileConsentInput, options?: Parameters<typeof customFetch>[1]): Promise<LearningProfileState> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<LearningProfileState>(getSaveLearningProfileConsentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(learningProfileConsentInput)
+  }
+);}
+
+
+
+
+
+export const getSaveLearningProfileConsentMutationKey = () => ['saveLearningProfileConsent'] as const;
+
+export const getSaveLearningProfileConsentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveLearningProfileConsent>>, TError,SaveLearningProfileConsentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveLearningProfileConsent>>, TError,SaveLearningProfileConsentMutationVariables, TContext> => {
+
+const mutationKey = getSaveLearningProfileConsentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveLearningProfileConsent>>, SaveLearningProfileConsentMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveLearningProfileConsent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveLearningProfileConsentMutationResult = NonNullable<Awaited<ReturnType<typeof saveLearningProfileConsent>>>
+    export type SaveLearningProfileConsentMutationBody = BodyType<LearningProfileConsentInput>
+    export type SaveLearningProfileConsentMutationError = ErrorType<void>
+    export type SaveLearningProfileConsentMutationVariables = {data: BodyType<LearningProfileConsentInput>}
+
+    export const useSaveLearningProfileConsent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveLearningProfileConsent>>, TError,SaveLearningProfileConsentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveLearningProfileConsent>>,
+        TError,
+        SaveLearningProfileConsentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveLearningProfileConsentMutationOptions(options), queryClient);
+    }
+
+export const getSaveLearningProfileContextUrl = () => {
+
+
+
+
+  return `/api/learning-profile/context`
+}
+
+export const saveLearningProfileContext = async (learningProfileContext: LearningProfileContext, options?: Parameters<typeof customFetch>[1]): Promise<LearningProfileState> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<LearningProfileState>(getSaveLearningProfileContextUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(learningProfileContext)
+  }
+);}
+
+
+
+
+
+export const getSaveLearningProfileContextMutationKey = () => ['saveLearningProfileContext'] as const;
+
+export const getSaveLearningProfileContextMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveLearningProfileContext>>, TError,SaveLearningProfileContextMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveLearningProfileContext>>, TError,SaveLearningProfileContextMutationVariables, TContext> => {
+
+const mutationKey = getSaveLearningProfileContextMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveLearningProfileContext>>, SaveLearningProfileContextMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveLearningProfileContext(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveLearningProfileContextMutationResult = NonNullable<Awaited<ReturnType<typeof saveLearningProfileContext>>>
+    export type SaveLearningProfileContextMutationBody = BodyType<LearningProfileContext>
+    export type SaveLearningProfileContextMutationError = ErrorType<void>
+    export type SaveLearningProfileContextMutationVariables = {data: BodyType<LearningProfileContext>}
+
+    export const useSaveLearningProfileContext = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveLearningProfileContext>>, TError,SaveLearningProfileContextMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveLearningProfileContext>>,
+        TError,
+        SaveLearningProfileContextMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveLearningProfileContextMutationOptions(options), queryClient);
+    }
+
+export const getStartLearningProfileSittingUrl = (sitting: 1 | 2,) => {
+
+
+
+
+  return `/api/learning-profile/sittings/${sitting}/start`
+}
+
+export const startLearningProfileSitting = async (sitting: 1 | 2, options?: Parameters<typeof customFetch>[1]): Promise<LearningProfileAttempt> => {
+
+  return customFetch<LearningProfileAttempt>(getStartLearningProfileSittingUrl(sitting),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getStartLearningProfileSittingMutationKey = () => ['startLearningProfileSitting'] as const;
+
+export const getStartLearningProfileSittingMutationOptions = <TError = ErrorType<void | LearningProfileError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startLearningProfileSitting>>, TError,StartLearningProfileSittingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startLearningProfileSitting>>, TError,StartLearningProfileSittingMutationVariables, TContext> => {
+
+const mutationKey = getStartLearningProfileSittingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startLearningProfileSitting>>, StartLearningProfileSittingMutationVariables> = (props) => {
+          const {sitting} = props ?? {};
+
+          return  startLearningProfileSitting(sitting,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartLearningProfileSittingMutationResult = NonNullable<Awaited<ReturnType<typeof startLearningProfileSitting>>>
+
+    export type StartLearningProfileSittingMutationError = ErrorType<void | LearningProfileError>
+    export type StartLearningProfileSittingMutationVariables = {sitting: 1 | 2}
+
+    export const useStartLearningProfileSitting = <TError = ErrorType<void | LearningProfileError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startLearningProfileSitting>>, TError,StartLearningProfileSittingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startLearningProfileSitting>>,
+        TError,
+        StartLearningProfileSittingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getStartLearningProfileSittingMutationOptions(options), queryClient);
+    }
+
+export const getSaveLearningProfileResponsesUrl = (id: string,) => {
+
+
+
+
+  return `/api/learning-profile/attempts/${id}`
+}
+
+export const saveLearningProfileResponses = async (id: string,
+    learningProfileResponsesInput: LearningProfileResponsesInput, options?: Parameters<typeof customFetch>[1]): Promise<LearningProfileSaveResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<LearningProfileSaveResult>(getSaveLearningProfileResponsesUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(learningProfileResponsesInput)
+  }
+);}
+
+
+
+
+
+export const getSaveLearningProfileResponsesMutationKey = () => ['saveLearningProfileResponses'] as const;
+
+export const getSaveLearningProfileResponsesMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveLearningProfileResponses>>, TError,SaveLearningProfileResponsesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveLearningProfileResponses>>, TError,SaveLearningProfileResponsesMutationVariables, TContext> => {
+
+const mutationKey = getSaveLearningProfileResponsesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveLearningProfileResponses>>, SaveLearningProfileResponsesMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  saveLearningProfileResponses(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveLearningProfileResponsesMutationResult = NonNullable<Awaited<ReturnType<typeof saveLearningProfileResponses>>>
+    export type SaveLearningProfileResponsesMutationBody = BodyType<LearningProfileResponsesInput>
+    export type SaveLearningProfileResponsesMutationError = ErrorType<void>
+    export type SaveLearningProfileResponsesMutationVariables = {id: string;data: BodyType<LearningProfileResponsesInput>}
+
+    export const useSaveLearningProfileResponses = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveLearningProfileResponses>>, TError,SaveLearningProfileResponsesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveLearningProfileResponses>>,
+        TError,
+        SaveLearningProfileResponsesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveLearningProfileResponsesMutationOptions(options), queryClient);
+    }
+
+export const getSubmitLearningProfileAttemptUrl = (id: string,) => {
+
+
+
+
+  return `/api/learning-profile/attempts/${id}/submit`
+}
+
+export const submitLearningProfileAttempt = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<LearningProfileReport> => {
+
+  return customFetch<LearningProfileReport>(getSubmitLearningProfileAttemptUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSubmitLearningProfileAttemptMutationKey = () => ['submitLearningProfileAttempt'] as const;
+
+export const getSubmitLearningProfileAttemptMutationOptions = <TError = ErrorType<LearningProfileError | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitLearningProfileAttempt>>, TError,SubmitLearningProfileAttemptMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitLearningProfileAttempt>>, TError,SubmitLearningProfileAttemptMutationVariables, TContext> => {
+
+const mutationKey = getSubmitLearningProfileAttemptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitLearningProfileAttempt>>, SubmitLearningProfileAttemptMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  submitLearningProfileAttempt(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitLearningProfileAttemptMutationResult = NonNullable<Awaited<ReturnType<typeof submitLearningProfileAttempt>>>
+
+    export type SubmitLearningProfileAttemptMutationError = ErrorType<LearningProfileError | void>
+    export type SubmitLearningProfileAttemptMutationVariables = {id: string}
+
+    export const useSubmitLearningProfileAttempt = <TError = ErrorType<LearningProfileError | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitLearningProfileAttempt>>, TError,SubmitLearningProfileAttemptMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof submitLearningProfileAttempt>>,
+        TError,
+        SubmitLearningProfileAttemptMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSubmitLearningProfileAttemptMutationOptions(options), queryClient);
+    }
+
+export const getSaveLearningProfileFeedbackUrl = () => {
+
+
+
+
+  return `/api/learning-profile/feedback`
+}
+
+export const saveLearningProfileFeedback = async (learningProfileFeedbackInput: LearningProfileFeedbackInput, options?: Parameters<typeof customFetch>[1]): Promise<LearningProfileReport> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<LearningProfileReport>(getSaveLearningProfileFeedbackUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(learningProfileFeedbackInput)
+  }
+);}
+
+
+
+
+
+export const getSaveLearningProfileFeedbackMutationKey = () => ['saveLearningProfileFeedback'] as const;
+
+export const getSaveLearningProfileFeedbackMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveLearningProfileFeedback>>, TError,SaveLearningProfileFeedbackMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveLearningProfileFeedback>>, TError,SaveLearningProfileFeedbackMutationVariables, TContext> => {
+
+const mutationKey = getSaveLearningProfileFeedbackMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveLearningProfileFeedback>>, SaveLearningProfileFeedbackMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveLearningProfileFeedback(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveLearningProfileFeedbackMutationResult = NonNullable<Awaited<ReturnType<typeof saveLearningProfileFeedback>>>
+    export type SaveLearningProfileFeedbackMutationBody = BodyType<LearningProfileFeedbackInput>
+    export type SaveLearningProfileFeedbackMutationError = ErrorType<void>
+    export type SaveLearningProfileFeedbackMutationVariables = {data: BodyType<LearningProfileFeedbackInput>}
+
+    export const useSaveLearningProfileFeedback = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveLearningProfileFeedback>>, TError,SaveLearningProfileFeedbackMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveLearningProfileFeedback>>,
+        TError,
+        SaveLearningProfileFeedbackMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveLearningProfileFeedbackMutationOptions(options), queryClient);
+    }
+
+export const getGetLearningProfileReportUrl = () => {
+
+
+
+
+  return `/api/learning-profile/report`
+}
+
+export const getLearningProfileReport = async ( options?: Parameters<typeof customFetch>[1]): Promise<LearningProfileReport> => {
+
+  return customFetch<LearningProfileReport>(getGetLearningProfileReportUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLearningProfileReportQueryKey = () => {
+    return [
+    `/api/learning-profile/report`
+    ] as const;
+    }
+
+
+export const getGetLearningProfileReportQueryOptions = <TData = Awaited<ReturnType<typeof getLearningProfileReport>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearningProfileReport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLearningProfileReportQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLearningProfileReport>>> = ({ signal }) => getLearningProfileReport({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLearningProfileReport>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLearningProfileReportQueryResult = NonNullable<Awaited<ReturnType<typeof getLearningProfileReport>>>
+export type GetLearningProfileReportQueryError = ErrorType<void>
+
+
+export function useGetLearningProfileReport<TData = Awaited<ReturnType<typeof getLearningProfileReport>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearningProfileReport>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLearningProfileReport>>,
+          TError,
+          Awaited<ReturnType<typeof getLearningProfileReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLearningProfileReport<TData = Awaited<ReturnType<typeof getLearningProfileReport>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearningProfileReport>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLearningProfileReport>>,
+          TError,
+          Awaited<ReturnType<typeof getLearningProfileReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLearningProfileReport<TData = Awaited<ReturnType<typeof getLearningProfileReport>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearningProfileReport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetLearningProfileReport<TData = Awaited<ReturnType<typeof getLearningProfileReport>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearningProfileReport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLearningProfileReportQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetLearnerProfileSummaryUrl = (id: string,) => {
+
+
+
+
+  return `/api/learning-profile/learners/${id}`
+}
+
+export const getLearnerProfileSummary = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<LearnerProfileSummary> => {
+
+  return customFetch<LearnerProfileSummary>(getGetLearnerProfileSummaryUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLearnerProfileSummaryQueryKey = (id: string,) => {
+    return [
+    `/api/learning-profile/learners/${id}`
+    ] as const;
+    }
+
+
+export const getGetLearnerProfileSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getLearnerProfileSummary>>, TError = ErrorType<void>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearnerProfileSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLearnerProfileSummaryQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLearnerProfileSummary>>> = ({ signal }) => getLearnerProfileSummary(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLearnerProfileSummary>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLearnerProfileSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getLearnerProfileSummary>>>
+export type GetLearnerProfileSummaryQueryError = ErrorType<void>
+
+
+export function useGetLearnerProfileSummary<TData = Awaited<ReturnType<typeof getLearnerProfileSummary>>, TError = ErrorType<void>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearnerProfileSummary>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLearnerProfileSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getLearnerProfileSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLearnerProfileSummary<TData = Awaited<ReturnType<typeof getLearnerProfileSummary>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearnerProfileSummary>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLearnerProfileSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getLearnerProfileSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLearnerProfileSummary<TData = Awaited<ReturnType<typeof getLearnerProfileSummary>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearnerProfileSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetLearnerProfileSummary<TData = Awaited<ReturnType<typeof getLearnerProfileSummary>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearnerProfileSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLearnerProfileSummaryQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

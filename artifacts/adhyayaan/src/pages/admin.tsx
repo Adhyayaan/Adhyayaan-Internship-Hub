@@ -17,6 +17,7 @@ import {
   type ListAdminLearnersSort as LearnerSort,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
+import { LearnerProfileSummaryCard } from '@/components/learning-profile/summary-card';
 import { Input } from '@/components/ui/input';
 import { authHref, errMsg, useAuth, useTitle } from '@/lib/app';
 import { EmptyPanel, ErrorPanel, PageSkeleton, ReportHeading, ReportHistory, ReportView, SkeletonBlock, fmtDate } from '@/components/assessment/parts';
@@ -294,6 +295,7 @@ function LearnerProfile({ data }: { data: AdminLearnerDetail }) {
       </section>
       <section aria-labelledby="learner-reports-heading" className="space-y-4">
         <SectionHead index="03" kicker="Reports" title="Saved learning reports" id="learner-reports-heading" />
+        <LearnerProfileSummaryCard learnerId={s.id} />
         <Panel kicker="Audited" title={reports.length ? plural(reports.length, 'report') : 'No report yet'} icon={<FileText className="h-4 w-4" />}>
           <p className="mb-3 flex items-start gap-1.5 rounded-lg bg-secondary/50 px-3 py-2 text-xs text-muted-foreground"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[hsl(var(--ledger))]" />Opening a report is recorded. Drafts are never visible.</p>
           <ReportHistory reports={reports} hrefFor={(r) => `/admin/learners/${s.id}/reports/${r.id}`} emptyText="This learner has no saved report yet." />

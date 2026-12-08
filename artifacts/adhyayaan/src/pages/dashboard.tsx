@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { Coach, CoachMark, CoachToggle, type CoachMove } from '@/components/app/coach';
 import type { Dashboard as DashboardData, Enrollment } from '@workspace/api-client-react';
-import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ClipboardList, Clock, RotateCw, TrendingUp, UserRound } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Clock, RotateCw, TrendingUp, UserRound } from 'lucide-react';
 import {
   getListLogsQueryKey, getListPracticeQueryKey, useGetDashboard, useListLogs, useListPractice, useListStudentProjectAssignments,
 } from '@workspace/api-client-react';
@@ -14,6 +14,7 @@ import { formatHours, formatIndiaDate, ordinal, progressOf, statusLabel, useTitl
 import { BlockError, Delta, EmptyBlock, KpiCard, KpiSkeleton, Panel, Segmented, Sparkline, TargetBar } from '@/components/dashboard/parts';
 import { PaceChart, PeriodHoursChart, PlanDonut } from '@/components/dashboard/charts';
 import { WelcomeBanner } from '@/components/dashboard/welcome';
+import { ProfileNudge } from '@/components/learning-profile/nudge';
 import { ActivityHeatmap, AssignmentList, ConceptList, ModuleScheduleTable, RecommendationList, moduleRows } from '@/components/dashboard/insights';
 import {
   activeDaysBetween, conceptAccuracy, cumulativeVsPace, daysBetween, hoursBetween, indiaToday, pctChange, periodBuckets, periodFor, planComposition,
@@ -104,13 +105,7 @@ function Body({ d, e, today, period }: { d: DashboardData; e?: Enrollment; today
   const many = d.enrollments.length > 1;
   const link = (href: string, text: string, testId?: string) => <Link href={href} className="text-sm font-medium text-accent hover:underline" data-testid={testId}>{text}</Link>;
 
-  const assessment = d.user && !d.user.assessmentCompletedAt && (
-    <section aria-labelledby="today-assessment" className="flex flex-wrap items-center gap-3 rounded-lg border border-accent/30 bg-white px-4 py-3">
-      <ClipboardList aria-hidden className="h-5 w-5 shrink-0 text-accent" />
-      <p className="min-w-0 grow basis-52 text-sm"><strong id="today-assessment" className="font-semibold text-primary">Learning assessment not done.</strong> <span className="text-muted-foreground">Find study habits to practise and careers to explore.</span></p>
-      <Button asChild size="sm" className="min-h-9"><Link href="/assessment">Start or resume<ArrowRight aria-hidden className="ml-1.5 h-4 w-4" /></Link></Button>
-    </section>
-  );
+  const assessment = d.user ? <ProfileNudge /> : null;
 
   if (!e) {
     return (

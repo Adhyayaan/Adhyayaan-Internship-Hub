@@ -243,7 +243,7 @@ export function Register() {
   return (
     <Frame mode="register">
       <h1 className="font-display text-4xl font-semibold leading-tight text-primary">Create your account</h1>
-      <p className="mt-2 text-muted-foreground">It’s free to join. After signup, complete a <Link href="/assessment/guide" className="font-medium text-primary underline underline-offset-2">learning assessment</Link> so we can guide your study.</p>
+      <p className="mt-2 text-muted-foreground">It’s free to join. After signup, build your <span className="font-medium text-primary">learning profile</span> (about 8 minutes) so we can guide your study.</p>
       <GoogleSignIn next={next} label="Sign up with Google" />
       <form onSubmit={submit} className="mt-6 space-y-4">
         <Field id="name" label="Full name" minLength={2} maxLength={100} required autoFocus value={f.name} onChange={set('name')} autoComplete="name" />

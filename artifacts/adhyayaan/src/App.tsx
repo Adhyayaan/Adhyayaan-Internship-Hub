@@ -20,7 +20,9 @@ import StudyPage from '@/pages/study';
 import { AuthSplash, CompleteProfile, ForgotPassword, Login, Register, ResetPassword, Welcome } from '@/pages/auth';
 import { assessmentHref, authHref, useAuth } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
-import Assessment, { AssessmentGuide, LearningReportPage } from '@/pages/assessment';
+import { LearningReportPage } from '@/pages/assessment';
+import Onboarding, { ProfileTestPage } from '@/pages/onboarding';
+import LearningProfilePage from '@/pages/learning-profile';
 import { AdminDirectoryPage, AdminLearnerPage, AdminLearningReportPage } from '@/pages/admin';
 import { AdminGuidesPanel } from '@/pages/admin-guides';
 import { GuideDashboardPage, GuideLearningReportPage } from '@/pages/guide';
@@ -70,16 +72,21 @@ function Router() {
       </RoutedErrorBoundary>
     );
   }
-  if (loc === '/assessment' || loc === '/assessment/guide') {
+  // The old assessment links now open the learning profile onboarding.
+  if (loc === '/assessment' || loc === '/assessment/guide') return <Redirect to={assessmentHref(new URLSearchParams(window.location.search).get('next'))} replace />;
+  // Full-screen learning profile test: no app shell, so students can focus.
+  if (loc === '/onboarding' || loc === '/learning-profile/test/1' || loc === '/learning-profile/test/2') {
     if (isLoading) return <AuthSplash />;
-    if (user?.isGuide) return <Redirect to="/guide" replace />;
-    if (user?.isSuperadmin) return <Redirect to="/superadmin" replace />;
-    if (user?.isAdmin) return <Redirect to="/admin" replace />;
+    if (!user) return <Redirect to={authHref('login', here)} replace />;
+    if (user.isGuide) return <Redirect to="/guide" replace />;
+    if (user.isSuperadmin) return <Redirect to="/superadmin" replace />;
+    if (user.isAdmin) return <Redirect to="/admin" replace />;
     return (
       <RoutedErrorBoundary>
         <Switch>
-          <Route path="/assessment/guide" component={AssessmentGuide} />
-          <Route path="/assessment" component={Assessment} />
+          <Route path="/onboarding" component={Onboarding} />
+          <Route path="/learning-profile/test/1">{() => <ProfileTestPage sitting={1} />}</Route>
+          <Route path="/learning-profile/test/2">{() => <ProfileTestPage sitting={2} />}</Route>
         </Switch>
       </RoutedErrorBoundary>
     );
@@ -138,6 +145,7 @@ function Router() {
           <Route path="/ai/live" component={LivePractice} />
           <Route path="/ai" component={AiStudio} />
           <Route path="/profile/reports/:id" component={LearningReportPage} />
+          <Route path="/learning-profile" component={LearningProfilePage} />
           <Route path="/profile" component={Profile} />
           <Route path="/notifications" component={NotificationsPage} />
           <Route path="/guide/learners/:learnerId/reports/:reportId" component={GuideLearningReportPage} />
