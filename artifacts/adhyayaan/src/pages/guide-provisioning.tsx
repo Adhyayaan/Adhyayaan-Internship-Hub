@@ -86,16 +86,15 @@ export function GuideProvisioning() {
   };
 
   return <>
-    <section className="ink-card flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5" aria-labelledby="create-guide-heading" data-testid="panel-create-guide">
-      <div className="flex min-w-0 items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground"><UserRoundCheck className="h-5 w-5" /></span>
+    <section className="flex flex-col gap-3 rounded-2xl border border-dashed border-primary/25 bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between" aria-labelledby="create-guide-heading" data-testid="panel-create-guide">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground"><UserRoundCheck className="h-4 w-4" /></span>
         <div className="min-w-0">
-          <p className="font-mono text-[10px] uppercase tracking-[.16em] text-accent">Guide provisioning</p>
-          <h2 id="create-guide-heading" className="mt-1 text-lg font-black text-primary">Create a guide account</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Set the guide’s internship coverage and assignment availability.</p>
+          <h2 id="create-guide-heading" className="text-base font-bold text-primary">Create a guide account</h2>
+          <p className="text-xs text-muted-foreground">Set the guide’s internship coverage and assignment availability.</p>
         </div>
       </div>
-      <Button type="button" onClick={() => setOpen(true)} className="min-h-11 shrink-0" data-testid="button-open-create-guide">
+      <Button type="button" onClick={() => setOpen(true)} className="min-h-10 shrink-0" data-testid="button-open-create-guide">
         <Plus className="mr-2 h-4 w-4" />Create guide
       </Button>
     </section>

@@ -36,22 +36,22 @@ function EnrolmentRow({ course }: { course: SuperadminStudentCourse }) {
   const modules = share(course.completedModules, course.totalModules);
   const hours = Math.min(100, share(course.loggedHours, course.hours));
   return (
-    <section className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_auto] lg:items-center" data-testid={`row-superadmin-enrollment-${course.enrollmentId}`}>
+    <section className="grid gap-3 px-4 py-3 sm:px-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_auto] xl:items-center xl:gap-5" data-testid={`row-superadmin-enrollment-${course.enrollmentId}`}>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2"><h3 className="min-w-0 font-bold text-primary">{course.courseTitle}</h3><StatusChip course={course} /></div>
         <p className="mt-1 text-xs text-muted-foreground">{course.hours}-hour pathway · enrolled {fmtDate(course.createdAt)} · {lastLogText(course)}</p>
-        <p className="mt-2 inline-flex items-center gap-1.5 text-xs">
+        <p className="mt-1 inline-flex items-center gap-1.5 text-xs">
           {course.guideName
             ? <><span className="text-muted-foreground">Guide</span><span className="font-semibold text-primary">{course.guideName}</span></>
             : course.status === 'completed' ? <span className="text-muted-foreground">No guide was assigned</span>
               : <span className="inline-flex items-center gap-1 font-semibold text-accent"><UserRoundX className="h-3.5 w-3.5" />Needs a guide</span>}
         </p>
       </div>
-      <div className="grid gap-2.5">
+      <div className="grid gap-2">
         <Meter label="Modules" value={`${course.completedModules}/${course.totalModules} · ${modules}%`} percent={modules} tone="navy" size="sm" />
         <Meter label="Practical hours" value={`${num(course.loggedHours)}/${course.hours} h`} percent={hours} tone="teal" size="sm" />
       </div>
-      <Link href={`/superadmin/courses/${course.courseId}`} className="inline-flex min-h-10 items-center gap-1.5 justify-self-start rounded-full px-3 text-xs font-semibold text-primary hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:justify-self-end" data-testid={`link-course-book-${course.enrollmentId}`}>
+      <Link href={`/superadmin/courses/${course.courseId}`} className="-ml-3 inline-flex min-h-9 items-center gap-1.5 justify-self-start rounded-full px-3 text-xs font-semibold text-primary hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:ml-0 xl:justify-self-end" data-testid={`link-course-book-${course.enrollmentId}`}>
         <BookOpen className="h-4 w-4 text-accent" />Course book
       </Link>
     </section>
@@ -61,7 +61,7 @@ function EnrolmentRow({ course }: { course: SuperadminStudentCourse }) {
 function Overview({ summary, onFilter }: { summary: SuperadminEnrollmentSummary; onFilter: (filter: ListSuperadminEnrollmentsFilter) => void }) {
   const maxCourse = Math.max(1, ...summary.courses.map((c) => c.activeCount + c.completedCount));
   return (
-    <section className="space-y-4" aria-labelledby="enrolment-overview-heading">
+    <section className="space-y-3" aria-labelledby="enrolment-overview-heading">
       <SectionHead index="01" kicker="Overview" title="Enrolment health" id="enrolment-overview-heading" />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi tone="navy" icon={<GraduationCap className="h-4 w-4" />} label="Active enrolments" value={num(summary.activeCount)} detail={`${plural(summary.studentCount, 'student')} enrolled`} />
@@ -71,7 +71,7 @@ function Overview({ summary, onFilter }: { summary: SuperadminEnrollmentSummary;
       </div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
         <Panel kicker="By course" title="Enrolments and progress" icon={<Layers3 className="h-4 w-4" />} action={<Legend items={[{ label: 'Active', className: 'bg-primary' }, { label: 'Completed', className: 'bg-[hsl(var(--ledger))]' }]} />}>
-          {summary.courses.length ? <ol className="space-y-4" data-testid="list-enrolment-courses">
+          {summary.courses.length ? <ol className="space-y-3" data-testid="list-enrolment-courses">
             {summary.courses.map((course) => <li key={course.courseId} className="grid gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_6.5rem] sm:items-end" data-testid={`row-enrolment-course-${course.courseId}`}>
               <div className="min-w-0">
                 <p className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 truncate font-semibold text-primary">{course.title}</span><span className="shrink-0 text-xs tabular-nums text-muted-foreground">{num(course.activeCount)} active · {num(course.completedCount)} done</span></p>
@@ -134,7 +134,7 @@ export default function SuperadminStudentsPage() {
   const pages = data ? Math.max(1, Math.ceil(data.matchCount / Math.max(1, data.pageSize))) : 1;
   const narrowed = !!search || filter !== 'all';
 
-  return <div className="mx-auto max-w-7xl space-y-8 p-4 sm:p-8" data-testid="page-superadmin-students">
+  return <div className="min-w-0 space-y-5" data-testid="page-superadmin-students">
     <OpsHero
       kicker="Learner oversight" icon={<Users className="h-4 w-4" />} title="Student enrolments" testid="text-students-title"
       summary={s ? <>{plural(s.studentCount, 'student')} in {plural(s.enrollmentCount, 'enrolment')} · on average {Math.round(s.averageModuleCompletion)}% of modules done{s.unassignedCount + s.quietCount ? ` · ${num(s.unassignedCount + s.quietCount)} need attention` : ''}.</> : 'Each learner’s courses, assigned guides and progress.'}
@@ -152,14 +152,14 @@ export default function SuperadminStudentsPage() {
     {query.isLoading && !data ? <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-busy="true">{[0, 1, 2, 3].map((n) => <SkeletonBlock key={n} className="h-32" />)}</div>
       : s ? <Overview summary={s} onFilter={(next) => chooseFilter(next, true)} /> : null}
 
-    <section ref={listRef} className="scroll-mt-6 space-y-4" aria-labelledby="student-directory-heading">
+    <section ref={listRef} className="scroll-mt-24 space-y-3" aria-labelledby="student-directory-heading">
       <SectionHead index="02" kicker="Directory" title="Students and their pathways" id="student-directory-heading"
         aside={data && <span className="text-xs font-semibold text-muted-foreground" data-testid="text-student-match-count">{plural(data.matchCount, 'student')}{narrowed ? ' match' : ''}</span>} />
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
         <label className="relative block w-full lg:max-w-sm">
           <span className="sr-only">Search students, courses or guides</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={draft} onChange={(event) => updateSearch(event.target.value)} maxLength={120} placeholder="Search learner, course or guide" className="h-11 rounded-full bg-card pl-9" data-testid="input-superadmin-student-search" />
+          <Input value={draft} onChange={(event) => updateSearch(event.target.value)} maxLength={120} placeholder="Search learner, course or guide" className="h-10 rounded-full bg-card pl-9" data-testid="input-superadmin-student-search" />
         </label>
         <FilterChips label="Enrolment state" value={filter} onChange={(next) => chooseFilter(next)} options={[
           { value: 'all', label: 'All' },
@@ -174,24 +174,24 @@ export default function SuperadminStudentsPage() {
         : query.isError || !data ? <ErrorPanel title="Student enrolments are unavailable" message={errMsg(query.error)} onRetry={() => query.refetch()} />
           : data.students.length === 0 ? <EmptyPanel title={narrowed ? 'No students match' : 'No enrolments yet'} icon={<GraduationCap className="h-6 w-6" />}><p>{narrowed ? 'Try another name, course or guide, or clear the filter.' : 'Students appear here after they enrol.'}</p></EmptyPanel>
             : <>
-              <div className={`space-y-4 transition-opacity ${query.isFetching ? 'opacity-60' : ''}`} aria-live="polite">
+              <div className={`space-y-3 transition-opacity ${query.isFetching ? 'opacity-60' : ''}`} aria-live="polite">
                 {data.students.map((student) => {
                   const needs = student.enrollments.filter((c) => (c.status !== 'completed' && !c.guideName) || quietDays(c) !== null).length;
-                  return <article key={student.studentId} className="overflow-hidden rounded-2xl border border-border bg-card" data-testid={`card-superadmin-student-${student.studentId}`}>
-                    <header className="flex flex-col gap-3 border-b border-border bg-secondary/30 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                  return <article key={student.studentId} className="grid overflow-hidden rounded-2xl border border-border bg-card lg:grid-cols-[17rem_minmax(0,1fr)]" data-testid={`card-superadmin-student-${student.studentId}`}>
+                    <header className="flex flex-col gap-3 border-b border-border bg-secondary/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5 lg:flex-col lg:items-stretch lg:justify-start lg:border-b-0 lg:border-r lg:py-3.5">
                       <div className="flex min-w-0 items-center gap-3">
                         <Avatar name={student.studentName} />
                         <div className="min-w-0">
-                          <h3 className="flex flex-wrap items-center gap-2 font-display text-lg font-bold text-primary"><span className="min-w-0 break-words">{student.studentName}</span>{needs > 0 && <span className="rounded-full bg-accent/10 px-2 py-0.5 font-sans text-[10px] font-bold text-accent">{needs} to follow up</span>}</h3>
-                          <p className="truncate text-sm text-muted-foreground">{student.studentEmail}</p>
-                          <p className="text-xs text-muted-foreground">{student.college || 'College not added'}{student.discipline ? ` · ${student.discipline}` : ''} · {plural(student.enrollments.length, 'pathway')}</p>
+                          <h3 className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-display text-base font-bold leading-snug text-primary"><span className="min-w-0 break-words">{student.studentName}</span>{needs > 0 && <span className="rounded-full bg-accent/10 px-2 py-0.5 font-sans text-[10px] font-bold text-accent">{needs} to follow up</span>}</h3>
+                          <p className="truncate text-xs text-muted-foreground">{student.studentEmail}</p>
+                          <p className="truncate text-xs text-muted-foreground">{student.college || 'College not added'}{student.discipline ? ` · ${student.discipline}` : ''} · {plural(student.enrollments.length, 'pathway')}</p>
                         </div>
                       </div>
-                      <Link href={`/admin/learners/${student.studentId}`} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-primary transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`link-superadmin-student-detail-${student.studentId}`}>
-                        Progress &amp; reports<ArrowRight className="h-4 w-4" />
+                      <Link href={`/admin/learners/${student.studentId}`} className="inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-border bg-card px-3.5 text-xs font-semibold text-primary transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:self-start" data-testid={`link-superadmin-student-detail-${student.studentId}`}>
+                        Progress &amp; reports<ArrowRight className="h-3.5 w-3.5" />
                       </Link>
                     </header>
-                    <div className="divide-y divide-border">{student.enrollments.map((course) => <EnrolmentRow key={course.enrollmentId} course={course} />)}</div>
+                    <div className="min-w-0 divide-y divide-border">{student.enrollments.map((course) => <EnrolmentRow key={course.enrollmentId} course={course} />)}</div>
                   </article>;
                 })}
               </div>

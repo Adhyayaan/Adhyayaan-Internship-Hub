@@ -14,9 +14,9 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} $
 /** Loading, signed-out and wrong-role states. Returns null when the page may render. */
 export function SuperadminGate({ next }: { next: string }) {
   const { user, isLoading } = useAuth();
-  if (isLoading) return <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-8" aria-busy="true" data-testid="status-superadmin-loading"><SkeletonBlock className="h-44 rounded-[1.4rem]" /><div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <SkeletonBlock key={i} className="h-28" />)}</div><SkeletonBlock className="h-72" /></div>;
-  if (!user) return <div className="mx-auto max-w-xl p-4 sm:p-8"><EmptyPanel title="Sign in to continue" icon={<ShieldCheck className="h-6 w-6" />}><p>This workspace is restricted to trusted platform operators.</p><Button asChild className="mt-3"><Link href={authHref('login', next)} data-testid="link-superadmin-login">Sign in</Link></Button></EmptyPanel></div>;
-  if (!user.isSuperadmin) return <div className="mx-auto max-w-xl p-4 sm:p-8"><EmptyPanel title="Superadmin access required" icon={<ShieldCheck className="h-6 w-6" />}><p>Your account does not have platform operator access. Superadmin controls are not available to ordinary admins.</p><Button asChild variant="outline" className="mt-3"><Link href={user.isGuide ? '/guide' : user.isAdmin ? '/admin' : '/'} data-testid="link-superadmin-home">Return to your workspace</Link></Button></EmptyPanel></div>;
+  if (isLoading) return <div className="space-y-4" aria-busy="true" data-testid="status-superadmin-loading"><SkeletonBlock className="h-32 rounded-2xl" /><div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <SkeletonBlock key={i} className="h-28" />)}</div><SkeletonBlock className="h-72" /></div>;
+  if (!user) return <div className="mx-auto max-w-xl"><EmptyPanel title="Sign in to continue" icon={<ShieldCheck className="h-6 w-6" />}><p>This workspace is restricted to trusted platform operators.</p><Button asChild className="mt-3"><Link href={authHref('login', next)} data-testid="link-superadmin-login">Sign in</Link></Button></EmptyPanel></div>;
+  if (!user.isSuperadmin) return <div className="mx-auto max-w-xl"><EmptyPanel title="Superadmin access required" icon={<ShieldCheck className="h-6 w-6" />}><p>Your account does not have platform operator access. Superadmin controls are not available to ordinary admins.</p><Button asChild variant="outline" className="mt-3"><Link href={user.isGuide ? '/guide' : user.isAdmin ? '/admin' : '/'} data-testid="link-superadmin-home">Return to your workspace</Link></Button></EmptyPanel></div>;
   return null;
 }
 
@@ -27,36 +27,36 @@ export function OpsHero({ kicker, icon, title, summary, stats, actions, testid }
   kicker: string; icon: ReactNode; title: string; summary: ReactNode; stats?: HeroStat[]; actions?: ReactNode; testid?: string;
 }) {
   return (
-    <header className="rise relative overflow-hidden rounded-[1.4rem] border border-primary/10 bg-primary text-primary-foreground shadow-sm">
+    <header className="rise relative overflow-hidden rounded-2xl border border-primary/10 bg-primary text-primary-foreground shadow-sm">
       <div className="absolute inset-0 opacity-40 [background-image:radial-gradient(hsl(var(--turmeric)/.5)_1.2px,transparent_1.3px)] [background-size:20px_20px] [mask-image:linear-gradient(to_left,black,transparent_70%)]" aria-hidden />
-      <div className="relative grid gap-6 px-5 py-6 sm:px-8 sm:py-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-        <div className="max-w-2xl">
-          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.15em] text-[hsl(var(--turmeric))]">{icon}{kicker}</p>
-          <h1 className="mt-3 font-display text-3xl font-black leading-tight sm:text-[2.55rem]" data-testid={testid}>{title}</h1>
-          <p className="mt-2 text-sm leading-relaxed text-primary-foreground/80" data-testid={testid ? `${testid}-summary` : undefined}>{summary}</p>
-          {actions && <div className="mt-4 flex flex-wrap gap-2">{actions}</div>}
+      <div className="relative grid gap-4 px-4 py-4 sm:px-6 sm:py-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-6">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.15em] text-[hsl(var(--turmeric))]">{icon}{kicker}</p>
+          <h1 className="mt-1.5 font-display text-2xl font-black leading-tight sm:text-[1.9rem]" data-testid={testid}>{title}</h1>
+          <p className="mt-1 text-sm leading-relaxed text-primary-foreground/80" data-testid={testid ? `${testid}-summary` : undefined}>{summary}</p>
+          {actions && <div className="mt-3 flex flex-wrap gap-2">{actions}</div>}
         </div>
-        {stats && stats.length > 0 && <dl className="grid grid-cols-3 gap-2 sm:gap-3">
-          {stats.map((m) => <div key={m.label} className="min-w-0 rounded-xl border border-primary-foreground/15 bg-primary-foreground/[.06] px-3 py-2.5 sm:min-w-28" data-testid={m.testid}>
+        {stats && stats.length > 0 && <dl className="grid grid-cols-3 gap-2">
+          {stats.map((m) => <div key={m.label} className="min-w-0 rounded-xl border border-primary-foreground/15 bg-primary-foreground/[.06] px-3 py-2 sm:min-w-28" data-testid={m.testid}>
             <dt className="truncate text-[10px] font-bold uppercase tracking-wide text-primary-foreground/70"><span className="sm:hidden" aria-hidden>{m.short ?? m.label}</span><span className="sr-only sm:not-sr-only">{m.label}</span></dt>
-            <dd className="font-display text-2xl font-black tabular-nums">{m.value}</dd>
+            <dd className="font-display text-xl font-black tabular-nums sm:text-2xl">{m.value}</dd>
           </div>)}
         </dl>}
       </div>
-      <div className="relative flex h-1.5" aria-hidden><span className="flex-[3] bg-accent" /><span className="flex-[2] bg-[hsl(var(--turmeric))]" /><span className="flex-[2] bg-[hsl(var(--ledger))]" /></div>
+      <div className="relative flex h-1" aria-hidden><span className="flex-[3] bg-accent" /><span className="flex-[2] bg-[hsl(var(--turmeric))]" /><span className="flex-[2] bg-[hsl(var(--ledger))]" /></div>
     </header>
   );
 }
 
 /** A light button for the navy hero. */
 export function HeroLink({ href, icon, children, testid }: { href: string; icon: ReactNode; children: ReactNode; testid: string }) {
-  return <Link href={href} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/[.08] px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-foreground/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--turmeric))]" data-testid={testid}>{icon}{children}</Link>;
+  return <Link href={href} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/[.08] px-3.5 text-[13px] font-semibold text-primary-foreground transition-colors hover:bg-primary-foreground/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--turmeric))]" data-testid={testid}>{icon}{children}</Link>;
 }
 
 export function SectionHead({ index, kicker, title, id, aside }: { index: string; kicker: string; title: string; id: string; aside?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><p className="text-xs font-bold uppercase tracking-[.14em] text-accent">{index} / {kicker}</p><h2 id={id} className="mt-1 font-display text-xl font-black text-primary sm:text-2xl">{title}</h2></div>
+      <div><p className="text-[11px] font-bold uppercase tracking-[.14em] text-accent">{index} / {kicker}</p><h2 id={id} className="mt-0.5 font-display text-lg font-black text-primary sm:text-xl">{title}</h2></div>
       {aside}
     </div>
   );
