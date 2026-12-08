@@ -1,4 +1,7 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { link, mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import type { File } from "@google-cloud/storage";
 import { objectStorageClient } from "./app-storage-client";
 import {
@@ -8,14 +11,17 @@ import {
 } from "./mentorship-rules";
 import { ENCRYPTED_CONTENT_TYPE, ENCRYPTION_OVERHEAD_BYTES } from "./mentorship-keys";
 
+const SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
+const UPLOAD_TTL_MS = 15 * 60 * 1000;
+const OBJECT_PREFIX = "/objects/mentor-chat/";
+const OBJECT_ID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+export const MAX_CHAT_UPLOAD_BYTES = MAX_MENTORSHIP_ATTACHMENT_BYTES + ENCRYPTION_OVERHEAD_BYTES;
+
 /** An end-to-end encrypted file: opaque bytes, at most the largest attachment plus the AES-GCM tag. */
 function isAllowedEncryptedUpload(contentType: string, size: number): boolean {
   return contentType === ENCRYPTED_CONTENT_TYPE && Number.isInteger(size)
-    && size > ENCRYPTION_OVERHEAD_BYTES && size <= MAX_MENTORSHIP_ATTACHMENT_BYTES + ENCRYPTION_OVERHEAD_BYTES;
+    && size > ENCRYPTION_OVERHEAD_BYTES && size <= MAX_CHAT_UPLOAD_BYTES;
 }
-
-const SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
-const UPLOAD_TTL_MS = 15 * 60 * 1000;
 
 export interface MentorshipUploadClaims {
   enrollmentId: string;
@@ -25,18 +31,62 @@ export interface MentorshipUploadClaims {
   contentType: string;
   size: number;
   expiresAt: number;
-  /** Set for end-to-end encrypted mentorship files. */
   encrypted?: boolean;
+  local?: boolean;
+}
+
+export function localChatStorageEnabled() {
+  const provider = process.env.STORAGE_PROVIDER;
+  return provider === "local" || (!provider && !process.env.PRIVATE_OBJECT_DIR);
+}
+
+function objectIdFromPath(objectPath: string) {
+  const id = objectPath.slice(OBJECT_PREFIX.length);
+  if (!objectPath.startsWith(OBJECT_PREFIX) || !OBJECT_ID_PATTERN.test(id)) {
+    throw new Error("Invalid chat attachment path.");
+  }
+  return id;
+}
+
+function localDirectory() {
+  const root = process.env.LOCAL_STORAGE_ROOT || (process.env.NODE_ENV === "production"
+    ? "/var/lib/adhyayaan/storage"
+    : resolve(".local", "storage"));
+  return join(root, "mentor-chat");
+}
+
+function localPath(objectPath: string) {
+  return join(localDirectory(), objectIdFromPath(objectPath));
+}
+
+async function localFileInfo(path: string) {
+  try {
+    const info = await stat(path);
+    return info.isFile() ? info : null;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+export async function saveLocalChatUpload(claims: MentorshipUploadClaims, body: Buffer) {
+  if (!localChatStorageEnabled() || !claims.local || body.length !== claims.size) {
+    throw new Error("Invalid chat upload content.");
+  }
+  const destination = localPath(claims.objectPath);
+  const temporary = join(localDirectory(), randomUUID() + ".upload");
+  await mkdir(localDirectory(), { recursive: true, mode: 0o750 });
+  try {
+    await writeFile(temporary, body, { flag: "wx", mode: 0o600 });
+    // Publish the complete file once. Concurrent PUTs cannot overwrite it.
+    await link(temporary, destination);
+  } finally {
+    await rm(temporary, { force: true });
+  }
 }
 
 function storageLocation(objectPath: string) {
-  if (!objectPath.startsWith("/objects/mentor-chat/")) {
-    throw new Error("Invalid mentorship attachment path.");
-  }
-  const objectId = objectPath.slice("/objects/mentor-chat/".length);
-  if (!/^[0-9a-f-]{36}$/i.test(objectId)) {
-    throw new Error("Invalid mentorship attachment path.");
-  }
+  const objectId = objectIdFromPath(objectPath);
   const privateDir = process.env.PRIVATE_OBJECT_DIR;
   if (!privateDir) throw new Error("Private App Storage is not configured.");
   const [bucketName, ...prefix] = privateDir.replace(/^\/+|\/+$/g, "").split("/");
@@ -67,8 +117,8 @@ export function verifyMentorshipUploadToken(
   try {
     const secret = process.env.SESSION_SECRET;
     if (!secret || token.length > 4096) return null;
-    const [payload, signature] = token.split(".");
-    if (!payload || !signature) return null;
+    const [payload, signature, extra] = token.split(".");
+    if (!payload || !signature || extra !== undefined) return null;
     const expectedSignature = createHmac("sha256", secret).update(payload).digest();
     const actualSignature = Buffer.from(signature, "base64url");
     if (actualSignature.length !== expectedSignature.length
@@ -76,12 +126,13 @@ export function verifyMentorshipUploadToken(
     const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as MentorshipUploadClaims;
     if (claims.enrollmentId !== expected.enrollmentId
       || claims.userId !== expected.userId
+      || !Number.isSafeInteger(claims.expiresAt)
       || claims.expiresAt <= Date.now()
-      || !claims.objectPath.startsWith("/objects/mentor-chat/")
       || !!claims.encrypted !== !!expected.encrypted
       || !(claims.encrypted
         ? isAllowedEncryptedUpload(claims.contentType, claims.size)
         : isAllowedMentorshipAttachment(claims.contentType, claims.size))) return null;
+    objectIdFromPath(claims.objectPath);
     return claims;
   } catch {
     return null;
@@ -90,13 +141,36 @@ export function verifyMentorshipUploadToken(
 
 export async function createMentorshipUpload(
   input: { enrollmentId: string; userId: string; fileName: string; contentType: string; size: number; encrypted?: boolean },
+  origin: string,
 ) {
   const contentType = input.contentType.trim().toLowerCase();
   if (input.encrypted ? !isAllowedEncryptedUpload(contentType, input.size) : !isAllowedMentorshipAttachment(contentType, input.size)) {
     throw new Error("Unsupported file type or size.");
   }
-  const { bucketName, objectName } = storageLocation(`/objects/mentor-chat/${randomUUID()}`);
+  const local = localChatStorageEnabled();
+  const objectId = randomUUID();
   const expiresAt = Date.now() + UPLOAD_TTL_MS;
+  const claims: MentorshipUploadClaims = {
+    enrollmentId: input.enrollmentId,
+    userId: input.userId,
+    objectPath: OBJECT_PREFIX + objectId,
+    fileName: sanitizeMentorshipFileName(input.fileName),
+    contentType,
+    size: input.size,
+    expiresAt,
+    ...(input.encrypted ? { encrypted: true } : {}),
+    ...(local ? { local: true } : {}),
+  };
+  const uploadToken = signClaims(claims);
+  if (local) {
+    await mkdir(localDirectory(), { recursive: true, mode: 0o750 });
+    const scope = input.encrypted ? "mentorship/threads" : "support-groups";
+    const url = new URL(`/api/${scope}/${input.enrollmentId}/upload-content`, origin);
+    url.searchParams.set("token", uploadToken);
+    return { objectId, uploadUrl: url.href, uploadToken, expiresAt: new Date(expiresAt) };
+  }
+
+  const { bucketName, objectName } = storageLocation(claims.objectPath);
   const signed = await fetch(`${SIDECAR_ENDPOINT}/object-storage/signed-object-url`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -111,27 +185,11 @@ export async function createMentorshipUpload(
   if (!signed.ok) throw new Error("Could not create a private upload link.");
   const result = await signed.json() as { signed_url?: string };
   if (typeof result.signed_url !== "string") throw new Error("Could not create a private upload link.");
-  const objectId = objectName.split("/").at(-1);
-  if (!objectId) throw new Error("Could not create a private upload path.");
-  const claims: MentorshipUploadClaims = {
-    enrollmentId: input.enrollmentId,
-    userId: input.userId,
-    objectPath: `/objects/mentor-chat/${objectId}`,
-    fileName: sanitizeMentorshipFileName(input.fileName),
-    contentType,
-    size: input.size,
-    expiresAt,
-    ...(input.encrypted ? { encrypted: true } : {}),
-  };
-  return {
-    objectId,
-    uploadUrl: result.signed_url,
-    uploadToken: signClaims(claims),
-    expiresAt: new Date(expiresAt),
-  };
+  return { objectId, uploadUrl: result.signed_url, uploadToken, expiresAt: new Date(expiresAt) };
 }
 
 export async function verifyUploadedMentorshipFile(claims: MentorshipUploadClaims): Promise<boolean> {
+  if (claims.local) return (await localFileInfo(localPath(claims.objectPath)))?.size === claims.size;
   const file = getFile(claims.objectPath);
   const [exists] = await file.exists();
   if (!exists) return false;
@@ -140,7 +198,12 @@ export async function verifyUploadedMentorshipFile(claims: MentorshipUploadClaim
     && (metadata.contentType ?? "").toLowerCase() === claims.contentType;
 }
 
-export async function mentorshipObjectFile(objectPath: string): Promise<File | null> {
+export async function mentorshipObjectFile(objectPath: string): Promise<Pick<File, "createReadStream"> | null> {
+  if (localChatStorageEnabled()) {
+    const path = localPath(objectPath);
+    if (await localFileInfo(path)) return { createReadStream: () => createReadStream(path) };
+    if (!process.env.PRIVATE_OBJECT_DIR) return null;
+  }
   const file = getFile(objectPath);
   const [exists] = await file.exists();
   return exists ? file : null;
