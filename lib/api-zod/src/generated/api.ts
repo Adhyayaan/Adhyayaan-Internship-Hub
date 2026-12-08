@@ -224,6 +224,446 @@ export const GetLearningReportResponse = zod.object({
 })
 
 
+export const getLearningProfileResponseContextOneGoalsMax = 5;
+
+export const getLearningProfileResponseContextOneWorkExperienceMax = 5;
+
+export const getLearningProfileResponseContextOneHelpWantedMax = 6;
+
+
+
+export const GetLearningProfileResponse = zod.object({
+  "bankVersion": zod.number().int(),
+  "consentVersion": zod.string().describe('Current consent text version the client must show'),
+  "language": zod.enum(['en', 'bn', 'hi']),
+  "reviewedLanguages": zod.array(zod.enum(['en', 'bn', 'hi'])),
+  "consentedAt": zod.string().nullable(),
+  "context": zod.union([zod.object({
+  "yearOfStudy": zod.enum(['1', '2', '3', '4', 'pg', 'graduated']),
+  "goals": zod.array(zod.enum(['job', 'government', 'higherStudies', 'business', 'unsure'])).min(1).max(getLearningProfileResponseContextOneGoalsMax),
+  "weeklyHours": zod.enum(['lt3', '3to6', '6to10', 'gt10']),
+  "device": zod.enum(['phone', 'computer', 'both']),
+  "learningLanguage": zod.enum(['en', 'bn', 'hi']),
+  "englishComfort": zod.enum(['easy', 'some', 'hard']),
+  "workExperience": zod.array(zod.enum(['none', 'internship', 'partTime', 'family', 'volunteer'])).min(1).max(getLearningProfileResponseContextOneWorkExperienceMax),
+  "helpWanted": zod.array(zod.enum(['concepts', 'exams', 'projects', 'career', 'communication', 'time'])).min(1).max(getLearningProfileResponseContextOneHelpWantedMax),
+  "connectivity": zod.enum(['good', 'patchy', 'poor'])
+}),zod.null()]),
+  "prefill": zod.object({
+  "name": zod.string(),
+  "college": zod.string(),
+  "discipline": zod.string()
+}),
+  "sittings": zod.array(zod.object({
+  "sitting": zod.number().int(),
+  "status": zod.enum(['locked', 'available', 'inProgress', 'done']),
+  "minutes": zod.number().int(),
+  "parts": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "minutes": zod.number().int(),
+  "itemCount": zod.number().int()
+})),
+  "attemptId": zod.string().nullable(),
+  "answered": zod.number().int(),
+  "total": zod.number().int(),
+  "completedAt": zod.string().nullable(),
+  "quality": zod.union([zod.literal('good'),zod.literal('usable'),zod.literal('retake'),zod.literal(null)]).nullable()
+})),
+  "coreCompletedAt": zod.string().nullable(),
+  "fullCompletedAt": zod.string().nullable(),
+  "dueAt": zod.string().nullable(),
+  "hasLegacyReport": zod.boolean()
+})
+
+
+export const saveLearningProfileConsentBodyConsentVersionMax = 20;
+
+
+
+export const SaveLearningProfileConsentBody = zod.object({
+  "language": zod.enum(['en', 'bn', 'hi']),
+  "consentVersion": zod.string().max(saveLearningProfileConsentBodyConsentVersionMax)
+})
+
+export const saveLearningProfileConsentResponseContextOneGoalsMax = 5;
+
+export const saveLearningProfileConsentResponseContextOneWorkExperienceMax = 5;
+
+export const saveLearningProfileConsentResponseContextOneHelpWantedMax = 6;
+
+
+
+export const SaveLearningProfileConsentResponse = zod.object({
+  "bankVersion": zod.number().int(),
+  "consentVersion": zod.string().describe('Current consent text version the client must show'),
+  "language": zod.enum(['en', 'bn', 'hi']),
+  "reviewedLanguages": zod.array(zod.enum(['en', 'bn', 'hi'])),
+  "consentedAt": zod.string().nullable(),
+  "context": zod.union([zod.object({
+  "yearOfStudy": zod.enum(['1', '2', '3', '4', 'pg', 'graduated']),
+  "goals": zod.array(zod.enum(['job', 'government', 'higherStudies', 'business', 'unsure'])).min(1).max(saveLearningProfileConsentResponseContextOneGoalsMax),
+  "weeklyHours": zod.enum(['lt3', '3to6', '6to10', 'gt10']),
+  "device": zod.enum(['phone', 'computer', 'both']),
+  "learningLanguage": zod.enum(['en', 'bn', 'hi']),
+  "englishComfort": zod.enum(['easy', 'some', 'hard']),
+  "workExperience": zod.array(zod.enum(['none', 'internship', 'partTime', 'family', 'volunteer'])).min(1).max(saveLearningProfileConsentResponseContextOneWorkExperienceMax),
+  "helpWanted": zod.array(zod.enum(['concepts', 'exams', 'projects', 'career', 'communication', 'time'])).min(1).max(saveLearningProfileConsentResponseContextOneHelpWantedMax),
+  "connectivity": zod.enum(['good', 'patchy', 'poor'])
+}),zod.null()]),
+  "prefill": zod.object({
+  "name": zod.string(),
+  "college": zod.string(),
+  "discipline": zod.string()
+}),
+  "sittings": zod.array(zod.object({
+  "sitting": zod.number().int(),
+  "status": zod.enum(['locked', 'available', 'inProgress', 'done']),
+  "minutes": zod.number().int(),
+  "parts": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "minutes": zod.number().int(),
+  "itemCount": zod.number().int()
+})),
+  "attemptId": zod.string().nullable(),
+  "answered": zod.number().int(),
+  "total": zod.number().int(),
+  "completedAt": zod.string().nullable(),
+  "quality": zod.union([zod.literal('good'),zod.literal('usable'),zod.literal('retake'),zod.literal(null)]).nullable()
+})),
+  "coreCompletedAt": zod.string().nullable(),
+  "fullCompletedAt": zod.string().nullable(),
+  "dueAt": zod.string().nullable(),
+  "hasLegacyReport": zod.boolean()
+})
+
+
+export const saveLearningProfileContextBodyGoalsMax = 5;
+
+export const saveLearningProfileContextBodyWorkExperienceMax = 5;
+
+export const saveLearningProfileContextBodyHelpWantedMax = 6;
+
+
+
+export const SaveLearningProfileContextBody = zod.object({
+  "yearOfStudy": zod.enum(['1', '2', '3', '4', 'pg', 'graduated']),
+  "goals": zod.array(zod.enum(['job', 'government', 'higherStudies', 'business', 'unsure'])).min(1).max(saveLearningProfileContextBodyGoalsMax),
+  "weeklyHours": zod.enum(['lt3', '3to6', '6to10', 'gt10']),
+  "device": zod.enum(['phone', 'computer', 'both']),
+  "learningLanguage": zod.enum(['en', 'bn', 'hi']),
+  "englishComfort": zod.enum(['easy', 'some', 'hard']),
+  "workExperience": zod.array(zod.enum(['none', 'internship', 'partTime', 'family', 'volunteer'])).min(1).max(saveLearningProfileContextBodyWorkExperienceMax),
+  "helpWanted": zod.array(zod.enum(['concepts', 'exams', 'projects', 'career', 'communication', 'time'])).min(1).max(saveLearningProfileContextBodyHelpWantedMax),
+  "connectivity": zod.enum(['good', 'patchy', 'poor'])
+})
+
+export const saveLearningProfileContextResponseContextOneGoalsMax = 5;
+
+export const saveLearningProfileContextResponseContextOneWorkExperienceMax = 5;
+
+export const saveLearningProfileContextResponseContextOneHelpWantedMax = 6;
+
+
+
+export const SaveLearningProfileContextResponse = zod.object({
+  "bankVersion": zod.number().int(),
+  "consentVersion": zod.string().describe('Current consent text version the client must show'),
+  "language": zod.enum(['en', 'bn', 'hi']),
+  "reviewedLanguages": zod.array(zod.enum(['en', 'bn', 'hi'])),
+  "consentedAt": zod.string().nullable(),
+  "context": zod.union([zod.object({
+  "yearOfStudy": zod.enum(['1', '2', '3', '4', 'pg', 'graduated']),
+  "goals": zod.array(zod.enum(['job', 'government', 'higherStudies', 'business', 'unsure'])).min(1).max(saveLearningProfileContextResponseContextOneGoalsMax),
+  "weeklyHours": zod.enum(['lt3', '3to6', '6to10', 'gt10']),
+  "device": zod.enum(['phone', 'computer', 'both']),
+  "learningLanguage": zod.enum(['en', 'bn', 'hi']),
+  "englishComfort": zod.enum(['easy', 'some', 'hard']),
+  "workExperience": zod.array(zod.enum(['none', 'internship', 'partTime', 'family', 'volunteer'])).min(1).max(saveLearningProfileContextResponseContextOneWorkExperienceMax),
+  "helpWanted": zod.array(zod.enum(['concepts', 'exams', 'projects', 'career', 'communication', 'time'])).min(1).max(saveLearningProfileContextResponseContextOneHelpWantedMax),
+  "connectivity": zod.enum(['good', 'patchy', 'poor'])
+}),zod.null()]),
+  "prefill": zod.object({
+  "name": zod.string(),
+  "college": zod.string(),
+  "discipline": zod.string()
+}),
+  "sittings": zod.array(zod.object({
+  "sitting": zod.number().int(),
+  "status": zod.enum(['locked', 'available', 'inProgress', 'done']),
+  "minutes": zod.number().int(),
+  "parts": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "minutes": zod.number().int(),
+  "itemCount": zod.number().int()
+})),
+  "attemptId": zod.string().nullable(),
+  "answered": zod.number().int(),
+  "total": zod.number().int(),
+  "completedAt": zod.string().nullable(),
+  "quality": zod.union([zod.literal('good'),zod.literal('usable'),zod.literal('retake'),zod.literal(null)]).nullable()
+})),
+  "coreCompletedAt": zod.string().nullable(),
+  "fullCompletedAt": zod.string().nullable(),
+  "dueAt": zod.string().nullable(),
+  "hasLegacyReport": zod.boolean()
+})
+
+
+export const StartLearningProfileSittingParams = zod.object({
+  "sitting": zod.union([zod.literal(1),zod.literal(2)])
+})
+
+export const startLearningProfileSittingResponseResponsesItemItemIdMax = 20;
+
+export const startLearningProfileSittingResponseResponsesItemValueMin = 0;
+export const startLearningProfileSittingResponseResponsesItemValueMax = 4;
+
+export const startLearningProfileSittingResponseResponsesItemMsMin = 0;
+export const startLearningProfileSittingResponseResponsesItemMsMax = 3600000;
+
+
+
+export const StartLearningProfileSittingResponse = zod.object({
+  "id": zod.string(),
+  "sitting": zod.number().int(),
+  "language": zod.enum(['en', 'bn', 'hi']),
+  "parts": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "intro": zod.string(),
+  "responseScale": zod.enum(['likeMe', 'interest', 'choice']),
+  "labels": zod.array(zod.string()),
+  "minutes": zod.number().int(),
+  "timeLimitSec": zod.number().int().nullable(),
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['likert', 'check', 'interest', 'reasoning', 'scenario']),
+  "text": zod.string(),
+  "options": zod.array(zod.string()).describe('Choices for reasoning and scenario items; empty for rating items')
+}))
+})),
+  "responses": zod.array(zod.object({
+  "itemId": zod.string().max(startLearningProfileSittingResponseResponsesItemItemIdMax),
+  "value": zod.number().int().min(startLearningProfileSittingResponseResponsesItemValueMin).max(startLearningProfileSittingResponseResponsesItemValueMax).nullable(),
+  "ms": zod.number().int().min(startLearningProfileSittingResponseResponsesItemMsMin).max(startLearningProfileSittingResponseResponsesItemMsMax)
+})),
+  "startedAt": zod.string()
+})
+
+
+export const SaveLearningProfileResponsesParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const saveLearningProfileResponsesBodyResponsesItemItemIdMax = 20;
+
+export const saveLearningProfileResponsesBodyResponsesItemValueMin = 0;
+export const saveLearningProfileResponsesBodyResponsesItemValueMax = 4;
+
+export const saveLearningProfileResponsesBodyResponsesItemMsMin = 0;
+export const saveLearningProfileResponsesBodyResponsesItemMsMax = 3600000;
+
+export const saveLearningProfileResponsesBodyResponsesMax = 60;
+
+
+
+export const SaveLearningProfileResponsesBody = zod.object({
+  "responses": zod.array(zod.object({
+  "itemId": zod.string().max(saveLearningProfileResponsesBodyResponsesItemItemIdMax),
+  "value": zod.number().int().min(saveLearningProfileResponsesBodyResponsesItemValueMin).max(saveLearningProfileResponsesBodyResponsesItemValueMax).nullable(),
+  "ms": zod.number().int().min(saveLearningProfileResponsesBodyResponsesItemMsMin).max(saveLearningProfileResponsesBodyResponsesItemMsMax)
+})).min(1).max(saveLearningProfileResponsesBodyResponsesMax)
+})
+
+export const SaveLearningProfileResponsesResponse = zod.object({
+  "answered": zod.number().int(),
+  "total": zod.number().int()
+})
+
+
+export const SubmitLearningProfileAttemptParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const SubmitLearningProfileAttemptResponse = zod.object({
+  "language": zod.enum(['en', 'bn', 'hi']),
+  "coreCompletedAt": zod.string().nullable(),
+  "fullCompletedAt": zod.string().nullable(),
+  "dueAt": zod.string().nullable(),
+  "quality": zod.object({
+  "core": zod.union([zod.literal('good'),zod.literal('usable'),zod.literal('retake'),zod.literal(null)]).nullable(),
+  "full": zod.union([zod.literal('good'),zod.literal('usable'),zod.literal('retake'),zod.literal(null)]).nullable()
+}),
+  "scales": zod.array(zod.object({
+  "id": zod.string(),
+  "group": zod.enum(['personality', 'learning']),
+  "title": zod.string(),
+  "score": zod.number().int(),
+  "band": zod.enum(['lower', 'typical', 'higher']),
+  "text": zod.string(),
+  "fit": zod.number().int().nullable()
+})),
+  "firstLook": zod.array(zod.string()),
+  "interests": zod.union([zod.object({
+  "code": zod.string(),
+  "differentiated": zod.boolean(),
+  "types": zod.array(zod.object({
+  "type": zod.string(),
+  "title": zod.string(),
+  "score": zod.number().int(),
+  "text": zod.string()
+}))
+}),zod.null()]),
+  "reasoning": zod.union([zod.object({
+  "band": zod.enum(['building', 'solid', 'strong']),
+  "text": zod.string(),
+  "correct": zod.number().int(),
+  "total": zod.number().int(),
+  "skills": zod.array(zod.object({
+  "skill": zod.string(),
+  "title": zod.string(),
+  "correct": zod.number().int(),
+  "total": zod.number().int()
+}))
+}),zod.null()]),
+  "adapt": zod.array(zod.object({
+  "key": zod.string(),
+  "text": zod.string()
+})),
+  "fitOptions": zod.array(zod.string())
+})
+
+
+export const saveLearningProfileFeedbackBodyInsightMax = 40;
+
+export const saveLearningProfileFeedbackBodyFitMin = 0;
+export const saveLearningProfileFeedbackBodyFitMax = 2;
+
+
+
+export const SaveLearningProfileFeedbackBody = zod.object({
+  "insight": zod.string().max(saveLearningProfileFeedbackBodyInsightMax),
+  "fit": zod.number().int().min(saveLearningProfileFeedbackBodyFitMin).max(saveLearningProfileFeedbackBodyFitMax)
+})
+
+export const SaveLearningProfileFeedbackResponse = zod.object({
+  "language": zod.enum(['en', 'bn', 'hi']),
+  "coreCompletedAt": zod.string().nullable(),
+  "fullCompletedAt": zod.string().nullable(),
+  "dueAt": zod.string().nullable(),
+  "quality": zod.object({
+  "core": zod.union([zod.literal('good'),zod.literal('usable'),zod.literal('retake'),zod.literal(null)]).nullable(),
+  "full": zod.union([zod.literal('good'),zod.literal('usable'),zod.literal('retake'),zod.literal(null)]).nullable()
+}),
+  "scales": zod.array(zod.object({
+  "id": zod.string(),
+  "group": zod.enum(['personality', 'learning']),
+  "title": zod.string(),
+  "score": zod.number().int(),
+  "band": zod.enum(['lower', 'typical', 'higher']),
+  "text": zod.string(),
+  "fit": zod.number().int().nullable()
+})),
+  "firstLook": zod.array(zod.string()),
+  "interests": zod.union([zod.object({
+  "code": zod.string(),
+  "differentiated": zod.boolean(),
+  "types": zod.array(zod.object({
+  "type": zod.string(),
+  "title": zod.string(),
+  "score": zod.number().int(),
+  "text": zod.string()
+}))
+}),zod.null()]),
+  "reasoning": zod.union([zod.object({
+  "band": zod.enum(['building', 'solid', 'strong']),
+  "text": zod.string(),
+  "correct": zod.number().int(),
+  "total": zod.number().int(),
+  "skills": zod.array(zod.object({
+  "skill": zod.string(),
+  "title": zod.string(),
+  "correct": zod.number().int(),
+  "total": zod.number().int()
+}))
+}),zod.null()]),
+  "adapt": zod.array(zod.object({
+  "key": zod.string(),
+  "text": zod.string()
+})),
+  "fitOptions": zod.array(zod.string())
+})
+
+
+export const GetLearningProfileReportResponse = zod.object({
+  "language": zod.enum(['en', 'bn', 'hi']),
+  "coreCompletedAt": zod.string().nullable(),
+  "fullCompletedAt": zod.string().nullable(),
+  "dueAt": zod.string().nullable(),
+  "quality": zod.object({
+  "core": zod.union([zod.literal('good'),zod.literal('usable'),zod.literal('retake'),zod.literal(null)]).nullable(),
+  "full": zod.union([zod.literal('good'),zod.literal('usable'),zod.literal('retake'),zod.literal(null)]).nullable()
+}),
+  "scales": zod.array(zod.object({
+  "id": zod.string(),
+  "group": zod.enum(['personality', 'learning']),
+  "title": zod.string(),
+  "score": zod.number().int(),
+  "band": zod.enum(['lower', 'typical', 'higher']),
+  "text": zod.string(),
+  "fit": zod.number().int().nullable()
+})),
+  "firstLook": zod.array(zod.string()),
+  "interests": zod.union([zod.object({
+  "code": zod.string(),
+  "differentiated": zod.boolean(),
+  "types": zod.array(zod.object({
+  "type": zod.string(),
+  "title": zod.string(),
+  "score": zod.number().int(),
+  "text": zod.string()
+}))
+}),zod.null()]),
+  "reasoning": zod.union([zod.object({
+  "band": zod.enum(['building', 'solid', 'strong']),
+  "text": zod.string(),
+  "correct": zod.number().int(),
+  "total": zod.number().int(),
+  "skills": zod.array(zod.object({
+  "skill": zod.string(),
+  "title": zod.string(),
+  "correct": zod.number().int(),
+  "total": zod.number().int()
+}))
+}),zod.null()]),
+  "adapt": zod.array(zod.object({
+  "key": zod.string(),
+  "text": zod.string()
+})),
+  "fitOptions": zod.array(zod.string())
+})
+
+
+export const GetLearnerProfileSummaryParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetLearnerProfileSummaryResponse = zod.object({
+  "learnerId": zod.string(),
+  "coreCompletedAt": zod.string().nullable(),
+  "fullCompletedAt": zod.string().nullable(),
+  "quality": zod.string().nullable(),
+  "headline": zod.string(),
+  "strengths": zod.array(zod.string()),
+  "support": zod.array(zod.string()),
+  "interests": zod.array(zod.string()),
+  "goals": zod.array(zod.string())
+})
+
+
 export const listAdminLearnersQuerySearchMax = 120;
 
 export const listAdminLearnersQueryPageMax = 100000;

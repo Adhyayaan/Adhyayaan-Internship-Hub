@@ -137,6 +137,436 @@ export interface LearningReportSummary {
   completedAt: string;
 }
 
+export type LearningProfileLanguage = typeof LearningProfileLanguage[keyof typeof LearningProfileLanguage];
+
+
+export const LearningProfileLanguage = {
+  en: 'en',
+  bn: 'bn',
+  hi: 'hi',
+} as const;
+
+export type LearningProfileErrorCode = typeof LearningProfileErrorCode[keyof typeof LearningProfileErrorCode];
+
+
+export const LearningProfileErrorCode = {
+  CONSENT_REQUIRED: 'CONSENT_REQUIRED',
+  CONTEXT_REQUIRED: 'CONTEXT_REQUIRED',
+  SITTING_ONE_REQUIRED: 'SITTING_ONE_REQUIRED',
+  SITTING_DONE: 'SITTING_DONE',
+  INCOMPLETE: 'INCOMPLETE',
+} as const;
+
+export interface LearningProfileError {
+  code: LearningProfileErrorCode;
+  error: string;
+  missing?: number;
+}
+
+export interface LearningProfileConsentInput {
+  language: LearningProfileLanguage;
+  /** @maxLength 20 */
+  consentVersion: string;
+}
+
+export type LearningProfileContextYearOfStudy = typeof LearningProfileContextYearOfStudy[keyof typeof LearningProfileContextYearOfStudy];
+
+
+export const LearningProfileContextYearOfStudy = {
+  NUMBER_1: '1',
+  NUMBER_2: '2',
+  NUMBER_3: '3',
+  NUMBER_4: '4',
+  pg: 'pg',
+  graduated: 'graduated',
+} as const;
+
+export type LearningProfileContextGoalsItem = typeof LearningProfileContextGoalsItem[keyof typeof LearningProfileContextGoalsItem];
+
+
+export const LearningProfileContextGoalsItem = {
+  job: 'job',
+  government: 'government',
+  higherStudies: 'higherStudies',
+  business: 'business',
+  unsure: 'unsure',
+} as const;
+
+export type LearningProfileContextWeeklyHours = typeof LearningProfileContextWeeklyHours[keyof typeof LearningProfileContextWeeklyHours];
+
+
+export const LearningProfileContextWeeklyHours = {
+  lt3: 'lt3',
+  '3to6': '3to6',
+  '6to10': '6to10',
+  gt10: 'gt10',
+} as const;
+
+export type LearningProfileContextDevice = typeof LearningProfileContextDevice[keyof typeof LearningProfileContextDevice];
+
+
+export const LearningProfileContextDevice = {
+  phone: 'phone',
+  computer: 'computer',
+  both: 'both',
+} as const;
+
+export type LearningProfileContextEnglishComfort = typeof LearningProfileContextEnglishComfort[keyof typeof LearningProfileContextEnglishComfort];
+
+
+export const LearningProfileContextEnglishComfort = {
+  easy: 'easy',
+  some: 'some',
+  hard: 'hard',
+} as const;
+
+export type LearningProfileContextWorkExperienceItem = typeof LearningProfileContextWorkExperienceItem[keyof typeof LearningProfileContextWorkExperienceItem];
+
+
+export const LearningProfileContextWorkExperienceItem = {
+  none: 'none',
+  internship: 'internship',
+  partTime: 'partTime',
+  family: 'family',
+  volunteer: 'volunteer',
+} as const;
+
+export type LearningProfileContextHelpWantedItem = typeof LearningProfileContextHelpWantedItem[keyof typeof LearningProfileContextHelpWantedItem];
+
+
+export const LearningProfileContextHelpWantedItem = {
+  concepts: 'concepts',
+  exams: 'exams',
+  projects: 'projects',
+  career: 'career',
+  communication: 'communication',
+  time: 'time',
+} as const;
+
+export type LearningProfileContextConnectivity = typeof LearningProfileContextConnectivity[keyof typeof LearningProfileContextConnectivity];
+
+
+export const LearningProfileContextConnectivity = {
+  good: 'good',
+  patchy: 'patchy',
+  poor: 'poor',
+} as const;
+
+export interface LearningProfileContext {
+  yearOfStudy: LearningProfileContextYearOfStudy;
+  /**
+     * @minItems 1
+     * @maxItems 5
+     */
+  goals: LearningProfileContextGoalsItem[];
+  weeklyHours: LearningProfileContextWeeklyHours;
+  device: LearningProfileContextDevice;
+  learningLanguage: LearningProfileLanguage;
+  englishComfort: LearningProfileContextEnglishComfort;
+  /**
+     * @minItems 1
+     * @maxItems 5
+     */
+  workExperience: LearningProfileContextWorkExperienceItem[];
+  /**
+     * @minItems 1
+     * @maxItems 6
+     */
+  helpWanted: LearningProfileContextHelpWantedItem[];
+  connectivity: LearningProfileContextConnectivity;
+}
+
+export interface LearningProfilePartSummary {
+  id: string;
+  title: string;
+  minutes: number;
+  itemCount: number;
+}
+
+export type LearningProfileSittingStatus = typeof LearningProfileSittingStatus[keyof typeof LearningProfileSittingStatus];
+
+
+export const LearningProfileSittingStatus = {
+  locked: 'locked',
+  available: 'available',
+  inProgress: 'inProgress',
+  done: 'done',
+} as const;
+
+/**
+ * @nullable
+ */
+export type LearningProfileSittingQuality = typeof LearningProfileSittingQuality[keyof typeof LearningProfileSittingQuality] | null;
+
+
+export const LearningProfileSittingQuality = {
+  good: 'good',
+  usable: 'usable',
+  retake: 'retake',
+} as const;
+
+export interface LearningProfileSitting {
+  sitting: number;
+  status: LearningProfileSittingStatus;
+  minutes: number;
+  parts: LearningProfilePartSummary[];
+  /** @nullable */
+  attemptId: string | null;
+  answered: number;
+  total: number;
+  /** @nullable */
+  completedAt: string | null;
+  /** @nullable */
+  quality: LearningProfileSittingQuality;
+}
+
+export type LearningProfileStatePrefill = {
+  name: string;
+  college: string;
+  discipline: string;
+};
+
+export interface LearningProfileState {
+  bankVersion: number;
+  /** Current consent text version the client must show */
+  consentVersion: string;
+  language: LearningProfileLanguage;
+  reviewedLanguages: LearningProfileLanguage[];
+  /** @nullable */
+  consentedAt: string | null;
+  context: LearningProfileContext | null;
+  prefill: LearningProfileStatePrefill;
+  sittings: LearningProfileSitting[];
+  /** @nullable */
+  coreCompletedAt: string | null;
+  /** @nullable */
+  fullCompletedAt: string | null;
+  /** @nullable */
+  dueAt: string | null;
+  hasLegacyReport: boolean;
+}
+
+export type LearningProfileItemKind = typeof LearningProfileItemKind[keyof typeof LearningProfileItemKind];
+
+
+export const LearningProfileItemKind = {
+  likert: 'likert',
+  check: 'check',
+  interest: 'interest',
+  reasoning: 'reasoning',
+  scenario: 'scenario',
+} as const;
+
+export interface LearningProfileItem {
+  id: string;
+  kind: LearningProfileItemKind;
+  text: string;
+  /** Choices for reasoning and scenario items; empty for rating items */
+  options: string[];
+}
+
+export type LearningProfilePartResponseScale = typeof LearningProfilePartResponseScale[keyof typeof LearningProfilePartResponseScale];
+
+
+export const LearningProfilePartResponseScale = {
+  likeMe: 'likeMe',
+  interest: 'interest',
+  choice: 'choice',
+} as const;
+
+export interface LearningProfilePart {
+  id: string;
+  title: string;
+  intro: string;
+  responseScale: LearningProfilePartResponseScale;
+  labels: string[];
+  minutes: number;
+  /** @nullable */
+  timeLimitSec: number | null;
+  items: LearningProfileItem[];
+}
+
+export interface LearningProfileResponse {
+  /** @maxLength 20 */
+  itemId: string;
+  /**
+     * @minimum 0
+     * @maximum 4
+     * @nullable
+     */
+  value: number | null;
+  /**
+     * @minimum 0
+     * @maximum 3600000
+     */
+  ms: number;
+}
+
+export interface LearningProfileAttempt {
+  id: string;
+  sitting: number;
+  language: LearningProfileLanguage;
+  parts: LearningProfilePart[];
+  responses: LearningProfileResponse[];
+  startedAt: string;
+}
+
+export interface LearningProfileResponsesInput {
+  /**
+     * @minItems 1
+     * @maxItems 60
+     */
+  responses: LearningProfileResponse[];
+}
+
+export interface LearningProfileSaveResult {
+  answered: number;
+  total: number;
+}
+
+export interface LearningProfileFeedbackInput {
+  /** @maxLength 40 */
+  insight: string;
+  /**
+     * @minimum 0
+     * @maximum 2
+     */
+  fit: number;
+}
+
+export type LearningProfileScaleGroup = typeof LearningProfileScaleGroup[keyof typeof LearningProfileScaleGroup];
+
+
+export const LearningProfileScaleGroup = {
+  personality: 'personality',
+  learning: 'learning',
+} as const;
+
+export type LearningProfileScaleBand = typeof LearningProfileScaleBand[keyof typeof LearningProfileScaleBand];
+
+
+export const LearningProfileScaleBand = {
+  lower: 'lower',
+  typical: 'typical',
+  higher: 'higher',
+} as const;
+
+export interface LearningProfileScale {
+  id: string;
+  group: LearningProfileScaleGroup;
+  title: string;
+  score: number;
+  band: LearningProfileScaleBand;
+  text: string;
+  /** @nullable */
+  fit: number | null;
+}
+
+/**
+ * @nullable
+ */
+export type LearningProfileReportQualityCore = typeof LearningProfileReportQualityCore[keyof typeof LearningProfileReportQualityCore] | null;
+
+
+export const LearningProfileReportQualityCore = {
+  good: 'good',
+  usable: 'usable',
+  retake: 'retake',
+} as const;
+
+/**
+ * @nullable
+ */
+export type LearningProfileReportQualityFull = typeof LearningProfileReportQualityFull[keyof typeof LearningProfileReportQualityFull] | null;
+
+
+export const LearningProfileReportQualityFull = {
+  good: 'good',
+  usable: 'usable',
+  retake: 'retake',
+} as const;
+
+export type LearningProfileReportQuality = {
+  /** @nullable */
+  core: LearningProfileReportQualityCore;
+  /** @nullable */
+  full: LearningProfileReportQualityFull;
+};
+
+export type LearningProfileReportInterestsTypesItem = {
+  type: string;
+  title: string;
+  score: number;
+  text: string;
+};
+
+export type LearningProfileReportInterests = {
+  code: string;
+  differentiated: boolean;
+  types: LearningProfileReportInterestsTypesItem[];
+} | null;
+
+export type LearningProfileReportReasoningBand = typeof LearningProfileReportReasoningBand[keyof typeof LearningProfileReportReasoningBand];
+
+
+export const LearningProfileReportReasoningBand = {
+  building: 'building',
+  solid: 'solid',
+  strong: 'strong',
+} as const;
+
+export type LearningProfileReportReasoningSkillsItem = {
+  skill: string;
+  title: string;
+  correct: number;
+  total: number;
+};
+
+export type LearningProfileReportReasoning = {
+  band: LearningProfileReportReasoningBand;
+  text: string;
+  correct: number;
+  total: number;
+  skills: LearningProfileReportReasoningSkillsItem[];
+} | null;
+
+export type LearningProfileReportAdaptItem = {
+  key: string;
+  text: string;
+};
+
+export interface LearningProfileReport {
+  language: LearningProfileLanguage;
+  /** @nullable */
+  coreCompletedAt: string | null;
+  /** @nullable */
+  fullCompletedAt: string | null;
+  /** @nullable */
+  dueAt: string | null;
+  quality: LearningProfileReportQuality;
+  scales: LearningProfileScale[];
+  firstLook: string[];
+  interests: LearningProfileReportInterests;
+  reasoning: LearningProfileReportReasoning;
+  adapt: LearningProfileReportAdaptItem[];
+  fitOptions: string[];
+}
+
+export interface LearnerProfileSummary {
+  learnerId: string;
+  /** @nullable */
+  coreCompletedAt: string | null;
+  /** @nullable */
+  fullCompletedAt: string | null;
+  /** @nullable */
+  quality: string | null;
+  headline: string;
+  strengths: string[];
+  support: string[];
+  interests: string[];
+  goals: string[];
+}
+
 export interface AssessmentWorkspace {
   version: number;
   partCount: number;

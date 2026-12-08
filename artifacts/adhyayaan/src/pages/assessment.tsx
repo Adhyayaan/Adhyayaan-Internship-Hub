@@ -499,7 +499,7 @@ export function LearningReportPage() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <ReportHeading report={q.data} kicker="Your report" />
             <div className="flex flex-wrap gap-2">
-              <Button asChild variant="outline"><Link href="/assessment" data-testid="link-history">All reports</Link></Button>
+              <Button asChild variant="outline"><Link href="/profile" data-testid="link-history">All reports</Link></Button>
               <Button asChild><Link href={next} data-testid="link-continue">{cont}<ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
             </div>
           </div>
