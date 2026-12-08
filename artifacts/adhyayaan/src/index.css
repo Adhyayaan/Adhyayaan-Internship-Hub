@@ -509,6 +509,20 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;op
 }
 .mobile-bottom-nav{transition:transform .22s ease,opacity .18s ease}
 .mobile-bottom-nav-hidden{transform:translateY(110%);opacity:0;pointer-events:none}
+/* The student can move Adhya to any corner (data-corner), so it never sits over what they are reading. */
+:is(.adhya-dock,.adhya-launcher)[data-corner^="t"]{top:4.75rem;bottom:auto}
+:is(.adhya-dock,.adhya-launcher)[data-corner$="l"]{left:1.25rem;right:auto}
+@media(min-width:1280px){:is(.adhya-dock,.adhya-launcher)[data-corner$="l"]{left:17.25rem}}
+:is(.adhya-invite,.adhya-launcher){touch-action:none}
+.adhya-dragging{z-index:61;cursor:grabbing;user-select:none}
+.adhya-dragging :is(.adhya-invite,.adhya-launcher),.adhya-launcher.adhya-dragging{cursor:grabbing;transform:none}
+@media(max-width:1279px){
+  :is(.adhya-dock,.adhya-launcher)[data-corner^="t"]{top:calc(4.25rem + env(safe-area-inset-top))}
+  :is(.adhya-dock,.adhya-launcher)[data-corner$="l"]{left:.65rem}
+  .adhya-dock-open[data-corner]{left:.5rem;right:.5rem}
+  .adhya-dock-open[data-corner^="t"]{top:calc(4.25rem + env(safe-area-inset-top));bottom:auto}
+  body:has(input:focus,textarea:focus,select:focus) .adhya-dock[data-corner^="t"]:not(:focus-within){transform:translateY(-120%)}
+}
 .adhya-avatar img{height:100%;width:100%;max-width:100%;object-fit:cover;object-position:center 24%}
 @media(max-width:380px){
   .adhya-panel > header{gap:.55rem;padding:.65rem}

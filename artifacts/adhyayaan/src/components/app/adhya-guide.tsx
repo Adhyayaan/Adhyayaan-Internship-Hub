@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useAdhyaCorner } from '@/components/app/adhya-corner';
 import { useLocation } from 'wouter';
 import { useGetCourse, getGetCourseQueryKey, useGetStudyBook, getGetStudyBookQueryKey, useListEnrollments, getListEnrollmentsQueryKey } from '@workspace/api-client-react';
 import type { AdhyaAgentReplyStepsItem } from '@workspace/api-client-react';
@@ -51,6 +52,8 @@ export function AdhyaGuide() {
   const enrollments = useListEnrollments({ query: { enabled: true, queryKey: getListEnrollmentsQueryKey() } });
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
+  const dockRef = useRef<HTMLElement>(null);
+  const place = useAdhyaCorner(() => (minimized ? launcherRef.current : dockRef.current));
   const [language, setLanguage] = useState<AiLang>('en');
   const [level, setLevel] = useState<Level | null>(null);
   const [question, setQuestion] = useState('');
@@ -235,16 +238,19 @@ export function AdhyaGuide() {
 
   if (minimized) {
     return (
-      <button ref={launcherRef} type="button" onClick={() => { setMinimized(false); setOpen(true); }} className="adhya-launcher group" aria-label="Open Adhya, your guide on Adhyayaan" data-testid="button-open-adhya" data-adhya-dock>
+      <button ref={launcherRef} type="button" onClick={() => { setMinimized(false); setOpen(true); }} {...place.handlers}
+        className={`adhya-launcher group ${place.dragging ? 'adhya-dragging' : ''}`} data-corner={place.corner}
+        aria-label="Open Adhya, your guide on Adhyayaan" aria-describedby="adhya-move-hint" data-testid="button-open-adhya" data-adhya-dock>
         <Avatar small />
         <span className="hidden sm:block">Ask Adhya</span>
         <span className="sr-only">Open Adhya</span>
+        <span id="adhya-move-hint" className="sr-only">Drag, or use the arrow keys, to move Adhya to another corner.</span>
       </button>
     );
   }
 
   return (
-    <aside className={`adhya-dock ${open ? 'adhya-dock-open' : ''}`} aria-label="Adhya, your guide on Adhyayaan" data-adhya-dock>
+    <aside ref={dockRef} className={`adhya-dock ${open ? 'adhya-dock-open' : ''} ${place.dragging ? 'adhya-dragging' : ''}`} data-corner={place.corner} aria-label="Adhya, your guide on Adhyayaan" data-adhya-dock>
       {open ? (
         <section className="adhya-panel" role="dialog" aria-modal="false" aria-labelledby="adhya-title" data-testid="panel-adhya">
           <header className="flex items-start gap-3 border-b border-primary/10 bg-primary px-4 py-3 text-primary-foreground">
@@ -295,11 +301,12 @@ export function AdhyaGuide() {
           </div>}
         </section>
       ) : (
-        <button ref={inviteRef} type="button" onClick={() => setOpen(true)} className="adhya-invite group" aria-haspopup="dialog" aria-expanded={open} data-testid="button-adhya-invite">
+        <button ref={inviteRef} type="button" onClick={() => setOpen(true)} {...place.handlers} className="adhya-invite group" aria-haspopup="dialog" aria-expanded={open} aria-describedby="adhya-move-hint" data-testid="button-adhya-invite">
           <span className="relative"><Avatar /><span className="adhya-online-dot" /></span>
           <span className="min-w-0 flex-1 text-left"><span className="block font-display text-base font-semibold text-primary">Ask Adhya</span><span className="block text-xs text-muted-foreground">Find, open or do anything here</span></span>
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground transition-transform group-hover:translate-x-0.5"><MessageCircle className="h-4 w-4" /></span>
           <span className="sr-only">Open Adhya</span>
+          <span id="adhya-move-hint" className="sr-only">Drag, or use the arrow keys, to move Adhya to another corner.</span>
         </button>
       )}
     </aside>
