@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, inArray, isNull, lte, ne, or, sql } from "dr
 import { PDFParse } from "pdf-parse";
 import type { ChatCompletionContentPart } from "openai/resources/chat/completions";
 import { db, jobhuntNoticeReadings, jobhuntNotices, jobhuntPosts } from "@workspace/db";
-import { ai, AI_MODEL } from "./openrouter";
+import { ai, AI_MODEL, textAiConfigured } from "./openrouter";
 import { categoriesForLevels } from "./jobhunt-categories";
 import { fetchPageRespectingRobots } from "./jobhunt-indexer";
 import { checkExtraction, EXTRACTION_SCHEMA, INSTRUCTIONS, lifecycleFromDates, type Extraction } from "./jobhunt-notice-facts";
@@ -19,12 +19,12 @@ import { logger } from "./logger";
  *
  * Settings (environment):
  *   JOBHUNT_READER_ENABLED   "false" turns the background reader off (manual reads still work)
- *   JOBHUNT_READER_MODEL     default OPENROUTER_TEXT_MODEL
+ *   JOBHUNT_READER_MODEL     model for OpenRouter and OpenAI fallbacks, default OPENROUTER_TEXT_MODEL
  *   JOBHUNT_READER_BATCH     notices per run, default 6; a run starts every 3 minutes
  */
 export const READER_MODEL = process.env.JOBHUNT_READER_MODEL || AI_MODEL;
 const BATCH = Math.max(1, Math.min(30, Number(process.env.JOBHUNT_READER_BATCH) || 6));
-export const readerConfigured = () => !!process.env.OPENROUTER_API_KEY;
+export const readerConfigured = textAiConfigured;
 export const backgroundReaderEnabled = () => readerConfigured() && process.env.JOBHUNT_READER_ENABLED !== "false";
 
 const MAX_DOCUMENT_BYTES = 15_000_000;
@@ -156,7 +156,7 @@ ${document.scannedPdf ? "The notice is a scanned PDF, attached as a file. Read i
   const text = completion.choices[0]?.message?.content ?? "";
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { throw new ReaderError("The AI reply was not valid JSON.", true); }
-  logger.info({ model: READER_MODEL, usage: completion.usage, scanned: !!document.scannedPdf }, "JobHunt notice read");
+  logger.info({ model: completion.model, usage: completion.usage, scanned: !!document.scannedPdf }, "JobHunt notice read");
   return checkExtraction(raw);
 }
 
@@ -302,7 +302,7 @@ export async function runDueReadings(limit = BATCH) {
 
 export function startNoticeReader() {
   if (!backgroundReaderEnabled()) {
-    logger.info("JobHunt notice reader is off (no OPENROUTER_API_KEY or JOBHUNT_READER_ENABLED=false)");
+    logger.info("JobHunt notice reader is off (no configured text AI provider or JOBHUNT_READER_ENABLED=false)");
     return () => {};
   }
   let active = false;

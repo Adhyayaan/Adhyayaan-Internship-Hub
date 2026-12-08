@@ -1,73 +1,120 @@
+import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
-import { logger } from "./logger";
+import type { ChatCompletion, ChatCompletionCreateParams } from "openai/resources/chat/completions";
+import { anthropicCompletion, anthropicRequest, anthropicTextStream } from "./anthropic-text";
 import { isAccountProblem, openAIModel, shouldFallBack } from "./ai-fallback";
+import { logger } from "./logger";
 
-/**
- * All AI text generation goes through OpenRouter (OpenAI-compatible API), with OpenAI as a fallback.
- *
- * Settings (environment):
- *   OPENROUTER_API_KEY      the main provider; when it is missing, expired or out of credit, requests go to OpenAI
- *   OPENROUTER_TEXT_MODEL   default openai/gpt-5.4-mini: answers, practice papers, evaluations, feedback, reports
- *   OPENROUTER_BOOK_MODEL   default openai/gpt-5.6-terra: the offline study-book generator script
- *   OPENAI_API_KEY or AI_INTEGRATIONS_OPENAI_API_KEY   the fallback (the second is the key live practice already uses)
- *   AI_INTEGRATIONS_OPENAI_BASE_URL                    optional fallback base URL, default https://api.openai.com/v1
- *   OPENAI_FALLBACK_MODEL   used for non-OpenAI OpenRouter models, default gpt-5.4-mini
- *
- * Model ids are OpenRouter's ("provider/model"), see https://openrouter.ai/models. On the fallback, "openai/x" becomes "x".
- * Live speaking practice is the exception: it always uses OpenAI's realtime voice API (routes/live.ts).
- */
 export const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 export const AI_MODEL = process.env.OPENROUTER_TEXT_MODEL || "openai/gpt-5.4-mini";
 export const BOOK_MODEL = process.env.OPENROUTER_BOOK_MODEL || "openai/gpt-5.6-terra";
-const FALLBACK_MODEL = process.env.OPENAI_FALLBACK_MODEL || "gpt-5.4-mini";
-/** How long to skip OpenRouter after an account problem (expired key, no credit). */
-const SKIP_MS = 10 * 60_000;
+const anthropicModel = process.env.ANTHROPIC_TEXT_MODEL || "claude-sonnet-4-6";
+const anthropicBookModel = process.env.ANTHROPIC_BOOK_MODEL || anthropicModel;
+const fallbackModel = process.env.OPENAI_FALLBACK_MODEL || "gpt-5.4-mini";
+const accountCooldownMs = 10 * 60_000;
 
-const openRouterKey = process.env.OPENROUTER_API_KEY;
-const openAIKey = process.env.OPENAI_API_KEY || process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+type Body = ChatCompletionCreateParams;
+type Options = Pick<NonNullable<Parameters<OpenAI["chat"]["completions"]["create"]>[1]>, "timeout" | "signal">;
+type TextChunk = { choices: Array<{ delta: { content?: string | null } }> };
+type Provider = {
+  name: "Anthropic" | "OpenRouter" | "OpenAI";
+  skipUntil: number;
+  complete: (body: Body, options?: Options) => Promise<ChatCompletion>;
+  stream: (body: Body, options?: Options) => Promise<AsyncIterable<TextChunk>>;
+};
 
-if (!openRouterKey && !openAIKey) {
-  console.warn("Neither OPENROUTER_API_KEY nor an OpenAI key is set: AI answers, practice papers and evaluations will fail until one is.");
-} else if (!openRouterKey) {
-  console.warn("OPENROUTER_API_KEY is not set: AI requests will go straight to OpenAI.");
+function compatibleProvider(name: Provider["name"], client: OpenAI, modelFor: (model: string) => string): Provider {
+  return {
+    name,
+    skipUntil: 0,
+    complete: async (body, options) => client.chat.completions.create({ ...body, model: modelFor(body.model), stream: false }, options),
+    stream: async (body, options) => client.chat.completions.create({ ...body, model: modelFor(body.model), stream: true }, options),
+  };
 }
 
-const openRouter = new OpenAI({
-  apiKey: openRouterKey || "not-configured",
-  baseURL: OPENROUTER_BASE_URL,
-  defaultHeaders: { "X-Title": "Adhyayaan" },
-  // One retry here; the fallback is the main safety net.
-  maxRetries: 1,
-});
+const providers: Provider[] = [];
+if (process.env.ANTHROPIC_API_KEY) {
+  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 0 });
+  const requestFor = (body: Body) => anthropicRequest(body, body.model === BOOK_MODEL ? anthropicBookModel : anthropicModel);
+  providers.push({
+    name: "Anthropic",
+    skipUntil: 0,
+    complete: async (body, options) => {
+      const message = await client.messages.create({ ...requestFor(body), stream: false }, options);
+      return anthropicCompletion(message, body.response_format);
+    },
+    stream: async (body, options) => {
+      const events = await client.messages.create({ ...requestFor(body), stream: true }, options);
+      return anthropicTextStream(events);
+    },
+  });
+}
+if (process.env.OPENROUTER_API_KEY) {
+  providers.push(compatibleProvider("OpenRouter", new OpenAI({
+    apiKey: process.env.OPENROUTER_API_KEY,
+    baseURL: OPENROUTER_BASE_URL,
+    defaultHeaders: { "X-Title": "Adhyayaan" },
+    maxRetries: 1,
+  }), (model) => model));
+}
+const directOpenAIKey = process.env.OPENAI_API_KEY;
+const integrationKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+if (directOpenAIKey || integrationKey) {
+  providers.push(compatibleProvider("OpenAI", new OpenAI({
+    apiKey: directOpenAIKey || integrationKey,
+    baseURL: directOpenAIKey ? undefined : process.env.AI_INTEGRATIONS_OPENAI_BASE_URL?.replace(/\/+$/, "") || "https://api.openai.com/v1",
+    maxRetries: 2,
+  }), (model) => openAIModel(model, fallbackModel)));
+}
 
-const openAI = openAIKey ? new OpenAI({
-  apiKey: openAIKey,
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL?.replace(/\/+$/, "") || "https://api.openai.com/v1",
-  maxRetries: 2,
-}) : null;
+export const textAiConfigured = () => providers.length > 0;
 
-let skipOpenRouterUntil = 0;
-
-type Create = OpenAI["chat"]["completions"]["create"];
-type Body = Parameters<Create>[0];
-type Options = Parameters<Create>[1];
-
-async function create(body: Body, options?: Options) {
-  if (openRouterKey && Date.now() >= skipOpenRouterUntil) {
+async function withFallback<T>(run: (provider: Provider) => Promise<T>, options?: Options): Promise<T> {
+  const now = Date.now();
+  const available = providers.filter((provider) => provider.skipUntil <= now);
+  for (const [index, provider] of available.entries()) {
+    options?.signal?.throwIfAborted();
     try {
-      return await openRouter.chat.completions.create(body, options);
+      return await run(provider);
     } catch (error) {
-      // A cancelled request is the caller's choice, and a bad request would fail on OpenAI too.
-      if (!openAI || error instanceof OpenAI.APIUserAbortError || options?.signal?.aborted) throw error;
-      const status = error instanceof OpenAI.APIError ? error.status : undefined;
-      if (!shouldFallBack(status)) throw error;
-      if (isAccountProblem(status)) skipOpenRouterUntil = Date.now() + SKIP_MS;
-      logger.warn({ status, model: body.model, skipMinutes: isAccountProblem(status) ? SKIP_MS / 60_000 : 0 }, "OpenRouter failed; using OpenAI");
+      const next = available[index + 1];
+      if (!next || options?.signal?.aborted || error instanceof OpenAI.APIUserAbortError || error instanceof Anthropic.APIUserAbortError) {
+        throw error;
+      }
+      const status = error instanceof OpenAI.APIError || error instanceof Anthropic.APIError ? error.status : undefined;
+      const anthropicRequestError = provider.name === "Anthropic" && status === 400;
+      if (!anthropicRequestError && !shouldFallBack(status)) throw error;
+      const creditError = anthropicRequestError && error instanceof Error && /credit balance/i.test(error.message);
+      if (isAccountProblem(status) || creditError) provider.skipUntil = Date.now() + accountCooldownMs;
+      logger.warn({ provider: provider.name, nextProvider: next.name, status }, "Text AI provider failed");
     }
   }
-  if (!openAI) return openRouter.chat.completions.create(body, options);
-  return openAI.chat.completions.create({ ...body, model: openAIModel(body.model, FALLBACK_MODEL) }, options);
+  throw new Error("Text AI is unavailable. Configure ANTHROPIC_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY.");
 }
 
-/** Use like an OpenAI client: ai.chat.completions.create(...), streaming included. */
-export const ai = { chat: { completions: { create: create as unknown as Create } } };
+/** Resolve only after the first text delta so a provider can fail over before the route sends headers. */
+async function startTextStream(stream: AsyncIterable<TextChunk>): Promise<AsyncIterable<TextChunk>> {
+  const iterator = stream[Symbol.asyncIterator]();
+  let first = await iterator.next();
+  while (!first.done && !first.value.choices[0]?.delta.content) first = await iterator.next();
+  if (first.done) throw new Error("The text AI provider returned an empty stream.");
+  const firstChunk = first.value;
+  return (async function* () {
+    try {
+      yield firstChunk;
+      for (let chunk = await iterator.next(); !chunk.done; chunk = await iterator.next()) yield chunk.value;
+    } finally {
+      await iterator.return?.();
+    }
+  })();
+}
+
+function create(body: Body & { stream: true }, options?: Options): Promise<AsyncIterable<TextChunk>>;
+function create(body: Body, options?: Options): Promise<ChatCompletion>;
+function create(body: Body, options?: Options) {
+  if (body.stream) return withFallback(async (provider) => startTextStream(await provider.stream(body, options)), options);
+  return withFallback((provider) => provider.complete(body, options), options);
+}
+
+/** Shared text generation for platform features. Voice and speech use their own APIs. */
+export const ai = { chat: { completions: { create } } };

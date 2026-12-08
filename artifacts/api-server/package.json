@@ -23,6 +23,7 @@
     "test:ai-fallback": "node --experimental-strip-types --test src/lib/ai-fallback.test.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@google-cloud/storage": "^7.22.0",
     "@workspace/api-zod": "workspace:*",
     "@workspace/db": "workspace:*",
