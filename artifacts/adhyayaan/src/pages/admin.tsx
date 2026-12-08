@@ -80,6 +80,12 @@ export function AdminDirectoryPage() {
     setTab(next);
     window.history.replaceState(null, '', next === 'pool' ? '#guide-pool' : window.location.pathname + window.location.search);
   };
+  // The guide pool sits below the summary cards, so bring it into view as well as switching tabs.
+  const workRef = useRef<HTMLElement>(null);
+  const scrollToWork = () => requestAnimationFrame(() => workRef.current?.scrollIntoView({
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start',
+  }));
+  const openPool = () => { chooseTab('pool'); scrollToWork(); };
   const clearFilters = () => { setDraft(''); setSearch(''); setAssessment('all'); setPage(1); };
   const onSearch = (v: string) => {
     setDraft(v);
@@ -90,6 +96,14 @@ export function AdminDirectoryPage() {
   const params = { search: search || undefined, assessment, sort: sort.key, dir: sort.dir, page };
   const q = useListAdminLearners(params, { query: { enabled: ok, queryKey: getListAdminLearnersQueryKey(params), placeholderData: (p) => p } });
   const pool = useListAdminGuides({ query: { enabled: ok, queryKey: getListAdminGuidesQueryKey() } });
+  // Arriving from a /admin#guide-pool link (e.g. the superadmin Guide overview) lands on the pool, not the top of the page.
+  const landed = useRef(false);
+  const ready = !gate && !!q.data;
+  useEffect(() => {
+    if (!ready || landed.current) return;
+    landed.current = true;
+    if (tabFromHash() === 'pool') scrollToWork();
+  });
 
   if (gate) return gate;
   const d = q.data;
@@ -121,12 +135,12 @@ export function AdminDirectoryPage() {
             <Kpi tone="teal" icon={<FileCheck2 className="h-4 w-4" />} label="Saved a report" value={<span data-testid="text-completed-count">{num(d.completedCount)}</span>} detail={<ShareMeter label={`${share(d.completedCount, d.learnerCount)}% of learners`} value="" percent={share(d.completedCount, d.learnerCount)} tone="teal" size="sm" />} />
             <Kpi tone="turmeric" icon={<FileClock className="h-4 w-4" />} label="No report yet" value={<span data-testid="text-pending-count">{num(d.learnerCount - d.completedCount)}</span>} detail="Reports appear once a learner saves one" />
             <Kpi tone="coral" icon={<ClipboardCheck className="h-4 w-4" />} label="Waiting for a guide" value={waiting === undefined ? '—' : num(waiting)}
-              detail={waiting ? <button type="button" onClick={() => chooseTab('pool')} className="font-semibold text-accent hover:underline" data-testid="button-kpi-open-pool">Open the guide pool</button> : 'Nobody is waiting'} />
+              detail={waiting ? <button type="button" onClick={openPool} className="font-semibold text-accent hover:underline" data-testid="button-kpi-open-pool">Open the guide pool</button> : 'Nobody is waiting'} />
           </> : [0, 1, 2, 3].map((i) => <SkeletonBlock key={i} className="h-32" />)}
         </div>
       </section>
 
-      <section aria-labelledby="admin-work-heading" className="space-y-3">
+      <section ref={workRef} aria-labelledby="admin-work-heading" className="scroll-mt-20 space-y-3">
         <SectionHead index="02" kicker="Work" title={tab === 'learners' ? 'Learner directory' : 'Guide pool'} id="admin-work-heading" aside={
         <div role="tablist" aria-label="Admin workspace" className="inline-flex w-full rounded-full border border-border bg-card p-1 sm:w-auto">
           {tabs.map((t) => (
