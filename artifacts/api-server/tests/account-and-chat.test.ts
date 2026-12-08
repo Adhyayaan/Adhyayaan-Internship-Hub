@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { on, once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { WebSocket } from "ws";
 import type { MentorshipMessagesResponse, MentorshipThread, MentorshipThreadKeys } from "@workspace/api-zod";
 import {
-  createAccountIdentity, createChatDevice, createRecoveryIdentity, decryptDeviceMessage, decryptPayload, deriveVerifiedThreadKey,
-  encryptDeviceMessage, encryptPayload, newRecoveryCode, openChatDevice, sealThreadKeyBackup, unlockAccountIdentity,
+  createAccountIdentity, createChatDevice, createRecoveryIdentity, decryptDeviceMessage, decryptFile, decryptPayload, deriveVerifiedThreadKey,
+  encryptDeviceMessage, encryptFile, encryptPayload, newRecoveryCode, openChatDevice, sealThreadKeyBackup, unlockAccountIdentity,
 } from "../../adhyayaan/src/lib/chat-crypto";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -32,6 +35,11 @@ const [{ default: app }, { startChatRealtime }, schema, { hashPassword }, { newR
 const { db, pool, learners, enrollments, internshipGuides, mentorshipMessages, passwordResetTokens } = schema;
 
 test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_000 }, async (t) => {
+  const storageRoot = await mkdtemp(join(tmpdir(), "adhyayaan-chat-test-"));
+  t.after(() => rm(storageRoot, { recursive: true, force: true }));
+  process.env.STORAGE_PROVIDER = "local";
+  process.env.LOCAL_STORAGE_ROOT = storageRoot;
+  process.env.SESSION_SECRET = "test-chat-upload-signing-key";
   const server = createServer(app);
   const stopRealtime = startChatRealtime(server);
   const sockets: WebSocket[] = [];
@@ -173,14 +181,39 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     }
     const id = randomUUID();
     const context = { enrollmentId, messageId: id, senderId: student.id, kind: "text" as const };
-    const ciphertext = await encryptDeviceMessage(sender, devices, deviceRosterId, context, { v: 1, body: "Automatically encrypted" });
-    await expected(await request(`${path}/messages`, student.cookie, "POST", { id, kind: "text", ciphertext }), 201);
+    const originalFile = new TextEncoder().encode("Test mentorship attachment");
+    const sealed = await encryptFile(originalFile.buffer);
+    const signed = await (await expected(await request(`${path}/uploads`, student.cookie, "POST", { size: sealed.bytes.length }), 201)).json();
+    assert.equal(new URL(signed.uploadUrl).origin, origin);
+    const put = (cookie: string, bytes: Uint8Array<ArrayBuffer>) => fetch(signed.uploadUrl, {
+      method: "PUT", headers: { Cookie: cookie, "Content-Type": "application/octet-stream" }, body: bytes,
+    });
+    await expected(await put(guide.cookie, sealed.bytes), 403);
+    await expected(await put(student.cookie, sealed.bytes.slice(1)), 400);
+    await expected(await put(student.cookie, sealed.bytes), 204);
+    await expected(await put(student.cookie, sealed.bytes), 409);
+    const ciphertext = await encryptDeviceMessage(sender, devices, deviceRosterId, context, {
+      v: 1, body: "Automatically encrypted",
+      attachments: [{ id: signed.attachmentId, name: "test.txt", type: "text/plain", size: originalFile.length, key: sealed.key, iv: sealed.iv }],
+    });
+    await expected(await request(`${path}/messages`, student.cookie, "POST", {
+      id, kind: "text", ciphertext, uploadTokens: [signed.uploadToken],
+    }), 201);
     const saved = await (await expected(await request(`${path}/messages`, guide.cookie), 200)).json() as MentorshipMessagesResponse;
     const [message] = saved.messages;
     assert.equal(message?.encryptionVersion, 3);
     assert.ok(message?.ciphertext);
     assert.equal(message.body, "");
-    assert.equal((await decryptDeviceMessage(receiver, context, message.ciphertext, devices)).body, "Automatically encrypted");
+    const opened = await decryptDeviceMessage(receiver, context, message.ciphertext, devices);
+    assert.equal(opened.body, "Automatically encrypted");
+    const [attachment] = message.attachments;
+    const [file] = opened.attachments ?? [];
+    assert.ok(attachment?.encrypted && file);
+    assert.equal(attachment.fileName, "attachment");
+    const downloaded = await expected(await fetch(origin + attachment.downloadUrl, { headers: { Cookie: guide.cookie } }), 200);
+    const encryptedBytes = await downloaded.arrayBuffer();
+    assert.deepEqual(new Uint8Array(encryptedBytes), sealed.bytes);
+    assert.deepEqual(new Uint8Array(await decryptFile(encryptedBytes, file.key, file.iv)), originalFile);
     assert.equal((await decryptDeviceMessage(receiverTablet, context, message.ciphertext, devices)).body, "Automatically encrypted");
 
     const edited = await encryptDeviceMessage(sender, devices, deviceRosterId, context, { v: 1, body: "Edited on the same device" });
