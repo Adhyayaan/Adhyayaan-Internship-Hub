@@ -209,6 +209,16 @@ paths:
               schema: { $ref: "#/components/schemas/LearningProfileReport" }
         "401": { description: Sign in first }
         "404": { description: No completed sitting yet }
+  /learning-profile/recommendations:
+    get:
+      operationId: getProfileCourseMatches
+      responses:
+        "200":
+          description: Internships that fit the student's learning profile, with reasons; excludes ones already joined
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProfileCourseMatches" }
+        "401": { description: Sign in first }
   /learning-profile/learners/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -2674,6 +2684,20 @@ components:
               key: { type: string }
               text: { type: string }
         fitOptions: { type: array, items: { type: string } }
+    ProfileCourseMatches:
+      type: object
+      required: [basedOn, items]
+      properties:
+        basedOn: { type: string, enum: [subject, partOne, full], description: "What the matches use: subject only (no profile yet), part 1, or the full profile with interests" }
+        items:
+          type: array
+          items:
+            type: object
+            required: [course, fit, reasons]
+            properties:
+              course: { $ref: "#/components/schemas/Course" }
+              fit: { type: string, enum: [best, good] }
+              reasons: { type: array, items: { type: string } }
     LearnerProfileSummary:
       type: object
       required: [learnerId, coreCompletedAt, fullCompletedAt, quality, headline, strengths, support, interests, goals]

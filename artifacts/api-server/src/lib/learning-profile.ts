@@ -17,6 +17,8 @@ import {
   type AiProfile, type GuideSummary, type Scales,
 } from "./learning-profile-derive";
 import type { InterestResult, ProfileContext, ProfileResponse, Quality, ReasoningResult, ScenarioResult } from "./learning-profile-score";
+import { matchCourses } from "./course-match";
+import { courses } from "./catalog";
 
 export const CONSENT_VERSION = "2026-12";
 /** Sitting 2 is due this long after sitting 1. */
@@ -199,3 +201,23 @@ export async function learnerAiProfilePrompt(userId: string): Promise<string | n
   return profile ? aiProfilePrompt(profile) : null;
 }
 
+
+/**
+ * Internships that fit the student, best first, leaving out ones they joined. Works before the profile exists
+ * (subject only) and gets sharper after part 1 and again after part 2. Rushed part 2 answers are not used.
+ */
+export async function profileCourseMatches(learner: Pick<Learner, "id" | "discipline">, joined: string[], limit = 4) {
+  const profile = await loadProfile(db, learner.id);
+  const full = profile?.fullCompletedAt ? await latestCompleted(db, learner.id, 2) : null;
+  const useInterests = !!profile?.interests && qualityLevel(full?.quality) !== "retake";
+  const matches = matchCourses({
+    courses, exclude: joined, limit, discipline: learner.discipline,
+    context: (profile?.context && Object.keys(profile.context).length ? profile.context : null) as ProfileContext | null,
+    scales: (profile?.coreCompletedAt ? profile.scales : {}) as Scales,
+    interests: useInterests ? profile!.interests as InterestResult : null,
+  });
+  return {
+    basedOn: useInterests ? "full" as const : profile?.coreCompletedAt ? "partOne" as const : "subject" as const,
+    items: matches.map((m) => ({ course: courses.find((c) => c.id === m.courseId)!, fit: m.fit, reasons: m.reasons })),
+  };
+}

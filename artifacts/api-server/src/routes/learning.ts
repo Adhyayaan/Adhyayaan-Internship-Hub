@@ -28,6 +28,7 @@ import {
   verifyPortfolioUploadToken,
   verifyUploadedPortfolioFile,
 } from "../lib/portfolio-storage";
+import { profileCourseMatches } from "../lib/learning-profile";
 
 const router: IRouter = Router();
 router.get("/courses", (_req, res) => { res.json(ListCoursesResponse.parse(courses)); });
@@ -40,8 +41,8 @@ router.get("/courses/:id", (req, res): void => {
 router.get("/dashboard", requireStudent, async (req, res): Promise<void> => {
   const user = req.learner!;
   const [items, logs] = await Promise.all([userEnrollments(user.id), userLogs(user.id)]);
-  const relevant = courses.filter((c) => !items.some((e) => e.course.id === c.id))
-    .sort((a, b) => Number(b.disciplines.some((d) => d.toLowerCase() === user.discipline.toLowerCase())) - Number(a.disciplines.some((d) => d.toLowerCase() === user.discipline.toLowerCase()))).slice(0, 3);
+  // Same ranking as the profile page: subject, then the learning profile when there is one.
+  const relevant = (await profileCourseMatches(user, items.map((e) => e.course.id), 3)).items.map((m) => m.course);
   const activity = [
     ...logs.slice(0, 8).map((l) => ({ id: l.id, text: `Logged ${l.hours}h: ${l.activity}`, date: l.date, type: "log" })),
     ...items.map((e) => ({ id: e.id, text: `Started ${e.course.title}`, date: e.createdAt.slice(0, 10), type: "enrollment" })),
