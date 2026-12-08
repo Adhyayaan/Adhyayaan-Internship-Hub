@@ -56,6 +56,23 @@ jobs:
           PORT: 5173
           BASE_PATH: /
       - run: pnpm --filter @workspace/api-server build
+      - name: Check the built API starts
+        env:
+          NODE_ENV: production
+          DATABASE_URL: postgresql://test:test@127.0.0.1:5432/adhyayaan_test
+          API_PORT: 3307
+        run: |
+          node artifacts/api-server/dist/index.mjs &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..10}; do
+            kill -0 "$api_pid"
+            if curl -fsS --max-time 1 "http://127.0.0.1:${API_PORT}/api/healthz" >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
       - run: bash -n scripts/deploy-ubuntu.sh && bash -n scripts/deploy-ci.sh
   deploy:
     needs: validate
