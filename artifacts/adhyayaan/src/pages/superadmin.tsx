@@ -180,7 +180,7 @@ export default function SuperadminPage() {
   const d = directory.data;
   const roleCounts: Record<RoleFilter, number | undefined> = { all: a?.totalAccounts, student: a?.studentCount, admin: a?.adminCount, guide: a?.guideCount, superadmin: a?.superadminCount };
 
-  return <div className="mx-auto max-w-7xl space-y-8 p-4 sm:p-8">
+  return <div className="min-w-0 space-y-5">
     <OpsHero
       kicker="Platform operations" icon={<KeyRound className="h-4 w-4" />} title="Platform overview" testid="text-superadmin-title"
       summary={a ? <>{plural(a.studentCount, 'student')} · {plural(a.activeEnrollmentCount, 'active enrolment')} · {a.unassignedActiveEnrollmentCount ? `${plural(a.unassignedActiveEnrollmentCount, 'enrolment')} waiting for a guide` : 'every active enrolment has a guide'}.</> : 'Internship progress, account access and the people supporting each pathway.'}
@@ -200,10 +200,10 @@ export default function SuperadminPage() {
       : analytics.isError || !a ? <ErrorPanel title="Platform overview is unavailable" message={errMsg(analytics.error)} onRetry={() => analytics.refetch()} />
         : <PlatformInsights a={a} />}
 
-    <section aria-labelledby="accounts-heading" className="space-y-4">
+    <section aria-labelledby="accounts-heading" className="space-y-3">
       <SectionHead index="03" kicker="Access" title="Account roles" id="accounts-heading"
         aside={<span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5 text-accent" />Every role change is recorded</span>} />
-      <p className="-mt-2 max-w-2xl text-sm text-muted-foreground">Search the directory and grant or remove admin access with care. Guide accounts are created from Guide overview.</p>
+      <p className="-mt-1 text-sm text-muted-foreground">Search the directory and grant or remove admin access with care. Guide accounts are created from Guide overview.</p>
       {notice && <p role="status" className={`rounded-xl border px-4 py-3 text-sm ${notice.startsWith('Role could not') ? 'border-destructive/30 bg-destructive/10 text-destructive' : 'border-[hsl(var(--ledger)/.25)] bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]'}`} data-testid="status-role-change">{notice}</p>}
       {resetError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" data-testid="text-guide-password-reset-error">{resetError}</p>}
       {resetCredential && <section className="ink-card space-y-4 border-accent/30 p-4 sm:p-5" aria-label="New guide temporary password" data-testid="panel-guide-password-reset">
@@ -221,8 +221,8 @@ export default function SuperadminPage() {
         </div>
         <Button type="button" variant="outline" onClick={() => { setResetCredential(null); setResetPasswordCopied(false); }} className="min-h-11" data-testid="button-dismiss-reset-guide-password"><X className="mr-2 h-4 w-4" />Dismiss and clear password</Button>
       </section>}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <label className="relative block lg:w-80"><span className="sr-only">Search accounts</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={draft} onChange={(event) => onSearch(event.target.value)} maxLength={120} placeholder="Name, email or college" className="h-11 rounded-full bg-card pl-9" data-testid="input-account-search" /></label>
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+        <label className="relative block lg:w-80"><span className="sr-only">Search accounts</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={draft} onChange={(event) => onSearch(event.target.value)} maxLength={120} placeholder="Name, email or college" className="h-10 rounded-full bg-card pl-9" data-testid="input-account-search" /></label>
         <FilterChips label="Role" value={role} onChange={(value) => { setRole(value); setPage(1); }} options={roles.map((item) => ({ value: item.value, label: item.label, count: roleCounts[item.value] }))} />
       </div>
       {directory.isError && !d ? <ErrorPanel title="Account directory is unavailable" message={errMsg(directory.error)} onRetry={() => directory.refetch()} />
@@ -255,7 +255,7 @@ export default function SuperadminPage() {
 
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
       <Panel kicker="Audit" title="Role change record" icon={<History className="h-4 w-4" />} action={<span className="text-xs text-muted-foreground">Most recent first</span>}>
-        {!a ? <SkeletonBlock className="h-24" /> : a.recentRoleChanges.length ? <ol className="relative space-y-3 before:absolute before:bottom-2 before:left-[17px] before:top-2 before:w-px before:bg-border" data-testid="list-role-audit">
+        {!a ? <SkeletonBlock className="h-24" /> : a.recentRoleChanges.length ? <ol className="relative space-y-2 before:absolute before:bottom-2 before:left-[17px] before:top-2 before:w-px before:bg-border" data-testid="list-role-audit">
           {a.recentRoleChanges.map((change) => <li key={change.id} className="relative flex gap-3" data-testid={`row-role-audit-${change.id}`}>
             <span className="relative z-[1] grid h-9 w-9 shrink-0 place-items-center rounded-full border-4 border-card bg-secondary text-primary"><UserCog className="h-3.5 w-3.5" /></span>
             <div className="min-w-0 flex-1 rounded-xl bg-secondary/40 px-3 py-2">
@@ -268,13 +268,12 @@ export default function SuperadminPage() {
           </li>)}
         </ol> : <p className="rounded-xl bg-secondary/40 p-4 text-sm text-muted-foreground">No role changes yet. Updates made above will be listed here.</p>}
       </Panel>
-      <aside className="relative overflow-hidden rounded-2xl border border-[hsl(var(--ledger)/.25)] bg-[hsl(var(--ledger-soft))] p-5" data-testid="panel-guide-workflow">
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-card text-[hsl(var(--ledger))]"><UserRoundCheck className="h-5 w-5" /></span>
-        <h2 className="mt-3 font-display text-lg font-bold text-primary">Guide access has its own workflow</h2>
+      <aside className="relative overflow-hidden rounded-2xl border border-[hsl(var(--ledger)/.25)] bg-[hsl(var(--ledger-soft))] p-4 sm:p-5" data-testid="panel-guide-workflow">
+        <h2 className="flex items-center gap-2.5 font-display text-lg font-bold text-primary"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-card text-[hsl(var(--ledger))]"><UserRoundCheck className="h-4 w-4" /></span>Guide access has its own workflow</h2>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Create guides, set the internships they cover and assign eligible learners from the guide pool.</p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button asChild className="min-h-11"><Link href="/admin#guide-pool" data-testid="link-open-guide-pool">Open guide pool <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
-          <Button asChild variant="outline" className="min-h-11 bg-card"><Link href="/superadmin/guides" data-testid="link-workflow-guides">Guide overview</Link></Button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button asChild className="min-h-10"><Link href="/admin#guide-pool" data-testid="link-open-guide-pool">Open guide pool <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
+          <Button asChild variant="outline" className="min-h-10 bg-card"><Link href="/superadmin/guides" data-testid="link-workflow-guides">Guide overview</Link></Button>
         </div>
       </aside>
     </div>
@@ -297,13 +296,13 @@ function PlatformInsights({ a }: { a: SuperadminAnalytics }) {
   const maxCourse = Math.max(1, ...a.courseTotals.map((c) => c.enrollmentCount));
 
   return <>
-    {a.unassignedActiveEnrollmentCount > 0 && <Link href="/admin#guide-pool" className="group flex items-center gap-3 rounded-2xl border border-accent/30 bg-accent/[.06] p-4 transition-colors hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="alert-unassigned">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"><CircleAlert className="h-5 w-5" /></span>
+    {a.unassignedActiveEnrollmentCount > 0 && <Link href="/admin#guide-pool" className="group flex items-center gap-3 rounded-2xl border border-accent/30 bg-accent/[.06] px-4 py-3 transition-colors hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="alert-unassigned">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"><CircleAlert className="h-4 w-4" /></span>
       <span className="min-w-0 flex-1"><span className="block font-bold text-primary">{plural(a.unassignedActiveEnrollmentCount, 'active enrolment')} {a.unassignedActiveEnrollmentCount === 1 ? 'has' : 'have'} no guide</span><span className="block text-sm text-muted-foreground">Assign a guide from the guide pool so these learners get feedback.</span></span>
       <ArrowRight className="h-5 w-5 shrink-0 text-accent transition-transform group-hover:translate-x-0.5" />
     </Link>}
 
-    <section aria-labelledby="pulse-heading" className="space-y-4">
+    <section aria-labelledby="pulse-heading" className="space-y-3">
       <SectionHead index="01" kicker="Pulse" title="How the platform is doing" id="pulse-heading" />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div data-testid="card-accounts-total"><Kpi tone="navy" icon={<Users className="h-4 w-4" />} label="Students" value={<span data-testid="text-accounts-total">{num(a.studentCount)}</span>} detail={`${plural(a.totalAccounts, 'account')} in all`} /></div>
@@ -315,7 +314,7 @@ function PlatformInsights({ a }: { a: SuperadminAnalytics }) {
         <Panel kicker="Last 12 weeks" title="Growth" icon={<ChartNoAxesCombined className="h-4 w-4" />}
           action={<span className="text-right text-xs text-muted-foreground"><strong className="block font-display text-base text-primary">+{num(lastFour.reduce((t, w) => t + w.newEnrollments, 0))}</strong>enrolments in 4 weeks</span>}>
           <Legend items={[{ label: 'New students', className: 'bg-[#3a4aa8]' }, { label: 'New enrolments', className: 'bg-[#009486]' }]} />
-          {anyGrowth ? <div className="mt-3 h-52" data-testid="chart-growth">
+          {anyGrowth ? <div className="mt-3 h-44" data-testid="chart-growth">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={weeks} margin={{ top: 4, right: 4, bottom: 0, left: -24 }} barGap={2} barCategoryGap="22%">
                 <CartesianGrid vertical={false} stroke={CHART.grid} strokeDasharray="3 3" />
@@ -326,12 +325,12 @@ function PlatformInsights({ a }: { a: SuperadminAnalytics }) {
                 <Bar dataKey="newEnrollments" name="New enrolments" fill={CHART.teal} radius={[4, 4, 0, 0]} maxBarSize={14} />
               </BarChart>
             </ResponsiveContainer>
-          </div> : <p className="mt-3 grid h-52 place-items-center rounded-xl bg-secondary/40 p-4 text-center text-sm text-muted-foreground">No new students or enrolments in the last 12 weeks.</p>}
+          </div> : <p className="mt-3 grid h-44 place-items-center rounded-xl bg-secondary/40 p-4 text-center text-sm text-muted-foreground">No new students or enrolments in the last 12 weeks.</p>}
         </Panel>
         <Panel kicker="Last 12 weeks" title="Practical work" icon={<Clock3 className="h-4 w-4" />}
           action={<span className="text-right text-xs text-muted-foreground"><strong className="block font-display text-base text-primary">{num(lastFour.reduce((t, w) => t + w.loggedHours, 0))} h</strong>logged in 4 weeks</span>}>
           <p className="text-xs text-muted-foreground">Logbook hours per week. Hover a week for the number of learners who logged.</p>
-          {anyPractice ? <div className="mt-3 h-52" data-testid="chart-practice">
+          {anyPractice ? <div className="mt-3 h-44" data-testid="chart-practice">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={weeks} margin={{ top: 4, right: 4, bottom: 0, left: -24 }} barCategoryGap="22%">
                 <CartesianGrid vertical={false} stroke={CHART.grid} strokeDasharray="3 3" />
@@ -341,28 +340,28 @@ function PlatformInsights({ a }: { a: SuperadminAnalytics }) {
                 <Bar dataKey="loggedHours" name="Hours" fill={CHART.teal} radius={[4, 4, 0, 0]} maxBarSize={22} />
               </BarChart>
             </ResponsiveContainer>
-          </div> : <p className="mt-3 grid h-52 place-items-center rounded-xl bg-secondary/40 p-4 text-center text-sm text-muted-foreground">No logbook hours in the last 12 weeks yet. Weekly practice will chart here as learners log their work.</p>}
+          </div> : <p className="mt-3 grid h-44 place-items-center rounded-xl bg-secondary/40 p-4 text-center text-sm text-muted-foreground">No logbook hours in the last 12 weeks yet. Weekly practice will chart here as learners log their work.</p>}
         </Panel>
       </div>
     </section>
 
-    <section aria-labelledby="course-overview-heading" className="space-y-4">
+    <section aria-labelledby="course-overview-heading" className="space-y-3">
       <SectionHead index="02" kicker="Pathways" title="Where learners are" id="course-overview-heading"
         aside={<Legend items={[{ label: 'Active', className: 'bg-primary' }, { label: 'Completed', className: 'bg-[hsl(var(--ledger))]' }]} />} />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
         <section className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card" aria-label="Course enrolments">
           {a.courseTotals.length ? <ol className="divide-y divide-border">
-            {a.courseTotals.map((course, index) => <li key={course.courseId} className="grid gap-2 px-4 py-4 sm:grid-cols-[2rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5" data-testid={`row-course-${course.courseId}`}>
+            {a.courseTotals.map((course, index) => <li key={course.courseId} className="grid gap-1.5 px-4 py-3 sm:grid-cols-[2rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5" data-testid={`row-course-${course.courseId}`}>
               <span className="hidden font-mono text-xs font-bold text-muted-foreground sm:block">{String(index + 1).padStart(2, '0')}</span>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2"><h3 className="min-w-0 font-bold text-primary">{course.title}</h3>
                   {course.unassignedActiveCount > 0 && <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-bold text-accent">{course.unassignedActiveCount} need a guide</span>}</div>
-                <div className="mt-2" style={{ width: `${Math.max(18, (course.enrollmentCount / maxCourse) * 100)}%` }}>
+                <div className="mt-1.5" style={{ width: `${Math.max(18, (course.enrollmentCount / maxCourse) * 100)}%` }}>
                   <SplitBar active={course.activeEnrollmentCount} completed={course.completedEnrollmentCount} label={`${course.activeEnrollmentCount} active and ${course.completedEnrollmentCount} completed of ${course.enrollmentCount}`} />
                 </div>
-                <p className="mt-1.5 text-xs text-muted-foreground">{num(course.activeEnrollmentCount)} active · {num(course.completedEnrollmentCount)} completed · {num(course.loggedHours)} h logged</p>
+                <p className="mt-1 text-xs text-muted-foreground">{num(course.activeEnrollmentCount)} active · {num(course.completedEnrollmentCount)} completed · {num(course.loggedHours)} h logged</p>
               </div>
-              <p className="text-left sm:text-right"><span className="font-display text-2xl font-black tabular-nums text-primary">{num(course.enrollmentCount)}</span><span className="block text-[10px] font-bold uppercase tracking-wide text-muted-foreground">enrolled</span></p>
+              <p className="text-left sm:text-right"><span className="font-display text-xl font-black tabular-nums text-primary">{num(course.enrollmentCount)}</span><span className="block text-[10px] font-bold uppercase tracking-wide text-muted-foreground">enrolled</span></p>
             </li>)}
           </ol> : <p className="p-6 text-sm text-muted-foreground">Course totals will appear when learners enrol in a pathway.</p>}
         </section>
@@ -374,7 +373,7 @@ function PlatformInsights({ a }: { a: SuperadminAnalytics }) {
           </Panel>
           <Panel kicker="Reports" title="Learning reports" icon={<FileText className="h-4 w-4" />}>
             <dl className="grid grid-cols-3 gap-2 text-center">
-              {[{ label: 'Saved', value: a.savedReportCount, testid: 'reports-total' }, { label: 'Admin views', value: a.adminReportViews, testid: 'admin-report-views' }, { label: 'Guide views', value: a.guideReportViews, testid: 'guide-report-views' }].map((m) => <div key={m.label} className="rounded-xl bg-secondary/50 px-2 py-3">
+              {[{ label: 'Saved', value: a.savedReportCount, testid: 'reports-total' }, { label: 'Admin views', value: a.adminReportViews, testid: 'admin-report-views' }, { label: 'Guide views', value: a.guideReportViews, testid: 'guide-report-views' }].map((m) => <div key={m.label} className="rounded-xl bg-secondary/50 px-2 py-2.5">
                 <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{m.label}</dt><dd className="mt-1 font-display text-xl font-black tabular-nums text-primary" data-testid={`text-${m.testid}`}>{num(m.value)}</dd>
               </div>)}
             </dl>

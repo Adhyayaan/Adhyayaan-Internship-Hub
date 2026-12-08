@@ -105,7 +105,7 @@ export function PeopleTable<T, K extends string>({
             {loading ? Array.from({ length: 6 }, (_, i) => (
               <tr key={i}>
                 {columns.map((c, j) => (
-                  <td key={c.id} className={`px-4 py-3.5 first:pl-5 last:pr-5 ${c.from ? FROM[c.from] : ''}`}>
+                  <td key={c.id} className={`px-4 py-2.5 first:pl-5 last:pr-5 ${c.from ? FROM[c.from] : ''}`}>
                     {j === 0 ? <div className="flex items-center gap-3"><SkeletonBlock className="h-10 w-10 shrink-0 rounded-full" /><div className="flex-1 space-y-1.5"><SkeletonBlock className="h-3.5 w-3/4" /><SkeletonBlock className="h-3 w-1/2" /></div></div>
                       : <SkeletonBlock className="h-3.5 w-2/3" />}
                   </td>
@@ -114,7 +114,7 @@ export function PeopleTable<T, K extends string>({
             )) : showRows ? rows.map((row) => (
               <tr key={rowKey(row)} onClick={(e) => openRow(row, e)}
                 className={`group align-middle transition-colors hover:bg-secondary/40 ${href ? 'cursor-pointer' : ''}`} data-testid={`${testid}-row-${rowKey(row)}`}>
-                {columns.map((c) => <td key={c.id} className={`px-4 py-3 first:pl-5 last:pr-5 ${c.from ? FROM[c.from] : ''} ${c.className ?? ''}`}>{c.cell(row)}</td>)}
+                {columns.map((c) => <td key={c.id} className={`px-4 py-2.5 first:pl-5 last:pr-5 ${c.from ? FROM[c.from] : ''} ${c.className ?? ''}`}>{c.cell(row)}</td>)}
               </tr>
             )) : null}
           </tbody>

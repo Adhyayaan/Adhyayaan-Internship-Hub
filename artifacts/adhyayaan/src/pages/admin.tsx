@@ -29,9 +29,9 @@ function useAdminGate(path: string) {
   const { user, isLoading } = useAuth();
   const ok = !!user?.isAdmin || !!user?.isSuperadmin;
   let gate = null;
-  if (isLoading) gate = <div className="mx-auto max-w-5xl p-4 sm:p-8"><PageSkeleton /></div>;
+  if (isLoading) gate = <div className="min-w-0"><PageSkeleton /></div>;
   else if (!user) gate = (
-    <div className="mx-auto max-w-xl p-4 sm:p-8">
+    <div className="mx-auto max-w-xl">
       <EmptyPanel title="Sign in to continue" icon={<Lock className="h-6 w-6" />}>
         <p>This area is for authorised admins.</p>
         <Button asChild className="mt-3"><Link href={authHref('login', path)} data-testid="link-login">Sign in</Link></Button>
@@ -39,7 +39,7 @@ function useAdminGate(path: string) {
     </div>
   );
   else if (!ok) gate = (
-    <div className="mx-auto max-w-xl p-4 sm:p-8">
+    <div className="mx-auto max-w-xl">
       <EmptyPanel title="This area is for admins" icon={<Lock className="h-6 w-6" />}>
         <p>Your account does not have admin access. Ask your programme lead if you need it.</p>
         <Button asChild variant="outline" className="mt-3"><Link href="/" data-testid="link-home">Go to Today</Link></Button>
@@ -101,7 +101,7 @@ export function AdminDirectoryPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 p-4 sm:p-8">
+    <div className="min-w-0 space-y-5">
       <OpsHero
         kicker={user?.isSuperadmin ? 'Admin · superadmin access' : 'Admin'} icon={<ShieldCheck className="h-4 w-4" />} title="Admin workspace" testid="text-admin-title"
         summary={d ? <>{plural(d.learnerCount, 'learner')} · {share(d.completedCount, d.learnerCount)}% have saved a learning report{waiting !== undefined ? ` · ${waiting ? `${plural(waiting, 'enrolment')} waiting for a guide` : 'every enrolment has a guide'}` : ''}.</> : 'Learner progress, saved reports and the guide pool.'}
@@ -112,7 +112,7 @@ export function AdminDirectoryPage() {
         ] : undefined}
       />
 
-      <section aria-labelledby="admin-pulse-heading" className="space-y-4">
+      <section aria-labelledby="admin-pulse-heading" className="space-y-3">
         <SectionHead index="01" kicker="At a glance" title="Learners and reports" id="admin-pulse-heading" />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {d ? <>
@@ -125,26 +125,26 @@ export function AdminDirectoryPage() {
         </div>
       </section>
 
-      <section aria-labelledby="admin-work-heading" className="space-y-4">
-        <SectionHead index="02" kicker="Work" title={tab === 'learners' ? 'Learner directory' : 'Guide pool'} id="admin-work-heading" />
+      <section aria-labelledby="admin-work-heading" className="space-y-3">
+        <SectionHead index="02" kicker="Work" title={tab === 'learners' ? 'Learner directory' : 'Guide pool'} id="admin-work-heading" aside={
         <div role="tablist" aria-label="Admin workspace" className="inline-flex w-full rounded-full border border-border bg-card p-1 sm:w-auto">
           {tabs.map((t) => (
             <button key={t.id} id={`tab-${t.id}`} role="tab" aria-selected={tab === t.id} aria-controls={`panel-${t.id}`} onClick={() => chooseTab(t.id)}
-              className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none ${tab === t.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-primary'}`}
+              className={`inline-flex min-h-9 flex-1 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none ${tab === t.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-primary'}`}
               data-testid={`tab-${t.id}`}>
               {t.label}
               {t.count !== undefined && <span className={`rounded-full px-1.5 py-px text-[11px] tabular-nums ${tab === t.id ? 'bg-primary-foreground/20' : t.alert ? 'bg-accent/10 text-accent' : 'bg-secondary'}`}>{num(t.count)}</span>}
             </button>
           ))}
-        </div>
+        </div>} />
 
         {tab === 'pool' ? <div id="panel-pool" role="tabpanel" aria-labelledby="tab-pool"><AdminGuidesPanel /></div> : (
-          <div id="panel-learners" role="tabpanel" aria-labelledby="tab-learners" className="space-y-4">
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div id="panel-learners" role="tabpanel" aria-labelledby="tab-learners" className="space-y-3">
+            <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
               <label className="relative block md:w-80">
                 <span className="sr-only">Search learners</span>
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input value={draft} onChange={(e) => onSearch(e.target.value)} maxLength={120} placeholder="Search name, email or college" className="h-11 rounded-full bg-card pl-9" data-testid="input-search" />
+                <Input value={draft} onChange={(e) => onSearch(e.target.value)} maxLength={120} placeholder="Search name, email or college" className="h-10 rounded-full bg-card pl-9" data-testid="input-search" />
               </label>
               <FilterChips label="Report filter" value={assessment} onChange={(v) => { setAssessment(v); setPage(1); }} options={[
                 { value: 'all', label: 'All', count: d?.learnerCount },
@@ -223,7 +223,7 @@ export function AdminLearnerPage() {
   if (gate) return gate;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 p-4 sm:p-8">
+    <div className="min-w-0 space-y-5">
       <Link href={directoryHref} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-muted-foreground hover:bg-secondary hover:text-primary" data-testid="link-back-directory"><ArrowLeft className="h-4 w-4" />{user?.isSuperadmin ? 'Student enrolments' : 'Learner directory'}</Link>
       {q.isLoading ? <PageSkeleton /> : q.isError || !q.data ? (
         <ErrorPanel title="We could not load this learner" message={errMsg(q.error)} onRetry={() => q.refetch()} />
@@ -387,7 +387,7 @@ export function AdminLearningReportPage() {
   const q = useGetAdminLearningReport(id, reportId, { query: { enabled: ok && !!id && !!reportId, queryKey: getGetAdminLearningReportQueryKey(id, reportId) } });
   if (gate) return gate;
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-4 sm:p-8">
+    <div className="mx-auto max-w-4xl space-y-5">
       <Link href={`/admin/learners/${id}`} className="inline-flex items-center text-sm font-semibold text-muted-foreground hover:text-primary" data-testid="link-back-learner"><ArrowLeft className="mr-1 h-4 w-4" />Learner</Link>
       {q.isLoading ? <PageSkeleton /> : q.isError || !q.data ? (
         <ErrorPanel title="We could not open this report" message={errMsg(q.error)} onRetry={() => q.refetch()} />
