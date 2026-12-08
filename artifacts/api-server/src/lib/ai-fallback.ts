@@ -1,16 +1,16 @@
 /**
- * Rules for falling back from OpenRouter to OpenAI. Pure, so they can be tested without network calls.
+ * Shared rules for falling back between text providers.
  */
 
-/** OpenRouter answered, but the problem is its account or service, not the request: OpenAI may still answer. */
+/** Account, network and service problems can be retried on another provider. */
 export function shouldFallBack(status: number | undefined) {
-  if (status === undefined) return true; // network error or timeout reaching OpenRouter
+  if (status === undefined) return true;
   return status === 401 || status === 402 || status === 403 || status === 404 || status === 408 || status === 429 || status >= 500;
 }
 
 /**
  * Account problems (expired key, no credit, blocked) will not fix themselves in seconds,
- * so OpenRouter is skipped for a while instead of adding a failed round trip to every request.
+ * so the provider is skipped for a while instead of adding a failed round trip to every request.
  */
 export function isAccountProblem(status: number | undefined) {
   return status === 401 || status === 402 || status === 403;
