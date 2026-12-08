@@ -7,7 +7,7 @@
  */
 import {
   bankVersion, itemById, partsForSitting, type InterestType, type Item, type Lang, type Part, type ReasoningSkill, type ScaleId,
-} from "../data/learning-profile-v1";
+} from "../data/learning-profile-v1.ts";
 import type { Band } from "../data/learning-profile-text";
 
 export type ProfileResponse = { itemId: string; value: number | null; ms: number };
