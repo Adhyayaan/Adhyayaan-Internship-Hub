@@ -15,6 +15,7 @@ import { BlockError, Delta, EmptyBlock, KpiCard, KpiSkeleton, Panel, Segmented, 
 import { PaceChart, PeriodHoursChart, PlanDonut } from '@/components/dashboard/charts';
 import { WelcomeBanner } from '@/components/dashboard/welcome';
 import { ProfileNudge } from '@/components/learning-profile/nudge';
+import { CourseMatches } from '@/components/learning-profile/course-matches';
 import { ActivityHeatmap, AssignmentList, ConceptList, ModuleScheduleTable, RecommendationList, moduleRows } from '@/components/dashboard/insights';
 import {
   activeDaysBetween, conceptAccuracy, cumulativeVsPace, daysBetween, hoursBetween, indiaToday, pctChange, periodBuckets, periodFor, planComposition,
@@ -111,12 +112,15 @@ function Body({ d, e, today, period }: { d: DashboardData; e?: Enrollment; today
     return (
       <>
         {assessment}
-        <Panel title="No pathway yet" sub="Join an internship to track module progress, practical hours and your study schedule here." testId="section-progress">
-          <Button asChild className="min-h-11" data-testid="button-progress-explore"><Link href="/explore">Explore internships</Link></Button>
-        </Panel>
+        {/* With no internship yet, choosing one is the next step, so the profile-based suggestions lead. */}
+        {d.user ? <CourseMatches /> : (
+          <Panel title="No pathway yet" sub="Join an internship to track module progress, practical hours and your study schedule here." testId="section-progress">
+            <Button asChild className="min-h-11" data-testid="button-progress-explore"><Link href="/explore">Explore internships</Link></Button>
+          </Panel>
+        )}
         {d.user && <NextStepCard e={undefined} open={coachOpen} onToggle={() => setCoachOpen((o) => !o)} today={today} />}
         {d.user && coachOpen && <CoachWizard d={d} e={undefined} onClose={() => setCoachOpen(false)} />}
-        {d.recommendations.length > 0 && <Panel title="Worth a look" aside={link('/explore', 'All internships', 'link-explore-more')}><RecommendationList courses={d.recommendations} /></Panel>}
+        {!d.user && d.recommendations.length > 0 && <Panel title="Worth a look" aside={link('/explore', 'All internships', 'link-explore-more')}><RecommendationList courses={d.recommendations} /></Panel>}
       </>
     );
   }
