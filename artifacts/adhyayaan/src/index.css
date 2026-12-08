@@ -843,3 +843,93 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
   .xh-art:hover .xh-lift{transform:none}
   .xh-pause{display:none}
 }
+
+/* Logbook — "The Learning Journal". Scoped to .lj-*; the global theme is untouched.
+   Motion tokens: fast 140ms, standard 200ms, card 260ms, insertion 360ms, chart 450ms, illustration 600ms. */
+.lj-hero{--lj-ease:cubic-bezier(.2,.75,.25,1);container-type:inline-size;background:#20245E}
+.lj-hero-in{display:grid;grid-template-columns:minmax(0,1fr) clamp(96px,30cqi,124px);column-gap:12px;align-items:start;padding:clamp(18px,2.6cqi,28px) clamp(16px,3cqi,32px) clamp(18px,2.4cqi,24px)}
+.lj-hero-art{align-self:start;margin-top:-4px}
+.lj-title{font-size:clamp(28px,calc(14px + 3cqi),46px);line-height:1.1;letter-spacing:-.025em}
+.lj-num{font-size:clamp(26px,calc(18px + 1.4cqi),34px);letter-spacing:-.02em}
+.lj-metric-col{padding:0 clamp(10px,3cqi,28px)}
+.lj-metric-col dt{white-space:nowrap}
+@container (max-width:380px){.lj-metric-col dt{font-size:11px}.lj-num{font-size:24px}}
+.lj-metric-col:first-child{padding-left:0}
+@container (min-width:620px){
+  .lj-hero-in{grid-template-columns:minmax(0,1fr) clamp(200px,30cqi,290px);column-gap:24px}
+  .lj-hero-art{align-self:center;margin:-14px 0 -18px}
+}
+.lj-hero-enter{animation:lj-rise 420ms var(--lj-ease) both}
+@keyframes lj-rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.lj-metric{animation:lj-fade 340ms ease-out both}
+@keyframes lj-fade{from{opacity:0}to{opacity:1}}
+.lj-orbit-a,.lj-orbit-b{transform-box:view-box;transform-origin:146px 108px;animation:lj-spin 32s linear infinite}
+.lj-orbit-b{animation-duration:36s;animation-direction:reverse}
+@keyframes lj-spin{to{transform:rotate(360deg)}}
+.lj-float{transform-box:view-box;transform-origin:150px 108px;animation:lj-float 5.6s ease-in-out infinite}
+@keyframes lj-float{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-6px) rotate(.6deg)}}
+.lj-spark{transform-box:fill-box;transform-origin:center;animation:lj-spark 5s ease-in-out infinite}
+@keyframes lj-spark{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:.95;transform:scale(1)}}
+/* Pencil and the three scribbles share one 7s timeline: each line is drawn while the tip travels along it. */
+.lj-pencil{animation:lj-pencil 7s cubic-bezier(.45,.05,.55,.95) infinite}
+@keyframes lj-pencil{
+  0%,4%{transform:translate(0,0) rotate(0)}
+  22%{transform:translate(66px,0) rotate(-2deg)}
+  26%{transform:translate(0,18px) rotate(1deg)}
+  42%{transform:translate(56px,18px) rotate(-2deg)}
+  46%{transform:translate(0,36px) rotate(1deg)}
+  58%{transform:translate(38px,36px) rotate(-2deg)}
+  68%{transform:translate(54px,16px) rotate(-6deg)}
+  92%{transform:translate(6px,-6px) rotate(-3deg)}
+  100%{transform:translate(0,0) rotate(0)}
+}
+.lj-write{stroke-dasharray:1;stroke-dashoffset:1;animation:7s linear infinite}
+.lj-write-1{animation-name:lj-write-1}.lj-write-2{animation-name:lj-write-2}.lj-write-3{animation-name:lj-write-3}
+@keyframes lj-write-1{0%,4%{stroke-dashoffset:1;opacity:1}22%,84%{stroke-dashoffset:0;opacity:1}93%{stroke-dashoffset:0;opacity:0}100%{stroke-dashoffset:1;opacity:0}}
+@keyframes lj-write-2{0%,26%{stroke-dashoffset:1;opacity:1}42%,84%{stroke-dashoffset:0;opacity:1}93%{stroke-dashoffset:0;opacity:0}100%{stroke-dashoffset:1;opacity:0}}
+@keyframes lj-write-3{0%,46%{stroke-dashoffset:1;opacity:1}58%,84%{stroke-dashoffset:0;opacity:1}93%{stroke-dashoffset:0;opacity:0}100%{stroke-dashoffset:1;opacity:0}}
+.lj-hero[data-paused] :is(.lj-anim,.lj-write){animation-play-state:paused}
+
+/* Form */
+.lj-fade{animation:lj-fade 180ms ease-out both}
+.lj-add{background:#20245E;transition:background-color 200ms ease,transform 100ms ease}
+.lj-add:hover:not(:disabled){background:#2A2F72}
+.lj-add:active:not(:disabled){transform:scale(.98)}
+.lj-add[data-state="pending"]{background:#3A3F7A}
+.lj-add[data-state="saved"],.lj-add[data-state="saved"]:hover{background:hsl(var(--ledger))}
+.lj-add-icon{transition:transform 200ms cubic-bezier(.2,.75,.25,1)}
+.lj-add:hover .lj-add-icon{transform:rotate(90deg)}
+.lj-check{stroke-dasharray:1;stroke-dashoffset:1;animation:lj-draw 360ms 60ms cubic-bezier(.2,.75,.25,1) forwards}
+@keyframes lj-draw{to{stroke-dashoffset:0}}
+.lj-reveal{animation:lj-slide 260ms cubic-bezier(.2,.75,.25,1) both}
+@keyframes lj-slide{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.lj-menu[data-state="open"]{animation-duration:180ms}
+
+/* Timeline cards */
+.lj-card{border-color:#E2DFD5;box-shadow:0 1px 2px rgba(32,36,94,.04);transition:transform 260ms cubic-bezier(.2,.75,.25,1),box-shadow 260ms cubic-bezier(.2,.75,.25,1),border-color 260ms}
+.lj-date{background:#E9EBF7;transition:background-color 260ms}
+.lj-reflect-icon{transition:transform 300ms cubic-bezier(.2,.75,.25,1)}
+.lj-reflect-art{transition:transform 600ms cubic-bezier(.2,.75,.25,1)}
+@media (hover:hover){
+  .lj-card:hover{transform:translateY(-2px);border-color:#CFCBBF;box-shadow:0 12px 26px -16px rgba(32,36,94,.3)}
+  .lj-card:hover .lj-date{background:#DFE2F3}
+  .lj-card:hover .lj-reflect-icon{transform:rotate(-10deg) scale(1.1)}
+  .lj-card:hover .lj-reflect-art{transform:translate(-5px,5px) scale(1.08)}
+}
+.lj-enter{animation:lj-rise 320ms cubic-bezier(.2,.75,.25,1) both}
+.lj-new{animation:lj-rise 380ms cubic-bezier(.2,.75,.25,1) both,lj-glow 1.8s 200ms ease-out both}
+@keyframes lj-glow{0%{border-color:hsl(var(--ledger));box-shadow:0 0 0 3px hsl(var(--ledger) / .18)}100%{border-color:#E2DFD5;box-shadow:0 1px 2px rgba(32,36,94,.04)}}
+.lj-row{display:grid;grid-template-rows:1fr;transition:grid-template-rows 260ms cubic-bezier(.2,.75,.25,1),opacity 200ms ease}
+.lj-row.lj-leaving{grid-template-rows:0fr;opacity:0;overflow:hidden;pointer-events:none}
+
+/* Weekly chart */
+.lj-bar{transition:transform 450ms cubic-bezier(.2,.75,.25,1)}
+
+@media (prefers-reduced-motion:reduce){
+  .lj-hero-enter,.lj-metric,.lj-anim,.lj-write,.lj-enter,.lj-new,.lj-reveal,.lj-fade{animation:none!important}
+  .lj-write{stroke-dashoffset:0;opacity:1}
+  .lj-check{animation:none;stroke-dashoffset:0}
+  .lj-pause{display:none}
+  .lj-card,.lj-date,.lj-reflect-icon,.lj-reflect-art,.lj-bar,.lj-row,.lj-add,.lj-add-icon{transition:none!important}
+  .lj-card:hover,.lj-card:hover .lj-reflect-icon,.lj-card:hover .lj-reflect-art,.lj-add:hover .lj-add-icon,.lj-add:active{transform:none!important}
+}
