@@ -1,4 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;0,900;1,400;1,700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&family=Noto+Sans+Bengali:wght@400;600;700&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
@@ -933,3 +934,8 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
   .lj-card,.lj-date,.lj-reflect-icon,.lj-reflect-art,.lj-bar,.lj-row,.lj-add,.lj-add-icon{transition:none!important}
   .lj-card:hover,.lj-card:hover .lj-reflect-icon,.lj-card:hover .lj-reflect-art,.lj-add:hover .lj-add-icon,.lj-add:active{transform:none!important}
 }
+.practice-node{transform-box:fill-box;transform-origin:center;animation:practice-pop .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes practice-pop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}
+@media (prefers-reduced-motion: reduce){.practice-node{animation:none}}
+/* Exam questions, options and solutions: a rounded humanist face that reads well at length. */
+.exam-type{font-family:'Nunito Sans','Noto Sans Bengali',Lato,Arial,sans-serif}

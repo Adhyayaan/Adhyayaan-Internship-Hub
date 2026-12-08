@@ -5,7 +5,7 @@
  * - first-look insights and the "How Adhyayaan will adapt" list for the student.
  * All rules are deterministic so the same answers always give the same guidance.
  */
-import { interestTitles, scaleTitles, type InterestType, type ScaleId } from "../data/learning-profile-v1";
+import { interestTitles, scaleTitles, type InterestType, type ScaleId } from "../data/learning-profile-v1.ts";
 import type { AdaptKey, Band } from "../data/learning-profile-text";
 import type { InterestResult, ProfileContext, ReasoningResult, ScaleScore, ScenarioResult } from "./learning-profile-score";
 

@@ -7,7 +7,7 @@
  * These are suggestions to explore, never a judgement of suitability.
  */
 import type { InterestType } from "../data/learning-profile-v1";
-import { interestTitles } from "../data/learning-profile-v1";
+import { interestTitles } from "../data/learning-profile-v1.ts";
 import type { Scales } from "./learning-profile-derive";
 import type { InterestResult, ProfileContext } from "./learning-profile-score";
 
