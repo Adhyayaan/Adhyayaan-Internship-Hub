@@ -31,6 +31,35 @@ export function chatMediaKind(contentType: string): 'image' | 'video' | null {
   return null;
 }
 
+export async function uploadChatCiphertext(
+  uploadUrl: string,
+  bytes: Uint8Array<ArrayBuffer>,
+  chunkSize: number | undefined,
+  progress: (percent: number) => void,
+) {
+  const upload = (url: string | URL, body: Uint8Array<ArrayBuffer>) => fetch(url, {
+    method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body,
+  });
+  const check = (response: Response) => {
+    if (response.status === 413) throw new Error('The server rejected the upload size.');
+    if (!response.ok) throw new Error('The attachment could not be uploaded. Please try again.');
+  };
+  if (!chunkSize) {
+    check(await upload(uploadUrl, bytes));
+    return;
+  }
+
+  const url = new URL(uploadUrl);
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    const end = Math.min(offset + chunkSize, bytes.length);
+    url.searchParams.set('part', String(offset / chunkSize));
+    const chunk = bytes.subarray(offset, end);
+    const response = await upload(url, chunk).catch(() => upload(url, chunk));
+    check(response);
+    progress(Math.floor(end * 100 / bytes.length));
+  }
+}
+
 type ChatTextPart = { text: string; url?: URL };
 const WEB_LINK = /(?<![\w@./-])(?:https?:\/\/|www\.)[^\s<>"`{}]+/gi;
 const TRAILING_PUNCTUATION = /[.,!?;:'…]/;

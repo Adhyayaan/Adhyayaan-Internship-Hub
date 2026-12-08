@@ -220,6 +220,38 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     await expected(await request(`${path}/messages/${id}`, student.cookie, "PATCH", { ciphertext: edited }), 200);
     const refreshed = await (await expected(await request(`${path}/messages`, guide.cookie), 200)).json() as MentorshipMessagesResponse;
     assert.equal((await decryptDeviceMessage(receiver, context, refreshed.messages[0]!.ciphertext!, devices)).body, "Edited on the same device");
+
+    const video = new Uint8Array(10 * 1024 * 1024 + 1024).fill(23);
+    const sealedVideo = await encryptFile(video.buffer);
+    const videoUpload = await (await expected(await request(`${path}/uploads`, student.cookie, "POST", {
+      size: sealedVideo.bytes.length,
+    }), 201)).json();
+    assert.equal(videoUpload.chunkSize, 1024 * 1024);
+    const videoUrl = new URL(videoUpload.uploadUrl);
+    const putPart = (part: Uint8Array<ArrayBuffer>) => fetch(videoUrl, {
+      method: "PUT", headers: { Cookie: student.cookie, "Content-Type": "application/octet-stream" }, body: part,
+    });
+    await expected(await putPart(sealedVideo.bytes.subarray(0, 1024)), 400);
+    for (let offset = 0; offset < sealedVideo.bytes.length; offset += videoUpload.chunkSize) {
+      videoUrl.searchParams.set("part", String(offset / videoUpload.chunkSize));
+      await expected(await putPart(sealedVideo.bytes.subarray(offset, offset + videoUpload.chunkSize)), 204);
+    }
+    const videoMessageId = randomUUID();
+    const videoContext = { ...context, messageId: videoMessageId };
+    const videoCiphertext = await encryptDeviceMessage(sender, devices, deviceRosterId, videoContext, {
+      v: 1, body: "",
+      attachments: [{
+        id: videoUpload.attachmentId, name: "test.mp4", type: "video/mp4",
+        size: video.length, key: sealedVideo.key, iv: sealedVideo.iv,
+      }],
+    });
+    const sent = await (await expected(await request(`${path}/messages`, student.cookie, "POST", {
+      id: videoMessageId, kind: "text", ciphertext: videoCiphertext, uploadTokens: [videoUpload.uploadToken],
+    }), 201)).json() as MentorshipMessagesResponse["messages"][number];
+    const [videoAttachment] = sent.attachments;
+    assert.ok(videoAttachment?.encrypted);
+    const received = await expected(await fetch(origin + videoAttachment.downloadUrl, { headers: { Cookie: guide.cookie } }), 200);
+    assert.deepEqual(new Uint8Array(await received.arrayBuffer()), sealedVideo.bytes);
   });
 
   await t.test("chat opens in any browser and earlier browser-only messages move to the account key", async () => {

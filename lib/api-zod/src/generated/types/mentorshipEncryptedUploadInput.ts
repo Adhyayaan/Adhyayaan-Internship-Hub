@@ -9,7 +9,7 @@
 export interface MentorshipEncryptedUploadInput {
   /**
      * @minimum 17
-     * @maximum 10485776
+     * @maximum 52428816
      */
   size: number;
 }

@@ -34,7 +34,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { SecureChatGate, SecureChatNotice } from '@/components/chat/secure-chat-gate';
 import { decryptFile, encryptFile, type SecureAttachment, type SecurePayload } from '@/lib/chat-crypto';
-import { CHAT_IMAGE_TYPES, CHAT_VIDEO_TYPES, chatAttachmentType, chatMediaKind } from '@/lib/chat-media';
+import { CHAT_IMAGE_TYPES, CHAT_VIDEO_TYPES, chatAttachmentType, chatMediaKind, uploadChatCiphertext } from '@/lib/chat-media';
 import { useSecureThread, type SecureThread } from '@/lib/secure-chat';
 import { useMentorshipPreviews } from '@/lib/mentorship-previews';
 
@@ -49,7 +49,9 @@ const ACCEPTED = [
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ];
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_FILE_MB = 10;
+const MAX_VIDEO_MB = 50;
+const BYTES_PER_MB = 1024 * 1024;
 const MAX_FILES = 5;
 const messageSchema = z.object({ body: z.string().max(5000, 'Use no more than 5,000 characters.') });
 const questionResponseSchema = z.object({
@@ -913,8 +915,8 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
   async function uploadSecureFile(file: File, contentType = file.type): Promise<{ token: string; file: SecureAttachment }> {
     const sealed = await encryptFile(await file.arrayBuffer());
     const signed = await uploadRequest.mutateAsync({ enrollmentId, data: { size: sealed.bytes.byteLength } });
-    const result = await fetch(signed.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: sealed.bytes });
-    if (!result.ok) throw new Error(`Upload failed for ${file.name}. Please try again.`);
+    await uploadChatCiphertext(signed.uploadUrl, sealed.bytes, signed.chunkSize,
+      (percent) => setUploadStatus(`Uploading ${file.name}… ${percent}%`));
     return { token: signed.uploadToken, file: { id: signed.attachmentId, name: file.name, type: contentType, size: file.size, key: sealed.key, iv: sealed.iv } };
   }
 
@@ -1172,7 +1174,13 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
     try {
       for (const file of selected) {
         const contentType = chatAttachmentType(file);
-        if (!ACCEPTED.includes(contentType) || file.size > MAX_FILE_SIZE || file.size < 1) throw new Error(`${file.name} is not supported. Choose a supported image, video, or document up to 10 MB.`);
+        if (!ACCEPTED.includes(contentType)) throw new Error(`${file.name} has an unsupported file type. Video formats include MP4, WebM, and MOV.`);
+        if (!file.size) throw new Error(`${file.name} is empty.`);
+        const maxMB = chatMediaKind(contentType) === 'video' ? MAX_VIDEO_MB : MAX_FILE_MB;
+        if (file.size > maxMB * BYTES_PER_MB) {
+          const size = (file.size / BYTES_PER_MB).toFixed(1);
+          throw new Error(`${file.name} is ${size} MB. The limit for this file type is ${maxMB} MB.`);
+        }
         setUploadStatus(`Encrypting and uploading ${file.name}…`);
         const uploaded = await uploadSecureFile(file, contentType);
         setPendingFiles((current) => [...current, uploaded]);
@@ -1345,7 +1353,7 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-2 text-[10px] text-muted-foreground">
               <span className="inline-flex items-center gap-1"><LockKeyhole className="h-3 w-3" />Private to this pathway · Enter to send, Shift + Enter for a new line</span>
-              <span>Up to {MAX_FILES} files · 10 MB each</span>
+              <span>Up to {MAX_FILES} files · Videos {MAX_VIDEO_MB} MB each · Other files {MAX_FILE_MB} MB each</span>
             </div>
           </form></Form>
         </div>}

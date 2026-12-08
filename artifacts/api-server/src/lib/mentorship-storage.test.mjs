@@ -8,7 +8,7 @@ import test from "node:test";
 import "../../test/ts-resolve.mjs";
 
 const {
-  createMentorshipUpload, mentorshipObjectFile, saveLocalChatUpload,
+  createMentorshipUpload, localChatUploadBodySize, mentorshipObjectFile, saveLocalChatUpload,
   verifyMentorshipUploadToken, verifyUploadedMentorshipFile,
 } = await import("./mentorship-storage.ts");
 
@@ -86,4 +86,38 @@ test("configured cloud storage still issues a signed object URL", async (t) => {
   assert.equal(signed.uploadUrl, "https://storage.example.test/signed");
   const claims = verifyMentorshipUploadToken(signed.uploadToken, encrypted);
   assert.ok(claims && !claims.local);
+});
+
+test("large encrypted videos become readable only once all parts are assembled", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "adhyayaan-video-storage-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  process.env.STORAGE_PROVIDER = "local";
+  delete process.env.PRIVATE_OBJECT_DIR;
+  process.env.LOCAL_STORAGE_ROOT = directory;
+  const size = 40_177_120 + 16;
+  const upload = await createMentorshipUpload({ ...request, size }, origin);
+  const claims = verifyMentorshipUploadToken(upload.uploadToken, encrypted);
+  assert.ok(claims?.local);
+  assert.equal(upload.chunkSize, 1024 * 1024);
+  assert.equal(localChatUploadBodySize(claims), null);
+  assert.equal(localChatUploadBodySize(claims, -1), null);
+  const last = Math.ceil(size / upload.chunkSize) - 1;
+  const part = (index) => Buffer.alloc(localChatUploadBodySize(claims, index), index + 1);
+  assert.equal(localChatUploadBodySize(claims, last + 1), null);
+  await saveLocalChatUpload(claims, part(0), 0);
+  await saveLocalChatUpload(claims, part(0), 0);
+  await assert.rejects(saveLocalChatUpload(claims, part(last), last));
+  assert.equal(await mentorshipObjectFile(claims.objectPath), null);
+  assert.equal(await verifyUploadedMentorshipFile(claims), false);
+  for (let index = 1; index <= last; index += 1) await saveLocalChatUpload(claims, part(index), index);
+  await saveLocalChatUpload(claims, part(last), last);
+  assert.equal(await verifyUploadedMentorshipFile(claims), true);
+  const file = await mentorshipObjectFile(claims.objectPath);
+  const downloaded = await buffer(file.createReadStream());
+  assert.equal(downloaded.length, size);
+  for (let index = 0; index <= last; index += 1) {
+    const start = index * upload.chunkSize;
+    assert.deepEqual(downloaded.subarray(start, start + localChatUploadBodySize(claims, index)), part(index));
+  }
+  assert.deepEqual(await readdir(join(directory, "mentor-chat")), [upload.objectId]);
 });

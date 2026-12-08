@@ -1,7 +1,9 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { link, mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { createReadStream, createWriteStream } from "node:fs";
+import { link, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import type { File } from "@google-cloud/storage";
 import { objectStorageClient } from "./app-storage-client";
 import {
@@ -16,11 +18,13 @@ const UPLOAD_TTL_MS = 15 * 60 * 1000;
 const OBJECT_PREFIX = "/objects/mentor-chat/";
 const OBJECT_ID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const MAX_CHAT_UPLOAD_BYTES = MAX_MENTORSHIP_ATTACHMENT_BYTES + ENCRYPTION_OVERHEAD_BYTES;
+export const MAX_ENCRYPTED_CHAT_UPLOAD_BYTES = 50 * 1024 * 1024 + ENCRYPTION_OVERHEAD_BYTES;
+const CHAT_UPLOAD_CHUNK_BYTES = 1024 * 1024;
 
 /** An end-to-end encrypted file: opaque bytes, at most the largest attachment plus the AES-GCM tag. */
 function isAllowedEncryptedUpload(contentType: string, size: number): boolean {
   return contentType === ENCRYPTED_CONTENT_TYPE && Number.isInteger(size)
-    && size > ENCRYPTION_OVERHEAD_BYTES && size <= MAX_CHAT_UPLOAD_BYTES;
+    && size > ENCRYPTION_OVERHEAD_BYTES && size <= MAX_ENCRYPTED_CHAT_UPLOAD_BYTES;
 }
 
 export interface MentorshipUploadClaims {
@@ -69,19 +73,63 @@ async function localFileInfo(path: string) {
   }
 }
 
-export async function saveLocalChatUpload(claims: MentorshipUploadClaims, body: Buffer) {
-  if (!localChatStorageEnabled() || !claims.local || body.length !== claims.size) {
-    throw new Error("Invalid chat upload content.");
-  }
-  const destination = localPath(claims.objectPath);
-  const temporary = join(localDirectory(), randomUUID() + ".upload");
-  await mkdir(localDirectory(), { recursive: true, mode: 0o750 });
+async function writeOnce(destination: string, write: (temporary: string) => Promise<unknown>) {
+  const temporary = destination + "." + randomUUID() + ".upload";
   try {
-    await writeFile(temporary, body, { flag: "wx", mode: 0o600 });
+    await write(temporary);
     // Publish the complete file once. Concurrent PUTs cannot overwrite it.
     await link(temporary, destination);
   } finally {
     await rm(temporary, { force: true });
+  }
+}
+
+export function localChatUploadBodySize(claims: MentorshipUploadClaims, part?: number): number | null {
+  if (claims.size <= MAX_CHAT_UPLOAD_BYTES) return part === undefined ? claims.size : null;
+  if (part === undefined || !Number.isSafeInteger(part) || part < 0) return null;
+  const remaining = claims.size - part * CHAT_UPLOAD_CHUNK_BYTES;
+  return remaining > 0 ? Math.min(CHAT_UPLOAD_CHUNK_BYTES, remaining) : null;
+}
+
+export async function saveLocalChatUpload(claims: MentorshipUploadClaims, body: Buffer, part?: number) {
+  if (!localChatStorageEnabled() || !claims.local || body.length !== localChatUploadBodySize(claims, part)) {
+    throw new Error("Invalid chat upload content.");
+  }
+  const destination = localPath(claims.objectPath);
+  await mkdir(localDirectory(), { recursive: true, mode: 0o750 });
+  if (part === undefined) {
+    await writeOnce(destination, (path) => writeFile(path, body, { flag: "wx", mode: 0o600 }));
+    return;
+  }
+
+  // Each encrypted part is immutable, allowing a retry without overwriting received bytes.
+  const directory = destination + ".parts";
+  if ((await localFileInfo(destination))?.size === claims.size) return;
+  await mkdir(directory, { recursive: true, mode: 0o750 });
+  const partPath = join(directory, String(part));
+  try {
+    await writeOnce(partPath, (path) => writeFile(path, body, { flag: "wx", mode: 0o600 }));
+  } catch (error) {
+    if ((await localFileInfo(destination))?.size === claims.size) return;
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST" || !body.equals(await readFile(partPath))) throw error;
+  }
+
+  const partCount = Math.ceil(claims.size / CHAT_UPLOAD_CHUNK_BYTES);
+  if (part !== partCount - 1) return;
+  async function* receivedParts() {
+    for (let index = 0; index < partCount; index += 1) {
+      yield await readFile(join(directory, String(index)));
+    }
+  }
+  try {
+    await writeOnce(destination, (path) => pipeline(
+      Readable.from(receivedParts()),
+      createWriteStream(path, { flags: "wx", mode: 0o600 }),
+    ));
+    await rm(directory, { recursive: true, force: true });
+  } catch (error) {
+    if ((await localFileInfo(destination))?.size === claims.size) return;
+    throw error;
   }
 }
 
@@ -167,7 +215,10 @@ export async function createMentorshipUpload(
     const scope = input.encrypted ? "mentorship/threads" : "support-groups";
     const url = new URL(`/api/${scope}/${input.enrollmentId}/upload-content`, origin);
     url.searchParams.set("token", uploadToken);
-    return { objectId, uploadUrl: url.href, uploadToken, expiresAt: new Date(expiresAt) };
+    return {
+      objectId, uploadUrl: url.href, uploadToken, expiresAt: new Date(expiresAt),
+      ...(claims.size > MAX_CHAT_UPLOAD_BYTES ? { chunkSize: CHAT_UPLOAD_CHUNK_BYTES } : {}),
+    };
   }
 
   const { bucketName, objectName } = storageLocation(claims.objectPath);

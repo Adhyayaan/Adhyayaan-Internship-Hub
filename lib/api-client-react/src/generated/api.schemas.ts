@@ -1995,7 +1995,7 @@ export interface MentorshipEncryptedResponseInput {
 export interface MentorshipEncryptedUploadInput {
   /**
      * @minimum 17
-     * @maximum 10485776
+     * @maximum 52428816
      */
   size: number;
 }
@@ -2005,6 +2005,8 @@ export interface MentorshipEncryptedUploadResponse {
   uploadToken: string;
   expiresAt: string;
   attachmentId: string;
+  /** @minimum 1 */
+  chunkSize?: number;
 }
 
 export interface ChatIdentityKey {
