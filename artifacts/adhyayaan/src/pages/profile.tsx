@@ -11,6 +11,7 @@ import {
   useDisconnectGoogleAccount, useGetAssessment, useGetLearningProfile, useGetLearningProfileReport, getGetLearningProfileQueryKey, getGetLearningProfileReportQueryKey, useGetDashboard, useGetGoogleAccount,
 } from '@workspace/api-client-react';
 import { profileNextStep } from '@/pages/learning-profile';
+import { CourseMatches } from '@/components/learning-profile/course-matches';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
@@ -134,6 +135,8 @@ function StudentProfile() {
   ] : [];
   return (
     <>
+      {/* Before a student joins anything, the best next step is choosing an internship, so suggestions come first. */}
+      {dash.data && !dash.data.enrollments.length && <CourseMatches />}
       <section aria-labelledby="profile-record" className="rise [animation-delay:60ms]">
         <h2 id="profile-record" className="sr-only">Your internship record</h2>
         {dash.isLoading ? (
@@ -179,7 +182,7 @@ function InternshipsCard({ enrollments, loading }: { enrollments?: Enrollment[];
         : !enrollments?.length ? (
           <div className="mt-5 rounded-xl border border-dashed border-border bg-background/60 p-5 text-center">
             <p className="font-semibold text-primary">You have not joined an internship yet.</p>
-            <p className="mt-1 text-sm text-muted-foreground">Choose a pathway that fits your discipline to start learning.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Start with one of the internships suggested above, or browse them all.</p>
             <Button asChild className="mt-4"><Link href="/explore">Explore internships <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
           </div>
         ) : (

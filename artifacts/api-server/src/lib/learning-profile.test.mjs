@@ -142,3 +142,46 @@ test("strong reasoning with confidence earns challenge scaffolding; first look p
   assert.equal(ai.readingLevel, "standard");
   assert.equal(firstLookScales(scales).length, 4);
 });
+
+import { readFileSync } from "node:fs";
+import { COURSE_WORK_TYPES, matchCourses } from "./course-match.ts";
+const catalog = JSON.parse(readFileSync(new URL("../data/courses.json", import.meta.url), "utf8"))
+  .map(({ id, title, hours, disciplines }) => ({ id, title, hours, disciplines }));
+const interestsFor = (scores) => {
+  const ranked = ["R", "I", "A", "S", "E", "C"].sort((a, b) => scores[b] - scores[a]);
+  return { scores, top: ranked.slice(0, 3), code: ranked.slice(0, 3).join(""), differentiated: true };
+};
+const ctx = (over = {}) => ({ yearOfStudy: "3", goals: ["unsure"], weeklyHours: "6to10", device: "both", learningLanguage: "en", englishComfort: "easy", workExperience: ["none"], helpWanted: ["concepts"], connectivity: "good", ...over });
+
+test("every catalogue course has work types for matching", () => {
+  for (const c of catalog) assert.ok(COURSE_WORK_TYPES[c.id]?.length, c.id);
+});
+
+test("course match: subject and interests lead, with plain reasons", () => {
+  const commerce = matchCourses({ courses: catalog, discipline: "Commerce", context: ctx({ goals: ["business"] }), scales: {},
+    interests: interestsFor({ R: 10, I: 30, A: 20, S: 30, E: 80, C: 90 }) });
+  assert.equal(commerce.length, 4);
+  assert.ok(["07", "30"].includes(commerce[0].courseId), commerce.map((m) => m.courseId).join());
+  assert.equal(commerce[0].fit, "best");
+  assert.ok(commerce[0].reasons.some((r) => r.includes("Commerce")));
+  assert.ok(commerce[0].reasons.some((r) => r.includes("business")));
+
+  const botany = matchCourses({ courses: catalog, discipline: "Botany", context: ctx(), scales: {},
+    interests: interestsFor({ R: 85, I: 75, A: 20, S: 20, E: 10, C: 30 }) });
+  assert.ok(["19", "20"].includes(botany[0].courseId), botany.map((m) => m.courseId).join());
+  assert.ok(botany[0].reasons.some((r) => /hands-on|investigating/i.test(r)), botany[0].reasons.join(" | "));
+});
+
+test("course match: practical fit, exclusions and stable order", () => {
+  const base = { courses: catalog, discipline: "Mathematics", scales: {}, interests: interestsFor({ R: 20, I: 80, A: 20, S: 20, E: 20, C: 70 }) };
+  const roomy = matchCourses({ ...base, context: ctx() });
+  const tight = matchCourses({ ...base, context: ctx({ weeklyHours: "lt3", device: "phone" }) });
+  assert.ok(roomy.some((m) => m.courseId === "10"), "Python course fits a maths student with time and a computer");
+  assert.ok(tight.findIndex((m) => m.courseId === "10") === -1 || tight.findIndex((m) => m.courseId === "10") > roomy.findIndex((m) => m.courseId === "10"));
+  const without = matchCourses({ ...base, context: ctx(), exclude: [roomy[0].courseId] });
+  assert.ok(!without.some((m) => m.courseId === roomy[0].courseId));
+  assert.deepEqual(matchCourses({ ...base, context: ctx() }), roomy);
+  // Before part 2 there are no interests; it still suggests something sensible from the subject.
+  const early = matchCourses({ courses: catalog, discipline: "History", context: null, scales: {}, interests: null });
+  assert.ok(catalog.find((c) => c.id === early[0].courseId).disciplines.includes("History"));
+});

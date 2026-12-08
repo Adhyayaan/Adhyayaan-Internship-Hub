@@ -552,6 +552,62 @@ export interface LearningProfileReport {
   fitOptions: string[];
 }
 
+/**
+ * What the matches use: subject only (no profile yet), part 1, or the full profile with interests
+ */
+export type ProfileCourseMatchesBasedOn = typeof ProfileCourseMatchesBasedOn[keyof typeof ProfileCourseMatchesBasedOn];
+
+
+export const ProfileCourseMatchesBasedOn = {
+  subject: 'subject',
+  partOne: 'partOne',
+  full: 'full',
+} as const;
+
+export type ProfileCourseMatchesItemsItemFit = typeof ProfileCourseMatchesItemsItemFit[keyof typeof ProfileCourseMatchesItemsItemFit];
+
+
+export const ProfileCourseMatchesItemsItemFit = {
+  best: 'best',
+  good: 'good',
+} as const;
+
+export interface Module {
+  id: string;
+  title: string;
+  type: string;
+  hours60: number;
+  hours120: number;
+  content: string;
+}
+
+export interface Course {
+  id: string;
+  title: string;
+  category: string;
+  description: string;
+  hours: number;
+  price: number;
+  mode: string;
+  disciplines: string[];
+  modules: Module[];
+  deliverable: string;
+  draft: boolean;
+  extendedDraft: boolean;
+}
+
+export type ProfileCourseMatchesItemsItem = {
+  course: Course;
+  fit: ProfileCourseMatchesItemsItemFit;
+  reasons: string[];
+};
+
+export interface ProfileCourseMatches {
+  /** What the matches use: subject only (no profile yet), part 1, or the full profile with interests */
+  basedOn: ProfileCourseMatchesBasedOn;
+  items: ProfileCourseMatchesItemsItem[];
+}
+
 export interface LearnerProfileSummary {
   learnerId: string;
   /** @nullable */
@@ -2651,30 +2707,6 @@ export interface RegistrationInput {
   college: string;
   /** @maxLength 100 */
   discipline: string;
-}
-
-export interface Module {
-  id: string;
-  title: string;
-  type: string;
-  hours60: number;
-  hours120: number;
-  content: string;
-}
-
-export interface Course {
-  id: string;
-  title: string;
-  category: string;
-  description: string;
-  hours: number;
-  price: number;
-  mode: string;
-  disciplines: string[];
-  modules: Module[];
-  deliverable: string;
-  draft: boolean;
-  extendedDraft: boolean;
 }
 
 export type EnrollmentInputHours = typeof EnrollmentInputHours[keyof typeof EnrollmentInputHours];

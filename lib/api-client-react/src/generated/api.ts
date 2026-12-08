@@ -155,6 +155,7 @@ import type {
   PracticeAttempt,
   PracticeInput,
   ProfileCompletionInput,
+  ProfileCourseMatches,
   ProjectAssignmentInput,
   ProjectSubmissionInput,
   ProjectUploadInput,
@@ -1274,6 +1275,101 @@ export function useGetLearningProfileReport<TData = Awaited<ReturnType<typeof ge
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetLearningProfileReportQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetProfileCourseMatchesUrl = () => {
+
+
+
+
+  return `/api/learning-profile/recommendations`
+}
+
+export const getProfileCourseMatches = async ( options?: Parameters<typeof customFetch>[1]): Promise<ProfileCourseMatches> => {
+
+  return customFetch<ProfileCourseMatches>(getGetProfileCourseMatchesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProfileCourseMatchesQueryKey = () => {
+    return [
+    `/api/learning-profile/recommendations`
+    ] as const;
+    }
+
+
+export const getGetProfileCourseMatchesQueryOptions = <TData = Awaited<ReturnType<typeof getProfileCourseMatches>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfileCourseMatches>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProfileCourseMatchesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProfileCourseMatches>>> = ({ signal }) => getProfileCourseMatches({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProfileCourseMatches>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProfileCourseMatchesQueryResult = NonNullable<Awaited<ReturnType<typeof getProfileCourseMatches>>>
+export type GetProfileCourseMatchesQueryError = ErrorType<void>
+
+
+export function useGetProfileCourseMatches<TData = Awaited<ReturnType<typeof getProfileCourseMatches>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfileCourseMatches>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProfileCourseMatches>>,
+          TError,
+          Awaited<ReturnType<typeof getProfileCourseMatches>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProfileCourseMatches<TData = Awaited<ReturnType<typeof getProfileCourseMatches>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfileCourseMatches>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProfileCourseMatches>>,
+          TError,
+          Awaited<ReturnType<typeof getProfileCourseMatches>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProfileCourseMatches<TData = Awaited<ReturnType<typeof getProfileCourseMatches>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfileCourseMatches>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetProfileCourseMatches<TData = Awaited<ReturnType<typeof getProfileCourseMatches>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfileCourseMatches>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProfileCourseMatchesQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

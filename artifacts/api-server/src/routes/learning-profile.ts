@@ -3,7 +3,7 @@ import { Router, type IRouter } from "express";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, enrollments, learners, learningProfileAttempts, learningProfiles } from "@workspace/db";
 import {
-  GetLearnerProfileSummaryResponse, GetLearningProfileReportResponse, GetLearningProfileResponse, SaveLearningProfileConsentBody,
+  GetLearnerProfileSummaryResponse, GetProfileCourseMatchesResponse, GetLearningProfileReportResponse, GetLearningProfileResponse, SaveLearningProfileConsentBody,
   SaveLearningProfileContextBody, SaveLearningProfileFeedbackBody, SaveLearningProfileResponsesBody, SaveLearningProfileResponsesParams,
   StartLearningProfileSittingResponse, SubmitLearningProfileAttemptParams,
 } from "@workspace/api-zod";
@@ -15,7 +15,7 @@ import {
 } from "../lib/learning-profile-score";
 import {
   CONSENT_VERSION, SITTING_TWO_DUE_DAYS, attemptView, canRetake, deriveFromProfile, isLang, latestCompleted, learnerSummary,
-  loadProfile, mergeResponses, openAttempt, profileReport, profileState,
+  loadProfile, mergeResponses, openAttempt, profileCourseMatches, profileReport, profileState,
 } from "../lib/learning-profile";
 
 const router: IRouter = Router();
@@ -42,6 +42,11 @@ router.use("/learning-profile", requireStudent);
 
 router.get("/learning-profile", async (req, res): Promise<void> => {
   res.json(GetLearningProfileResponse.parse(await profileState(req.learner!)));
+});
+
+router.get("/learning-profile/recommendations", async (req, res): Promise<void> => {
+  const joined = (await db.select({ courseId: enrollments.courseId }).from(enrollments).where(eq(enrollments.userId, req.learner!.id))).map((r) => r.courseId);
+  res.json(GetProfileCourseMatchesResponse.parse(await profileCourseMatches(req.learner!, joined)));
 });
 
 router.post("/learning-profile/consent", async (req, res): Promise<void> => {

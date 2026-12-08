@@ -647,6 +647,36 @@ export const GetLearningProfileReportResponse = zod.object({
 })
 
 
+export const GetProfileCourseMatchesResponse = zod.object({
+  "basedOn": zod.enum(['subject', 'partOne', 'full']).describe('What the matches use: subject only (no profile yet), part 1, or the full profile with interests'),
+  "items": zod.array(zod.object({
+  "course": zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "category": zod.string(),
+  "description": zod.string(),
+  "hours": zod.number().int(),
+  "price": zod.number().int(),
+  "mode": zod.string(),
+  "disciplines": zod.array(zod.string()),
+  "modules": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "type": zod.string(),
+  "hours60": zod.number(),
+  "hours120": zod.number(),
+  "content": zod.string()
+})),
+  "deliverable": zod.string(),
+  "draft": zod.boolean(),
+  "extendedDraft": zod.boolean()
+}),
+  "fit": zod.enum(['best', 'good']),
+  "reasons": zod.array(zod.string())
+}))
+})
+
+
 export const GetLearnerProfileSummaryParams = zod.object({
   "id": zod.coerce.string()
 })
