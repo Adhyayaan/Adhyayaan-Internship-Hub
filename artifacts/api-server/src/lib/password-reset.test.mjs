@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appOrigin, hashResetToken, isWellFormedResetToken, maskEmail, newResetToken, resetEmail, resetLink } from "./password-reset.ts";
+import { appOrigin, hashResetToken, isWellFormedResetToken, maskEmail, newResetToken, passwordChangedEmail, resetEmail, resetLink } from "./password-reset.ts";
 
 test("tokens are random, 43 characters, and only their hash is kept", () => {
   const a = newResetToken(); const b = newResetToken();
@@ -25,5 +25,10 @@ test("emails are masked and messages escape names", () => {
   assert.equal(maskEmail("a@b.in"), "a•••@b.in");
   const mail = resetEmail("<b>Ravi</b> Das", "https://app.example.in/reset-password#token=x");
   assert.ok(mail.html.includes("&lt;b&gt;Ravi&lt;/b&gt;"));
+  assert.ok(mail.html.includes('src="https://app.example.in/adhyayaan-logo.png"'));
+  assert.ok(mail.html.includes('href="https://app.example.in/reset-password#token=x"'));
   assert.ok(mail.text.includes("https://app.example.in/reset-password#token=x"));
+  const notice = passwordChangedEmail("Ravi Das", "https://app.example.in/forgot-password");
+  assert.ok(notice.html.includes('src="https://app.example.in/adhyayaan-logo.png"'));
+  assert.ok(notice.html.includes('href="https://app.example.in/forgot-password"'));
 });
