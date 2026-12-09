@@ -9,6 +9,8 @@ export type PracticeQuestion = {
   explanation: string;
   concept: string;
   cognitiveLevel: "understand" | "apply" | "analyze";
+  /** The course module the question was written for. Missing on questions written before modules were assigned. */
+  module?: string;
 };
 export const practiceAttempts = pgTable("learning_practice_attempts", {
   id: text("id").primaryKey(),

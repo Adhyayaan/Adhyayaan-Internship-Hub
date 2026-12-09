@@ -60,7 +60,8 @@ router.get("/guide/dashboard", requireGuide, async (req, res): Promise<void> => 
       .where(inArray(workLogs.enrollmentId, assignmentIds)),
     db.select({
       userId: practiceAttempts.userId, courseId: practiceAttempts.courseId,
-      total: count(), average: avg(practiceAttempts.score),
+      total: count(),
+      average: avg(sql`100.0 * ${practiceAttempts.score} / nullif(jsonb_array_length(${practiceAttempts.questions}), 0)`),
     }).from(practiceAttempts)
       .where(and(inArray(practiceAttempts.userId, learnerIds), isNotNull(practiceAttempts.score)))
       .groupBy(practiceAttempts.userId, practiceAttempts.courseId),
