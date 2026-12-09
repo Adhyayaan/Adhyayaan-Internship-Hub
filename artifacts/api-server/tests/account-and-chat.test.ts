@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { on, once } from "node:events";
+import { EventEmitter, on, once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -25,7 +25,7 @@ process.env.AI_INTEGRATIONS_OPENAI_BASE_URL = "http://127.0.0.1:1";
 process.env.AI_INTEGRATIONS_OPENAI_API_KEY = "test-config";
 process.env.LIVE_DAILY_MINUTES = "5";
 process.env.CHAT_KEY_SECRET = "test-chat-key-secret-of-at-least-32-characters";
-delete process.env.SMTP_HOST;
+delete process.env.RESEND_API_KEY;
 
 const [{ default: app }, { startChatRealtime }, schema, { hashPassword }, { newResetToken }, { inArray }] = await Promise.all([
   import("../src/app"), import("../src/lib/chat-realtime"), import("@workspace/db"), import("../src/lib/auth"),
@@ -77,25 +77,57 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     const login = await expected(await request("/auth/login", undefined, "POST", { email, password }), 200);
     const cookie = login.headers.get("set-cookie")?.split(";")[0];
     assert.ok(cookie);
-    return { id, cookie };
+    return { id, email, cookie };
   }
 
-  await t.test("reset concurrent links and disconnect the old signed-in socket", async () => {
+  await t.test("send a reset link through Resend, consume one of two links and disconnect the old signed-in socket", async (t) => {
+    process.env.RESEND_API_KEY = "re_test";
+    process.env.MAIL_FROM = "Adhyayaan <no-reply@example.test>";
+    t.after(() => {
+      delete process.env.RESEND_API_KEY;
+      delete process.env.MAIL_FROM;
+    });
+    const resend = new EventEmitter();
+    const originalFetch = globalThis.fetch;
+    const resendRequests = t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (input !== "https://api.resend.com/emails") return originalFetch(input, init);
+      resend.emit("email", init);
+      return Response.json({ id: randomUUID() });
+    });
     const student = await account("student");
     const socket = new WebSocket(`ws://127.0.0.1:${address.port}/ws`, { headers: { Cookie: student.cookie }, origin });
     sockets.push(socket);
     await once(socket, "open");
     const closed = once(socket, "close");
-    const links = [newResetToken(), newResetToken()];
-    await db.insert(passwordResetTokens).values(links.map(({ tokenHash }) => ({
-      id: randomUUID(), userId: student.id, tokenHash, expiresAt: new Date(Date.now() + 60_000),
-    })));
-    const resets = await Promise.all(links.map(({ token }) => request("/auth/password/reset", undefined, "POST",
+    const emailRequest = once(resend, "email", { signal: AbortSignal.timeout(5000) });
+    const forgot = await expected(await request("/auth/password/forgot", undefined, "POST", { email: student.email }), 202);
+    const [init] = await emailRequest as [RequestInit];
+    assert.equal(init.method, "POST");
+    assert.equal(new Headers(init.headers).get("authorization"), "Bearer re_test");
+    assert.equal(typeof init.body, "string");
+    const email = JSON.parse(init.body as string);
+    assert.equal(email.from, process.env.MAIL_FROM);
+    assert.deepEqual(email.to, [student.email]);
+    assert.equal(email.subject, "Reset your Adhyayaan password");
+    const link = email.text.match(/https:\/\/example\.test\/reset-password#token=([A-Za-z0-9_-]{43})/);
+    assert.ok(link);
+    assert.ok(email.html.includes(`href="${link[0]}"`));
+    const unknown = await expected(await request("/auth/password/forgot", undefined, "POST", { email: "unknown@example.test" }), 202);
+    assert.deepEqual(await unknown.json(), await forgot.json());
+
+    const otherLink = newResetToken();
+    await db.insert(passwordResetTokens).values({
+      id: randomUUID(), userId: student.id, tokenHash: otherLink.tokenHash, expiresAt: new Date(Date.now() + 60_000),
+    });
+    const resets = await Promise.all([link[1], otherLink.token].map((token) => request("/auth/password/reset", undefined, "POST",
       { token, newPassword: "new account password" })));
     assert.deepEqual(resets.map((response) => response.status).sort(), [200, 400]);
     const [closeCode] = await closed;
     assert.equal(closeCode, 1008);
     assert.deepEqual(await (await request("/auth/me", student.cookie)).json(), { user: null });
+    const sent = resendRequests.mock.calls.filter(({ arguments: [input] }) => input === "https://api.resend.com/emails");
+    assert.equal(sent.length, 2);
+    assert.equal(JSON.parse(sent[1]!.arguments[1]!.body as string).subject, "Your Adhyayaan password was changed");
   });
 
   await t.test("read receipts, archived content and reassignment are scoped to the current guide", async () => {
