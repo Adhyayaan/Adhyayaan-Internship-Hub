@@ -1,4 +1,5 @@
 import { logger } from "./logger";
+import { createMailQuota, mailDailyLimit, type MailPriority } from "./mail-quota";
 
 const RESEND_EMAILS_URL = "https://api.resend.com/emails";
 const MAIL_TIMEOUT_MS = 15_000;
@@ -10,8 +11,14 @@ export interface MailMessage {
   html: string;
 }
 
-/** Submits one email to Resend and reports whether its API accepted the request. */
-export async function sendMail(message: MailMessage): Promise<boolean> {
+const withinQuota = createMailQuota(mailDailyLimit());
+
+/** Submits one email to Resend and reports whether its API accepted the request. Welcome emails give way first when the daily quota runs low. */
+export async function sendMail(message: MailMessage, priority: MailPriority = "account"): Promise<boolean> {
+  if (!withinQuota(priority)) {
+    logger.warn({ subject: message.subject, priority }, "Daily email quota reached; email not sent");
+    return false;
+  }
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.MAIL_FROM?.trim();
   if (!apiKey || !from) {
