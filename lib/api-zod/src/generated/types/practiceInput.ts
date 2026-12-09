@@ -10,4 +10,14 @@ import type { PracticeInputLanguage } from './practiceInputLanguage';
 export interface PracticeInput {
   courseId: string;
   language: PracticeInputLanguage;
+  /**
+     * @minimum 1
+     * @maximum 3
+     */
+  difficulty?: number;
+  /**
+     * @minimum 2
+     * @maximum 50
+     */
+  questionCount?: number;
 }

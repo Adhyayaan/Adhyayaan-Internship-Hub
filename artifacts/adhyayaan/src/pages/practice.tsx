@@ -12,6 +12,7 @@ import {
   type PracticeAttempt,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Coach, CoachToggle } from '@/components/app/coach';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -28,6 +29,8 @@ const LEVEL: Record<string, { l: string; bn: string; icon: typeof Brain; cls: st
   analyze: { l: 'Analyse', bn: 'বিশ্লেষণ', icon: Layers, cls: 'bg-[hsl(168_40%_36%/.12)] text-[hsl(168_40%_30%)]' },
 };
 const DIFF = ['', 'Foundation', 'Intermediate', 'Advanced'];
+const MIN_QUESTION_COUNT = 2;
+const MAX_QUESTION_COUNT = 50;
 
 function LevelTag({ level }: { level: string }) {
   const L = LEVEL[level] ?? { l: level, bn: '', icon: Brain, cls: 'bg-secondary' };
@@ -183,6 +186,8 @@ function Result({ a, title, onClose }: { a: PracticeAttempt; title: string; onCl
   const dir = a.nextDifficulty > a.difficulty ? 'up' : a.nextDifficulty < a.difficulty ? 'down' : 'same';
   const [coach, setCoach] = useState(false);
   const submitted = a.score !== null;
+  // From the bottom of a long result, land at the top of the practice page, not deep in the history.
+  const back = () => { onClose(); window.scrollTo({ top: 0 }); };
   const resultContext = () => [
     `Practice set result for: ${title}. Score ${score}/${total}. Difficulty ${DIFF[a.difficulty] ?? a.difficulty}; next ${DIFF[a.nextDifficulty] ?? a.nextDifficulty}.`,
     `Adaptation: ${a.adaptationReason}`,
@@ -197,6 +202,9 @@ function Result({ a, title, onClose }: { a: PracticeAttempt; title: string; onCl
   ].join('\n\n');
   return (
     <section className="rise min-w-0 space-y-5" data-testid={`result-${a.id}`}>
+      <Button variant="outline" onClick={back} className="min-h-10 gap-2 rounded-xl" data-testid="button-back-to-practice">
+        <ArrowLeft className="h-4 w-4" aria-hidden />Back to practice
+      </Button>
       <div className="relative overflow-hidden rounded-2xl bg-primary px-4 py-3.5 text-primary-foreground sm:px-6">
         <div className="relative flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3">
           <div className="flex min-w-0 items-baseline gap-3">
@@ -212,7 +220,7 @@ function Result({ a, title, onClose }: { a: PracticeAttempt; title: string; onCl
             })}
           </nav>
           <p className="w-full min-w-0 text-sm text-primary-foreground/80 sm:w-auto sm:flex-1 sm:text-right [overflow-wrap:anywhere]">
-            <span className="font-bold text-primary-foreground">Next set: {DIFF[a.nextDifficulty]}</span> <span className="text-[hsl(40_88%_62%)]">({dir === 'up' ? 'stepping up' : dir === 'down' ? 'easing back' : 'holding steady'})</span>
+            <span className="font-bold text-primary-foreground">Suggested level: {DIFF[a.nextDifficulty]}</span> <span className="text-[hsl(40_88%_62%)]">({dir === 'up' ? 'stepping up' : dir === 'down' ? 'easing back' : 'holding steady'})</span>
             <span className="hidden text-xs text-primary-foreground/65 sm:block" data-testid="text-adaptation">{a.adaptationReason}</span>
           </p>
         </div>
@@ -282,7 +290,9 @@ function Result({ a, title, onClose }: { a: PracticeAttempt; title: string; onCl
           )}
         </div>
       )}
-      <Button variant="outline" onClick={onClose} data-testid="button-close-result">Back to practice</Button>
+      <Button variant="outline" onClick={back} className="min-h-10 gap-2 rounded-xl" data-testid="button-close-result">
+        <ArrowLeft className="h-4 w-4" aria-hidden />Back to practice
+      </Button>
     </section>
   );
 }
@@ -298,7 +308,13 @@ export default function Practice() {
   const { toast } = useToast();
   const [courseId, setCourseId] = useState('');
   const [lang, setLang] = useState<'en' | 'bn'>('en');
+  const [difficulty, setDifficulty] = useState<number | null>(null);
+  const [questionCountInput, setQuestionCountInput] = useState('5');
+  const questionCount = Number(questionCountInput);
+  const validQuestionCount = Number.isInteger(questionCount) && questionCount >= MIN_QUESTION_COUNT && questionCount <= MAX_QUESTION_COUNT;
   const [openId, setOpenId] = useState<string | null>(null);
+  // A set opened from low in the history list starts at its top, where the Back to practice button is.
+  useEffect(() => { if (openId) window.scrollTo({ top: 0 }); }, [openId]);
   const [startErr, setStartErr] = useState<string | null>(null);
 
   const enrolledCourses = enrollments.data ?? [];
@@ -330,9 +346,11 @@ export default function Practice() {
 
   const begin = async () => {
     if (!courseId || !enrolledIds.has(courseId)) return setStartErr('Choose one of your enrolled internships first.');
+    if (!difficulty) return setStartErr('Choose a practice level first.');
+    if (!validQuestionCount) return setStartErr(`Enter a whole number from ${MIN_QUESTION_COUNT} to ${MAX_QUESTION_COUNT}.`);
     setStartErr(null);
     try {
-      const a = await start.mutateAsync({ data: { courseId, language: lang } });
+      const a = await start.mutateAsync({ data: { courseId, language: lang, difficulty, questionCount } });
       qc.setQueryData<PracticeAttempt[]>(getListPracticeQueryKey(), (old) => [a, ...(old ?? []).filter((o) => o.id !== a.id)]);
       setOpenId(a.id);
     } catch (e) {
@@ -353,8 +371,7 @@ export default function Practice() {
   }, [finished]);
   const reviewNext = conceptStats.filter((c) => conceptState(c) === 'review').slice(0, 3);
   const nextLevel = latest?.nextDifficulty ?? 1;
-  const trend = finished.slice(0, 10).reverse().map((a) => a.score ?? 0);
-  const courseTitle = titles[courseId];
+  const trend = finished.slice(0, 10).reverse().map((a) => ((a.score ?? 0) / a.questions.length) * 100);
 
   const card = 'min-w-0 rounded-2xl border border-border/80 bg-card shadow-[0_1px_2px_hsl(232_55%_28%/.04),0_12px_32px_-20px_hsl(232_55%_28%/.25)]';
 
@@ -365,7 +382,7 @@ export default function Practice() {
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.18em] text-muted-foreground"><span className="h-px w-6 bg-accent" aria-hidden />Adaptive practice</p>
           <h1 className="mt-2 font-display text-[1.625rem] font-black leading-tight tracking-tight text-primary sm:text-[2rem]">Practice at your level</h1>
-          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted-foreground">Each set has five questions: explain an idea, use it in a new situation and check the evidence. Your answers decide the level of your next set.</p>
+          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted-foreground">Choose a level and question count for each practice set. Your results suggest a level for your next set.</p>
           {user && reviewNext.length > 0 && <p className="mt-3 flex flex-wrap items-center gap-2 text-sm" data-testid="text-review-next">
             <span className="font-semibold text-primary">Review next:</span>
             {reviewNext.map((c) => <span key={c.name} className="rounded-full border border-accent/25 bg-accent/[.06] px-2.5 py-0.5 text-xs font-semibold text-primary">{c.name}</span>)}
@@ -391,10 +408,9 @@ export default function Practice() {
           {/* Level path */}
           <section className={`${card} p-4 sm:p-5`} aria-labelledby="level-heading">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="level-heading" className="text-[11px] font-bold uppercase tracking-[.18em] text-muted-foreground">Your level path{courseTitle ? <span className="normal-case tracking-normal"> · {courseTitle}</span> : null}</h2>
-              <p className="text-xs text-muted-foreground">Score 4 or 5 to move up a level. Score 2 or less to review the level below.</p>
+              <h2 id="level-heading" className="text-[11px] font-bold uppercase tracking-[.18em] text-muted-foreground">Choose a practice level</h2>
             </div>
-            <LevelPath current={nextLevel} scored={finished.length > 0} />
+            <LevelPath value={difficulty} suggested={latest?.nextDifficulty} disabled={start.isPending} onChange={setDifficulty} />
           </section>
 
           <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,23rem)_minmax(0,1fr)]">
@@ -405,7 +421,7 @@ export default function Practice() {
                   <h2 id="new-set-heading" className="flex items-center gap-2.5 font-display text-lg font-bold text-primary">
                     <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/[.06] text-primary" aria-hidden><Sparkles className="h-[18px] w-[18px]" /></span>New question set
                   </h2>
-                  <span className="rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">Level {nextLevel} · {DIFF[nextLevel]}</span>
+                  {difficulty && <DiffDots n={difficulty} />}
                 </div>
                 <Select value={courseId} onValueChange={setCourseId}>
                   <SelectTrigger aria-label="Enrolled internship" className="h-auto min-h-12 min-w-0 gap-2 whitespace-normal rounded-xl bg-background py-2.5 [&>span]:min-w-0 [&>span]:flex-1 [&>span]:line-clamp-none [&>span]:break-words [&>span]:text-left [&>svg]:shrink-0" data-testid="select-practice-course"><SelectValue placeholder="Choose an enrolled internship" /></SelectTrigger>
@@ -417,9 +433,17 @@ export default function Practice() {
                       className={`min-h-10 rounded-lg font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${lang === l ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-primary'}`}>{l === 'bn' ? 'বাংলা' : 'English'}</button>
                   ))}
                 </div>
-                <Button onClick={begin} disabled={start.isPending || !courseId} className="h-auto min-h-12 w-full min-w-0 justify-between gap-3 whitespace-normal rounded-xl bg-accent px-4 py-2.5 text-[15px] font-bold shadow-[0_10px_24px_-14px_hsl(var(--accent))] hover:bg-accent/90" data-testid="button-start-practice">
-                  <span className="flex items-center">{start.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}{start.isPending ? 'Writing your questions…' : 'Generate adaptive set'}</span>
-                  {!start.isPending && <span className="shrink-0 rounded-full bg-accent-foreground/15 px-2 py-0.5 text-[11px] font-semibold">5 questions</span>}
+                <div className="space-y-1.5">
+                  <label htmlFor="practice-question-count" className="text-sm font-semibold text-primary">Number of questions</label>
+                  <Input id="practice-question-count" type="number" inputMode="numeric" min={MIN_QUESTION_COUNT} max={MAX_QUESTION_COUNT} step={1}
+                    value={questionCountInput} onChange={(event) => setQuestionCountInput(event.target.value)} disabled={start.isPending}
+                    aria-invalid={!validQuestionCount} aria-describedby="practice-question-count-hint" className="min-h-11 rounded-xl bg-background" data-testid="input-practice-question-count" />
+                  <p id="practice-question-count-hint" className={`text-xs ${validQuestionCount ? 'text-muted-foreground' : 'text-destructive'}`}>
+                    Enter a whole number from {MIN_QUESTION_COUNT} to {MAX_QUESTION_COUNT}.
+                  </p>
+                </div>
+                <Button onClick={begin} disabled={start.isPending || !courseId || !difficulty || !validQuestionCount} className="h-auto min-h-12 w-full min-w-0 justify-between gap-3 whitespace-normal rounded-xl bg-accent px-4 py-2.5 text-[15px] font-bold shadow-[0_10px_24px_-14px_hsl(var(--accent))] hover:bg-accent/90" data-testid="button-start-practice">
+                  <span className="flex items-center">{start.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}{start.isPending ? 'Writing your questions…' : 'Generate question set'}</span>
                 </Button>
                 {start.isPending && <p className="text-xs text-muted-foreground" data-testid="status-generating">Building questions around your level and the concepts you missed. This can take a little while.</p>}
                 {startErr && !start.isPending && <p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">{startErr}</p>}
@@ -444,7 +468,7 @@ export default function Practice() {
                 </div>
                 <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3 text-xs">
                   <span className="font-bold text-primary">{finished.length ? `Last set: ${DIFF[latest?.difficulty ?? 1]}` : 'Not started'}</span>
-                  <span className="text-right text-muted-foreground">{!finished.length ? 'Your first set starts at the right level for you.' : `Next set: ${DIFF[nextLevel]}${nextLevel === 3 ? ', the top level' : ''}`}</span>
+                  {latest && <span className="text-right text-muted-foreground">Suggested level: {DIFF[nextLevel]}</span>}
                 </div>
               </section>
             </div>
@@ -461,7 +485,7 @@ export default function Practice() {
                   <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
                     <div className="w-full max-w-[15rem]"><SkillRadar stats={{}} /></div>
                     <h3 className="mt-4 font-display text-xl font-bold text-primary">No sets yet</h3>
-                    <p className="mt-1.5 max-w-md text-sm leading-relaxed text-muted-foreground">Generate your first five questions. Your results, explanations and skill shape will be saved here.</p>
+                    <p className="mt-1.5 max-w-md text-sm leading-relaxed text-muted-foreground">Generate your first set. Your results and explanations will be saved here.</p>
                     <Button asChild variant="outline" className="mt-5 min-h-11 rounded-xl" data-testid="link-practice-explore"><Link href="/explore">Browse internships <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
                   </div>
                 ) : (
@@ -470,9 +494,9 @@ export default function Practice() {
                       <div className="mx-auto w-full max-w-[15rem]"><SkillRadar stats={levelStats} /></div>
                       <div className="min-w-0">
                         <p className="text-xs font-bold uppercase tracking-[.14em] text-muted-foreground">Score trend</p>
-                        {trend.length > 1 ? <><ScoreTrend scores={trend} /><p className="text-xs text-muted-foreground">Last {trend.length} sets, oldest on the left. Out of 5.</p></>
+                        {trend.length > 1 ? <><ScoreTrend percentages={trend} /><p className="text-xs text-muted-foreground">Percentage scores for the last {trend.length} sets, oldest on the left.</p></>
                           : <p className="mt-2 text-sm text-muted-foreground">Finish one more set to see your trend.</p>}
-                        {latest && <p className="mt-3 rounded-xl bg-background px-3 py-2.5 text-sm text-foreground/80" data-testid="text-latest-adaptation"><span className="font-semibold text-primary">Why this level: </span>{latest.adaptationReason}</p>}
+                        {latest && <p className="mt-3 rounded-xl bg-background px-3 py-2.5 text-sm text-foreground/80" data-testid="text-latest-adaptation">{latest.adaptationReason}</p>}
                       </div>
                     </div>}
                     <ol className="divide-y divide-border">

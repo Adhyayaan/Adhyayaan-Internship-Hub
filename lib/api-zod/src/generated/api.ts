@@ -4909,6 +4909,9 @@ export const RequestMentorshipUploadBody = zod.object({
   "size": zod.number().int().min(requestMentorshipUploadBodySizeMin).max(requestMentorshipUploadBodySizeMax)
 })
 
+
+
+
 export const RequestMentorshipUploadResponse = zod.object({
   "uploadUrl": zod.string().url(),
   "uploadToken": zod.string(),
@@ -8382,9 +8385,19 @@ export const ListPracticeResponseItem = zod.object({
 export const ListPracticeResponse = zod.array(ListPracticeResponseItem)
 
 
+export const startPracticeBodyDifficultyMax = 3;
+
+export const startPracticeBodyQuestionCountDefault = 5;
+export const startPracticeBodyQuestionCountMin = 2;
+export const startPracticeBodyQuestionCountMax = 50;
+
+
+
 export const StartPracticeBody = zod.object({
   "courseId": zod.string(),
-  "language": zod.enum(['en', 'bn'])
+  "language": zod.enum(['en', 'bn']),
+  "difficulty": zod.number().int().min(1).max(startPracticeBodyDifficultyMax).optional(),
+  "questionCount": zod.number().int().min(startPracticeBodyQuestionCountMin).max(startPracticeBodyQuestionCountMax).default(startPracticeBodyQuestionCountDefault)
 })
 
 export const StartPracticeResponse = zod.object({
@@ -8422,8 +8435,8 @@ export const SubmitPracticeParams = zod.object({
 export const submitPracticeBodyAnswersItemSelectedIndexMin = 0;
 export const submitPracticeBodyAnswersItemSelectedIndexMax = 3;
 
-export const submitPracticeBodyAnswersMin = 5;
-export const submitPracticeBodyAnswersMax = 5;
+export const submitPracticeBodyAnswersMin = 2;
+export const submitPracticeBodyAnswersMax = 50;
 
 
 

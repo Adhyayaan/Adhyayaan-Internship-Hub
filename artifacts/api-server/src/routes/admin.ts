@@ -98,7 +98,11 @@ router.get("/admin/learners/:id", async (req, res): Promise<void> => {
       .from(enrollments).where(eq(enrollments.userId, id)).orderBy(desc(enrollments.createdAt)),
     db.select({ enrollmentId: workLogs.enrollmentId, total: sum(workLogs.hours), last: sql<string | null>`max(${workLogs.date})::text` }).from(workLogs)
       .where(eq(workLogs.userId, id)).groupBy(workLogs.enrollmentId),
-    db.select({ courseId: practiceAttempts.courseId, total: count(), average: avg(practiceAttempts.score) }).from(practiceAttempts)
+    db.select({
+      courseId: practiceAttempts.courseId,
+      total: count(),
+      average: avg(sql`100.0 * ${practiceAttempts.score} / nullif(jsonb_array_length(${practiceAttempts.questions}), 0)`),
+    }).from(practiceAttempts)
       .where(and(eq(practiceAttempts.userId, id), isNotNull(practiceAttempts.score))).groupBy(practiceAttempts.courseId),
     db.select({ courseId: studyProgress.courseId, total: count() }).from(studyProgress)
       .where(and(eq(studyProgress.userId, id), eq(studyProgress.read, true))).groupBy(studyProgress.courseId),

@@ -4790,6 +4790,16 @@ export const PracticeInputLanguage = {
 export interface PracticeInput {
   courseId: string;
   language: PracticeInputLanguage;
+  /**
+     * @minimum 1
+     * @maximum 3
+     */
+  difficulty?: number;
+  /**
+     * @minimum 2
+     * @maximum 50
+     */
+  questionCount?: number;
 }
 
 export interface PracticeAnswer {
@@ -4803,8 +4813,8 @@ export interface PracticeAnswer {
 
 export interface PracticeAnswers {
   /**
-     * @minItems 5
-     * @maxItems 5
+     * @minItems 2
+     * @maxItems 50
      */
   answers: PracticeAnswer[];
 }
