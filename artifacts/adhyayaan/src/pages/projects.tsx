@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'wouter';
-import { AlertCircle, Archive, ArrowUpRight, Check, ChevronDown, Circle, Clock3, ExternalLink, FileText, Info, Loader2, MessageCircleQuestion, Send, Sparkles, UploadCloud, X } from 'lucide-react';
+import { AlertCircle, Archive, Check, Circle, ClipboardList, Clock3, FileText, Loader2, MessageCircleQuestion, Send, Sparkles, UploadCloud, X } from 'lucide-react';
 import {
   getListEnrollmentsQueryKey, getListStudentProjectAssignmentsQueryKey, useListEnrollments,
   useListStudentProjectAssignments, useRequestPortfolioUpload, useRequestStudentProjectUpload, useSubmitStudentProject,
@@ -14,9 +14,13 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { CardSkeletons, Empty, ErrorPanel, PageHeader, SignInWall } from '@/components/app/bits';
+import { CardSkeletons, Empty, ErrorPanel, SignInWall } from '@/components/app/bits';
 import { errMsg, progressOf, statusLabel, useAuth, useInvalidateAll, useTitle } from '@/lib/app';
 import { useQueryClient } from '@tanstack/react-query';
+import { FileTypeBadges, HoursTrack, ProjectStages, ProjectsIllustration, ReadinessRing, RubricDonut } from '@/components/projects/project-visuals';
+import { parseRubricMarks } from '@/lib/project-rubric';
+import { projectStages } from '@/lib/project-stage';
+import { SubmissionsList, type SubmissionRow } from '@/components/projects/submissions';
 
 const validUrl = (s: string) => { try { const u = new URL(s); return u.protocol === 'https:' || u.protocol === 'http:'; } catch { return false; } };
 const maxFileBytes = 25 * 1024 * 1024;
@@ -36,6 +40,7 @@ const fileMimeFallback: Record<string, string> = {
   '.ipynb': 'application/x-ipynb+json',
 };
 const fileExtension = (name: string) => name.slice(name.lastIndexOf('.')).toLowerCase();
+const fileSize = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(bytes < 1024 * 1024 ? 2 : 1)} MB`;
 const displayDate = (value: string | Date | null) => {
   if (!value) return 'No deadline';
   const date = new Date(value);
@@ -49,6 +54,8 @@ function AssignedProjectCard({ assignment, onSubmitted }: { assignment: StudentP
   const [busy, setBusy] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
   const [fileError, setFileError] = useState('');
+  const [dragging, setDragging] = useState(false);
+  const rubricMarks = useMemo(() => parseRubricMarks(assignment.rubric), [assignment.rubric]);
   const requestUpload = useRequestStudentProjectUpload();
   const submit = useSubmitStudentProject();
   const queryClient = useQueryClient();
@@ -113,28 +120,37 @@ function AssignedProjectCard({ assignment, onSubmitted }: { assignment: StudentP
 
   return (
     <section className="ink-card overflow-hidden" data-testid={`assigned-project-${assignment.targetId}`}>
-      <div className="grid gap-5 border-b border-border/80 bg-secondary/35 p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_auto]">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pt-5 sm:px-6 sm:pt-6">
+        <div className="min-w-0 basis-72 grow">
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-accent">{assignment.courseTitle}</p>
-          <h2 className="mt-1 font-display text-xl font-semibold text-primary">{assignment.title}</h2>
-          <div className="mt-3">
-            <ProjectMarkdown content={assignment.instructions} label="project description" testId={`student-project-description-${assignment.targetId}`} />
-          </div>
+          <h2 className="mt-1 break-words font-display text-xl font-semibold text-primary sm:text-2xl">{assignment.title}</h2>
         </div>
-        <div className="flex items-start">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-primary">
-            <Clock3 className="h-3.5 w-3.5 text-accent" /> Due {displayDate(assignment.dueAt)}
-          </span>
+        <span className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-semibold text-primary" data-testid={`status-due-${assignment.targetId}`}>
+          <Clock3 aria-hidden className="h-3.5 w-3.5 text-accent" /> Due: {displayDate(assignment.dueAt)}
+        </span>
+      </div>
+
+      <div className="mx-5 mt-4 rounded-2xl border border-border/80 bg-secondary/35 p-4 sm:mx-6 sm:p-5">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-primary"><FileText aria-hidden className="h-4 w-4 text-accent" />Project overview</h3>
+        <div className="mt-2">
+          <ProjectMarkdown content={assignment.instructions} label="project description" testId={`student-project-description-${assignment.targetId}`} />
         </div>
       </div>
-      <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(260px,.72fr)]">
-        <form onSubmit={submitWork} className="space-y-4">
+
+      <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(280px,.8fr)]">
+        <form onSubmit={submitWork} className="min-w-0 space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor={`files-${assignment.targetId}`}>Project files</Label>
-            <label htmlFor={`files-${assignment.targetId}`} className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-background px-4 py-5 text-center transition-colors hover:border-primary/50 hover:bg-secondary/40">
-              <UploadCloud className="h-7 w-7 text-accent" />
-              <span className="mt-2 text-sm font-semibold text-primary">Choose files or a ZIP archive</span>
-              <span className="mt-1 text-xs text-muted-foreground">Up to 5 files · 25 MB each · 40 MB total</span>
+            <label
+              htmlFor={`files-${assignment.targetId}`}
+              onDragOver={(event) => { event.preventDefault(); if (!busy) setDragging(true); }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(event) => { event.preventDefault(); setDragging(false); if (!busy) chooseFiles(event.dataTransfer.files); }}
+              className={`flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-5 text-center transition-colors hover:border-primary/50 hover:bg-secondary/40 ${dragging ? 'border-primary bg-secondary/50' : 'border-border bg-background'}`}
+            >
+              <FileTypeBadges />
+              <span className="mt-3 text-sm font-semibold text-primary">Choose files or a ZIP archive</span>
+              <span className="mt-1 text-xs text-muted-foreground">Or drop them here · up to 5 files · 25 MB each · 40 MB total</span>
             </label>
             <input id={`files-${assignment.targetId}`} type="file" multiple accept=".zip,.pdf,.txt,.md,.csv,.json,.html,.htm,.xml,.yaml,.yml,.js,.jsx,.ts,.tsx,.py,.java,.c,.h,.cpp,.hpp,.cs,.go,.rs,.php,.rb,.sh,.sql,.ipynb,.png,.jpg,.jpeg,.webp,.docx,.pptx,.xlsx" className="sr-only" onChange={(event) => { chooseFiles(event.currentTarget.files); event.currentTarget.value = ''; }} disabled={busy} />
             {files.length > 0 && (
@@ -143,7 +159,7 @@ function AssignedProjectCard({ assignment, onSubmitted }: { assignment: StudentP
                   <div key={`${file.name}-${file.size}-${file.lastModified}`} className="flex min-h-10 items-center gap-2 rounded-lg bg-secondary/60 px-3 text-sm">
                     {fileExtension(file.name) === '.zip' ? <Archive className="h-4 w-4 shrink-0 text-accent" /> : <FileText className="h-4 w-4 shrink-0 text-accent" />}
                     <span className="min-w-0 flex-1 truncate">{file.name}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">{(file.size / (1024 * 1024)).toFixed(file.size < 1024 * 1024 ? 2 : 1)} MB</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{fileSize(file.size)}</span>
                     <button type="button" aria-label={`Remove ${file.name}`} className="rounded p-1 text-muted-foreground hover:bg-white hover:text-foreground" onClick={() => setFiles((current) => current.filter((_, i) => i !== index))} disabled={busy}><X className="h-4 w-4" /></button>
                   </div>
                 ))}
@@ -166,44 +182,41 @@ function AssignedProjectCard({ assignment, onSubmitted }: { assignment: StudentP
           </Button>
         </form>
 
-        <aside className="space-y-4">
-          <div className="rounded-xl border border-border bg-secondary/35 p-4">
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-primary"><ClipboardListIcon />How your guide will review it</h3>
-            <div className="mt-2">
-              <ProjectMarkdown content={assignment.rubric} label="review rubric" testId={`student-project-rubric-${assignment.targetId}`} />
-            </div>
+        <aside className="min-w-0 space-y-4">
+          <div className="rounded-2xl border border-border bg-card p-4 sm:p-5" data-testid={`rubric-card-${assignment.targetId}`}>
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-primary"><ClipboardList aria-hidden className="h-4 w-4 text-accent" />Guide review rubric</h3>
+            {rubricMarks.length > 0 ? (
+              <>
+                <p className="mb-3 mt-1 text-xs text-muted-foreground">Total: {rubricMarks.reduce((sum, c) => sum + c.marks, 0)} marks, split by criterion.</p>
+                <RubricDonut criteria={rubricMarks} />
+                <div className="mt-2">
+                  <ProjectMarkdown content={assignment.rubric} label="review rubric" hidePreview testId={`student-project-rubric-${assignment.targetId}`} />
+                </div>
+              </>
+            ) : (
+              <div className="mt-2">
+                <ProjectMarkdown content={assignment.rubric} label="review rubric" testId={`student-project-rubric-${assignment.targetId}`} />
+              </div>
+            )}
           </div>
-          <div className="rounded-xl border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger))]/[0.035] p-4">
-            <p className="flex items-center gap-2 text-sm font-semibold text-primary"><Sparkles className="h-4 w-4 text-accent" />AI-assisted review</p>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">Your files are checked against the guide’s rubric. You and your guide both see the AI review in Project submissions. It is a draft to learn from, not an official grade.</p>
+          <div className="flex gap-4 rounded-2xl border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger))]/[0.04] p-4 sm:p-5">
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-2 text-sm font-semibold text-primary"><Sparkles aria-hidden className="h-4 w-4 text-accent" />AI-assisted review</p>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">Your files are checked against the guide’s rubric. You and your guide both see the AI review in Project submissions. It is a draft to learn from, not an official grade.</p>
+            </div>
+            <span aria-hidden className="hidden shrink-0 flex-col items-center gap-1 pt-1 sm:flex">
+              <span className="flex h-7 w-10 items-center justify-center rounded-md border border-border bg-card"><FileText className="h-3.5 w-3.5 text-primary" /></span>
+              <span className="h-2 w-px bg-border" />
+              <span className="flex h-7 w-10 items-center justify-center rounded-md bg-[hsl(var(--ledger))]/15"><Sparkles className="h-3.5 w-3.5 text-[hsl(var(--ledger))]" /></span>
+              <span className="h-2 w-px bg-border" />
+              <span className="flex h-7 w-10 items-center justify-center rounded-md border border-border bg-card"><MessageCircleQuestion className="h-3.5 w-3.5 text-accent" /></span>
+            </span>
           </div>
         </aside>
       </div>
     </section>
   );
 }
-
-function ClipboardListIcon() {
-  return <FileText className="h-4 w-4 text-accent" />;
-}
-
-type ProjectFile = Enrollment['portfolioFiles'][number];
-type AiEvaluation = NonNullable<NonNullable<StudentProjectAssignment['latestSubmission']>['evaluation']>;
-
-/** One row of the submissions table: a guide-assigned project or a pathway reflection. */
-type SubmissionRow = {
-  key: string;
-  kind: 'guide' | 'pathway';
-  title: string;
-  course: string;
-  submittedAt: string | null;
-  version: number;
-  status: string;
-  files: ProjectFile[];
-  reflection: string;
-  projectUrl: string;
-  review: { status: 'pending' | 'ready' | 'failed'; evaluation: AiEvaluation | null } | null;
-};
 
 const isPathwaySubmitted = (e: Enrollment) =>
   statusLabel(e.status) === 'Awaiting mentor review' || ['completed', 'approved'].includes(e.status.toLowerCase());
@@ -225,236 +238,6 @@ function submissionRows(assigned: StudentProjectAssignment[], enrollments: Enrol
   return [...guide.sort((a, b) => (b.submittedAt ?? '').localeCompare(a.submittedAt ?? '')), ...pathway];
 }
 
-const fileSize = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(bytes < 1024 * 1024 ? 2 : 1)} MB`;
-
-function ReviewCell({ review }: { review: SubmissionRow['review'] }) {
-  if (!review) return <span className="text-sm text-muted-foreground">No AI review</span>;
-  if (review.status === 'pending') return <span className="inline-flex items-center gap-1.5 text-sm text-primary"><Loader2 aria-hidden className="h-4 w-4 animate-spin motion-reduce:animate-none" />Reviewing…</span>;
-  if (review.status === 'failed') return <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"><AlertCircle aria-hidden className="h-4 w-4 text-accent" />Not available</span>;
-  if (!review.evaluation) return <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"><AlertCircle aria-hidden className="h-4 w-4 text-accent" />Ready · refresh to load</span>;
-  const score = review.evaluation.overallScore;
-  return (
-    <span className="inline-flex items-center gap-2 text-sm">
-      <Sparkles aria-hidden className="h-4 w-4 text-accent" />
-      <span className="font-semibold text-primary">{score === null ? 'Ready' : <>{score}<span className="font-normal text-muted-foreground">/100</span></>}</span>
-      {score === null && <span className="text-muted-foreground">· not scored</span>}
-    </span>
-  );
-}
-
-function ScoreBar({ value, max, label, size = 'sm' }: { value: number; max: number; label: string; size?: 'sm' | 'lg' }) {
-  const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
-  return (
-    <div className={`w-full overflow-hidden rounded-full bg-primary/15 ${size === 'lg' ? 'h-2.5' : 'h-2'}`} role="img" aria-label={label}>
-      <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
-    </div>
-  );
-}
-
-function ReviewItems({ items, empty }: { items: string[]; empty: string }) {
-  if (!items.length) return <p className="text-sm text-muted-foreground">{empty}</p>;
-  return (
-    <ol className="grid gap-x-8 gap-y-3 lg:grid-cols-2">
-      {items.map((item, i) => (
-        <li key={i} className="flex min-w-0 gap-3 text-sm leading-6 text-foreground/85">
-          <span aria-hidden className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-secondary text-[11px] font-semibold text-primary">{i + 1}</span>
-          <span className="min-w-0 break-words">{item}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function AiReviewPanel({ review }: { review: NonNullable<SubmissionRow['review']> }) {
-  if (review.status === 'pending') {
-    return <p role="status" className="flex items-center gap-2 rounded-xl bg-secondary/60 p-4 text-sm text-muted-foreground"><Loader2 aria-hidden className="h-4 w-4 animate-spin text-accent motion-reduce:animate-none" />The AI review is being prepared. This page updates by itself.</p>;
-  }
-  if (review.status === 'failed') {
-    return <p className="flex items-start gap-2 rounded-xl bg-secondary/60 p-4 text-sm text-muted-foreground"><AlertCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-accent" />The AI review could not be completed. Your guide can run it again. Your files are saved.</p>;
-  }
-  if (!review.evaluation) {
-    return <p className="flex items-start gap-2 rounded-xl bg-secondary/60 p-4 text-sm text-muted-foreground"><AlertCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-accent" />Your AI review is ready, but this page could not load it. Refresh the page to see it.</p>;
-  }
-  const ev = review.evaluation;
-  const tabs = [
-    { id: 'improve', label: 'To improve', items: ev.improvements, empty: 'No improvements were listed.', Icon: ArrowUpRight, iconClass: 'text-accent' },
-    { id: 'strengths', label: 'Strengths', items: ev.strengths, empty: 'No strengths were listed.', Icon: Check, iconClass: 'text-[hsl(var(--ledger))]' },
-    { id: 'questions', label: 'Guide questions', items: ev.guideQuestions, empty: 'No questions were suggested.', Icon: MessageCircleQuestion, iconClass: 'text-primary' },
-    { id: 'limits', label: 'Not checked', items: ev.limitations, empty: 'The AI did not report any limits.', Icon: Info, iconClass: 'text-muted-foreground' },
-  ];
-  return (
-    <div className="overflow-hidden rounded-2xl border bg-card" data-testid="ai-review">
-      {/* Scorecard: one headline number beside the summary. */}
-      <div className="grid gap-5 border-b bg-[hsl(var(--ledger))]/[0.04] p-5 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8 md:p-6">
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 text-sm font-semibold text-primary"><Sparkles aria-hidden className="h-4 w-4 text-accent" />AI review</p>
-          {ev.overallScore === null ? (
-            <p className="mt-3 text-lg font-semibold text-primary">Not scored</p>
-          ) : (
-            <>
-              <p className="mt-2 font-sans text-5xl font-semibold leading-none text-primary" data-testid="ai-overall-score">{ev.overallScore}<span className="ml-1 text-lg font-normal text-muted-foreground">/ 100</span></p>
-              <div className="mt-3"><ScoreBar value={ev.overallScore} max={100} size="lg" label={`Overall ${ev.overallScore} out of 100`} /></div>
-            </>
-          )}
-          <p className="mt-3 text-xs leading-5 text-muted-foreground">A draft to learn from, not an official grade. Your guide makes the final decision.</p>
-        </div>
-        <div className="min-w-0">
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Summary</h4>
-          <p className="mt-2 max-w-prose break-words text-[15px] leading-7 text-foreground/90">{ev.summary}</p>
-        </div>
-      </div>
-
-      {/* Criteria: scannable rows; feedback and evidence open on demand. */}
-      {ev.criteria.length > 0 && (
-        <div className="border-b p-5 md:p-6">
-          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <h4 className="text-sm font-semibold text-primary">Scores by rubric criterion</h4>
-            <p className="text-xs text-muted-foreground">Open a criterion to read its feedback and evidence.</p>
-          </div>
-          <ul className="divide-y rounded-xl border" data-testid="ai-criteria">
-            {ev.criteria.map((c, i) => (
-              <li key={i}>
-                <details className="group">
-                  <summary className="grid min-h-12 cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-2.5 hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:grid-cols-[minmax(0,1fr)_minmax(8rem,14rem)_3.5rem_1.25rem] [&::-webkit-details-marker]:hidden">
-                    <span className="min-w-0 break-words text-sm font-medium text-primary">{c.criterion}</span>
-                    <span className="col-span-2 row-start-2 md:col-span-1 md:row-start-auto"><ScoreBar value={c.score} max={c.maxScore} label={`${c.score} out of ${c.maxScore}`} /></span>
-                    <span className="text-right text-sm font-semibold tabular-nums text-primary">{c.score}<span className="font-normal text-muted-foreground">/{c.maxScore}</span></span>
-                    <ChevronDown aria-hidden className="hidden h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none md:block" />
-                  </summary>
-                  <div className="space-y-2 bg-secondary/25 px-4 pb-4 pt-3">
-                    <p className="max-w-prose break-words text-sm leading-6 text-foreground/85">{c.feedback}</p>
-                    {c.evidence && <p className="max-w-prose break-words border-l-2 border-accent/40 pl-3 text-xs leading-5 text-muted-foreground"><span className="font-semibold text-foreground/70">Evidence · </span>{c.evidence}</p>}
-                  </div>
-                </details>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {/* Feedback lists as tabs, so the review stays short. */}
-      <Tabs defaultValue="improve" className="p-5 md:p-6">
-        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-xl bg-secondary/70 p-1">
-          {tabs.map(({ id, label, items, Icon, iconClass }) => (
-            <TabsTrigger key={id} value={id} className="min-h-10 gap-1.5 rounded-lg px-3 text-xs sm:text-sm" data-testid={`ai-tab-${id}`}>
-              <Icon aria-hidden className={`h-4 w-4 ${iconClass}`} />{label}<span className="rounded-full bg-background/80 px-1.5 text-[10px] tabular-nums text-muted-foreground">{items.length}</span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        {tabs.map(({ id, items, empty }) => (
-          <TabsContent key={id} value={id} className="mt-4">
-            {id === 'questions' && items.length > 0 && <p className="mb-3 text-xs text-muted-foreground">Your guide may ask questions like these. Practise explaining your answers in your own words.</p>}
-            <ReviewItems items={items} empty={empty} />
-          </TabsContent>
-        ))}
-      </Tabs>
-    </div>
-  );
-}
-
-function SubmissionDetail({ row }: { row: SubmissionRow }) {
-  return (
-    <div className="space-y-5 p-4 sm:p-5">
-      {/* The learner's own submission, as one compact band. */}
-      <div className="rounded-2xl border bg-card p-4">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h4 className="text-sm font-semibold text-primary">Your submission</h4>
-          <span className="text-xs text-muted-foreground">{row.files.length} {row.files.length === 1 ? 'file' : 'files'}</span>
-          {row.projectUrl && validUrl(row.projectUrl) && (
-            <a href={row.projectUrl} target="_blank" rel="noreferrer" className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <ExternalLink aria-hidden className="h-4 w-4" />Open project link
-            </a>
-          )}
-        </div>
-        {row.files.length ? (
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {row.files.map((file) => <li key={file.id} className="min-w-0 max-w-full">
-              <a href={file.downloadUrl} className="flex min-h-10 min-w-0 max-w-full items-center gap-2 rounded-lg border bg-background px-3 text-sm hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                {file.isArchive ? <Archive aria-hidden className="h-4 w-4 shrink-0 text-accent" /> : <FileText aria-hidden className="h-4 w-4 shrink-0 text-accent" />}
-                <span className="min-w-0 truncate font-medium text-primary">{file.fileName}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{fileSize(file.size)}</span>
-              </a>
-            </li>)}
-          </ul>
-        ) : <p className="mt-2 text-sm text-muted-foreground">No files were attached.</p>}
-        {row.reflection && (
-          <details className="mt-3 rounded-xl bg-secondary/40 px-3 py-2">
-            <summary className="min-h-8 cursor-pointer py-1 text-sm font-semibold text-primary">Your reflection</summary>
-            <p className="mt-1 max-w-prose whitespace-pre-wrap break-words pb-2 text-sm leading-6 text-foreground/85">{row.reflection}</p>
-          </details>
-        )}
-        {!row.review && <p className="mt-3 text-sm text-muted-foreground">Your mentor will review this work. This is a submission, not approval or certification.</p>}
-      </div>
-      {row.review && <AiReviewPanel review={row.review} />}
-    </div>
-  );
-}
-
-function SubmissionsTable({ rows, openRow, onToggle }: { rows: SubmissionRow[]; openRow: string | null; onToggle: (key: string) => void }) {
-  const ready = rows.filter((r) => r.review?.status === 'ready' && r.review.evaluation).length;
-  const pending = rows.filter((r) => r.review?.status === 'pending').length;
-  return (
-    <section className="space-y-3" aria-labelledby="submissions-heading">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 id="submissions-heading" className="font-display text-xl font-semibold text-primary">Your submissions</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">Open a row to see its files, your reflection and the AI review.</p>
-        </div>
-        <p className="text-sm text-muted-foreground" data-testid="submissions-summary">
-          {rows.length} submitted · {ready} AI {ready === 1 ? 'review' : 'reviews'} ready{pending ? ` · ${pending} in progress` : ''}
-        </p>
-      </div>
-      <div className="ink-card overflow-hidden">
-        <table className="w-full border-collapse text-left max-md:block md:table-fixed" data-testid="table-submissions">
-          <thead className="bg-secondary/50 text-xs text-muted-foreground max-md:sr-only">
-            <tr>
-              <th scope="col" className="px-4 py-3 font-medium">Project</th>
-              <th scope="col" className="w-36 px-4 py-3 font-medium">Submitted</th>
-              <th scope="col" className="w-20 px-4 py-3 font-medium">Files</th>
-              <th scope="col" className="w-44 px-4 py-3 font-medium">AI review</th>
-              <th scope="col" className="w-28 px-4 py-3 font-medium"><span className="sr-only">Details</span></th>
-            </tr>
-          </thead>
-          {rows.map((row) => {
-            const open = openRow === row.key;
-            const detailId = `submission-detail-${row.key.replace(':', '-')}`;
-            return (
-              <tbody key={row.key} className="border-t first:border-t-0 max-md:block" data-testid={`submission-row-${row.key}`}>
-                <tr className={`max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1 max-md:p-4 ${open ? 'bg-secondary/30' : ''}`}>
-                  <td className="px-4 py-3 align-top max-md:col-span-2 max-md:p-0">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-accent">{row.kind === 'guide' ? 'Guide project' : 'Pathway reflection'}</p>
-                    <p className="break-words font-semibold text-primary">{row.title}</p>
-                    <p className="break-words text-xs text-muted-foreground">{row.course} · {row.status}</p>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 align-top text-sm max-md:col-start-1 max-md:row-start-2 max-md:p-0 max-md:text-xs max-md:text-muted-foreground">
-                    <span className="md:hidden">Submitted </span>{row.submittedAt ? displayDate(row.submittedAt) : '—'}{row.version > 1 ? ` · v${row.version}` : ''}
-                  </td>
-                  <td className="px-4 py-3 align-top text-sm max-md:col-start-2 max-md:row-start-2 max-md:p-0 max-md:text-right max-md:text-xs max-md:text-muted-foreground">
-                    {row.files.length}<span className="md:hidden"> {row.files.length === 1 ? 'file' : 'files'}</span>
-                  </td>
-                  <td className="px-4 py-3 align-top max-md:col-start-1 max-md:row-start-3 max-md:self-center max-md:p-0 max-md:pt-1">
-                    <ReviewCell review={row.review} />
-                  </td>
-                  <td className="px-4 py-2 text-right align-top max-md:col-start-2 max-md:row-start-3 max-md:p-0 max-md:pt-1">
-                    <Button type="button" variant={open ? 'secondary' : 'outline'} size="sm" className="min-h-10" aria-expanded={open} aria-controls={detailId} onClick={() => onToggle(row.key)} data-testid={`button-toggle-${row.key}`}>
-                      {open ? 'Hide' : 'View'}<ChevronDown aria-hidden className={`ml-1.5 h-4 w-4 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
-                    </Button>
-                  </td>
-                </tr>
-                {open && (
-                  <tr id={detailId} className="max-md:block">
-                    <td colSpan={5} className="border-t bg-background/60 p-0 max-md:block"><SubmissionDetail row={row} /></td>
-                  </tr>
-                )}
-              </tbody>
-            );
-          })}
-        </table>
-      </div>
-    </section>
-  );
-}
-
 function ProjectCard({ e, onSubmitted }: { e: Enrollment; onSubmitted?: (enrollmentId: string) => void }) {
   const [url, setUrl] = useState(e.projectUrl);
   const [refl, setRefl] = useState(e.reflection);
@@ -467,6 +250,7 @@ function ProjectCard({ e, onSubmitted }: { e: Enrollment; onSubmitted?: (enrollm
   const [uploadProgress, setUploadProgress] = useState('');
   const [fileError, setFileError] = useState('');
   const [coach, setCoach] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const p = progressOf(e);
   const submitted = statusLabel(e.status) === 'Awaiting mentor review';
   const savedFileBytes = e.portfolioFiles.reduce((total, file) => total + file.size, 0);
@@ -543,12 +327,16 @@ function ProjectCard({ e, onSubmitted }: { e: Enrollment; onSubmitted?: (enrollm
   };
 
   return (
-    <section className="ink-card rise grid gap-6 p-6 lg:grid-cols-[1.4fr_1fr]" data-testid={`project-${e.id}`}>
-      <div className="space-y-4">
+    <section className="ink-card rise grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(280px,.8fr)]" data-testid={`project-${e.id}`}>
+      <div className="min-w-0 space-y-4">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-accent">{e.hours}-hour pathway · {statusLabel(e.status)}</p>
-          <h2 className="mt-1 font-display text-2xl font-semibold text-primary">{e.course.title}</h2>
+          <h2 className="mt-1 break-words font-display text-xl font-semibold text-primary sm:text-2xl">{e.course.title}</h2>
           <p className="mt-1 text-sm text-muted-foreground">Deliverable: {e.course.deliverable}</p>
+        </div>
+        <div>
+          <HoursTrack logged={e.loggedHours} target={e.hours} />
+          <p className="mt-1 text-xs text-muted-foreground">Hours logged in your logbook · modules done {p.done}/{p.mods.length}</p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`url-${e.id}`}>Repository or project URL</Label>
@@ -560,10 +348,16 @@ function ProjectCard({ e, onSubmitted }: { e: Enrollment; onSubmitted?: (enrollm
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`portfolio-files-${e.id}`}>Project files <span className="font-normal text-muted-foreground">(optional)</span></Label>
-          <label htmlFor={`portfolio-files-${e.id}`} className={`flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-background px-3 py-4 text-center transition-colors hover:border-primary/50 hover:bg-secondary/40 ${submitted ? 'pointer-events-none opacity-60' : ''}`}>
-            <UploadCloud className="h-6 w-6 text-accent" />
+          <label
+            htmlFor={`portfolio-files-${e.id}`}
+            onDragOver={(event) => { event.preventDefault(); if (!submitted && !mode) setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => { event.preventDefault(); setDragging(false); if (!submitted && !mode) choosePortfolioFiles(event.dataTransfer.files); }}
+            className={`flex min-h-28 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-3 py-4 text-center transition-colors hover:border-primary/50 hover:bg-secondary/40 ${dragging ? 'border-primary bg-secondary/50' : 'border-border bg-background'} ${submitted ? 'pointer-events-none opacity-60' : ''}`}
+          >
+            <UploadCloud aria-hidden className="h-6 w-6 text-accent" />
             <span className="mt-1 text-sm font-semibold text-primary">Choose files or a ZIP archive</span>
-            <span className="mt-1 text-xs text-muted-foreground">Up to five files or one ZIP · 25 MB per file · 40 MB per save</span>
+            <span className="mt-1 text-xs text-muted-foreground">Or drop them here · up to five files or one ZIP · 25 MB per file · 40 MB per save</span>
           </label>
           <input
             id={`portfolio-files-${e.id}`}
@@ -603,12 +397,18 @@ function ProjectCard({ e, onSubmitted }: { e: Enrollment; onSubmitted?: (enrollm
           {uploadProgress && <p role="status" className="text-xs text-muted-foreground">{uploadProgress}</p>}
         </div>
       </div>
-      <div className="rounded-2xl bg-secondary/60 p-5">
-        <h3 className="font-display text-lg font-semibold text-primary">Ready for your mentor?</h3>
+      <div className="self-start rounded-2xl border border-border/80 bg-secondary/45 p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="font-display text-lg font-semibold text-primary">Ready for your mentor?</h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">{checks.filter((c) => c.ok).length} of {checks.length} checks done</p>
+          </div>
+          <ReadinessRing done={checks.filter((c) => c.ok).length} total={checks.length} />
+        </div>
         <ul className="mt-3 space-y-2 text-sm">
           {checks.map((c) => (
             <li key={c.l} className={`flex items-start gap-2 ${c.ok ? '' : 'text-muted-foreground'}`}>
-              {c.ok ? <Check className="mt-0.5 h-4 w-4 text-accent" /> : <Circle className="mt-0.5 h-4 w-4" />}{c.l}
+              {c.ok ? <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--ledger))]" /> : <Circle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />}<span><span className="sr-only">{c.ok ? 'Done: ' : 'To do: '}</span>{c.l}</span>
             </li>
           ))}
         </ul>
@@ -616,8 +416,8 @@ function ProjectCard({ e, onSubmitted }: { e: Enrollment; onSubmitted?: (enrollm
           <p className="mt-5 rounded-xl bg-primary p-3 text-sm text-primary-foreground" data-testid={`status-submitted-${e.id}`}>Awaiting mentor review. This is a submission, not approval or certification.</p>
         ) : (
           <div className="mt-5 flex flex-col gap-2">
-            <Button variant="outline" onClick={() => save(false)} disabled={!!mode} data-testid={`button-save-draft-${e.id}`}>{mode === 'draft' && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save draft</Button>
-            <Button onClick={() => save(true)} disabled={!ready || !!mode} className="bg-accent hover:bg-accent/90" data-testid={`button-submit-${e.id}`}>{mode === 'submit' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}Submit for mentor review</Button>
+            <Button variant="outline" className="min-h-11 bg-card" onClick={() => save(false)} disabled={!!mode} data-testid={`button-save-draft-${e.id}`}>{mode === 'draft' && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save draft</Button>
+            <Button onClick={() => save(true)} disabled={!ready || !!mode} className="min-h-11 bg-accent hover:bg-accent/90" data-testid={`button-submit-${e.id}`}>{mode === 'submit' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}Submit for mentor review</Button>
             {!ready && <p className="text-xs text-muted-foreground">Finish the checklist to submit. You can save a draft anytime.</p>}
           </div>
         )}
@@ -682,7 +482,15 @@ export default function Projects() {
 
   return (
     <div>
-      <PageHeader kicker="Projects" title="Show the work, then say what you learned" sub="Finish your project work, then see your submissions and their AI reviews in one place. AI reviews are drafts to learn from, not official grades." />
+      <header className="rise mb-6 grid min-w-0 gap-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+        <div className="min-w-0 max-w-2xl">
+          <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.2em] text-accent">Projects</p>
+          <h1 className="font-display text-[clamp(2rem,8vw,3rem)] font-semibold leading-[1.05] text-primary md:text-5xl">Show the work, then say what you learned</h1>
+          <p className="mt-3 max-w-prose text-base leading-relaxed text-muted-foreground">Finish your project work, then see your submissions and their AI reviews in one place. AI reviews are drafts to learn from, not official grades.</p>
+        </div>
+        <div className="hidden w-56 md:block lg:w-64"><ProjectsIllustration /></div>
+      </header>
+      {user && !user.isGuide && !user.isAdmin && assigned.data && <ProjectStages {...projectStages(assigned.data)} />}
       {isLoading ? <CardSkeletons n={1} h="h-80" /> : !user ? <SignInWall what="manage your projects" /> : q.isLoading ? <CardSkeletons n={1} h="h-80" /> : q.error ? <ErrorPanel error={q.error} onRetry={() => q.refetch()} /> : !q.data?.length ? (
         <Empty title="No project yet" body="Projects belong to a pathway. Enroll first, then return here." action={<Button asChild data-testid="button-empty-explore"><Link href="/explore">Explore internships</Link></Button>} />
       ) : (
@@ -740,7 +548,7 @@ export default function Projects() {
             {assigned.isLoading ? <CardSkeletons n={1} h="h-56" /> : assigned.error ? (
               <ErrorPanel error={assigned.error} onRetry={() => assigned.refetch()} />
             ) : rows.length ? (
-              <SubmissionsTable rows={rows} openRow={openRow} onToggle={(key) => setOpenRow((current) => current === key ? null : key)} />
+              <SubmissionsList rows={rows} openRow={openRow} onToggle={(key) => setOpenRow((current) => current === key ? null : key)} />
             ) : (
               <Empty title="No project submissions yet" body="When you submit a guide-assigned project or a pathway reflection, you can see it and its AI review here." action={<Button type="button" variant="outline" onClick={() => setActiveTab('work')}>Go to project work</Button>} />
             )}

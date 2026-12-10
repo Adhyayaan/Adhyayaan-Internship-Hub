@@ -28,17 +28,20 @@ export function ProjectMarkdown({
   content,
   label = 'Description',
   testId,
+  hidePreview = false,
 }: {
   content: string;
   label?: string;
   testId: string;
+  /** Show only the toggle while collapsed, for when a summary is already shown above it. */
+  hidePreview?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const contentId = useId();
   const markdown = content.trim();
   if (!markdown) return null;
 
-  const isCollapsible = markdown.length > collapseAfterCharacters || markdown.split('\n').length > 7;
+  const isCollapsible = hidePreview || markdown.length > collapseAfterCharacters || markdown.split('\n').length > 7;
 
   return (
     <div className="min-w-0" data-testid={testId}>
@@ -49,6 +52,8 @@ export function ProjectMarkdown({
         >
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{markdown}</ReactMarkdown>
         </div>
+      ) : hidePreview ? (
+        <div id={contentId} hidden />
       ) : (
         <p id={contentId} className="line-clamp-3 text-sm leading-6 text-foreground/85">
           {toPreview(markdown)}
