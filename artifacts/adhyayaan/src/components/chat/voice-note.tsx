@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, Mic, Square, Trash2, Volume2, X } from 'lucide-react';
 import { MAX_VOICE_NOTE_BYTES, MAX_VOICE_NOTE_SECONDS, VOICE_NOTE_TYPES } from './voice-note-config';
 
@@ -20,6 +20,8 @@ export function VoiceNoteRecorder({
   testId,
   compact = false,
   onRecordingChange,
+  idleIcon,
+  idleClassName,
 }: {
   file: File | null;
   duration: number;
@@ -29,6 +31,9 @@ export function VoiceNoteRecorder({
   /** One-row chat composer: an icon-only mic button and a single-line preview. */
   compact?: boolean;
   onRecordingChange?: (recording: boolean) => void;
+  /** Compact only: replaces the idle mic icon and its button styling. */
+  idleIcon?: ReactNode;
+  idleClassName?: string;
 }) {
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -140,8 +145,8 @@ export function VoiceNoteRecorder({
 
   const compactRoot = compact && (recording || file) ? "flex min-w-0 flex-1 flex-wrap items-center gap-2" : "flex min-w-0 flex-wrap items-center gap-2";
   return <div className={compact ? compactRoot : "flex min-w-0 flex-wrap items-center gap-2"} data-testid={`${testId}-voice-control`}>
-    {compact && !file && !recording && <button type="button" onClick={() => void startRecording()} disabled={disabled} aria-label="Record a voice note" title="Voice note" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" data-testid={`${testId}-record`}>
-      <Mic className="h-5 w-5" />
+    {compact && !file && !recording && <button type="button" onClick={() => void startRecording()} disabled={disabled} aria-label="Record a voice note" title="Voice note" className={idleClassName ?? "grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"} data-testid={`${testId}-record`}>
+      {idleIcon ?? <Mic className="h-5 w-5" />}
     </button>}
     {compact && file && previewUrl && <div className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-full border border-border bg-background pl-1 pr-3" data-testid={`${testId}-preview`}>
       <button type="button" onClick={() => { onChange(null, 0); setError(""); }} disabled={disabled} aria-label="Discard voice note" title="Discard" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50" data-testid={`${testId}-discard`}><Trash2 className="h-4 w-4" /></button>
