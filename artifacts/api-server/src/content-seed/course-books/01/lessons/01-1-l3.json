@@ -1,0 +1,425 @@
+{
+  "id": "01-1-l3",
+  "title": "Consent, privacy and protecting personal information",
+  "minutes": 100,
+  "blocks": [
+    {
+      "type": "paragraph",
+      "heading": "Why this lesson matters",
+      "body": "In Lesson 2 you learned the principles of research ethics. This lesson turns two of them, voluntary participation and confidentiality, into documents you can actually use. You will write a consent script, an information sheet and a plan for protecting what people tell you.\n\nThese documents matter for three reasons. First, they protect the people you survey. A family in a ward or a village is trusting a stranger with details about their home and their life. Second, they protect you. If anyone later asks how you treated respondents, your consent records and storage plan are your evidence. Third, they are part of your final portfolio. Your capstone dataset must be anonymised. That is only possible if you collect and store data carefully from the very first doorstep. You cannot fix careless handling at the end.\n\nBy the end of this lesson you will have first drafts of your consent script, information sheet and permission request letter. Together they form your ethics and consent pack. This is the first milestone your guide must approve. Nothing in the pack is final until your guide says so. Your topic will become sharper in Chapter 2, so expect to update the pack after that."
+    },
+    {
+      "type": "paragraph",
+      "heading": "What informed consent really means",
+      "body": "In Lesson 2 you learned that taking part in research must be voluntary. Informed consent is how you put that principle into practice at every single doorstep. The word 'informed' is as important as the word 'consent'. Some people say yes without understanding what they are agreeing to. They have not really given informed consent.\n\nInformed consent has four parts. First, information. The person hears who you are, what the survey is about, how long it takes and what will happen to their answers. Second, understanding. They actually follow what you said, in a language they are comfortable with. Third, free choice. They decide without pressure, and saying no costs them nothing. Fourth, a continuing right to stop. Consent is not a switch you turn on once. A person who agreed at the start can still skip a question or end the interview halfway.\n\nConsent belongs to the person you interview. If a husband says 'ask my wife', the wife still decides for herself. If a neighbour says 'they will all agree', each household still decides. If a child opens the door, ask politely whether an adult is at home. As you learned in Lesson 2, you do not interview anyone under 18 unless your guide has given specific approval."
+    },
+    {
+      "type": "paragraph",
+      "heading": "Spoken and written consent",
+      "body": "There are two common ways to record consent. With written consent, the respondent reads the information sheet, or has it read to them, and then signs a consent form. With spoken consent, also called verbal consent, you read a short script and the person says yes aloud. You then record that yes on a consent sheet with the date and your initials.\n\nEach method has strengths. Written consent leaves clear evidence. But a signature is itself personal data, and some people do not want to sign papers for a stranger. Some people cannot read or write, and asking them to sign can embarrass them. Spoken consent is often more respectful in community surveys, especially on low-risk topics such as water supply or travel time. However, it depends on you recording it honestly every time.\n\nYour guide and your college decide which method you use. Some colleges require written consent from every respondent. Others accept spoken consent for low-risk surveys. Do not choose on your own.\n\nWhichever method you use, you need two documents. The consent script is the short text you read aloud at the start of every interview. The information sheet is a printed page the respondent can keep, so they still have the contact details after you leave. The list below shows the seven parts of a good information sheet. The consent form adds an eighth part: the record of the person's decision."
+    },
+    {
+      "type": "list",
+      "heading": "What your information sheet should tell people",
+      "items": [
+        "Who you are: your name, your college, and that you are a student on a supervised internship.",
+        "Why: the topic of the survey and what you will do with the answers, for example a student report and a short presentation at your college.",
+        "What taking part involves: roughly how long it takes and what kind of questions you will ask.",
+        "Their rights: taking part is their choice, they can skip any question, and they can stop at any time with no problem. Also say until what date they can ask for their answers to be removed. Agree this date with your guide.",
+        "Privacy: their name will not go on the answer form, forms will be kept locked, and the report will show only totals and percentages.",
+        "Risks and benefits, stated honestly: usually a little lost time and perhaps a question they find uncomfortable. There is no payment and no direct benefit.",
+        "Contact: who to ask if they have a question or complaint later. This is usually your guide or your college department, not your personal phone number."
+      ]
+    },
+    {
+      "type": "video",
+      "heading": "Consent form walkthrough",
+      "transcript": "Hello. In this video we will walk through a sample consent form, one section at a time. The form is for a fictional survey about drinking water in a ward in Howrah. The college, the ward and the people are all made up. On the left you see English. On the right you see the same text in Bengali. Your own form will follow your guide's template, but it will usually have the same parts.\n\nSection one is who you are. It gives the name of the survey, the student's name and college, and says this is a supervised student internship. People have a right to know who is asking. Notice what it does not say. It does not say 'government survey'. You are not from the government, so you never suggest that you are.\n\nSection two is the purpose. Two short sentences: what the survey is about, and that the answers will be used for a student report and a presentation at the college. It does not say 'to get you a new water connection'. The student cannot promise that, so the form does not promise it.\n\nSection three is what taking part involves. About twelve minutes, around twenty questions, mostly with fixed choices. People need this to decide whether they have time right now.\n\nSection four is the most important: your rights. Look at the three lines highlighted in yellow. Taking part is your choice. You can skip any question. You can stop at any time, and there is no problem if you do. The last line gives the date until which a person can ask for their answers to be removed. In Bengali, the first line says: অংশগ্রহণ সম্পূর্ণ স্বেচ্ছামূলক. When you use your form, read this part slowly.\n\nSection five is privacy. Names are not written on the answer form. Each form gets a number instead. Forms are kept locked. The report shows only totals and percentages, never one household's answers. Notice the careful wording. It does not say 'nobody will ever know anything'. It promises only what the student can actually do.\n\nSection six is risks and benefits. There is no payment and no direct benefit. The main risk is some lost time, or feeling uncomfortable with a question, which the person can skip.\n\nSection seven is contact. If someone has a question or complaint later, who do they call? This form gives the guide's name and the college department's phone number. Ask your guide whose details to put here. Many guides prefer that students do not share a personal number.\n\nSection eight is the consent record. There are two boxes: 'Agreed' and 'Did not agree'. There is a line for the respondent ID, the date and the interviewer's initials. If your guide asks for written consent, there is also a space for a signature or thumb impression. This sheet is stored separately from the answer form. The only link between them is the respondent ID.\n\nFinally, the respondent keeps a copy of sections one to seven, so they still have the contact details after you leave.\n\nSo, eight parts: who, why, what, rights, privacy, risks and benefits, contact, and the record. Pause the video now and check your own draft against them.",
+      "durationMinutes": 4,
+      "slotId": "01-v04",
+      "storyboard": [
+        "Shot 1: Title card 'Consent form walkthrough' with a banner reading 'Fictional example'.",
+        "Shot 2: The full bilingual form, English on the left and Bengali on the right, with eight numbered sections.",
+        "Shot 3: Zoom on sections 1 and 2. The word 'student' is highlighted, and a crossed-out phrase 'government survey' appears beside it.",
+        "Shot 4: Zoom on section 3, with 'about 12 minutes' circled.",
+        "Shot 5: Section 4, with three lines highlighted in yellow and the Bengali line enlarged.",
+        "Shot 6: Section 5, with a split screen comparing the honest wording and the over-promise 'nobody will ever know'.",
+        "Shot 7: Sections 6 and 7, with the contact box showing a placeholder for the guide's name and the department number.",
+        "Shot 8: Section 8, the consent record. An arrow shows the sheet going into 'Box A' and the answer form going into 'Box B', linked by the ID R001.",
+        "Shot 9: A recap checklist of the eight parts, ticked one by one."
+      ],
+      "onScreenText": [
+        "Consent form walkthrough",
+        "All names, places and numbers are fictional",
+        "1 Who you are  2 Purpose  3 What it involves  4 Your rights",
+        "5 Privacy  6 Risks and benefits  7 Contact  8 Consent record",
+        "অংশগ্রহণ সম্পূর্ণ স্বেচ্ছামূলক = Taking part is completely your choice",
+        "আপনি যেকোনো সময় থামাতে পারেন = You can stop at any time",
+        "Promise only what you can do",
+        "The respondent ID links the two sheets. Names never go on the answer form.",
+        "Pause and check your draft"
+      ]
+    },
+    {
+      "type": "paragraph",
+      "heading": "Writing so that people really understand",
+      "body": "A consent script only works if people understand it. Write it for the person at the doorstep, not for your examiner. Use short sentences and everyday words. 'How your family gets drinking water' is better than 'water supply infrastructure'. 'Your name will not be written on the form' is clearer than 'your data will remain confidential'.\n\nWrite your script in English first, because your guide needs to read it. Then translate it into the language people in your community actually speak at home. In much of West Bengal this will be Bengali. In some areas it may be Hindi, Urdu, Nepali, Santali or another language, and many people mix languages. Ask your guide if you are not sure. Do not translate word for word. Translate the meaning, using the words a neighbour would use. In Chapter 3 you will learn back-translation, which is a careful way to check a translation. For now, ask a fluent speaker to read your translation and point out any words that sound odd or too formal.\n\nKeep the spoken script short. Aim for under one minute when you read it aloud, which is about 120 to 150 words. People stop listening if the introduction is long. The information sheet can hold more detail, because people can read it later at their own pace."
+    },
+    {
+      "type": "worked_example",
+      "heading": "Fixing a first-draft consent script",
+      "context": "Rahul is a fictional final-year student at a fictional college in Howrah. His working topic is how families in one ward get drinking water. Here is the first draft of his consent script: 'Hello, I am conducting a survey on behalf of the college regarding water supply infrastructure. Your cooperation is requested. Please answer all questions. The information will be confidential and may help improve water supply in your area.'",
+      "steps": [
+        {
+          "title": "Read it as the respondent would",
+          "body": "Rahul imagines an elderly woman hearing this at her door. Words like 'infrastructure' and 'cooperation' are formal and hard to follow, even in translation. She would not know how long it takes or that she can say no."
+        },
+        {
+          "title": "List what is wrong",
+          "body": "Rahul finds five problems. 1. Jargon. 2. 'Please answer all questions' contradicts her right to skip. 3. 'May help improve water supply' sounds like a promise of benefit. 4. 'Confidential' is not explained. 5. There is nothing about time, stopping or questions."
+        },
+        {
+          "title": "Rewrite it in plain words",
+          "body": "New version: 'Namaskar. My name is Rahul. I am a final-year student at [college name]. For my college internship, I am doing a survey about how families in this area get drinking water. It takes about 12 minutes. Taking part is your choice. You can skip any question, and you can stop at any time. I will not write your name on the answer form. My report will show only totals, like 30 out of 100 homes, never one family's answers. This is a student project, so I cannot promise any change in the water supply. Do you have any questions? Would you like to take part?'"
+        },
+        {
+          "title": "Test it as speech",
+          "body": "Rahul reads it aloud and times it at about 50 seconds. He translates the meaning into Bengali and asks his aunt, a fluent speaker, to listen. She says one Bengali word sounds like a government notice, so he swaps it for an everyday word. He marks short pauses after the rights sentences."
+        },
+        {
+          "title": "Prepare the refusal line",
+          "body": "Rahul writes down exactly what he will say if someone says no: 'No problem at all. Thank you for your time.' He adds a column on his tracking sheet for refusals, recorded by house number only."
+        }
+      ],
+      "takeaway": "A good consent script is short, plain and honest. It names you, the purpose, the time, the right to skip and stop, what happens to names, and what you cannot promise. Then it invites questions and makes it easy to say no."
+    },
+    {
+      "type": "paragraph",
+      "heading": "At the doorstep: checking understanding and accepting no",
+      "body": "Reading the script is not enough. After you finish, ask 'Do you have any questions?' and wait. Give the person real time to think. If they look unsure, explain again in different words. Avoid asking 'Is that clear?' Many people will say yes just to be polite. A better check is to invite questions and to watch the person's face and body language.\n\nBe ready for common questions. 'Are you from the government?' 'Will this get us a ration card?' 'Who will see this?' Answer each one truthfully, even when a vaguer answer would make a yes more likely. You are a student. You cannot promise any benefit. Only you and your guide will see the forms.\n\nWhen someone says no, or 'not now', accept it at once. Thank them warmly and leave. Do not ask why, do not argue and do not come back later to try again, unless they asked you to return. Record the refusal on your tracking sheet with the house or form number, never with a name. Refusals are normal in every survey. In Chapter 6 you will learn to count them honestly, because they tell you something about your sample. The video below shows these moments in a role-play."
+    },
+    {
+      "type": "video",
+      "heading": "Asking for consent at the doorstep",
+      "transcript": "NARRATOR: In this short role-play, Puja, a student from a fictional college, visits a house in a fictional ward in Howrah. Her survey is about drinking water. The conversation is in Bengali, with English subtitles. Watch for three things: how she introduces herself, how she answers questions, and how she accepts a refusal.\n\nPuja knocks, then steps back from the door. A woman in her sixties opens it.\n\nPUJA (in Bengali): Namaskar. My name is Puja. I am a final-year student at a college in Howrah. For my internship, I am doing a survey about how families here get drinking water. It takes about twelve minutes. May I tell you a little more?\n\nNARRATOR: She stands back, shows her college ID card and says clearly that she is a student.\n\nRESPONDENT: Are you from the municipality? Will we get a new tap?\n\nPUJA: No, I am not from the municipality. This is only a college project. I cannot promise any change. I will write a report about what people in this area tell me.\n\nNARRATOR: This is the hardest moment. It would be easy to say 'maybe it will help'. Puja tells the truth, even though it may make a yes less likely.\n\nPUJA: Taking part is your choice. You can skip any question, and you can stop at any time. I will not write your name on the form. Do you have any questions?\n\nRESPONDENT: Who will see my answers?\n\nPUJA: Only me and my guide at the college. The report shows only totals, like 40 out of 100 homes.\n\nNARRATOR: She invites questions and gives a short, direct answer.\n\nRESPONDENT: Hmm. No, I don't want to do this. I'm busy today.\n\nPUJA: No problem at all. Thank you for your time. Here is a sheet with my college's contact details, in case you want it.\n\nNARRATOR: Notice what Puja does not do. She does not ask why. She does not say 'it's only a few questions'. She does not offer to come back. She smiles, thanks the woman and leaves.\n\nAt the corner of the lane, Puja writes on her tracking sheet: House 14, refused. No name and no comment about the person.\n\nA refusal is the respondent's right. Now practise your own script aloud in your local language until it sounds natural.",
+      "durationMinutes": 3,
+      "slotId": "01-v05",
+      "storyboard": [
+        "Shot 1: Title card 'Asking for consent at the doorstep' with the note 'Role-play with actors. All people and places are fictional.'",
+        "Shot 2: A narrow residential lane. Puja knocks, steps back one pace and holds up her college ID card.",
+        "Shot 3: Medium shot of Puja introducing herself, with Bengali dialogue and English subtitles.",
+        "Shot 4: The respondent asks about the municipality. The scene freezes and the narrator's text appears: 'Tell the truth'.",
+        "Shot 5: Puja reads the rights lines while holding the information sheet so the respondent can see it.",
+        "Shot 6: The respondent asks who will see the answers, and Puja answers briefly.",
+        "Shot 7: The respondent declines. Puja nods, smiles, offers the sheet and walks away.",
+        "Shot 8: Close-up of Puja's tracking sheet showing 'House 14: refused', with no name written.",
+        "Shot 9: Recap card with three numbered points."
+      ],
+      "onScreenText": [
+        "Asking for consent at the doorstep",
+        "Role-play with actors. All people and places are fictional.",
+        "নমস্কার, আমার নাম পূজা। আমি একজন কলেজ ছাত্রী। = Namaskar. My name is Puja. I am a college student.",
+        "Tell the truth, even when a vague answer is easier",
+        "Invite questions. Don't just ask 'Is that clear?'",
+        "কোনো অসুবিধা নেই। আপনার সময়ের জন্য ধন্যবাদ। = No problem. Thank you for your time.",
+        "Record refusals by house or form number, never by name",
+        "1 Truthful introduction  2 Honest answers  3 Accept no at once"
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "heading": "Common consent mistakes and how to avoid them",
+      "body": "Reading the script too fast. Slow down, especially for the rights sentences.\n\nSaying 'It's just a few quick questions, sign here.' This pressures people. Give the real time and let them decide.\n\nLetting people think you are from the government, or hinting that the survey will bring benefits. Always say you are a student and that you cannot promise change.\n\nAccepting one person's yes on behalf of someone else, such as a husband agreeing for his wife. Each respondent decides for themselves.\n\nWriting a name on the answer form 'just to remember'. Use the respondent ID instead.\n\nTaking photos of respondents, their homes or completed forms on your phone. Don't, unless your guide has approved it in writing.\n\nForgetting to record refusals. Every refusal goes on the tracking sheet by house or form number."
+    },
+    {
+      "type": "paragraph",
+      "heading": "What personal data is",
+      "body": "Personal data is any information that can identify a living person. Some information identifies a person directly. A name, a phone number, a house number, a photograph of someone's face and a voice recording are all direct identifiers. Anyone who sees them knows exactly who it is.\n\nOther information identifies a person indirectly, once it is combined with other details. On its own, 'age 34' identifies nobody. But 'age 34, woman, works as a doctor, lives on Lane 3 of a small para' may describe only one person. Indirect identifiers are easy to miss, because each one looks harmless on its own.\n\nSome kinds of information are also sensitive. If they became known, they could cause embarrassment, discrimination or harm. In a community survey, sensitive information includes caste, religion, health, disability, income, debts and political views. Ask about sensitive topics only if your research question truly needs them and your guide approves.\n\nThe safest rule is simple: collect only what you need. Every extra detail you collect is something you must protect. A student survey does not need Aadhaar numbers, voter ID numbers, ration card numbers or bank details, so never collect them. The table below sorts common survey information into these groups."
+    },
+    {
+      "type": "table",
+      "heading": "Sorting the information in a community survey",
+      "columns": [
+        "Type",
+        "What it means",
+        "Examples",
+        "What you do"
+      ],
+      "rows": [
+        [
+          "Direct identifier",
+          "Identifies a person on its own",
+          "Name, mobile number, house number, photograph, voice recording",
+          "Never on the answer form. Record a name only on a consent sheet if your guide requires written consent."
+        ],
+        [
+          "Never collect",
+          "Official ID and financial numbers",
+          "Aadhaar, voter ID, ration card number, bank account details",
+          "Do not ask for these at all."
+        ],
+        [
+          "Indirect identifier",
+          "Can identify a person when combined with other details",
+          "Lane name, exact age, unusual job, number of children",
+          "Collect only if needed. Plan to group or remove these during anonymisation in Chapter 7."
+        ],
+        [
+          "Sensitive information",
+          "Could cause harm or discrimination if known",
+          "Caste, religion, health, disability, income, political views",
+          "Ask only if your research question needs it and your guide approves. Take extra care."
+        ],
+        [
+          "Usually not identifying alone",
+          "Ordinary survey answers",
+          "Main water source, minutes taken to fetch water, opinion of the service",
+          "Still keep private, and report only as totals."
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "heading": "Keeping consent separate from answers",
+      "body": "Here is a common problem. If you use written consent, the consent sheet may carry a name or a signature. The answer form carries the person's answers. If the two papers are stapled together, anyone who picks them up knows exactly who said what. The solution is a respondent ID.\n\nA respondent ID is a short code, such as R001, R002 or R003, that you write on each answer form instead of a name. You write the same ID on that person's consent sheet. Then you store the two papers in different places: consent sheets in one locked box or envelope, and answer forms in another. When you type the data into a spreadsheet in Chapter 7, you type only the ID and the answers. Nobody who sees the spreadsheet can tell whose answers they are.\n\nWhy keep the ID on the consent sheet at all? Because you must be able to show that every form in your dataset came from someone who agreed. Your guide may ask you to prove this before assessment. The ID lets you make that check without ever putting names and answers side by side.\n\nIf you use spoken consent and collect no names, it is even simpler. Your consent sheet records only the ID, 'Agreed' or 'Did not agree', the date and your initials. The diagram below shows how records move from the doorstep to your final dataset."
+    },
+    {
+      "type": "visual",
+      "visualKind": "flow",
+      "heading": "How consent records and answers travel separately",
+      "description": "Shows two parallel paths that start at the same doorstep. The consent record goes one way and the answers go another. The only thing they share is the respondent ID. This teaches students that names and answers are never stored together.",
+      "altText": "A flow diagram that starts with one box labelled 'Doorstep: consent given'. From it, two arrows split. The upper path goes to 'Consent sheet with ID R001', then to 'Locked box A', and later to a small digital consent log holding only the ID, Yes or No and the date. The lower path goes to 'Answer form with ID R001 only, no name', then to 'Locked box B', then to 'Spreadsheet: ID plus coded answers', and finally to 'Anonymised dataset'. A dotted line labelled 'respondent ID only' connects the two paths, showing that the ID is the only link.",
+      "labels": [
+        "Doorstep: consent given",
+        "Consent sheet with ID",
+        "Locked box A",
+        "Answer form with ID, no name",
+        "Locked box B",
+        "Spreadsheet: ID and answers",
+        "Anonymised dataset"
+      ],
+      "caption": "The respondent ID is the only link between who agreed and what they said. Names never travel with answers."
+    },
+    {
+      "type": "code",
+      "language": "text",
+      "code": "Sheet named Consent (no names, only IDs):\nA1: resp_id   B1: consent   C1: date\nA2: R001      B2: Yes       C2: 10 Jan\nA3: R002      B3: Yes       C3: 10 Jan\nA4: R003      B4: No        C4: 10 Jan\n\nSheet named Answers, cell E2 (then copy down to every row):\n=COUNTIFS(Consent!A:A, A2, Consent!B:B, \"Yes\")\n\nOne summary cell anywhere on the Answers sheet:\n=COUNTIF(E2:E151, 0)",
+      "explanation": "You will learn spreadsheets properly in Chapter 7, Lesson 1. This preview shows that you can check consent without ever typing a name. The digital consent log holds only the ID, Yes or No, and the date. Any names or signatures stay on paper in locked box A.\n\nThe COUNTIFS formula looks at the Consent sheet. It counts rows where column A matches this form's ID (cell A2) and column B says Yes. A result of 1 means consent is recorded. A result of 0 means there is a problem: perhaps the ID was mistyped, or the person did not agree. Check the paper forms.\n\nThe COUNTIF formula counts how many 0s are in column E. Rows 2 to 151 cover up to 150 responses. The answer should be 0.\n\nIn LibreOffice Calc, sheet references are written differently, for example $Consent.A:A, and you may need semicolons instead of commas. Chapter 7 shows this.",
+      "heading": "Checking that every answer form has a consent record (spreadsheet formula)",
+      "output": "Answers row with ID R001: 1\nAnswers row wrongly typed as R003: 0\nSummary cell when every form has consent: 0"
+    },
+    {
+      "type": "code",
+      "language": "python",
+      "code": "import pandas as pd\n\n# Digital consent log: IDs only, no names (fictional data)\nconsent = pd.DataFrame({\n    \"resp_id\": [\"R001\", \"R002\", \"R003\", \"R004\"],\n    \"consent_given\": [\"Yes\", \"Yes\", \"No\", \"Yes\"],\n})\n\n# Answer sheet typed by a tired student (fictional data, with two mistakes)\nanswers = pd.DataFrame({\n    \"resp_id\": [\"R001\", \"R003\", \"R004\"],\n    \"phone\": [\"9000000001\", \"9000000003\", \"9000000004\"],\n    \"water_source\": [1, 2, 1],\n    \"minutes_to_fetch\": [10, 25, 5],\n})\n\n# Check 1: personal-data columns that must not be in the answer sheet\nbanned = {\"name\", \"phone\", \"address\", \"house_no\"}\nfound = banned.intersection(answers.columns)\nprint(\"Personal columns found:\", sorted(found) if found else \"none\")\n\n# Check 2: answer forms whose ID has no 'Yes' in the consent log\nok_ids = set(consent.loc[consent[\"consent_given\"] == \"Yes\", \"resp_id\"])\nmissing = [r for r in answers[\"resp_id\"] if r not in ok_ids]\nprint(\"Forms without consent:\", missing if missing else \"none\")",
+      "explanation": "This is for students who already know a little Python. You do not need it to pass the course. The phone numbers are made up.\n\nThe first two blocks create two small tables. One is the consent log and the other is the answer sheet.\n\nCheck 1 compares the answer sheet's column names with a list of banned personal-data columns. It finds 'phone', which should never be there. The fix is to delete that column.\n\nCheck 2 builds a set of IDs that have 'Yes' in the consent log. It then lists any answer form whose ID is not in that set. It finds R003, a person who did not agree. Most likely the ID was mistyped. Go back to the paper form and check before you change anything.",
+      "heading": "Optional: the same checks in Python",
+      "output": "Personal columns found: ['phone']\nForms without consent: ['R003']"
+    },
+    {
+      "type": "paragraph",
+      "heading": "Storing your records safely",
+      "body": "Paper is easy to lose, so treat your forms like cash. On field days, keep them in a closed folder in your bag, not loose on a clipboard where passers-by can read them. Do not leave them in a shop, on a bus seat or with a friend. At the end of each day, put consent sheets and answer forms in their separate locked places. Your guide may offer a cupboard in the department.\n\nDigital files need the same care. Keep survey files in one password-protected folder or account that only you can open, plus your guide if needed. Do not send forms or data through WhatsApp groups or other chat apps. Do not photograph completed forms on your phone, because photos often back up automatically to the cloud and appear in your gallery. Do not photograph respondents or their homes. Do not make audio recordings unless your guide approves and the person agrees to the recording separately.\n\nKeep one backup copy of your digital data in a second safe place, such as a protected college drive, so a broken phone does not wipe out your work. Ask your guide how long records must be kept after assessment and how they should be destroyed, for example by shredding paper. Write these decisions into a short storage plan."
+    },
+    {
+      "type": "paragraph",
+      "heading": "Promising only what you can keep",
+      "body": "Your information sheet makes promises, so make only promises you can keep. 'Your name will not be written on the answer form' is a promise you control. 'Nobody will ever know anything you said' is not. A neighbour may watch the interview, or a family member may repeat what was said. Choose honest wording.\n\nLater, in Chapter 7, Lesson 3, you will anonymise your dataset. You will remove direct identifiers and group indirect ones, for example by turning exact ages into age bands. Once data is anonymised, even you cannot find one person's answers. That is good for privacy, but it has a consequence. After that point, you cannot remove someone's answers if they change their mind. This is why the information sheet should state a date until which people can withdraw. Agree that date with your guide.\n\nThere is one more honest limit. In Lesson 2 you learned that if a respondent tells you about serious harm, you follow the protocol your guide has given you. Your guide may ask you to mention this gently on the information sheet. Confidentiality is a strong promise, but it never means ignoring someone in danger. Ask your guide how to word this part."
+    },
+    {
+      "type": "paragraph",
+      "heading": "Permissions: who else needs to agree",
+      "body": "Individual consent is not the only permission you need. Before you knock on any door, your college, and sometimes the community, must agree that your survey can happen. First, your guide must approve your topic, site and questionnaire in writing. Your college may also have an ethics committee or a form to fill in. Second, you usually need an introduction letter from your college that says who you are.\n\nThird, you may need permission from a local authority or the person in charge of the place. In a town, this could be the ward councillor's office. In a village, it could be the gram panchayat office. On a campus, it could be the principal. In a housing society, it could be the secretary. These people are sometimes called gatekeepers, because they control access to a place or a group.\n\nA gatekeeper's permission lets you enter the area. It never replaces each person's own consent. If a local leader says 'Everyone here will answer you', each household is still free to say no. Also, do not let a gatekeeper walk with you during interviews. People may feel pressure to agree, or to give the answers they think the leader wants. Your guide will tell you exactly which permissions your site needs."
+    },
+    {
+      "type": "callout",
+      "tone": "ethics",
+      "heading": "Rules can change: confirm them with your guide",
+      "body": "India passed the Digital Personal Data Protection Act in 2023. Its detailed rules, and how they apply to student research, may change over time. Your college may also have its own ethics policy or data policy. This book does not give legal advice. Before you collect any data, ask your guide to confirm the current rules and exactly what your college requires: written or spoken consent, which permissions you need, and how long records must be kept."
+    },
+    {
+      "type": "steps",
+      "heading": "Drafting your permission request letter",
+      "steps": [
+        {
+          "title": "Find out who to write to",
+          "body": "Ask your guide who controls access to your site, such as the ward office, the gram panchayat office, the principal or a society secretary. Use their correct title."
+        },
+        {
+          "title": "Use the format your guide gives you",
+          "body": "Many colleges want such letters on college letterhead, or sent with the college introduction letter. Ask your guide before you print anything."
+        },
+        {
+          "title": "Say who you are",
+          "body": "Give your name, your course, your college and your guide's name. Say that this is a supervised student internship."
+        },
+        {
+          "title": "Explain the survey in two or three sentences",
+          "body": "Give the topic in plain words, the rough dates and times of fieldwork, about how many households or people you will approach, and how long each interview takes."
+        },
+        {
+          "title": "State your ethical safeguards",
+          "body": "Say that every person will be asked for consent and can refuse, that no names go on answer forms, that you will take no photographs, and that the report will show only totals."
+        },
+        {
+          "title": "Ask clearly for what you need",
+          "body": "Ask for permission to approach households or students. If you hope to use any list, such as a class list, ask your guide before you request it, because lists contain personal data."
+        },
+        {
+          "title": "Close politely and honestly",
+          "body": "Thank them. You may offer to share a summary of the findings later, but only if your guide agrees. Never promise that the survey will lead to any action."
+        },
+        {
+          "title": "Get your guide's approval",
+          "body": "Send the draft to your guide. Do not deliver it until your guide has checked it and, where required, signed or countersigned it."
+        }
+      ]
+    },
+    {
+      "type": "activity",
+      "heading": "Build your ethics and consent pack (draft 1)",
+      "prompt": "Work on your current topic. You will sharpen it into a research question in Chapter 2, so mark any parts that may change.\n\n1. Write your consent script in English, in under 150 words. Use Rahul's improved script as a model, but use your own words and topic.\n2. Write your information sheet with the seven parts from the list in this lesson. Leave the withdrawal date and the contact details as blanks for your guide to confirm.\n3. Write a consent record box: Agreed / Did not agree, respondent ID, date, interviewer initials, and a signature space only if your guide requires written consent.\n4. Translate the script and the information sheet into the local language of your site. Ask a fluent speaker to read them and note any words they found hard or formal. Then revise.\n5. Read your local-language script aloud and time it. Aim for under one minute.\n6. Draft your permission request letter, following the steps above.\n7. Write a five-line storage plan. Say where paper consent sheets will be kept, where answer forms will be kept, where digital files will be kept and who can open them, how you will use respondent IDs, and what your guide says about keeping and destroying records.\n8. Save each file with a clear name, such as ConsentScript_EN_v1 and InfoSheet_BN_v1, in an 'Ethics' folder. Send the pack to your guide.",
+      "deliverable": "Ethics and consent pack, draft 1: consent script (English and local language), information sheet (English and local language), consent record template, permission request letter and a five-line storage plan, ready for your guide's review.",
+      "minutes": 40
+    },
+    {
+      "type": "checklist",
+      "heading": "Before you send the pack to your guide",
+      "items": [
+        "My script says I am a student, not from the government or any office.",
+        "My script and sheet say that taking part is a choice, that people can skip questions, and that they can stop at any time.",
+        "I have not promised any benefit, payment or change.",
+        "My privacy wording promises only what I can actually do.",
+        "The script takes under one minute to read aloud in the local language.",
+        "A fluent speaker has checked my translation.",
+        "The answer form has a space for a respondent ID and no space for a name.",
+        "My consent record and answer form will be stored in separate places.",
+        "I do not collect Aadhaar, voter ID, ration card or bank numbers.",
+        "The contact details and withdrawal date are left for my guide to confirm.",
+        "My permission letter names the right person and has not been sent without my guide's approval."
+      ]
+    },
+    {
+      "type": "glossary",
+      "heading": "Key terms",
+      "terms": [
+        {
+          "term": "Informed consent",
+          "definition": "A person's free agreement to take part after they understand what the survey is about, how their answers will be used and that they can stop at any time."
+        },
+        {
+          "term": "Consent script",
+          "definition": "The short text you read aloud at the start of every interview to explain the survey and ask whether the person wants to take part."
+        },
+        {
+          "term": "Information sheet",
+          "definition": "A printed page the respondent can keep. It explains who you are, the purpose, their rights, privacy, risks and benefits, and who to contact."
+        },
+        {
+          "term": "Personal data",
+          "definition": "Any information that can identify a living person, such as a name, phone number, address or photograph."
+        },
+        {
+          "term": "Direct identifier",
+          "definition": "A single piece of information that identifies a person on its own, such as a name or mobile number."
+        },
+        {
+          "term": "Indirect identifier",
+          "definition": "Information that does not identify anyone on its own but can do so when combined with other details, such as exact age plus job plus lane."
+        },
+        {
+          "term": "Respondent ID",
+          "definition": "A short code, such as R001, written on a person's answer form and consent sheet instead of their name, so the two can be stored separately."
+        },
+        {
+          "term": "Confidentiality",
+          "definition": "Your promise to keep what respondents tell you private and not share it in a way that could identify them."
+        },
+        {
+          "term": "Anonymisation",
+          "definition": "Removing or changing information in your data so that nobody can work out who a respondent is."
+        },
+        {
+          "term": "Gatekeeper",
+          "definition": "A person or office that controls access to a place or group, such as a ward office, a gram panchayat office or a college principal."
+        }
+      ]
+    },
+    {
+      "type": "quiz",
+      "heading": "Check your understanding",
+      "questions": [
+        {
+          "prompt": "A respondent agreed at the start. At question 8 she says she wants to stop. What should you do?",
+          "options": [
+            "Encourage her to finish, because only a few questions are left.",
+            "Ask another family member to answer the rest for her.",
+            "Thank her, stop the interview, and record it as incomplete in the way your guide has told you.",
+            "Fill in the remaining answers based on what she said earlier."
+          ],
+          "answer": 2,
+          "explanation": "Consent continues throughout the interview, so she can stop at any time. Encouraging her to finish is pressure. Asking someone else to answer replaces her voice with another person's. Filling in answers yourself is inventing data, which you learned in Lesson 2 is never allowed."
+        },
+        {
+          "prompt": "Which of these should never appear in the spreadsheet of survey answers?",
+          "options": [
+            "The respondent's mobile number",
+            "The respondent ID, such as R027",
+            "The code for the main water source",
+            "The number of minutes taken to fetch water"
+          ],
+          "answer": 0,
+          "explanation": "A mobile number is a direct identifier, so it must never sit beside the answers. The respondent ID is how you link forms without names. Water source and minutes are ordinary survey answers, and you report them only as totals."
+        },
+        {
+          "prompt": "During data entry you notice that one form says: woman, age 34, works as a doctor, lives on Lane 3, a lane of about 20 houses. There is no name. Which statement is most accurate?",
+          "options": [
+            "It is safe to keep all these details, because there is no name.",
+            "You must delete the whole form from the dataset.",
+            "You should describe her in your report to show the variety of respondents.",
+            "The combination of details could identify her, so you will need to group or remove some of them when you anonymise the data."
+          ],
+          "answer": 3,
+          "explanation": "These are indirect identifiers. Together, they may point to one person even without a name. Deleting the whole form throws away valid data. Describing her in the report would expose her. The right step is to group or remove details, such as using age bands, during anonymisation."
+        },
+        {
+          "prompt": "The pradhan's office in a fictional gram panchayat has given you permission to survey, and the pradhan says everyone will cooperate. What does this permission mean?",
+          "options": [
+            "Every household has now agreed, so you can skip the consent script.",
+            "You may work in the area, but each person still decides for themselves whether to take part.",
+            "You should ask the pradhan to come with you so that people trust you.",
+            "You need consent only from people who look unsure."
+          ],
+          "answer": 1,
+          "explanation": "A gatekeeper's permission lets you enter the area. It never replaces individual consent. Having a local leader beside you can pressure people to agree or to give the answers they think he wants. Everyone, not just people who look unsure, must hear the script and decide freely."
+        },
+        {
+          "prompt": "Which sentence is the most honest promise to put on your information sheet?",
+          "options": [
+            "Nobody will ever know anything you tell me.",
+            "Your answers will help your area get a better water supply.",
+            "Your name will not be written on the answer form, and the report will show only totals.",
+            "You must answer every question for the survey to count."
+          ],
+          "answer": 2,
+          "explanation": "You can control whether names go on forms and how results are reported, so you can keep this promise. You cannot guarantee that nobody will ever know, because neighbours may overhear. Promising a better water supply is a benefit you cannot deliver. Requiring answers breaks the right to skip questions."
+        }
+      ]
+    },
+    {
+      "type": "reflection",
+      "heading": "Standing on the other side of the door",
+      "prompt": "Imagine a stranger with a clipboard knocks on your family's door and asks about your household. What would you want to know before you said yes? What would make you trust them, and what would make you shut the door? Now read your own consent script and information sheet. Do they answer the questions you would have asked? Write three or four sentences in your field notebook about one change you will make, and why."
+    }
+  ],
+  "questions": {
+    "understand": "In your own words, explain why informed consent needs both information and free choice. Why is it not enough for a respondent simply to say yes?",
+    "apply": "Look at your own survey topic. List every piece of information you plan to collect and mark each one as direct identifier, indirect identifier, sensitive or ordinary. Which items could you stop collecting without weakening your survey, and how will your respondent IDs keep consent separate from answers?",
+    "analyze": "Compare spoken consent and written consent for the community you plan to survey. Think about literacy, trust, the sensitivity of your topic and the evidence your college needs. Which method seems more suitable, and what would you discuss with your guide before deciding?"
+  },
+  "headerImage": {
+    "name": "l3-consent-doorstep.webp",
+    "alt": "At a doorstep, an elderly woman reads an information sheet held out by a student while her adult son asks a question."
+  }
+}

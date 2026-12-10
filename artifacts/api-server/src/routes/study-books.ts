@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Router, type IRouter } from "express";
+import { json, Router, type IRouter } from "express";
 import { and, desc, eq, inArray, isNull, max } from "drizzle-orm";
 import {
   db,
@@ -33,12 +33,13 @@ import {
 } from "@workspace/api-zod";
 import { requireGuide } from "../lib/auth";
 import { courses, findCourse } from "../lib/catalog";
+import { canonicalStudyHtml, validateStudyModuleHtml } from "../lib/study-book-html";
 
 const router: IRouter = Router();
 const supportedLayouts = new Set([
   "field-notebook", "editorial-studio", "data-workbench", "research-ledger",
   "lab-manual", "campaign-board", "map-atlas", "business-ledger",
-  "design-workshop", "learning-studio",
+  "design-workshop", "learning-studio", "survey-fieldbook",
 ]);
 const languageCodePattern = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]+)*$/;
 
@@ -92,6 +93,13 @@ async function buildBookResponse(edition: NonNullable<Awaited<ReturnType<typeof 
     lessons: module.lessons.map((lesson) => ({
       ...lesson,
       blocks: lesson.blocks.map((block) => {
+        if (block.type === "html") {
+          try {
+            return { ...block, html: canonicalStudyHtml(block.html) };
+          } catch {
+            return { type: "paragraph" as const, body: "This lesson section is unavailable." };
+          }
+        }
         if (block.type !== "video" || !block.videoUrl || (!block.videoUrl.startsWith("/api/study-media/books/") && (block.videoUrl.startsWith("/api/") || block.videoUrl.startsWith("https://")))) return block;
         const { videoUrl: _unused, ...scriptOnly } = block;
         return scriptOnly;
@@ -112,6 +120,7 @@ async function buildBookResponse(edition: NonNullable<Awaited<ReturnType<typeof 
     introduction: locale.introduction,
     editorialNote,
     presentation: edition.presentation,
+    frontMatter: locale.frontMatter ?? null,
     modules,
     progress: progress.map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() })),
     teaching: teaching.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })),
@@ -303,7 +312,7 @@ router.post("/guide/study-books/:courseId/draft", requireGuide, async (req, res)
       await tx.insert(studyBookLocales).values(sourceLocales.map((locale) => ({
         editionId, languageCode: locale.languageCode, title: locale.title,
         introduction: locale.introduction, editorialNote: locale.editorialNote,
-        modules: locale.modules,
+        modules: locale.modules, frontMatter: locale.frontMatter,
       })));
     });
   } catch (error) {
@@ -316,7 +325,7 @@ router.post("/guide/study-books/:courseId/draft", requireGuide, async (req, res)
   res.status(201).json(CreateGuideStudyBookDraftResponse.parse(created));
 });
 
-router.patch("/guide/study-books/:courseId/draft", requireGuide, async (req, res): Promise<void> => {
+router.patch("/guide/study-books/:courseId/draft", requireGuide, json({ limit: "8mb" }), async (req, res): Promise<void> => {
   const params = UpdateGuideStudyBookDraftParams.safeParse(req.params);
   const input = UpdateGuideStudyBookDraftBody.safeParse(req.body);
   const guideId = req.learner!.id;
@@ -341,15 +350,21 @@ router.patch("/guide/study-books/:courseId/draft", requireGuide, async (req, res
   if (!moduleStructureMatches(baseLocale.modules, updatedModules.data)) {
     res.status(400).json({ error: "Keep module IDs, lesson IDs, timing, and order unchanged so learner progress remains valid." }); return;
   }
+  let modules: StudyBookModuleContent[];
+  try {
+    modules = validateStudyModuleHtml(updatedModules.data);
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : "Check the lesson HTML." }); return;
+  }
   const [updatedLocale] = await db.insert(studyBookLocales).values({
     editionId: draft.id, languageCode: input.data.languageCode, title: input.data.title,
     introduction: input.data.introduction, editorialNote: input.data.editorialNote,
-    modules: updatedModules.data, updatedAt: new Date(),
+    modules, updatedAt: new Date(),
   }).onConflictDoUpdate({
     target: [studyBookLocales.editionId, studyBookLocales.languageCode],
     set: {
       title: input.data.title, introduction: input.data.introduction,
-      editorialNote: input.data.editorialNote, modules: updatedModules.data, updatedAt: new Date(),
+      editorialNote: input.data.editorialNote, modules, updatedAt: new Date(),
     },
   }).returning();
   await db.update(studyBookEditions).set({ presentation: input.data.presentation, updatedAt: new Date() })

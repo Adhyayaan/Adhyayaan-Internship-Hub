@@ -4,6 +4,7 @@ import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { loadLearner } from "./lib/auth";
+import { apiRequestAllowed } from "./lib/api-access";
 
 const app: Express = express();
 app.set("trust proxy", 1);
@@ -28,10 +29,26 @@ app.use(
     },
   }),
 );
-const isProjectContentUpload = (req: Request) =>
-  req.method === "PUT" && /^\/api\/projects\/assignments\/[0-9a-f-]{36}\/upload-content$/.test(req.path);
+app.use("/api", (req, res, next) => {
+  const allowed = apiRequestAllowed({
+    path: req.originalUrl.split("?")[0],
+    fetchSite: req.get("sec-fetch-site"),
+    origin: req.get("origin"),
+    referer: req.get("referer"),
+    host: req.get("host"),
+    forwardedHost: req.get("x-forwarded-host")?.split(",")[0]?.trim(),
+  });
+  if (allowed) { next(); return; }
+  res.setHeader("Cache-Control", "no-store");
+  res.status(403).json({ error: "This API is only available from the Adhyayaan website." });
+});
+const isBinaryUpload = (req: Request) =>
+  req.method === "PUT"
+  && /^\/api\/(?:projects\/assignments|mentorship\/threads|support-groups)\/[0-9a-f-]{36}\/upload-content\/?$/i.test(req.path);
+const isGuideBookSave = (req: Request) =>
+  req.method === "PATCH" && /^\/api\/guide\/study-books\/[0-9]{2}\/draft\/?$/i.test(req.path);
 const jsonParser = express.json({ limit: "100kb" });
-app.use((req, res, next) => isProjectContentUpload(req) ? next() : jsonParser(req, res, next));
+app.use((req, res, next) => isBinaryUpload(req) || isGuideBookSave(req) ? next() : jsonParser(req, res, next));
 app.use(cookieParser());
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -48,7 +65,7 @@ app.use((req, res, next) => {
         }
       } catch { res.status(403).json({ error: "Invalid request origin." }); return; }
     }
-    if (!isProjectContentUpload(req) && req.method !== "DELETE" && !req.is("application/json") && Number(req.get("content-length") ?? 0) > 0) {
+    if (!isBinaryUpload(req) && req.method !== "DELETE" && !req.is("application/json") && Number(req.get("content-length") ?? 0) > 0) {
       res.status(415).json({ error: "Send application/json." }); return;
     }
   }

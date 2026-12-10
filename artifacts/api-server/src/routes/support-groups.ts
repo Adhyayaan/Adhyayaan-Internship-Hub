@@ -74,6 +74,7 @@ import { canPostSupportGroupKind, supportGroupAccess } from "../lib/support-grou
 import { supportReviewSignals } from "../lib/support-review";
 import { notifyUser, notifyUsers } from "../lib/notifications";
 import { CHAT_REACTIONS, readPositionIncludesMessage, summarizeChatReactions } from "../lib/chat-features";
+import { chatUploadOrigin, localChatUpload } from "../lib/chat-upload-route";
 
 const router: IRouter = Router();
 router.use("/support-groups", requireLearner, checkAssessment);
@@ -610,6 +611,11 @@ router.get("/support-groups/:groupId/messages", async (req, res): Promise<void> 
   res.set("Cache-Control", "private, no-store").json(ListSupportGroupMessagesResponse.parse(response));
 });
 
+router.put("/support-groups/:conversationId/upload-content", ...localChatUpload(false, async (id, user) => {
+  const access = await groupAccess(id, user);
+  return access.allowed;
+}));
+
 router.post("/support-groups/:groupId/uploads", async (req, res): Promise<void> => {
   const params = RequestSupportGroupUploadParams.safeParse(req.params);
   const parsed = RequestSupportGroupUploadBody.safeParse(req.body);
@@ -637,7 +643,7 @@ router.post("/support-groups/:groupId/uploads", async (req, res): Promise<void> 
       fileName: parsed.data.fileName,
       contentType: parsed.data.contentType,
       size: parsed.data.size,
-    });
+    }, chatUploadOrigin(req));
     res.status(201).json(RequestSupportGroupUploadResponse.parse(upload));
   } catch (error) {
     req.log.error({ err: error }, "Could not create support group upload");

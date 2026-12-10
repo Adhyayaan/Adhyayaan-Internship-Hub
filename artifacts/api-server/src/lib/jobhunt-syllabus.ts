@@ -45,7 +45,7 @@ ${document ? (document.scannedPdf ? "The notice is a scanned PDF, attached as a 
     response_format: { type: "json_schema", json_schema: { name: "notice_syllabus", strict: true, schema: SYLLABUS_SCHEMA as unknown as Record<string, unknown> } },
     messages: [{ role: "system", content: SYLLABUS_INSTRUCTIONS }, { role: "user", content }],
   }, { timeout: 120_000 });
-  logger.info({ model: READER_MODEL, usage: completion.usage, document: !!document }, "JobHunt syllabus prepared");
+  logger.info({ model: completion.model, usage: completion.usage, document: !!document }, "JobHunt syllabus prepared");
   return checkSyllabus(JSON.parse(completion.choices[0]?.message?.content ?? ""));
 }
 

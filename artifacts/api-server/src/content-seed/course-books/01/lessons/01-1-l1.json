@@ -1,0 +1,670 @@
+{
+  "id": "01-1-l1",
+  "title": "What a community survey is and how this internship works",
+  "minutes": 100,
+  "blocks": [
+    {
+      "type": "paragraph",
+      "heading": "Why this lesson matters",
+      "body": "Welcome to your internship. Over the next few weeks you will plan and run a real survey in a real community. Many students only read about this kind of work. You will do it.\n\nBy the end, you will hand in three things. The first is a dataset of 75 to 150 survey responses that you collected yourself, with every name and personal detail removed. The second is a set of clear charts and tables made from that data. The third is a findings report of 1,500 to 2,500 words that explains what you found.\n\nThat can sound like a lot when you are on page one, so this lesson breaks it into parts. First, you will learn what a survey is, and how it differs from an ordinary conversation or a census. Next, you will follow one made-up student through a complete survey in a Howrah ward, from her first idea to her final report. Then you will see how this internship is organised. Finally, you will set up two tools that you will use every week: an internship folder and a week-by-week work plan.\n\nYou do not need to do anything perfectly yet. Today the aim is to see the whole map before you start the journey. Each later chapter zooms in on one part of that map."
+    },
+    {
+      "type": "paragraph",
+      "heading": "What a survey is",
+      "body": "A survey is a planned way of collecting the same information from many people. You ask each person the same questions, in the same order and in the same way. Everyone answers the same questions, so you can count the answers and compare them.\n\nHere is a simple example. Suppose you want to know how students at your college travel to classes. You stand at the gate and ask fifty students, 'How do you usually travel to college?' Each student chooses from the same list: walk, cycle, bus, local train, auto or toto (e-rickshaw), or other. At the end of the day you can count the answers: perhaps 18 came by local train, 12 by bus, and so on. Now you can say something about the group as a whole.\n\nThree features make this a survey and not just a set of conversations. First, the questions are fixed in advance and written down. Second, you choose the people you ask by following a plan. Third, you record the answers in a way that lets you count them. If any one of these is missing, you have something else. It may be an interesting chat, but it is not data you can analyse.\n\nTwo words will come up every day of this internship. The written list of questions, with answer choices and instructions, is called a questionnaire. Each person who answers it is called a respondent, which simply means 'a person who responds'."
+    },
+    {
+      "type": "video",
+      "heading": "What a survey is",
+      "transcript": "Hello, and welcome to your internship. In the next four minutes, I want you to see a whole survey from start to finish, so you know where you are going. Everything you will see is acted. The student, the neighbourhood and the results are all made up for teaching.\n\nMeet Mou. She is a final-year student at a college in Howrah. In her neighbourhood, people often complain about drinking water. Some say the tap runs only in the early morning. Some say they walk a long way with heavy buckets. Mou wonders: is this true for most households, or only for a few loud voices?\n\nThat is how a survey begins: with a question you really want to answer. But Mou does not start by knocking on doors. First she meets her guide. They talk about ethics, permission and safety. Mou writes a short consent script in Bengali, so that every person knows what the survey is for and knows they can say no.\n\nNext, Mou turns her worry into a clear research question. Not 'water is a problem', but 'How do households in this neighbourhood get their drinking water, and how much time do they spend collecting it?'\n\nNow she writes a questionnaire: fourteen short questions, the same for everyone. 'What is your household's main source of drinking water?' Tick one box. 'How many minutes does it take to walk there and back?' Write a number.\n\nMou cannot visit every house, so she plans a sample. She draws a map of the lanes, picks a random starting house, and then visits every fourth house.\n\nBefore the real fieldwork, she tries her questionnaire with six households outside her sample. This is the pilot. One question confuses people, so she fixes it.\n\nNow the fieldwork. Watch how Mou introduces herself, shows her college identity card and reads the consent script. The respondent agrees. Mou reads each question exactly as written and ticks the answer. She does not suggest answers. On the form she writes a number, not the person's name. At the next door, a man says he is busy. Mou thanks him and moves on. Saying no is his right.\n\nEvery evening, Mou writes in her field log: how many doors she visited, how many interviews she completed, how many refusals she met and what went wrong.\n\nAfter eight field days, she has ninety completed forms. Back at college, she types the answers into a spreadsheet. She checks for mistakes. She removes anything that could identify a person.\n\nNow the work becomes visible. Mou counts the answers. Fifty-two of the ninety households say a shared street tap is their main source. She makes a bar chart with a clear title and labels, and writes the number of households under it.\n\nFinally, she writes her report. Notice her careful words: 'In our sample of ninety households', not 'everyone in Howrah'. She writes honestly about the limits of her survey. Then she explains her work in a short viva.\n\nThat is the whole job: question, questionnaire, sample, pilot, fieldwork, data, charts and report. It looks like a lot, but you will do it one step at a time, and this book will walk beside you at each step. Let's begin.",
+      "durationMinutes": 4,
+      "slotId": "01-v01",
+      "storyboard": [
+        "shot 1: Teacher speaking to camera in a college classroom. A banner says the video is acted and fictional.",
+        "shot 2: Acted scene in a narrow lane: women queue with buckets at a street tap while Mou watches and writes in a notebook.",
+        "shot 3: Mou and her guide at a staff-room desk, looking at a one-page consent script in Bengali.",
+        "shot 4: Whiteboard close-up: 'water is a problem' crossed out, and the full research question written below it.",
+        "shot 5: Close-up of a printed questionnaire, then a hand-drawn lane map with a random start marked and every fourth house circled.",
+        "shot 6: Doorstep scene: greeting, ID card, consent script, ticking boxes. Cut to the next door, where a man politely refuses and Mou thanks him.",
+        "shot 7: Evening: Mou writing a field log entry; a neat stack of forms with ID numbers in the top corner.",
+        "shot 8: Laptop screen: a spreadsheet of coded answers, then a labelled bar chart of main water sources appears.",
+        "shot 9: A report page with the phrase 'In our sample of 90 households' highlighted, then a brief viva scene with two examiners.",
+        "shot 10: Teacher to camera; the eight stage words appear in a line beside them."
+      ],
+      "onScreenText": [
+        "All people, places and results in this video are fictional.",
+        "Start with a question you really want to answer",
+        "Research question: How do households get their drinking water, and how much time do they spend collecting it?",
+        "Same questions, same order, for everyone",
+        "Sample: random start, then every 4th house",
+        "Pilot: test with 6 households outside the sample",
+        "Saying no is the respondent's right",
+        "Write a respondent ID number, never a name",
+        "Main source of drinking water, Notun Para (fictional). Number of households: 90",
+        "'In our sample of 90 households...', not 'everyone in Howrah'",
+        "Question → questionnaire → sample → pilot → fieldwork → data → charts → report"
+      ]
+    },
+    {
+      "type": "paragraph",
+      "heading": "Survey, informal chat or census?",
+      "body": "People collect information about communities in many ways. Comparing three of them makes the idea of a survey clearer.\n\nAn informal chat is an ordinary conversation. You might talk to a tea-stall owner about the blocked drain in his lane. You can learn a lot, and the talk can go in any direction. But you cannot easily add chats together. Each person talks about different things, so you cannot say 'six out of ten people said this'. Informal chats are very useful for getting ideas at the start of a project. They are not a survey.\n\nA census tries to collect information from every single member of a group. The Census of India, for example, tries to count every person in the country. A census can also be small. If you asked all 40 students in your class the same questions, that would be a census of your class. A census gives a complete picture. But when the group is large, it needs a great deal of time, people and money.\n\nA sample survey sits between the two. You ask the same fixed questions, but only to a planned part of the group. That part is called the sample. The whole group your question is about is called the population. For example, the population might be all households in one ward, and the sample might be 100 of those households. Your internship survey will be a sample survey. With 75 to 150 responses, it is small enough to finish in your time and large enough to count and compare."
+    },
+    {
+      "type": "table",
+      "heading": "Informal chat, sample survey and census compared",
+      "columns": [
+        "Feature",
+        "Informal chat",
+        "Sample survey",
+        "Census"
+      ],
+      "rows": [
+        [
+          "Who you ask",
+          "Whoever you happen to meet",
+          "A planned part of the group (the sample)",
+          "Everyone in the group"
+        ],
+        [
+          "Questions",
+          "Change from person to person",
+          "The same fixed questions for everyone",
+          "The same fixed questions for everyone"
+        ],
+        [
+          "Can you count and compare answers?",
+          "Not easily",
+          "Yes",
+          "Yes"
+        ],
+        [
+          "Time and cost",
+          "Low",
+          "Medium",
+          "High when the group is large"
+        ],
+        [
+          "Best used for",
+          "Getting ideas and understanding the setting",
+          "Describing and comparing a group in limited time",
+          "A complete count when you can reach everyone"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "heading": "The stages of a community survey",
+      "body": "Every good survey moves through the same stages, in roughly the same order. This book follows that order, so each stage has its own chapter or pair of chapters.\n\nThe order matters because each stage depends on the one before it. Your questionnaire must serve your research question. That means you cannot write good questions until you know what you want to find out. Your sample depends on who your question is about. Your charts depend on how carefully you entered and checked your data. If you skip ahead, you usually have to go back and redo work. Students who write questions on their first day often find, weeks later, that they collected answers they cannot use and missed the one thing they needed.\n\nThe stages also loop back a little. The pilot in Chapter 5 is a small trial run of your questionnaire, and it often shows that a question needs to change. That is normal. Fixing a question before fieldwork is easy. Finding the same problem after 100 interviews is not."
+    },
+    {
+      "type": "steps",
+      "heading": "The eight stages of your survey",
+      "steps": [
+        {
+          "title": "1. Ethics and permission (Chapter 1)",
+          "body": "You learn how to protect the people you survey, write your consent materials and find out which permissions you need. Nothing else in the field starts until your guide approves this."
+        },
+        {
+          "title": "2. Research question (Chapter 2)",
+          "body": "You turn a broad community issue into one clear question and a few specific objectives. Everything after this stage exists to answer that question."
+        },
+        {
+          "title": "3. Questionnaire (Chapter 3)",
+          "body": "You write clear questions, answer choices and instructions, and translate them into Bengali, Hindi or another local language."
+        },
+        {
+          "title": "4. Sample (Chapter 4)",
+          "body": "You decide who to ask and how to choose them, with a target of 75 to 150 responses."
+        },
+        {
+          "title": "5. Interview practice and pilot (Chapter 5)",
+          "body": "You practise interviewing, prepare for safety and test your questionnaire on a few people outside your sample. Then you fix any problems."
+        },
+        {
+          "title": "6. Fieldwork (Chapter 6)",
+          "body": "You collect your responses and write a field log every day. This stage takes the most hours."
+        },
+        {
+          "title": "7. Data and charts (Chapters 7 and 8)",
+          "body": "You enter the answers into a spreadsheet, check and correct mistakes, and remove personal details. Then you count, calculate and make charts."
+        },
+        {
+          "title": "8. Report and viva (Chapters 9 and 10)",
+          "body": "You write your findings report, give a short presentation and explain your work to examiners in a viva."
+        }
+      ]
+    },
+    {
+      "type": "visual",
+      "visualKind": "flow",
+      "heading": "Survey process flowchart: from question to report",
+      "description": "A left-to-right flowchart of eight boxes joined by arrows. It shows the order of the survey stages, the chapter for each stage and the loop back from the pilot to the questionnaire. A small flag on each box marks the milestone where the student shows work to the guide. A faint second row underneath shows Chapters 11 to 16 for the 120-hour pathway.",
+      "altText": "A flowchart with eight boxes in a row, joined by arrows pointing right. Box 1: Ethics and permission, Chapter 1. Box 2: Research question, Chapter 2. Box 3: Questionnaire, Chapter 3. Box 4: Sample, Chapter 4. Box 5: Pilot, Chapter 5. A curved arrow goes from the Pilot box back to the Questionnaire box, labelled 'fix problems'. Box 6: Fieldwork, Chapter 6. This box is drawn larger than the others because it takes the most hours. Box 7: Data and charts, Chapters 7 and 8. Box 8: Report and viva, Chapters 9 and 10. Each box has a small numbered flag from 1 to 8, showing the eight milestones. Below the main row, a lighter second row is labelled '120-hour pathway only: Chapters 11 to 16', with short labels for digital forms, deeper analysis, open-ended answers, dashboards, comparison survey and policy memo.",
+      "labels": [
+        "Ethics and permission",
+        "Research question",
+        "Questionnaire",
+        "Sample",
+        "Pilot",
+        "Fieldwork",
+        "Data and charts",
+        "Report and viva"
+      ],
+      "caption": "The map of your internship. Each flag is a milestone where your guide checks your work before you move on."
+    },
+    {
+      "type": "video",
+      "heading": "The survey process flowchart, step by step",
+      "transcript": "This is the survey process flowchart. It is the map of your whole internship. Let's build it one box at a time.\n\nBox one: Ethics and permission. This is Chapter 1. Before you collect any information, you learn how to treat people with respect, how to ask for their consent and which permissions you need. Nothing else in the field starts until your guide approves this.\n\nBox two: Research question. Chapter 2. You turn a broad community issue into one clear question, with a few specific objectives. Look at the arrow. Everything after this box exists to answer this question.\n\nBox three: Questionnaire. Chapter 3. You write the questions, the answer choices and the instructions, and you translate them into a local language.\n\nBox four: Sample. Chapter 4. You decide who you will ask and how you will choose them, aiming for 75 to 150 responses.\n\nBox five: Pilot. Chapter 5. You practise interviewing and test your questionnaire on a few people outside your sample. Now watch this arrow going back to the questionnaire box. If the pilot shows a problem, you go back and fix it. That loop is normal and healthy.\n\nBox six: Fieldwork. Chapter 6. This is the biggest box, because it takes the most hours. You collect your responses and keep a field log every day.\n\nBox seven: Data and charts. Chapters 7 and 8. You enter the answers into a spreadsheet, check and correct mistakes, and remove personal details. Then you count, calculate and draw charts.\n\nBox eight: Report and viva. Chapters 9 and 10. You write your findings report, give a short presentation and explain your work in a viva.\n\nNow look at the small flags. Each flag is a milestone, a point where you show your work to your guide before you move on. There are eight of them, one on each box.\n\nIf you are on the 120-hour pathway, a second row appears below. Chapters 11 to 16 add digital forms, deeper analysis, open-ended answers, dashboards, a comparison survey and a policy memo. They build on the same core path.\n\nKeep this map. Print it, or save it in your internship folder. Whenever you feel lost, find the box you are in now, then look at the next one. That is your next step.",
+      "durationMinutes": 3,
+      "slotId": "01-v02",
+      "storyboard": [
+        "shot 1: Empty light background with the title 'From question to report'.",
+        "shot 2: Box 1 slides in with a 'Chapter 1' tag; a lock icon shows that field work waits for approval.",
+        "shot 3: Boxes 2, 3 and 4 appear one by one, joined by arrows; the arrow after box 2 pulses to show that everything serves the question.",
+        "shot 4: Box 5 appears; a curved arrow animates back from box 5 to box 3, labelled 'fix problems'.",
+        "shot 5: Box 6 appears and grows larger than the others; a small clock icon shows it takes the most hours.",
+        "shot 6: Boxes 7 and 8 appear, each with two chapter tags.",
+        "shot 7: Numbered flags 1 to 8 pop onto the boxes one after another.",
+        "shot 8: A lighter second row fades in below, labelled '120-hour pathway: Chapters 11 to 16'.",
+        "shot 9: Full map on screen with a 'You are here' pin on box 1, then the closing line."
+      ],
+      "onScreenText": [
+        "From question to report",
+        "1 Ethics and permission (Chapter 1)",
+        "2 Research question (Chapter 2)",
+        "3 Questionnaire (Chapter 3)",
+        "4 Sample (Chapter 4)",
+        "5 Pilot (Chapter 5): fix problems",
+        "6 Fieldwork (Chapter 6)",
+        "7 Data and charts (Chapters 7 and 8)",
+        "8 Report and viva (Chapters 9 and 10)",
+        "Flag = milestone: show your guide",
+        "120-hour pathway: Chapters 11 to 16",
+        "Find your box. Look at the next one."
+      ]
+    },
+    {
+      "type": "worked_example",
+      "heading": "One survey from start to finish: Notun Para, Howrah",
+      "context": "Mou Sarkar is a final-year Sociology student at a college in Howrah. Mou, her college and the neighbourhood of Notun Para are all made up for this book, and so are her numbers and results. In the story, Notun Para is a crowded residential area in one ward of Howrah. Many residents complain about drinking water, but nobody has counted how households actually get it. Mou is on the 60-hour pathway.",
+      "steps": [
+        {
+          "title": "1. Ethics and permission",
+          "body": "In week 1, Mou meets her guide. She learns about consent and writes a consent script and information sheet in Bengali and English. Her guide tells her which local permission she needs. She takes her college introduction letter to the ward office, as her guide advised. She does not interview anyone yet."
+        },
+        {
+          "title": "2. Research question",
+          "body": "Mou starts with a broad topic: 'the water problem'. With her guide, she narrows it to one question: 'How do households in Notun Para get their drinking water, and how much time do they spend collecting it on a normal day?'"
+        },
+        {
+          "title": "3. Questionnaire",
+          "body": "She writes 14 questions that take about 12 minutes to ask. They cover the main water source, who in the household collects water, how long it takes, whether the household treats its water, and the household's opinion of the supply. She translates the questionnaire into Bengali."
+        },
+        {
+          "title": "4. Sample",
+          "body": "Mou draws a lane-by-lane map and counts about 360 houses. She plans to start at a randomly chosen house and then visit every fourth house, aiming for 90 completed interviews."
+        },
+        {
+          "title": "5. Pilot",
+          "body": "She tries the questionnaire with 6 households in a neighbouring para, outside her sample. The question 'How far is your water source?' confuses people. Some answer in metres and some in minutes. She changes it to 'How many minutes does it take to walk to your water source and back?' Her guide signs off the revised version."
+        },
+        {
+          "title": "6. Fieldwork",
+          "body": "Over 8 field days in three weeks, Mou works with a classmate as her field partner. She approaches 112 households. 13 refuse, and in 9 nobody is home after two visits. She completes 90 interviews. She writes in her field log every evening."
+        },
+        {
+          "title": "7. Data and charts",
+          "body": "Mou types the 90 forms into a spreadsheet. She checks the entries against the paper forms and corrects 4 typing errors. She removes names and house numbers from the data. Then she counts: 52 of 90 households (58 percent) say a shared street tap is their main source. The middle value of daily collection time is 20 minutes. She makes a labelled bar chart."
+        },
+        {
+          "title": "8. Report and viva",
+          "body": "Her report is 2,100 words. She writes 'In our sample of 90 households in Notun Para...' and never 'in Howrah'. In her limitations section she explains that she visited only in daytime, so households where every adult works during the day may be missed. In her viva, she explains why she changed the distance question after the pilot."
+        }
+      ],
+      "takeaway": "Mou's survey was small and local, but she planned, recorded and reported every stage honestly. Your guide will look for the same in your own work."
+    },
+    {
+      "type": "paragraph",
+      "heading": "What a survey can and cannot tell you",
+      "body": "A survey is a powerful tool, but it has limits. Being honest about those limits is part of doing a survey well.\n\nA survey is good at 'how many' and 'how often' questions. How many households use a shared tap? How long do students usually spend travelling? It is also good at comparing groups. For example, do households in pucca houses (permanent brick or concrete) get water differently from households in kutcha houses (mud, thatch or other temporary materials)?\n\nA survey is weaker at 'why' questions. You can add a few open questions where people answer in their own words. Even so, you will not get the depth of a long conversation. A survey also tells you only about the people you actually asked. Mou's 90 households tell us something about Notun Para, and only cautiously. They tell us nothing reliable about all of Howrah, and even less about West Bengal.\n\nFinally, a survey records what people say. Most people answer honestly, but memory is imperfect. On sensitive topics, people may give the answer they think you expect. You will learn ways to reduce these problems in Chapter 3 and Chapter 5. In Chapter 9 you will learn to write about your results with careful words such as 'in our sample'."
+    },
+    {
+      "type": "paragraph",
+      "heading": "How this internship works",
+      "body": "This internship is hybrid. Part of it is self-study and desk work, and part is face-to-face. You will read lessons, watch videos and work on a computer or phone. You will also meet your guide and go into a community to interview people. Your guide will tell you which sessions happen in college and which you do on your own.\n\nThere are two pathways. On the 60-hour pathway, you do Chapters 1 to 10, which are the core of the course. On the 120-hour pathway, you do the same core chapters with a little more time for each. You also do Chapters 11 to 16, the extended chapters. Your college decides which pathway you are on. If you are not sure, ask your guide at your first meeting.\n\nYour guide is the teacher or supervisor responsible for your internship. Your guide approves your topic, your community site and your questionnaire. Your guide decides what is safe for you to do in the field and assesses your work. If this book and your guide ever seem to say different things, follow your guide. Rules on permissions and data can differ between colleges and districts, and your guide knows the local rules.\n\nLook at the hours in the table below. Fieldwork is the single largest part: 22 of 60 hours, or 30 of 120 hours. Even so, most of your time is spent before and after the field. Preparing well and analysing carefully matter as much as the interviews themselves."
+    },
+    {
+      "type": "table",
+      "heading": "Planned hours for each chapter",
+      "columns": [
+        "Chapter",
+        "Title",
+        "60-hour pathway",
+        "120-hour pathway"
+      ],
+      "rows": [
+        [
+          "1",
+          "Orientation, research ethics and consent",
+          "5",
+          "8"
+        ],
+        [
+          "2",
+          "Defining the research question and survey objectives",
+          "3",
+          "4"
+        ],
+        [
+          "3",
+          "Questionnaire design",
+          "6",
+          "8"
+        ],
+        [
+          "4",
+          "Sampling basics",
+          "3",
+          "4"
+        ],
+        [
+          "5",
+          "Interviewing skills and field preparation (including the pilot)",
+          "4",
+          "6"
+        ],
+        [
+          "6",
+          "Fieldwork and the field log",
+          "22",
+          "30"
+        ],
+        [
+          "7",
+          "Data entry and cleaning in spreadsheets",
+          "5",
+          "6"
+        ],
+        [
+          "8",
+          "Descriptive statistics and charts",
+          "5",
+          "6"
+        ],
+        [
+          "9",
+          "Report writing and presentation",
+          "4",
+          "5"
+        ],
+        [
+          "10",
+          "Viva preparation",
+          "3",
+          "3"
+        ],
+        [
+          "11",
+          "Digital data collection with Google Forms and KoBoToolbox",
+          "0",
+          "6"
+        ],
+        [
+          "12",
+          "Cross-tabulation, correlation and basic confidence intervals",
+          "0",
+          "8"
+        ],
+        [
+          "13",
+          "Qualitative responses and simple coding",
+          "0",
+          "6"
+        ],
+        [
+          "14",
+          "Data storytelling and dashboards",
+          "0",
+          "6"
+        ],
+        [
+          "15",
+          "A larger or second-round survey with comparison",
+          "0",
+          "10"
+        ],
+        [
+          "16",
+          "Policy-style recommendations memo",
+          "0",
+          "4"
+        ],
+        [
+          "",
+          "Core chapters total (1 to 10)",
+          "60",
+          "80"
+        ],
+        [
+          "",
+          "Extended chapters total (11 to 16)",
+          "0",
+          "40"
+        ],
+        [
+          "",
+          "Pathway total",
+          "60",
+          "120"
+        ]
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "ethics",
+      "heading": "Do not start interviewing yet",
+      "body": "It is natural to feel eager to talk to people straight away. Please wait. You must not collect survey answers from anyone until your guide has approved your consent materials, your questionnaire and your pilot. The next two lessons explain why ethics and consent come first and how to prepare them. For now, you may think about communities and topics, and you may talk to your guide about them. Do not hand out forms or ask anyone survey questions."
+    },
+    {
+      "type": "paragraph",
+      "heading": "Your portfolio and milestones",
+      "body": "Everything you make in this internship goes into your portfolio. A portfolio is the organised collection of all your work, kept as evidence for assessment. At its centre is your final deliverable: the anonymised dataset, the charts and the findings report. Around it sits your supporting evidence: consent materials, questionnaire versions, sampling plan, field log and cleaning log.\n\nThis is why the practice tasks in this book are not extra homework. Each task makes one piece of your portfolio. Today's task, for example, makes your work plan, which your guide may ask to see.\n\nA milestone is a checkpoint where you show your guide a finished piece of work and get approval before you move on. The core course has eight milestones, one for each stage. Some milestones are gates, which means you must not go past them without approval. The most important gate comes before fieldwork. You do not interview anyone in your sample until your guide has signed off your pilot and your revised questionnaire."
+    },
+    {
+      "type": "table",
+      "heading": "The eight milestones",
+      "columns": [
+        "Milestone",
+        "What you show your guide",
+        "Chapter"
+      ],
+      "rows": [
+        [
+          "1",
+          "Ethics and consent pack: consent script, information sheet and permission letter",
+          "Chapter 1"
+        ],
+        [
+          "2",
+          "Research question, survey objectives and analysis plan",
+          "Chapter 2"
+        ],
+        [
+          "3",
+          "Final questionnaire in English and the local language, with a draft codebook (a list of the number codes for each answer, explained in Chapter 3)",
+          "Chapter 3"
+        ],
+        [
+          "4",
+          "Written sampling plan with a target of 75 to 150 responses",
+          "Chapter 4"
+        ],
+        [
+          "5",
+          "Pilot completed and questionnaire revised. This is the gate to fieldwork.",
+          "Chapter 5"
+        ],
+        [
+          "6",
+          "75 to 150 completed responses and a full field log",
+          "Chapter 6"
+        ],
+        [
+          "7",
+          "Clean, anonymised dataset with a cleaning log, plus final tables and charts",
+          "Chapters 7 and 8"
+        ],
+        [
+          "8",
+          "Final findings report, short presentation and viva",
+          "Chapters 9 and 10"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "heading": "Setting up your internship folder",
+      "body": "Survey work produces many files: drafts, scanned pages, spreadsheets and charts. After a few weeks without a system, students lose time searching. Some hand in an old version by mistake. A simple folder system from day one prevents both problems.\n\nMake one main folder with your name and the course, for example 'Mou_Sarkar_Community_Survey'. Inside it, make one sub-folder for each stage. Number them with two digits, such as 01 and 02. This keeps them in order, because otherwise a computer may put 10 before 2.\n\nName each file so that it tells you what it is and which version it is. A good pattern is date, then a short description, then a version number, for example '2025-01-20_questionnaire_v2'. If you write the date as year, month and day, your files sort in date order. Never overwrite a version you have already shown to your guide. Save a new version with the next number instead.\n\nKeep a backup. If your files live only on your phone, one lost phone can mean weeks of lost work. Keep a second copy on a college computer, a pen drive or a cloud drive that your guide approves.\n\nPersonal information needs extra care. Later, you will have consent records and forms with people's details on them. You will learn how to store these safely and separately in Chapter 1, Lesson 3. For now, keep your main folder on a device or account protected by a password. Do not put it in a shared drive that other people can open."
+    },
+    {
+      "type": "list",
+      "heading": "Suggested folder structure",
+      "items": [
+        "00_Admin: work plan, notes from guide meetings, college letters",
+        "01_Ethics_and_consent",
+        "02_Research_question",
+        "03_Questionnaire",
+        "04_Sampling",
+        "05_Pilot",
+        "06_Fieldwork: field log scans and tracking sheet (paper forms stay locked away, not in this folder)",
+        "07_Data: separate sub-folders for raw, cleaned and anonymised versions",
+        "08_Charts_and_tables",
+        "09_Report",
+        "10_Viva",
+        "120-hour pathway only: add 11_Digital_collection, 12_Further_analysis, 13_Open_answers, 14_Dashboard, 15_Comparison and 16_Policy_memo"
+      ]
+    },
+    {
+      "type": "paragraph",
+      "heading": "Making a week-by-week work plan",
+      "body": "A work plan is a table that shows what you will do each week, how many hours it will take and which milestone you aim to reach. It turns 60 or 120 hours from one big lump into small, manageable weeks.\n\nStart with three facts from your guide: your pathway, your start date and your final submission date. Count the weeks between the start date and the submission date. Share the chapter hours from the table above across those weeks. Put each milestone in the week you expect to finish it, and add your guide meeting dates.\n\nThree tips will help. First, give fieldwork several weeks, not one. People are not always at home, and you need time to check forms each evening. Second, leave a spare week if you can. Something nearly always takes longer than planned: heavy rain, an exam, a delayed permission or a festival such as Durga Puja, when many people are busy or away. Third, do not leave data entry, analysis and writing to the final week. In the example below, they are spread over Weeks 6, 7 and 8.\n\nYou can make your work plan on paper, in a document or in a spreadsheet. A spreadsheet has one advantage: it can add up the hours for you, so you can check that your plan matches your pathway total. You do not need spreadsheet skills yet, because Chapter 7, Lesson 1 teaches them from zero. If you want to try now, the short example after the table shows two simple formulas."
+    },
+    {
+      "type": "table",
+      "heading": "Example work plan: 60-hour pathway over 8 weeks (fictional dates not shown)",
+      "columns": [
+        "Week",
+        "What you work on",
+        "Planned hours",
+        "Milestone"
+      ],
+      "rows": [
+        [
+          "1",
+          "Chapter 1 (ethics and consent) and Chapter 2 (research question)",
+          "8",
+          "1 and 2"
+        ],
+        [
+          "2",
+          "Chapter 3 (questionnaire) and Chapter 4 (sampling)",
+          "9",
+          "3 and 4"
+        ],
+        [
+          "3",
+          "Chapter 5 (interviewing and pilot), then Chapter 6 planning and the first field day after sign-off",
+          "8",
+          "5"
+        ],
+        [
+          "4",
+          "Chapter 6 fieldwork, with daily form checks",
+          "9",
+          ""
+        ],
+        [
+          "5",
+          "Chapter 6 fieldwork and closing fieldwork",
+          "9",
+          "6"
+        ],
+        [
+          "6",
+          "Chapter 7 (data entry and cleaning) and start of Chapter 8",
+          "7",
+          ""
+        ],
+        [
+          "7",
+          "Rest of Chapter 8 (statistics and charts) and Chapter 9 (report)",
+          "7",
+          "7"
+        ],
+        [
+          "8",
+          "Chapter 10 (viva preparation), final submission and viva",
+          "3",
+          "8"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "language": "text",
+      "code": "Row 1 (headers):  A1: Week   B1: What you work on   C1: Planned hours   D1: Milestone\nRows 2 to 9:      Weeks 1 to 8, with hours 8, 9, 8, 9, 9, 7, 7, 3 in cells C2 to C9\n\nB10: Total hours\nC10: =SUM(C2:C9)\n\nB11: Check\nC11: =IF(C10=60,\"Plan adds up\",\"Check your hours\")",
+      "explanation": "Type the example plan into a spreadsheet with the headings in row 1 and one week per row in rows 2 to 9. Column C holds the planned hours.\n\nIn cell C10, =SUM(C2:C9) adds every number from C2 down to C9. The colon means 'from this cell to that cell'.\n\nIn cell C11, the IF formula checks whether the total in C10 equals 60. If it does, the cell shows 'Plan adds up'. If not, it shows 'Check your hours', so you know to adjust some weeks.\n\nOn the 120-hour pathway, change 60 to 120. If your plan has more weeks, change the range to match, for example C2:C13 for 12 weeks. In LibreOffice Calc, if the formula shows an error, try semicolons in place of commas, because some language settings use them.",
+      "heading": "Checking that your work plan adds up",
+      "output": "C10 shows: 60\nC11 shows: Plan adds up"
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "heading": "Common mistakes in the first week",
+      "body": "Starting interviews before approval. Answers collected before your guide approves your plans may not be accepted, and you may put people at risk. Wait for the fieldwork gate.\n\nKeeping files only on a phone. Make a backup in a second place from day one.\n\nOverwriting drafts. Save a new version number each time you make a big change, especially after your guide has seen a draft.\n\nSqueezing fieldwork into one week. Refusals, locked houses and bad weather are normal. Spread fieldwork over several weeks.\n\nLeaving cleaning, charts and writing until the last few days. These stages take real time. Plan them across at least two weeks.\n\nTreating practice tasks as optional. Each one is a piece of your portfolio. Skipping them means rushing to rebuild them at the end."
+    },
+    {
+      "type": "activity",
+      "heading": "Set up your internship folder and work plan",
+      "prompt": "1. Find out four facts from your guide or your college notice: your pathway (60 or 120 hours), your start date, your final submission date and your usual guide meeting day. If you do not know them yet, use the 8-week example for now and update it after your first meeting.\n\n2. Create your main folder and the numbered sub-folders shown in this lesson. Add the six extra folders if you are on the 120-hour pathway.\n\n3. Make a work plan on paper, in a document or in a spreadsheet. Use these columns: Week, Dates, What you work on, Planned hours, Milestone, Guide meeting.\n\n4. Share out the chapter hours from the planned hours table across your weeks. Place all eight milestones. Check that your total matches your pathway, either by hand or with the SUM formula.\n\n5. Mark any risky weeks, such as exams, festivals or the monsoon. Keep a spare week if you can.\n\n6. Save the plan as version 1 in your 00_Admin folder, using the date-description-version pattern, for example '2025-01-20_work-plan_v1'. Make a backup copy.\n\n7. Write three to five lines naming two or three communities and topics you are curious about, such as a ward near your home, your college campus or a gram panchayat in your district. Bring this note to your first guide meeting. Do not contact any possible respondents yet.",
+      "deliverable": "An internship folder with numbered sub-folders; a work plan (version 1) that shows weeks, hours, all eight milestones and guide meeting dates, saved in 00_Admin and backed up; and a short note of possible communities and topics for your first guide meeting.",
+      "minutes": 35
+    },
+    {
+      "type": "checklist",
+      "heading": "Before you move on to Lesson 2",
+      "items": [
+        "I can explain the difference between an informal chat, a sample survey and a census.",
+        "I can name the eight stages of a survey in order.",
+        "I know which pathway I am on, or I have a question ready for my guide.",
+        "My internship folder and numbered sub-folders are set up.",
+        "My work plan version 1 is saved and backed up.",
+        "I have noted the date of my first guide meeting.",
+        "I have not asked anyone survey questions yet."
+      ]
+    },
+    {
+      "type": "glossary",
+      "heading": "Key terms",
+      "terms": [
+        {
+          "term": "Survey",
+          "definition": "A planned way of collecting the same information from many people by asking them the same questions, so that their answers can be counted and compared."
+        },
+        {
+          "term": "Census",
+          "definition": "Collecting information from every member of a group, not just a part of it."
+        },
+        {
+          "term": "Questionnaire",
+          "definition": "The written list of questions, with answer choices and instructions, that you use in every interview."
+        },
+        {
+          "term": "Respondent",
+          "definition": "A person who answers your survey questions."
+        },
+        {
+          "term": "Research question",
+          "definition": "The one main question your whole survey is trying to answer, written clearly and specifically."
+        },
+        {
+          "term": "Population",
+          "definition": "The whole group of people your research question is about, for example all households in one ward."
+        },
+        {
+          "term": "Sample",
+          "definition": "The smaller group of people from the population whom you actually survey."
+        },
+        {
+          "term": "Milestone",
+          "definition": "A checkpoint where you show your guide a finished piece of work and get approval before moving on."
+        },
+        {
+          "term": "Portfolio",
+          "definition": "The organised collection of everything you produced during the internship, used as evidence for assessment."
+        },
+        {
+          "term": "Guide",
+          "definition": "The teacher or supervisor responsible for your internship, who approves your plans and has the final word on safety and assessment."
+        }
+      ]
+    },
+    {
+      "type": "quiz",
+      "heading": "Check your understanding",
+      "questions": [
+        {
+          "prompt": "Which of these is a sample survey?",
+          "options": [
+            "Chatting with neighbours at a tea stall about the water problem",
+            "Asking 90 chosen households the same 14 questions and counting the answers",
+            "Trying to count every person living in India",
+            "Reading a newspaper report about water supply in Howrah"
+          ],
+          "answer": 1,
+          "explanation": "A sample survey asks a planned group the same fixed questions and records the answers so they can be counted. A tea-stall chat has no fixed questions and cannot easily be counted. Counting every person in the country is a census, not a sample. Reading a report uses someone else's information and collects no new data."
+        },
+        {
+          "prompt": "In Mou's fictional survey, 52 of 90 households said a shared street tap was their main source of drinking water. Which sentence describes this most accurately?",
+          "options": [
+            "58 percent of households in Howrah use a shared street tap.",
+            "Most people in West Bengal depend on shared street taps.",
+            "Shared street taps are a failure of the local government.",
+            "In our sample of 90 households in Notun Para, 58 percent said a shared street tap was their main source."
+          ],
+          "answer": 3,
+          "explanation": "A survey tells you only about the people you asked, so the accurate sentence names the sample and the place. The first two sentences claim far more than 90 households in one neighbourhood can show. The third gives an opinion and blame that the data does not measure."
+        },
+        {
+          "prompt": "Why should you fix your research question before writing your questionnaire?",
+          "options": [
+            "Every question must help answer the research question, or you may collect answers you cannot use and miss the ones you need.",
+            "Because guides prefer students to work in alphabetical order.",
+            "Because spreadsheets cannot open a questionnaire written first.",
+            "Because the questionnaire must be translated before you know the topic."
+          ],
+          "answer": 0,
+          "explanation": "The questionnaire exists to answer the research question, so the question has to come first. The order has nothing to do with alphabetical order or spreadsheet software. You cannot translate a questionnaire whose purpose is not yet clear."
+        },
+        {
+          "prompt": "A student on the 60-hour pathway plans: Week 1 ethics, research question and questionnaire; Week 2 sampling and pilot; Weeks 3 to 7 fieldwork; Week 8 data entry, cleaning, charts, report and viva. What is the biggest problem with this plan?",
+          "options": [
+            "Fieldwork should be finished in a single day.",
+            "The plan does not include a pilot.",
+            "It leaves far too little time for cleaning, analysis and writing, and pushes several milestones into the last week.",
+            "Nothing is wrong, because fieldwork is the largest part and deserves most of the weeks."
+          ],
+          "answer": 2,
+          "explanation": "Cleaning, charts and writing together need several weeks, and cramming them into one week risks errors and a rushed report. The plan does include a pilot in Week 2. Fieldwork does need several weeks, but not so many that later stages are squeezed. A single field day is unrealistic."
+        },
+        {
+          "prompt": "Why does Mou survey a sample of 90 households instead of every house in Notun Para?",
+          "options": [
+            "Because surveying everyone is not allowed.",
+            "Because a planned sample of this size is manageable in internship time and still lets her count and compare answers carefully.",
+            "Because a sample is always more accurate than a census.",
+            "Because her guide told her to avoid as many people as possible."
+          ],
+          "answer": 1,
+          "explanation": "A sample saves time and effort while still giving data she can count, as long as she reports its limits honestly. A census is not forbidden. A sample is not automatically more accurate than a census. The aim is a planned, manageable size, not avoiding people."
+        }
+      ]
+    },
+    {
+      "type": "reflection",
+      "heading": "Looking back, looking ahead",
+      "prompt": "Think of a time someone asked you questions for a form or survey. It might have been a college feedback form, a visit from a health worker or a check for a government scheme. How did it feel to be the respondent? What made it easy or uncomfortable? Write three or four sentences in your notebook. Then look at the eight stages of a survey and note which one you feel most confident about and which one worries you most. Keep this note, because the next lesson builds on how respondents feel."
+    }
+  ],
+  "questions": {
+    "understand": "In your own words, explain how a sample survey differs from an informal chat and from a census. Why does this internship use a sample survey, and what does that mean for what you can say in your report?",
+    "apply": "Think of one community and topic you might choose. Using Mou's eight stages as a model, describe in one or two sentences what each stage might look like for your own project, and say which stage you expect to take the most effort.",
+    "analyze": "Look at your work plan version 1. Which week carries the most risk of falling behind, and why? What would you change, such as moving hours, adding a spare week or bringing a milestone earlier, to make the plan safer and more realistic?"
+  },
+  "headerImage": {
+    "name": "l1-same-questions.webp",
+    "alt": "A student fieldworker visits five different households along one lane and shows the same clipboard card at every door."
+  }
+}

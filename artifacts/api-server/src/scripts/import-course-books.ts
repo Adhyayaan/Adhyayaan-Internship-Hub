@@ -1,0 +1,91 @@
+/**
+ * Loads a written study book (src/content-seed/course-books/<id>/book.en.json + design.json) into the database
+ * as a new shared edition.
+ *
+ *   DATABASE_URL=... pnpm --filter @workspace/scripts run books:import -- 01 10 22            (saved as drafts)
+ *   DATABASE_URL=... pnpm --filter @workspace/scripts run books:import -- 01 10 22 --publish  (goes live)
+ *
+ * Any database that is not on localhost also needs --production, so a stray shell variable cannot
+ * change the live site.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
+import { and, desc, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
+import {
+  db,
+  pool,
+  studyBookEditions,
+  studyBookFrontMatterSchema,
+  studyBookLocaleContentSchema,
+  studyBookLocales,
+  type StudyBookPresentation,
+} from "@workspace/db";
+import { loadAuthoredLessons, validateStudyModuleHtml } from "../lib/study-book-html";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const booksDir = process.env.COURSE_BOOKS_DIR ?? path.resolve(here, "../content-seed/course-books");
+
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const designSchema = z.object({
+  layoutId: z.string().min(2).max(60),
+  coverStyle: z.string().min(2).max(60),
+  navigationStyle: z.string().min(2).max(60),
+  theme: z.object({
+    background: hex, surface: hex, ink: hex, accent: hex, secondary: hex,
+    display: z.enum(["editorial", "technical", "friendly"]),
+  }),
+});
+const bookSchema = studyBookLocaleContentSchema.extend({
+  courseId: z.string(),
+  languageCode: z.literal("en"),
+  frontMatter: studyBookFrontMatterSchema,
+});
+
+async function importBook(courseId: string, publish: boolean) {
+  const dir = path.join(booksDir, courseId);
+  const book = bookSchema.parse(JSON.parse(readFileSync(path.join(dir, "book.en.json"), "utf8")));
+  const presentation: StudyBookPresentation = designSchema.parse(JSON.parse(readFileSync(path.join(dir, "design.json"), "utf8")));
+  if (book.courseId !== courseId) throw new Error(`${courseId}: book.en.json belongs to course ${book.courseId}.`);
+  if (existsSync(path.join(dir, "html"))) book.modules = loadAuthoredLessons(dir, book.modules);
+  const modules = validateStudyModuleHtml(studyBookLocaleContentSchema.shape.modules.parse(book.modules));
+  const lessons = book.modules.reduce((sum, module) => sum + module.lessons.length, 0);
+
+  const version = await db.transaction(async (tx) => {
+    const [latest] = await tx.select({ version: studyBookEditions.version }).from(studyBookEditions)
+      .where(and(eq(studyBookEditions.courseId, courseId), isNull(studyBookEditions.guideId)))
+      .orderBy(desc(studyBookEditions.version)).limit(1);
+    const next = (latest?.version ?? 0) + 1;
+    if (publish) {
+      await tx.update(studyBookEditions).set({ status: "archived", updatedAt: new Date() })
+        .where(and(eq(studyBookEditions.courseId, courseId), isNull(studyBookEditions.guideId), eq(studyBookEditions.status, "published")));
+    }
+    const id = randomUUID();
+    await tx.insert(studyBookEditions).values({
+      id, courseId, guideId: null, createdBy: null, version: next,
+      status: publish ? "published" : "draft", presentation,
+      ...(publish ? { publishedAt: new Date() } : {}),
+    });
+    await tx.insert(studyBookLocales).values({
+      editionId: id, languageCode: "en", title: book.title, introduction: book.introduction,
+      editorialNote: book.editorialNote, modules, frontMatter: book.frontMatter,
+    });
+    return next;
+  });
+  console.log(`${courseId}: version ${version} saved as ${publish ? "published" : "draft"} (${book.modules.length} chapters, ${lessons} lessons, design ${presentation.layoutId}).`);
+}
+
+async function main() {
+  const args = process.argv.slice(2).filter((arg) => arg !== "--");
+  const ids = args.filter((arg) => /^\d{2}$/.test(arg));
+  if (!ids.length) throw new Error("Name the course ids to import, for example: 01 10 22");
+  const host = new URL(process.env.DATABASE_URL ?? "postgresql://unset").hostname;
+  const local = host === "localhost" || host === "127.0.0.1";
+  if (!local && !args.includes("--production")) throw new Error(`DATABASE_URL points at ${host}. Add --production to write to it.`);
+  console.log(`Writing to ${local ? "the local database" : `${host} (production)`}.`);
+  for (const id of ids) await importBook(id, args.includes("--publish"));
+}
+
+main().then(() => pool.end()).catch(async (error) => { console.error(error); await pool.end(); process.exit(1); });

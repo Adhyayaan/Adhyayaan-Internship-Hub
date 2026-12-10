@@ -9,9 +9,16 @@ import type { StudyBookBlockStepsItem } from './studyBookBlockStepsItem';
 import type { StudyBookBlockTone } from './studyBookBlockTone';
 import type { StudyBookBlockType } from './studyBookBlockType';
 import type { StudyBookBlockVisualKind } from './studyBookBlockVisualKind';
+import type { StudyBookQuizQuestion } from './studyBookQuizQuestion';
+import type { StudyBookTerm } from './studyBookTerm';
 
 export interface StudyBookBlock {
   type: StudyBookBlockType;
+  /**
+     * @minLength 1
+     * @maxLength 48000
+     */
+  html?: string;
   heading?: string;
   body?: string;
   tone?: StudyBookBlockTone;
@@ -40,4 +47,10 @@ export interface StudyBookBlock {
   language?: string;
   code?: string;
   explanation?: string;
+  output?: string;
+  slotId?: string;
+  storyboard?: string[];
+  onScreenText?: string[];
+  questions?: StudyBookQuizQuestion[];
+  terms?: StudyBookTerm[];
 }

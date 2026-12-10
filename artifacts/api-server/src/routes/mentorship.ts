@@ -61,6 +61,7 @@ import {
   UpdateMentorshipNotificationPreferenceBody,
 } from "@workspace/api-zod";
 import { checkAssessment, requireLearner } from "../lib/auth";
+import { chatUploadOrigin, localChatUpload } from "../lib/chat-upload-route";
 import { findCourse } from "../lib/catalog";
 import { CalendarNotConnectedError, createMeetEvent } from "../lib/google-calendar";
 import { logger } from "../lib/logger";
@@ -76,7 +77,6 @@ import { getMentorshipCounterpartId } from "../lib/mentorship-notifications";
 import {
   canAccessMentorshipThread,
   canSendMentorshipMessage,
-  MAX_MENTORSHIP_ATTACHMENT_BYTES,
   sanitizeMentorshipFileName,
 } from "../lib/mentorship-rules";
 import {
@@ -84,7 +84,6 @@ import {
   CIPHERTEXT_VERSION,
   ciphertextThreadKeyId,
   ENCRYPTED_CONTENT_TYPE,
-  ENCRYPTION_OVERHEAD_BYTES,
   encryptedPreview,
   isValidRecoveryBackup,
   isBase64Url,
@@ -588,6 +587,11 @@ router.post("/mentorship/threads/:enrollmentId/questions/:questionId/responses",
   res.status(201).set("Cache-Control", "private, no-store").json(result);
 });
 
+router.put("/mentorship/threads/:conversationId/upload-content", ...localChatUpload(true, async (id, user) => {
+  const access = await loadEnrollmentAccess(id, user);
+  return !!access?.guide && canSendMentorshipMessage(user, access.enrollment);
+}));
+
 router.post("/mentorship/threads/:enrollmentId/uploads", async (req, res): Promise<void> => {
   const params = ListMentorshipMessagesParams.safeParse(req.params);
   const parsed = RequestMentorshipUploadBody.safeParse(req.body);
@@ -604,10 +608,6 @@ router.post("/mentorship/threads/:enrollmentId/uploads", async (req, res): Promi
     res.status(403).json({ error: "A guide must be assigned before you can send messages." });
     return;
   }
-  if (parsed.data.size > MAX_MENTORSHIP_ATTACHMENT_BYTES + ENCRYPTION_OVERHEAD_BYTES) {
-    res.status(400).json({ error: `Use a file up to ${MAX_MENTORSHIP_ATTACHMENT_BYTES / (1024 * 1024)} MB.` });
-    return;
-  }
   try {
     // Files are encrypted in the browser. Their real name and type travel only inside the message.
     const upload = await createMentorshipUpload({
@@ -617,7 +617,7 @@ router.post("/mentorship/threads/:enrollmentId/uploads", async (req, res): Promi
       contentType: ENCRYPTED_CONTENT_TYPE,
       size: parsed.data.size,
       encrypted: true,
-    });
+    }, chatUploadOrigin(req));
     res.status(201).json(RequestMentorshipUploadResponse.parse({ ...upload, attachmentId: upload.objectId }));
   } catch (error) {
     req.log.error({ err: error }, "Could not create mentorship attachment upload");

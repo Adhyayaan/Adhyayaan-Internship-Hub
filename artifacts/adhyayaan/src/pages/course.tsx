@@ -13,6 +13,7 @@ import { ErrorPanel } from '@/components/app/bits';
 import { toneFor } from '@/components/app/course-card';
 import { authHref, errMsg, fmtINR, formatHours, pathwayModulePlan, useAuth, useInvalidateAll, useTitle } from '@/lib/app';
 import { estimateIndiaTargetDate, formatIndiaDate } from '@/lib/date-format';
+import { CourseReadiness } from '@/components/study/course-readiness';
 
 export default function CoursePage() {
   const { id } = useParams<{ id: string }>();
@@ -159,6 +160,8 @@ export default function CoursePage() {
               <p className="mt-1.5 whitespace-pre-line leading-relaxed text-foreground">{c.deliverable}</p>
             </div>
           </section>
+
+          <CourseReadiness courseId={c.id} />
 
           <section aria-labelledby="plan-title">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-2">

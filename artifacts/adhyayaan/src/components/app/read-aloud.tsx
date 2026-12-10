@@ -64,7 +64,7 @@ export function pieces(text: string, first = 240, rest = 700) {
 class VoiceUnavailable extends Error {}
 
 /** A 50 ms silent WAV, played inside the click so mobile browsers allow the real audio that follows. */
-const SILENCE = (() => {
+export const SILENCE = (() => {
   if (typeof window === 'undefined') return '';
   const rate = 8000, samples = 400, bytes = new Uint8Array(44 + samples * 2);
   const v = new DataView(bytes.buffer);

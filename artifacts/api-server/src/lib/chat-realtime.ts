@@ -35,6 +35,17 @@ const MAX_ROOMS_PER_SOCKET = 12;
 const MAX_USER_SOCKETS = 5;
 const MAX_TYPING_EVENTS_PER_WINDOW = 8;
 const TYPING_WINDOW_MS = 5_000;
+
+function chatErrorDetails(error: unknown) {
+  // Drizzle query errors include bound parameters in both the message and the stack.
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+  const code = cause && typeof cause === "object" && "code" in cause ? cause.code : undefined;
+  return {
+    errorType: error instanceof Error ? error.name : undefined,
+    errorCode: typeof code === "string" && /^[A-Z0-9_]{1,32}$/.test(code) ? code : undefined,
+  };
+}
+
 type PgNotification = { channel: string; payload?: string };
 type ListenerClient = {
   query(text: string): Promise<unknown>;
@@ -493,7 +504,7 @@ async function publishChatEvent(event: ChatEvent) {
   try {
     await pool.query("SELECT pg_notify('adhyayaan_chat_events', $1)", [JSON.stringify(event)]);
   } catch (error) {
-    logger.error({ err: error, eventType: event.type }, "Could not publish a chat event");
+    logger.error({ ...chatErrorDetails(error), eventType: event.type }, "Could not publish a chat event");
   }
 }
 
@@ -518,7 +529,7 @@ async function connectListener() {
       try {
         const event = JSON.parse(notification.payload) as ChatEvent;
         void dispatch(event).catch((error: unknown) => {
-          logger.warn({ err: error, eventType: event?.type }, "Could not deliver a chat event");
+          logger.warn({ ...chatErrorDetails(error), eventType: event?.type }, "Could not deliver a chat event");
         });
       } catch {
         logger.warn("Ignored a malformed chat event");
@@ -536,7 +547,7 @@ async function connectListener() {
     logger.info("PostgreSQL chat event listener connected");
   } catch (error) {
     client?.release(error instanceof Error ? error : new Error("Chat event listener failed"));
-    logger.warn({ err: error }, "Could not connect the PostgreSQL chat event listener");
+    logger.warn(chatErrorDetails(error), "Could not connect the PostgreSQL chat event listener");
     scheduleListenerReconnect();
   }
 }
@@ -546,7 +557,7 @@ export async function publishChatSessionRevocation(userId: string): Promise<void
   try {
     await dispatch(event);
   } catch (error) {
-    logger.warn({ err: error }, "Could not revalidate local chat sessions");
+    logger.warn(chatErrorDetails(error), "Could not revalidate local chat sessions");
   }
   await publishChatEvent(event);
 }
@@ -616,7 +627,7 @@ export function startChatRealtime(server: Server): () => void {
       void refreshConnection(connection).then((valid) => {
         if (valid) connection.socket.ping();
       }).catch((error: unknown) => {
-        logger.warn({ err: error }, "Could not revalidate a chat session");
+        logger.warn(chatErrorDetails(error), "Could not revalidate a chat session");
         connection.socket.terminate();
       });
     }
@@ -644,7 +655,7 @@ export function startChatRealtime(server: Server): () => void {
     try {
       user = await getLearnerForSessionToken(token);
     } catch (error) {
-      logger.warn({ err: error }, "Could not authenticate a chat WebSocket");
+      logger.warn(chatErrorDetails(error), "Could not authenticate a chat WebSocket");
       rejectUpgrade(socket, 503, "Chat is temporarily unavailable.");
       return;
     }
@@ -683,7 +694,7 @@ export function startChatRealtime(server: Server): () => void {
           return;
         }
         void handleCommand(connection, command).catch((error: unknown) => {
-          logger.warn({ err: error, userId: user.id }, "Could not handle a chat WebSocket command");
+          logger.warn({ ...chatErrorDetails(error), userId: user.id }, "Could not handle a chat WebSocket command");
           send(connection, { type: "error", code: "chat_unavailable", message: "Chat is temporarily unavailable." });
         });
       });

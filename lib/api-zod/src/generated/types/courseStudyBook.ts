@@ -7,6 +7,7 @@
  */
 import type { CourseStudyBookModule } from './courseStudyBookModule';
 import type { CourseStudyBookScope } from './courseStudyBookScope';
+import type { StudyBookFrontMatter } from './studyBookFrontMatter';
 import type { StudyBookPresentation } from './studyBookPresentation';
 import type { StudyProgress } from './studyProgress';
 import type { StudyTeaching } from './studyTeaching';
@@ -23,6 +24,7 @@ export interface CourseStudyBook {
   introduction: string;
   editorialNote: string;
   presentation: StudyBookPresentation;
+  frontMatter?: StudyBookFrontMatter | null;
   modules: CourseStudyBookModule[];
   progress: StudyProgress[];
   teaching: StudyTeaching[];

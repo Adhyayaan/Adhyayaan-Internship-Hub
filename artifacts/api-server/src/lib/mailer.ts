@@ -1,36 +1,8 @@
-import nodemailer, { type Transporter } from "nodemailer";
 import { logger } from "./logger";
+import { createMailQuota, mailDailyLimit, type MailPriority } from "./mail-quota";
 
-/**
- * Outgoing email over SMTP. Configure with SMTP_HOST, SMTP_PORT (465 uses TLS from the start,
- * other ports upgrade with STARTTLS), SMTP_USER, SMTP_PASS and MAIL_FROM (for example
- * "Adhyayaan <no-reply@example.com>"). Without them, development servers write the message to the
- * log so links can still be tested; production servers log an error and send nothing.
- */
-let transporter: Transporter | null | undefined;
-
-function getTransporter(): Transporter | null {
-  if (transporter !== undefined) return transporter;
-  const host = process.env.SMTP_HOST?.trim();
-  const from = process.env.MAIL_FROM?.trim();
-  if (!host || !from) {
-    transporter = null;
-    return null;
-  }
-  const port = Number(process.env.SMTP_PORT ?? 587) || 587;
-  const user = process.env.SMTP_USER?.trim();
-  transporter = nodemailer.createTransport({
-    host,
-    port,
-    secure: port === 465,
-    requireTLS: port !== 465 && port !== 25,
-    auth: user ? { user, pass: process.env.SMTP_PASS ?? "" } : undefined,
-    connectionTimeout: 15_000,
-    greetingTimeout: 15_000,
-    socketTimeout: 30_000,
-  });
-  return transporter;
-}
+const RESEND_EMAILS_URL = "https://api.resend.com/emails";
+const MAIL_TIMEOUT_MS = 15_000;
 
 export interface MailMessage {
   to: string;
@@ -39,23 +11,44 @@ export interface MailMessage {
   html: string;
 }
 
-/** Sends one email. Resolves to false when it was not sent; never throws. */
-export async function sendMail(message: MailMessage): Promise<boolean> {
-  const transport = getTransporter();
-  if (!transport) {
-    if (process.env.NODE_ENV !== "production") {
-      logger.info({ to: message.to, subject: message.subject, text: message.text },
-        "SMTP is not configured, so this email was not sent. Development copy follows");
-    } else {
-      logger.error({ subject: message.subject }, "SMTP is not configured: set SMTP_HOST and MAIL_FROM to send email");
-    }
+const withinQuota = createMailQuota(mailDailyLimit());
+
+/** Submits one email to Resend and reports whether its API accepted the request. Welcome emails give way first when the daily quota runs low. */
+export async function sendMail(message: MailMessage, priority: MailPriority = "account"): Promise<boolean> {
+  if (!withinQuota(priority)) {
+    logger.warn({ subject: message.subject, priority }, "Daily email quota reached; email not sent");
+    return false;
+  }
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.MAIL_FROM?.trim();
+  if (!apiKey || !from) {
+    logger.error({ subject: message.subject }, "Resend is not configured. Set RESEND_API_KEY and MAIL_FROM.");
     return false;
   }
   try {
-    await transport.sendMail({ from: process.env.MAIL_FROM, ...message });
-    return true;
+    const response = await fetch(RESEND_EMAILS_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "User-Agent": "Adhyayaan",
+      },
+      body: JSON.stringify({ ...message, from, to: [message.to] }),
+      signal: AbortSignal.timeout(MAIL_TIMEOUT_MS),
+      redirect: "error",
+    });
+    const result = await response.json().catch(() => null);
+    const data = typeof result === "object" && result !== null ? result : {};
+    if (response.ok && "id" in data && typeof data.id === "string" && data.id) return true;
+
+    const errorName = "name" in data && typeof data.name === "string" && /^[a-z_]+$/.test(data.name) ? data.name : undefined;
+    logger.error({
+      status: response.status,
+      errorName,
+      subject: message.subject,
+    }, "Resend did not confirm email submission");
   } catch (error) {
-    logger.error({ err: error instanceof Error ? error.message : String(error), subject: message.subject }, "Could not send email");
-    return false;
+    logger.error({ errorName: error instanceof Error ? error.name : undefined, subject: message.subject }, "Could not reach the Resend email API");
   }
+  return false;
 }

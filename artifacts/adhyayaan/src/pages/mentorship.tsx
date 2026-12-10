@@ -6,14 +6,14 @@ import { Link, useParams } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDown, ArrowLeft, ArrowUpRight, Bell, CalendarDays, CalendarPlus, CheckCheck, CheckCircle2, ClipboardPaste, Clock3,
-  FileText, Image as ImageIcon, LockKeyhole, MessageCircle, MessageCircleQuestion, MessagesSquare, Paperclip, Search, Send,
+  Download, FileText, Image as ImageIcon, LockKeyhole, MessageCircle, MessageCircleQuestion, MessagesSquare, Paperclip, Search, Send,
   Link2, PanelRightOpen, ShieldCheck, Sparkles, Users, Video, X,
 } from 'lucide-react';
 import {
-  getDownloadMentorshipAttachmentQueryKey, getGetMentorshipNotificationPreferenceQueryKey,
+  downloadMentorshipAttachment, getGetMentorshipNotificationPreferenceQueryKey,
   getGetGoogleAccountQueryKey, getListMentorshipMessagesQueryKey, getListMentorshipThreadsQueryKey,
   useCreateMentorshipMeetEvent, useGetGoogleAccount,
-  useAnswerMentorshipQuestion, useDownloadMentorshipAttachment, useListMentorshipMessages, useListMentorshipThreads,
+  useAnswerMentorshipQuestion, useListMentorshipMessages, useListMentorshipThreads,
   useDeleteMentorshipMessage, useEditMentorshipMessage, useToggleMentorshipMessageReaction,
   useGetMentorshipNotificationPreference, useRequestMentorshipUpload, useSendMentorshipMessage,
   useUpdateMentorshipNotificationPreference, markMentorshipThreadRead,
@@ -25,6 +25,8 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { useAuth, errMsg, useTitle } from '@/lib/app';
 import { EmptyPanel, ErrorPanel, PageSkeleton } from '@/components/assessment/parts';
 import { MessageToolbar, ReactionPills } from '@/components/chat/message-controls';
+import { ChatMessageText } from '@/components/chat/message-text';
+import { InlineChatMedia } from '@/components/chat/inline-media';
 import { SessionTimePicker } from '@/components/chat/session-time-picker';
 import { AudioNotePlayer, VoiceNoteRecorder } from '@/components/chat/voice-note';
 import { sendChatTyping, subscribeChatRealtime } from '@/lib/chat-realtime';
@@ -32,14 +34,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { SecureChatGate, SecureChatNotice } from '@/components/chat/secure-chat-gate';
 import { decryptFile, encryptFile, type SecureAttachment, type SecurePayload } from '@/lib/chat-crypto';
+import { CHAT_IMAGE_TYPES, CHAT_VIDEO_TYPES, chatAttachmentType, chatMediaKind, uploadChatCiphertext } from '@/lib/chat-media';
 import { useSecureThread, type SecureThread } from '@/lib/secure-chat';
 import { useMentorshipPreviews } from '@/lib/mentorship-previews';
 
 const ACCEPTED = [
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
+  ...CHAT_IMAGE_TYPES,
+  ...CHAT_VIDEO_TYPES,
   'application/pdf',
   'text/plain',
   'text/csv',
@@ -48,7 +49,9 @@ const ACCEPTED = [
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ];
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_FILE_MB = 10;
+const MAX_VIDEO_MB = 50;
+const BYTES_PER_MB = 1024 * 1024;
 const MAX_FILES = 5;
 const messageSchema = z.object({ body: z.string().max(5000, 'Use no more than 5,000 characters.') });
 const questionResponseSchema = z.object({
@@ -82,7 +85,6 @@ const MEET_DURATIONS = ['30', '45', '60', '90'] as const;
 /* End-to-end encryption                                               */
 /* ------------------------------------------------------------------ */
 
-const RASTER_IMAGES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const UNREADABLE = 'This earlier message was encrypted for one browser only. It becomes readable here once its sender opens this chat in that browser.';
 
 /** What the page needs from secure chat below the page component. */
@@ -107,17 +109,19 @@ function present(message: MentorshipMessage, opened: Opened | undefined): Mentor
     question: payload.question ?? null,
     attachments: message.attachments.flatMap((attachment) => {
       const file = files.get(attachment.id);
-      return file ? [{ ...attachment, fileName: file.name, contentType: file.type, size: file.size, isImage: RASTER_IMAGES.has(file.type) }] : [];
+      return file ? [{ ...attachment, fileName: file.name, contentType: file.type, size: file.size, isImage: chatMediaKind(file.type) === 'image' }] : [];
     }),
   };
 }
 
-/** Decrypts a downloaded file in the browser. Files shared before secure chat are returned as they are. */
-async function readSecureFile(attachment: MentorshipAttachment, blob: Blob, files: Map<string, SecureAttachment> | undefined): Promise<Blob> {
-  if (!attachment.encrypted) return blob;
-  const file = files?.get(attachment.id);
-  if (!file?.key || !file.iv) throw new Error('This file cannot be opened on this device.');
-  return new Blob([await decryptFile(await blob.arrayBuffer(), file.key, file.iv)], { type: file.type });
+/** Files shared before secure chat can be opened directly. Decrypted files stay in the browser. */
+async function loadMentorshipFile(
+  id: string, contentType: string, encrypted: boolean | undefined, key?: string, iv?: string, signal?: AbortSignal,
+): Promise<Blob> {
+  if (encrypted && (!key || !iv)) throw new Error('This file cannot be opened on this device.');
+  const blob = await downloadMentorshipAttachment(id, { responseType: 'blob', signal });
+  if (!encrypted) return blob;
+  return new Blob([await decryptFile(await blob.arrayBuffer(), key!, iv!)], { type: contentType });
 }
 /** "create" makes the event and Meet link on the guide's Google Calendar; "link" shares a pasted Meet link. */
 const meetingSchema = z.object({
@@ -448,20 +452,16 @@ export function MentorshipListPage() {
 /* ------------------------------------------------------------------ */
 
 function AttachmentAction({ attachment, onPreview }: { attachment: MentorshipAttachment; onPreview: (url: string, name: string) => void }) {
-  const secure = useContext(SecureChatContext);
+  const file = useContext(SecureChatContext)?.files.get(attachment.id);
   const [active, setActive] = useState(false);
   const [error, setError] = useState('');
-  const download = useDownloadMentorshipAttachment(attachment.id, {
-    query: { enabled: false, queryKey: getDownloadMentorshipAttachmentQueryKey(attachment.id) },
-  });
   const Icon = attachment.isImage ? ImageIcon : FileText;
   async function openAttachment() {
     setActive(true);
     setError('');
     try {
-      const result = await download.refetch();
-      if (!result.data) throw new Error('This file could not be opened. Please try again.');
-      const url = URL.createObjectURL(await readSecureFile(attachment, result.data, secure?.files));
+      const blob = await loadMentorshipFile(attachment.id, attachment.contentType, attachment.encrypted, file?.key, file?.iv);
+      const url = URL.createObjectURL(blob);
       if (attachment.isImage) onPreview(url, attachment.fileName);
       else {
         const link = document.createElement('a');
@@ -479,9 +479,9 @@ function AttachmentAction({ attachment, onPreview }: { attachment: MentorshipAtt
   }
   const size = attachment.size >= 1024 * 1024 ? `${(attachment.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(attachment.size / 1024))} KB`;
   return <div className="min-w-0">
-    <button type="button" onClick={() => void openAttachment()} disabled={active || download.isFetching} data-testid={`button-download-attachment-${attachment.id}`} className="flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-xl border border-border bg-card px-2.5 py-2 text-left text-xs text-foreground hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
+    <button type="button" onClick={() => void openAttachment()} disabled={active} data-testid={`button-download-attachment-${attachment.id}`} className="flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-xl border border-border bg-card px-2.5 py-2 text-left text-xs text-foreground hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
       <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${attachment.isImage ? 'bg-[hsl(var(--turmeric)/.25)] text-primary' : 'bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]'}`}><Icon className="h-4 w-4" /></span>
-      <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{active || download.isFetching ? 'Opening…' : attachment.fileName}</span><span className="block text-[10px] text-muted-foreground">{size}</span></span>
+      <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{active ? 'Opening…' : attachment.fileName}</span><span className="block text-[10px] text-muted-foreground">{size}</span></span>
       <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
     </button>
     {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
@@ -489,16 +489,25 @@ function AttachmentAction({ attachment, onPreview }: { attachment: MentorshipAtt
 }
 
 function MentorshipAudioNote({ attachment }: { attachment: MentorshipAttachment }) {
-  const secure = useContext(SecureChatContext);
-  const download = useDownloadMentorshipAttachment(attachment.id, {
-    query: { enabled: false, queryKey: getDownloadMentorshipAttachmentQueryKey(attachment.id) },
-  });
-  async function loadAudio() {
-    const result = await download.refetch();
-    if (!result.data) throw new Error('This voice note could not be loaded.');
-    return readSecureFile(attachment, result.data, secure?.files);
-  }
+  const file = useContext(SecureChatContext)?.files.get(attachment.id);
+  const loadAudio = () => loadMentorshipFile(attachment.id, attachment.contentType, attachment.encrypted, file?.key, file?.iv);
   return <AudioNotePlayer id={attachment.id} label={attachment.fileName} load={loadAudio} />;
+}
+
+function MentorshipMedia({ attachment, kind, onPreview }: {
+  attachment: MentorshipAttachment;
+  kind: 'image' | 'video';
+  onPreview: (url: string, name: string) => void;
+}) {
+  const { id, contentType, encrypted, fileName } = attachment;
+  const file = useContext(SecureChatContext)?.files.get(id);
+  const key = file?.key;
+  const iv = file?.iv;
+  const load = useCallback(
+    (signal: AbortSignal) => loadMentorshipFile(id, contentType, encrypted, key, iv, signal),
+    [id, contentType, encrypted, key, iv],
+  );
+  return <InlineChatMedia kind={kind} name={fileName} load={load} onPreview={onPreview} />;
 }
 
 /* ------------------------------------------------------------------ */
@@ -673,10 +682,13 @@ function MessageCard({ message, own, canReply, canEdit, startsGroup, replyPrevie
               </div>
             </div>
               : meeting ? <div data-testid={`meeting-card-${message.id}`}><MeetingDetails message={message} title={meetingTitle} now={now} viewerId={own ? message.senderId : ''} /></div>
-                : message.body && <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{message.body}</p>}
-          {!message.deletedAt && message.attachments.length > 0 && <div className="mt-2 grid gap-2 sm:min-w-[16rem] sm:grid-cols-1">{message.attachments.map((a) => a.contentType.startsWith('audio/')
-            ? <MentorshipAudioNote key={a.id} attachment={a} />
-            : <AttachmentAction key={a.id} attachment={a} onPreview={onPreview} />)}</div>}
+                : message.body && <ChatMessageText body={message.body} />}
+          {!message.deletedAt && message.attachments.length > 0 && <div className="mt-2 grid gap-2 sm:min-w-[16rem] sm:grid-cols-1">{message.attachments.map((attachment) => {
+            if (attachment.contentType.startsWith('audio/')) return <MentorshipAudioNote key={attachment.id} attachment={attachment} />;
+            const kind = chatMediaKind(attachment.contentType);
+            return kind ? <MentorshipMedia key={attachment.id} attachment={attachment} kind={kind} onPreview={onPreview} />
+              : <AttachmentAction key={attachment.id} attachment={attachment} onPreview={onPreview} />;
+          })}</div>}
           <p className={`mt-1 flex items-center justify-end gap-1.5 text-[10px] tabular-nums ${navy ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
             {message.editedAt && !message.deletedAt && <span>Edited ·</span>}
             <time dateTime={message.createdAt} title={when(message.createdAt)}>{clock(message.createdAt)}</time>
@@ -814,6 +826,7 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
   const [voiceNote, setVoiceNote] = useState<{ file: File; duration: number } | null>(null);
   const [sendError, setSendError] = useState('');
   const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
+  const previewTrigger = useRef<HTMLElement | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [awayFromLatest, setAwayFromLatest] = useState(false);
   const [pasteError, setPasteError] = useState('');
@@ -899,12 +912,12 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
   const secureContext = useMemo(() => user ? { encrypt: secure.encrypt, files: secureFiles, viewerId: user.id } : null, [secure.encrypt, secureFiles, user]);
 
   /** Encrypts a file in the browser and uploads only the encrypted bytes. */
-  async function uploadSecureFile(file: File): Promise<{ token: string; file: SecureAttachment }> {
+  async function uploadSecureFile(file: File, contentType = file.type): Promise<{ token: string; file: SecureAttachment }> {
     const sealed = await encryptFile(await file.arrayBuffer());
     const signed = await uploadRequest.mutateAsync({ enrollmentId, data: { size: sealed.bytes.byteLength } });
-    const result = await fetch(signed.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: sealed.bytes });
-    if (!result.ok) throw new Error(`Upload failed for ${file.name}. Please try again.`);
-    return { token: signed.uploadToken, file: { id: signed.attachmentId, name: file.name, type: file.type, size: file.size, key: sealed.key, iv: sealed.iv } };
+    await uploadChatCiphertext(signed.uploadUrl, sealed.bytes, signed.chunkSize,
+      (percent) => setUploadStatus(`Uploading ${file.name}… ${percent}%`));
+    return { token: signed.uploadToken, file: { id: signed.attachmentId, name: file.name, type: contentType, size: file.size, key: sealed.key, iv: sealed.iv } };
   }
 
   function setTyping(typing: boolean) {
@@ -1160,9 +1173,16 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
     let uploadedCount = 0;
     try {
       for (const file of selected) {
-        if (!ACCEPTED.includes(file.type) || file.size > MAX_FILE_SIZE || file.size < 1) throw new Error(`${file.name} is not supported. Use an image or document under 10 MB.`);
+        const contentType = chatAttachmentType(file);
+        if (!ACCEPTED.includes(contentType)) throw new Error(`${file.name} has an unsupported file type. Video formats include MP4, WebM, and MOV.`);
+        if (!file.size) throw new Error(`${file.name} is empty.`);
+        const maxMB = chatMediaKind(contentType) === 'video' ? MAX_VIDEO_MB : MAX_FILE_MB;
+        if (file.size > maxMB * BYTES_PER_MB) {
+          const size = (file.size / BYTES_PER_MB).toFixed(1);
+          throw new Error(`${file.name} is ${size} MB. The limit for this file type is ${maxMB} MB.`);
+        }
         setUploadStatus(`Encrypting and uploading ${file.name}…`);
-        const uploaded = await uploadSecureFile(file);
+        const uploaded = await uploadSecureFile(file, contentType);
         setPendingFiles((current) => [...current, uploaded]);
         messageForm.clearErrors('body');
         uploadedCount += 1;
@@ -1177,7 +1197,7 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
     finally { setUploading(false); if (fileInput.current) fileInput.current.value = ''; }
   }
   function openPreview(url: string, name: string) {
-    if (preview?.url) URL.revokeObjectURL(preview.url);
+    previewTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setPreview({ url, name });
   }
 
@@ -1329,11 +1349,11 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
                 <span className={`ml-auto max-w-full truncate px-1 text-[11px] ${uploadFailed ? 'text-destructive' : 'text-muted-foreground'}`} role={uploadFailed ? 'alert' : uploading ? 'status' : undefined} data-testid={uploadFailed ? 'status-upload-error' : undefined}>{uploadStatus}</span>
                 <Button type="submit" aria-label="Send message" disabled={send.isPending || uploading || (!messageForm.watch('body').trim() && pendingTokens.length === 0 && !voiceNote)} className="ml-auto h-10 min-w-10 rounded-full px-3 sm:px-4" data-testid="button-send-message"><Send className="h-4 w-4" /><span className="hidden sm:ml-1.5 sm:inline">{uploading ? 'Uploading…' : send.isPending ? 'Sending…' : 'Send'}</span></Button>
               </div>
-              <input ref={fileInput} type="file" multiple accept={ACCEPTED.join(',')} onChange={(e) => void onFiles(e.target.files)} className="sr-only" aria-label="Choose images or documents" data-testid="input-attachment-file" />
+              <input ref={fileInput} type="file" multiple accept={[...ACCEPTED, '.mp4', '.webm', '.mov'].join(',')} onChange={(e) => void onFiles(e.target.files)} className="sr-only" aria-label="Choose images, videos, or documents" data-testid="input-attachment-file" />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-2 text-[10px] text-muted-foreground">
               <span className="inline-flex items-center gap-1"><LockKeyhole className="h-3 w-3" />Private to this pathway · Enter to send, Shift + Enter for a new line</span>
-              <span>Up to {MAX_FILES} files · 10 MB each</span>
+              <span>Up to {MAX_FILES} files · Videos {MAX_VIDEO_MB} MB each · Other files {MAX_FILE_MB} MB each</span>
             </div>
           </form></Form>
         </div>}
@@ -1467,6 +1487,13 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
         </DialogContent>
       </Dialog>}
     </div>
-    {preview && <div className="fixed inset-0 z-[70] grid place-items-center bg-primary/85 p-4" role="dialog" aria-modal="true" aria-label={`Preview ${preview.name}`} onClick={() => setPreview(null)} data-testid="dialog-image-preview"><div className="relative max-h-[88dvh] max-w-full" onClick={(e) => e.stopPropagation()}><button type="button" onClick={() => setPreview(null)} aria-label="Close image preview" data-testid="button-close-image-preview" className="absolute -right-3 -top-3 grid h-10 w-10 place-items-center rounded-full bg-card text-primary shadow-lg"><X className="h-5 w-5" /></button><img src={preview.url} alt={preview.name} className="max-h-[82dvh] max-w-full rounded-xl object-contain" /><p className="mt-2 text-center text-sm text-primary-foreground">{preview.name}</p></div></div>}
+    <Dialog open={!!preview} onOpenChange={(open) => { if (!open) setPreview(null); }}>
+      {preview && <DialogContent className="max-w-5xl gap-3 rounded-2xl" aria-describedby={undefined} data-testid="dialog-image-preview"
+        onCloseAutoFocus={(event) => { event.preventDefault(); previewTrigger.current?.focus(); }}>
+        <DialogTitle className="truncate pr-10">{preview.name}</DialogTitle>
+        <img src={preview.url} alt={preview.name} className="mx-auto max-h-[75dvh] max-w-full rounded-lg object-contain" />
+        <Button asChild variant="outline" size="sm" className="justify-self-end"><a href={preview.url} download={preview.name}><Download className="mr-2 size-4" />Download image</a></Button>
+      </DialogContent>}
+    </Dialog>
   </main></SecureChatContext.Provider>;
 }

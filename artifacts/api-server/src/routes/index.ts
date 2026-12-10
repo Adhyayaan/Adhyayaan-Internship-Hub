@@ -8,6 +8,7 @@ import liveRouter from "./live";
 import studyRouter from "./study";
 import studyBooksRouter from "./study-books";
 import studyMediaRouter from "./study-media";
+import studyImagesRouter from "./study-images";
 import assessmentRouter from "./assessment";
 import learningProfileRouter from "./learning-profile";
 import adminRouter from "./admin";
@@ -57,5 +58,6 @@ router.use(liveRouter);
 router.use(studyRouter);
 router.use(studyBooksRouter);
 router.use(studyMediaRouter);
+router.use(studyImagesRouter);
 
 export default router;

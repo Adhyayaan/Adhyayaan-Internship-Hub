@@ -11,4 +11,6 @@ export interface MentorshipEncryptedUploadResponse {
   uploadToken: string;
   expiresAt: Date;
   attachmentId: string;
+  /** @minimum 1 */
+  chunkSize?: number;
 }

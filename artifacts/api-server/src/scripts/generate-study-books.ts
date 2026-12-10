@@ -800,7 +800,7 @@ async function main() {
     throw new Error("Paid content generation is disabled. Set CONFIRM_STUDY_BOOK_AI_GENERATION=yes only after approving the credit use.");
   }
   const currentDir = path.dirname(fileURLToPath(import.meta.url));
-  const coursesPath = path.resolve(currentDir, "../data/courses.json");
+  const coursesPath = path.resolve(currentDir, "../content-seed/courses.json");
   const raw = JSON.parse(await readFile(coursesPath, "utf8")) as Course[];
   if (raw.length !== 30 || raw.some((course) => !course.modules.length)) {
     throw new Error("Expected the 30 course plans and their module outlines before generating books.");

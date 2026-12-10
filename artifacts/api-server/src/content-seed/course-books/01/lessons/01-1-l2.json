@@ -1,0 +1,376 @@
+{
+  "id": "01-1-l2",
+  "title": "Research ethics: respect, do no harm and honesty",
+  "minutes": 100,
+  "blocks": [
+    {
+      "type": "paragraph",
+      "heading": "Why this lesson matters",
+      "body": "In Lesson 1 you followed a survey from its first question to its final report. Every stage of that journey involves real people. You will stand at someone's door, take some of their time and ask about their lives. They do not have to help you. When they do, they trust you to treat them fairly and to use their answers honestly.\n\nThis lesson is about keeping that trust. It matters for three practical reasons. First, your guide will not approve fieldwork until your ethics and consent pack is ready, and that pack is the first milestone of your portfolio. Second, your final deliverable is an anonymised dataset of 75 to 150 responses. That dataset only has value if every person chose freely to take part and every answer is exactly what they said. Third, careless behaviour in the field can hurt people, and it can also put you at risk.\n\nBy the end of this lesson you will have two things. The first is a completed ethics checklist for your own proposed topic. The second is a list of sensitive areas to discuss with your guide. In Lesson 3 you will use this work to write your consent script and information sheet."
+    },
+    {
+      "type": "paragraph",
+      "heading": "What research ethics means",
+      "body": "Ethics means principles about right and wrong behaviour. Research ethics is the set of principles and habits that guide how researchers treat the people they study and how they handle the information they collect.\n\nSome students think ethics is a form you fill in once and then forget. It is not. It is a way of working that you use every day: when you choose a topic, when you write a question, when you knock on a door and when you type a number into a spreadsheet.\n\nWhy does a small student survey need this? Think about what each side gives and gets. You will get a grade, experience and a line on your CV. Your respondent gives their time, their opinions and sometimes private information about their family. They usually get nothing in return except a thank-you. Because the exchange is so uneven, the responsibility to behave well sits with you.\n\nMany colleges and universities have an ethics committee or a similar group that reviews research involving people. Ask your guide whether your college needs to review your plan, and follow that process. Rules differ between institutions, so do not assume that what a friend at another college did applies to you."
+    },
+    {
+      "type": "paragraph",
+      "heading": "Five principles you will use every day",
+      "body": "Researchers around the world describe ethics in slightly different words, but the same core ideas appear again and again. In this book we use five. Learn them well, because your guide and your viva examiners may ask you to explain how you applied each one.\n\nRespect means you treat every respondent as a person with their own views and rights, not just as a source of data. Voluntary participation means people take part only because they freely choose to, and they can stop at any time. Doing no harm means your survey must not leave anyone worse off. Confidentiality means you keep what people tell you private. Honesty means you tell the truth about who you are and what the survey is for, and you record and report data exactly as it is.\n\nThe table below shows what each principle looks like in practice. Confidentiality and consent get a full lesson of their own in Lesson 3, so here we only introduce them."
+    },
+    {
+      "type": "table",
+      "heading": "The five principles in practice",
+      "columns": [
+        "Principle",
+        "What it means",
+        "What it looks like in the field"
+      ],
+      "rows": [
+        [
+          "Respect",
+          "Every respondent is a person with their own views, time and dignity.",
+          "Greeting politely, using respectful forms of address such as Didi, Dada or Mashima where suitable, not wasting time, and listening without arguing."
+        ],
+        [
+          "Voluntary participation",
+          "People choose freely to take part and can refuse or stop at any point.",
+          "Saying clearly that taking part is a choice, accepting 'no' at once, and letting people skip any question."
+        ],
+        [
+          "Doing no harm",
+          "Your survey must not leave anyone worse off.",
+          "Leaving out sensitive questions you do not need, stopping if someone becomes upset, and not asking sensitive questions where others can overhear."
+        ],
+        [
+          "Confidentiality",
+          "What people tell you stays private.",
+          "Never repeating one household's answers to the next, keeping forms out of sight, and keeping names out of your dataset (taught in Lesson 3)."
+        ],
+        [
+          "Honesty",
+          "The truth about yourself, the survey and the data.",
+          "Introducing yourself truthfully, giving the real interview length, recording answers exactly and never inventing data."
+        ]
+      ]
+    },
+    {
+      "type": "visual",
+      "visualKind": "flow",
+      "heading": "Ethics at every stage of your survey",
+      "description": "A left-to-right flowchart of seven survey stages, the same stages you met in Lesson 1. Under each box, a short note shows the ethical question to ask at that stage. It teaches that ethics is not one step at the start. It runs through the whole survey, from choosing a topic to writing the report.",
+      "altText": "A flowchart with seven boxes joined by arrows from left to right. Box 1, Choose topic: Could this topic harm anyone? Box 2, Write questions: Do I need every sensitive question? Box 3, Approach people: Is anyone being pressured, and am I honest about who I am? Box 4, Interview: Can they refuse or stop easily? Box 5, Record answers: Am I writing exactly what was said? Box 6, Store data: Is personal information kept safe and separate? Box 7, Write report: Am I reporting all results honestly, including limits? A long band labelled 'Respect, voluntary participation, no harm, confidentiality, honesty' runs underneath all seven boxes.",
+      "labels": [
+        "Choose topic",
+        "Write questions",
+        "Approach people",
+        "Interview",
+        "Record answers",
+        "Store data",
+        "Write report"
+      ],
+      "caption": "The five principles sit under every stage. If you are unsure at any stage, pause and ask your guide."
+    },
+    {
+      "type": "paragraph",
+      "heading": "Ethics protects you as well",
+      "body": "It is easy to think of ethics as rules that protect respondents. They do. But they also protect you.\n\nIf you follow the principles, you have a clear answer when someone asks, 'Why are you asking these questions?' or 'Who sent you?' A respondent who feels respected is calmer and more willing to talk, so your interviews go more smoothly. If a complaint ever reaches your college, a written record showing that you followed your guide's approved plan protects you.\n\nMost importantly, ethical habits keep your data trustworthy. A report built on pressured or invented answers is worthless, however good its charts look. Inventing or changing data can also be treated as academic misconduct, which is far more serious than a weak report."
+    },
+    {
+      "type": "paragraph",
+      "heading": "Power: how people may see you",
+      "body": "Power, in this lesson, means the ability to influence what another person does or feels able to do. In a survey interview, power is rarely equal.\n\nPicture yourself at a door in a busy para. You carry a college identity card, a clipboard and printed forms. You speak confident English and Bengali. To you, this is a student project. To the person at the door, you might look like someone from the municipality, a political party, a bank or a government scheme. They may wonder whether their answers will affect their ration card, their pension or their standing with the local councillor.\n\nOther differences add to this. You may be younger or older than the respondent. You may be a man speaking to a woman alone at home. You may be from a different caste or religion, or from a richer, more educated background. None of this is your fault. But you must notice it, because it changes how people respond.\n\nWhen people feel less powerful than the interviewer, two things often happen. Some agree to take part because refusing feels risky or rude, even when they do not want to. Others give the answers they think you want to hear, for example saying a service is 'good' to avoid trouble. The first is an ethical problem. The second is also a data problem, because the answers are no longer true.\n\nYou can reduce power differences with small, deliberate actions. Explain clearly and early that you are a student, not an official. Say that the survey has no link to any scheme or party. Dress simply. Where it is polite, sit or stand at the same level as the respondent. Speak the respondent's language. Thank people sincerely, including those who refuse."
+    },
+    {
+      "type": "paragraph",
+      "heading": "Voluntary means truly free",
+      "body": "Voluntary participation means a person takes part only because they have chosen to, without pressure. They can also refuse any single question, or stop the interview halfway, without giving a reason. Refusing or stopping must never lead to any bad result for them.\n\nPressure is not always loud. It can come from you. Perhaps you keep talking after someone has said they are busy. Perhaps you say, 'It will only take two minutes,' when it will take fifteen. Pressure can also come from other people. In a community survey, this often happens through gatekeepers. A gatekeeper is a person who controls or influences access to a group. Examples include a ward councillor, a panchayat member, a club secretary, a landlord, an employer or a college teacher.\n\nGatekeepers can be very helpful. A friendly word from a local club may make people more willing to open the door. But if a powerful person tells residents, 'Answer the students' questions,' many will feel they cannot say no. That is no longer free choice. Ask gatekeepers to help by explaining who you are, not by instructing people to take part. Never say that someone important 'wants' people to answer.\n\nThe same care applies on campus. If you survey students, do not use your position as a class representative, or a teacher's name, to make classmates feel obliged.\n\nA refusal is a normal and acceptable result. Accept it politely, thank the person and move on. You will learn how to record refusals in your field log in Chapter 6."
+    },
+    {
+      "type": "video",
+      "heading": "Consent and ethics",
+      "transcript": "Hello. In this video you will watch two short scenes at the same doorstep. The student, the respondent and the ward are all fictional, and the parts are played by actors. Watch the first scene and notice what feels wrong. Then compare it with the second.\n\nIt is late morning in a fictional ward near Howrah. A student, Arka, knocks. Mrs Basak opens the door. A pan is on the stove behind her.\n\nArka speaks quickly. 'Namaskar, Didi. We are doing a survey. The councillor sent us, so everyone in this lane has to answer. It will only take two minutes. And it will help your family get the new water connection.'\n\nMrs Basak says, 'I am cooking right now.' Arka steps forward. 'Just a few questions. Please, I need to finish this lane today.' She glances at the neighbour's window and says, 'All right.' Her teenage son walks past. Arka says, 'Actually, he can answer. You go and cook.'\n\nLet's pause. How many problems did you notice? I counted at least five.\n\nFirst, Arka used the councillor's name and said everyone has to answer. That is pressure through a gatekeeper. Mrs Basak may now feel that refusing could cause trouble.\n\nSecond, he said two minutes. The interview takes fifteen. That is dishonest.\n\nThird, he promised a water connection. He cannot promise that. Now her answers may be shaped by hope.\n\nFourth, she said she was busy. He did not accept it. Her 'All right' was not a free choice.\n\nFifth, he turned to her son, who is under 18. Arka has no approval from his guide to interview young people.\n\nNotice also that she glanced at the neighbour's window. She may worry about who is listening.\n\nNow the same doorstep, the same moment. This time Arka has prepared.\n\nHe stands a step back from the door and speaks calmly. 'Namaskar. My name is Arka. I am a final-year student at a college in Howrah. Here is my identity card. I am doing a survey about drinking water for my college course. It is a student project. It is not from the municipality, any party or any scheme.'\n\nMrs Basak says, 'I am cooking right now.'\n\n'Of course. The questions take about fifteen minutes. Taking part is completely your choice. Would a later time suit you better, or would you prefer not to take part? Either answer is fine.'\n\nShe thinks. 'Come back after four.' Arka writes it down. 'Thank you, Didi. I will come at four. If you change your mind, just tell me then. That is no problem at all.'\n\nHer son asks, 'Can I answer instead?' Arka smiles. 'Thank you, that is kind. For this survey I can only speak with adults.'\n\nAt four o'clock, before the first question, Mrs Basak asks, 'Will this help us get a new pipe connection?' Arka answers, 'I cannot promise that. This is a report for my course. You can skip any question or stop at any time.'\n\nWhat changed? Arka was honest about who he is and how long the interview takes. He made refusal easy and normal. He accepted her timing. He did not use anyone's power to persuade her. He did not involve a child. And he did not promise benefits.\n\nThe second approach took longer. Arka did not finish his lane by lunchtime. But every answer he collects now is an answer Mrs Basak chose to give. That is what your dataset needs, and that is what respect looks like.\n\nBefore you continue, write down one sentence you will say at the door to make refusal feel easy. You will build on it in Lesson 3, when you write your full consent script.",
+      "durationMinutes": 5,
+      "slotId": "01-v03",
+      "storyboard": [
+        "Shot 1: Title card 'Consent and ethics' over a quiet lane in a fictional Howrah ward, with the note 'All people and places are fictional'.",
+        "Shot 2: Scene 1. Arka knocks; Mrs Basak opens the door with a pan on the stove behind her. The actors speak Bengali with English subtitles.",
+        "Shot 3: Close-up of Arka stepping forward while she says she is cooking; her glance towards the neighbour's window; the teenage son walking past.",
+        "Shot 4: Freeze frame. Five labels appear one by one beside the frozen scene as the narrator names each problem.",
+        "Shot 5: Scene 2. Same doorstep. Arka stands a step back and shows his identity card at her eye level.",
+        "Shot 6: Mrs Basak says she is busy; Arka offers a later time and writes '4 pm' in his notebook.",
+        "Shot 7: Arka politely declines the son's offer to answer.",
+        "Shot 8: Late afternoon. Mrs Basak asks about a pipe connection and Arka answers honestly; she nods and sits down.",
+        "Shot 9: Split screen of Scene 1 and Scene 2, with the six changes listed beside them.",
+        "Shot 10: Closing card asking the viewer to write one sentence that makes refusal easy."
+      ],
+      "onScreenText": [
+        "Consent and ethics",
+        "All people and places are fictional",
+        "Scene 1: A pressured approach",
+        "1. Pressure through a gatekeeper",
+        "2. Dishonest about time",
+        "3. False promise of a benefit",
+        "4. Refusal ignored",
+        "5. Under-18 without guide approval",
+        "Scene 2: A respectful approach",
+        "Honest introduction",
+        "Refusal made easy",
+        "Respondent's timing accepted",
+        "No promises",
+        "Adults only, unless your guide approves",
+        "Your task: write one sentence that makes refusal feel easy"
+      ]
+    },
+    {
+      "type": "paragraph",
+      "heading": "Extra care with vulnerable people",
+      "body": "Vulnerable people are people who may find it harder to protect their own interests, to understand what they are agreeing to, or to refuse. Vulnerability is not a fixed label on a person. It depends on the situation. A confident schoolteacher may become vulnerable if you ask her about a recent death in her family.\n\nIn community surveys, vulnerable people may include several groups. Older people who seem confused or have memory difficulties are one example. Others are people who are seriously ill, in pain, grieving or very distressed. Some people depend heavily on someone else, such as a domestic worker interviewed in front of her employer. Some may fear the authorities, such as some migrant workers. People with disabilities that affect communication may also need extra care, if you have not planned how to communicate in a way that suits them.\n\nExtra care does not mean you exclude these people automatically. Excluding them can also be unfair, because their views then disappear from your findings. Extra care means you slow down and explain more simply. You check that the person understands. You make it even easier to refuse, and you stop if the person seems unsure or upset. If you are not confident that someone understands and freely agrees, do not interview them. Write down what happened and talk to your guide.\n\nChildren need special mention. In this internship you must not survey anyone under 18 unless your guide has given you specific approval for it. If your topic seems to need young people's views, raise this with your guide early. Do not try to solve it yourself in the field."
+    },
+    {
+      "type": "callout",
+      "tone": "safety",
+      "heading": "Under 18: only with your guide's specific approval",
+      "body": "Unless your guide has specifically approved it in writing, interview adults aged 18 and over only. If a teenager opens the door and offers to answer, thank them warmly and ask when an adult will be at home. Never interview a child alone inside a home. If a child or anyone else tells you about abuse or harm, stop the interview and follow the protocol your guide gives you. Some situations involving children may carry legal duties. Your guide will explain what applies to you, so do not guess."
+    },
+    {
+      "type": "paragraph",
+      "heading": "Doing no harm",
+      "body": "Doing no harm means your survey should not leave anyone worse off than before you arrived. Harm is not only physical. In community surveys, it more often takes one of four forms.\n\nEmotional harm happens when questions bring back painful memories or cause shame, for example questions about debt, illness or a death in the family. Social harm happens when answers become known to neighbours, relatives or local leaders, for example if someone's criticism of the local club reaches the club secretary. Economic harm happens when people fear, rightly or wrongly, that their answers might cost them a benefit, a job or a rented home. Physical risk is rare for respondents, but it can exist for you if you work alone in unsafe places or late in the evening.\n\nSome topics are sensitive by nature. These include income and debt, health, caste and religion, politics and voting, alcohol use, family conflict, violence and migration. You are not banned from all of these. But each one needs a clear reason to be in your survey, careful wording and your guide's approval. Ask yourself: do I really need this question to answer my research question? If not, remove it. Every extra sensitive question adds risk without improving your report.\n\nContext matters as much as content. A question about water supply is harmless in most places. During a local dispute over a new pipeline, the same question can become political. Before fieldwork, find out what is happening in your community. During fieldwork, if a topic suddenly feels tense, you may pause and move on.\n\nYou will learn how to handle distress and safety problems in the field in Chapter 5 and Chapter 6. For now, the key rule is simple: if continuing could hurt someone, stop."
+    },
+    {
+      "type": "paragraph",
+      "heading": "Never promise benefits",
+      "body": "People often hope that a survey will lead to something useful: a new tubewell, a repaired road or a place on a housing list. When a student with a clipboard arrives, they may ask, 'Will this help us get the scheme?' It is tempting to say 'Maybe' or 'I hope so', to keep them happy and get the interview. Do not.\n\nA false or vague promise is dishonest, and it changes the data. People who believe their answers could bring benefits may exaggerate their problems. People who later see that nothing changed may stop trusting the next researcher who comes. A broken promise can also make people angry with you, and that is a situation you cannot handle alone.\n\nTell the truth simply. This is a student project for your college. You will write a report for your course. It may be shared more widely only if your guide approves, and you cannot promise that anyone will act on it. If someone asks for help you cannot give, do not pretend. If your guide has given you a list of local services, you may share it. The table below gives phrases you can adapt into your own language."
+    },
+    {
+      "type": "table",
+      "heading": "What to say when people hope for something",
+      "columns": [
+        "Situation",
+        "Avoid saying",
+        "Say instead"
+      ],
+      "rows": [
+        [
+          "'Will this get us the housing scheme?'",
+          "'Yes, probably.' or 'I will try my best.'",
+          "'This is a student project for my college. It is not linked to any scheme, and I cannot promise any change.'"
+        ],
+        [
+          "'Who sent you?'",
+          "'The councillor sent us.' (when he only gave permission)",
+          "'I am a student from my college, doing this for my course. Here is my identity card. The ward office knows we are working here.' (Say the last part only if it is true.)"
+        ],
+        [
+          "'Can you help my son get admission or a job?'",
+          "'I will see what I can do.'",
+          "'I am sorry, I cannot help with that. I am only a student.' Then share the local services list if your guide gave you one."
+        ],
+        [
+          "'How long will it take?'",
+          "'Just two minutes.'",
+          "'About fifteen minutes. You can stop at any time.' (Use your real timing from the pilot in Chapter 5.)"
+        ],
+        [
+          "'What will you do with my answers?'",
+          "'Nothing much, don't worry.'",
+          "'I will use them without your name in a report for my course.' (You will write the full wording in Lesson 3.)"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "heading": "Honesty: never invent or change data",
+      "body": "Honesty in research has two sides. The first is honesty with people: who you are, what the survey is for, how long it takes and what will happen to their answers. The second is honesty with data: recording, entering and reporting exactly what people told you.\n\nData fabrication means inventing answers, or whole interviews, that never happened. Data falsification means changing real answers, for example altering an answer because it looks strange or does not fit what you expected. Both are serious research misconduct, and colleges treat them very seriously. Invented data also tends to look too neat or too similar, and experienced guides and examiners often notice this.\n\nStudents rarely plan to cheat. The pressure builds slowly. It is raining, you need 75 responses, and you are twelve short. A respondent skips a question, and you think, 'I know what she would have said.' A friend offers to 'fill in a few forms' for you. These are exactly the moments when honesty matters.\n\nHere are the rules. If a question is skipped, leave it blank, or later use the missing-value code you will learn in Chapter 7. Never fill it in from memory or guesswork. If an answer seems odd, write a note beside it, but do not change it. If you are falling behind your target, tell your guide early. A guide can adjust your plan, but nobody can repair invented data. Never let anyone else complete forms in your name unless your guide has approved them as part of your team.\n\nHonesty continues into your report. You report surprising and disappointing results, not only the ones you hoped for, and you state the limits of your sample clearly. You will practise this in Chapter 9."
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "heading": "Common mistakes and what to do instead",
+      "body": "Mistake: saying 'This will help you get...' to win an interview. Instead: say clearly that it is a student project with no link to any scheme.\n\nMistake: letting a councillor, club secretary or landlord gather people and tell them to answer. Instead: thank the gatekeeper and ask them only to explain who you are.\n\nMistake: letting a husband, mother-in-law or employer answer on behalf of the person you approached. Instead: politely say you would like to hear from that person, offer to come back later, and note it in your field log. Chapter 4 explains who to interview in each household.\n\nMistake: interviewing a 16-year-old because nobody else was home. Instead: thank them and return when an adult is available, unless your guide has specifically approved interviews with under-18s.\n\nMistake: adding sensitive questions 'just in case they are interesting'. Instead: keep only the questions you need for your research question.\n\nMistake: filling in a skipped answer or 'correcting' a surprising one. Instead: leave it as it is, add a note, and tell your guide if it keeps happening."
+    },
+    {
+      "type": "worked_example",
+      "heading": "Sayan checks the ethics of his proposed topic",
+      "context": "Sayan (a fictional student) is in his final year of Sociology at a college in Purba Bardhaman district. He wants to study how families in Kusumpur, a fictional gram panchayat, pay for their children's private tuition. His draft research question is: 'How much do families in Kusumpur spend on private tuition for school-going children, and what do they see as the main reasons for using it?' Before meeting his guide, he works through the ethics checklist from this lesson.",
+      "steps": [
+        {
+          "title": "Who will answer?",
+          "body": "The topic is about children, but Sayan notices that he does not need children's own answers. Parents or guardians aged 18 and over can report tuition costs and reasons. Decision: interview adults only. He notes this for his guide so the choice is on record."
+        },
+        {
+          "title": "Is anything sensitive?",
+          "body": "Money is sensitive, and his draft form also asks for total household income. He checks his research question and sees that income is not part of it. Decision: remove the income question and ask about tuition spending in ranges, such as 'Less than Rs 500 a month'. He marks spending as a sensitive area to discuss."
+        },
+        {
+          "title": "Is there any power or pressure?",
+          "body": "Sayan's uncle is a member of the gram panchayat. He has offered to call all parents to the panchayat office one evening. Sayan realises that parents may feel obliged to come, and may not speak freely in front of a local leader or his relative. Decision: politely decline the meeting, interview people at their homes, and ask his guide whether his family link means he should choose a different village."
+        },
+        {
+          "title": "Could anyone expect a benefit?",
+          "body": "Some parents may think the survey is linked to a scholarship or a free coaching scheme. Decision: his introduction will say clearly that it is a college project with no link to any scheme or scholarship, and he will not hint otherwise."
+        },
+        {
+          "title": "Could anyone feel harmed?",
+          "body": "Families who cannot afford tuition might feel judged. A question like 'Why don't you send your children to tuition?' could cause shame. Decision: use neutral wording, such as 'Does any child in your household currently attend private tuition?', and accept 'Prefer not to say' for spending."
+        },
+        {
+          "title": "List the points for the guide",
+          "body": "Sayan writes three items to discuss: his uncle's position and whether to change village; the spending question and its ranges; and confirmation that interviewing adults only is acceptable for a topic about children."
+        }
+      ],
+      "takeaway": "Ethics changed Sayan's survey before he wrote a single final question. He removed an unnecessary sensitive question, avoided pressure from a local leader and planned an honest introduction. Doing this early is far easier than fixing problems in the field."
+    },
+    {
+      "type": "checklist",
+      "heading": "Ethics checklist for your proposed topic",
+      "items": [
+        "I can explain my topic in one or two simple sentences that a respondent would understand.",
+        "Every respondent will be 18 or over, or my guide has given specific written approval for anyone younger.",
+        "I have listed every sensitive area in my topic, such as money, health, caste, religion, politics or family conflict.",
+        "Each sensitive question is truly needed to answer my research question.",
+        "I have thought about how people may see me (official, party worker, scheme agent) and how I will explain that I am a student.",
+        "No gatekeeper will tell people that they must take part.",
+        "I will not survey people who may feel obliged to me, such as my own juniors, tenants or family members, without discussing it with my guide.",
+        "I have thought about vulnerable people I might meet and what extra care I will take.",
+        "I have checked whether there is any local tension, such as a dispute or an election, that could make my topic risky.",
+        "I will not promise or hint at any benefit, scheme, help or change.",
+        "I will record answers exactly as given and never invent, fill in or change data.",
+        "I have a list of questions and sensitive areas to discuss with my guide."
+      ]
+    },
+    {
+      "type": "activity",
+      "heading": "Complete your ethics checklist and sensitive-areas list",
+      "prompt": "Step 1: Write your proposed topic and community site at the top of a new page, in your notebook or as a document in your internship folder.\n\nStep 2: Go through the ethics checklist above, one line at a time. For each item, write Yes, No or Not sure, and add one short sentence explaining why.\n\nStep 3: Make a table with four columns: Sensitive area, Why it is sensitive in my community, My proposed safeguard, and Guide's decision. Add every sensitive area you found. Leave the last column empty for your guide.\n\nStep 4: Look at every No and Not sure. For each one, write what you could change in your topic or plan, as Sayan did in the worked example.\n\nStep 5: Write two or three questions you want to ask your guide.\n\nStep 6: Save the page with a clear name, for example 01_ethics_checklist_v1. Bring it to your next meeting with your guide and write their decisions in the last column.",
+      "deliverable": "A one- to two-page ethics checklist and sensitive-areas table for your proposed topic, with questions for your guide. It forms part of your ethics and consent pack, the first milestone of your portfolio.",
+      "minutes": 30
+    },
+    {
+      "type": "code",
+      "language": "text",
+      "code": "ETHICS CHECKLIST AND SENSITIVE AREAS (version 1)\nStudent name: ____________________   Date: ____________\nProposed topic: ______________________________________\nProposed community site: _____________________________\nWho I will interview: adults aged 18+ (unless guide approves otherwise)\n\nPART A: CHECKLIST (Yes / No / Not sure + one-line reason)\n1. Topic explained in simple words:        ____  ______________\n2. Adults only:                            ____  ______________\n3. Sensitive areas listed:                 ____  ______________\n4. Each sensitive question needed:         ____  ______________\n5. How people may see me:                  ____  ______________\n6. No gatekeeper pressure:                 ____  ______________\n7. No one obliged to me:                   ____  ______________\n8. Care for vulnerable people:             ____  ______________\n9. Local tension checked:                  ____  ______________\n10. No promises of benefits:               ____  ______________\n11. Data recorded exactly:                 ____  ______________\n\nPART B: SENSITIVE AREAS\nArea | Why sensitive here | My safeguard | Guide's decision\n____ | __________________ | ____________ | ________________\n____ | __________________ | ____________ | ________________\n\nPART C: QUESTIONS FOR MY GUIDE\n1. ____________________________________________\n2. ____________________________________________\n\nGuide's comments: ______________________  Date: ________",
+      "explanation": "This is a plain-text template, not a program, so there is nothing to run. Copy it into a document or your notebook. The top lines record who you are, your topic and your site, so your guide can see the context at a glance. Part A follows the checklist in this lesson, item by item. Part B is the sensitive-areas table from the activity, and the last column stays empty until your guide decides. Part C keeps your questions in one place so you do not forget them in the meeting. The 'version 1' label matters: if your topic changes, save a new copy as version 2 and keep the old one. This shows your guide and examiners how your thinking developed.",
+      "heading": "A template you can copy for your ethics record"
+    },
+    {
+      "type": "paragraph",
+      "heading": "When in doubt, stop and ask",
+      "body": "No checklist can predict every situation, and you will meet moments that this lesson does not cover. When you are unsure, ask yourself three questions. Is this person choosing freely? Could this harm anyone, including me? Am I being completely honest?\n\nIf the answer to any of these worries you, pause. Leave politely if you need to, write down what happened and talk to your guide. Your guide has the final word on what is safe and acceptable. Asking is always better than guessing."
+    },
+    {
+      "type": "glossary",
+      "heading": "Key terms",
+      "terms": [
+        {
+          "term": "Research ethics",
+          "definition": "The principles and habits that guide how researchers treat the people they study and how they handle the information they collect."
+        },
+        {
+          "term": "Voluntary participation",
+          "definition": "Taking part only by free choice, with the right to refuse any question or stop at any time without any bad result."
+        },
+        {
+          "term": "Power difference",
+          "definition": "An imbalance in influence between interviewer and respondent, for example because of education, official-looking documents, gender, caste or class, that can make people feel unable to refuse or to answer truthfully."
+        },
+        {
+          "term": "Gatekeeper",
+          "definition": "A person who controls or influences access to a group, such as a ward councillor, panchayat member, club secretary, landlord, employer or teacher."
+        },
+        {
+          "term": "Vulnerable person",
+          "definition": "Someone who, in a particular situation, may find it harder to understand, protect their own interests or refuse, such as a very ill, distressed or dependent person, or a child."
+        },
+        {
+          "term": "Doing no harm",
+          "definition": "Making sure your survey does not leave anyone worse off, emotionally, socially, economically or physically."
+        },
+        {
+          "term": "Data fabrication",
+          "definition": "Inventing answers or whole interviews that never happened. It is serious research misconduct."
+        },
+        {
+          "term": "Data falsification",
+          "definition": "Changing real answers, for example because they look strange or do not match what you expected. It is serious research misconduct."
+        }
+      ]
+    },
+    {
+      "type": "quiz",
+      "heading": "Check your understanding",
+      "questions": [
+        {
+          "prompt": "During an interview in a fictional ward, a respondent asks, 'Will my name go on the list for the new tubewell if I answer?' What is the best reply?",
+          "options": [
+            "'Yes, surveys like this often lead to new facilities.'",
+            "'I am a student doing a college project. It is not linked to any scheme, and I cannot promise that anything will change.'",
+            "'Maybe, if enough people say there is a water problem.'",
+            "'I can't say, but please answer anyway, because it might help.'"
+          ],
+          "answer": 1,
+          "explanation": "Option 2 is honest and does not raise false hopes. Option 1 is a false promise. Option 3 hints at a benefit and may make people exaggerate problems, which spoils the data. Option 4 is vague, and it still uses hope to persuade the person to take part."
+        },
+        {
+          "prompt": "A woman says the ration shop service is 'very good', but she looks uncomfortable and keeps glancing at a neighbour standing nearby. What is the best way to understand and handle this?",
+          "options": [
+            "She is clearly satisfied, so record the answer and move on quickly.",
+            "She is not telling the truth, so change her answer to 'poor' on the form.",
+            "She may not feel free to speak in front of the neighbour. Record exactly what she said, note the situation in your field log, and if possible offer to continue somewhere more private or at another time.",
+            "Skip the question for everyone in that lane, because the answers cannot be trusted."
+          ],
+          "answer": 2,
+          "explanation": "Power differences and onlookers can lead people to give 'safe' answers. You must still record exactly what she said, because changing it would be falsification (option 2). Option 1 ignores clear signs of discomfort. Option 4 throws away data without reason. Noting the situation and offering privacy respects her and protects the quality of your data."
+        },
+        {
+          "prompt": "A ward councillor offers to announce over a loudspeaker that all households must answer your survey. What should you do?",
+          "options": [
+            "Thank him, but ask him not to say that people must take part. Explain that participation is voluntary and ask only that he tell people who you are.",
+            "Accept the offer, because it will raise your number of responses.",
+            "Accept the offer, and then tell each household at the door that they can refuse.",
+            "Quietly stop working in that ward without telling your guide."
+          ],
+          "answer": 0,
+          "explanation": "A powerful gatekeeper saying 'must' removes free choice, even if you later say people can refuse (option 3). By then many will feel refusing is risky. Option 2 puts numbers above ethics. Option 4 avoids the problem without involving your guide, who should know about pressure from local leaders. Option 1 keeps the gatekeeper's goodwill and protects voluntary participation."
+        },
+        {
+          "prompt": "On a rainy evening you check your forms and find that three respondents skipped Question 8. You are behind your target. What should you do?",
+          "options": [
+            "Fill in Question 8 from your memory of what they probably meant.",
+            "Fill in Question 8 with the most common answer from the other forms.",
+            "Ask a neighbour what each respondent would probably have said.",
+            "Leave Question 8 blank on those forms, mark them in your field log, and tell your guide if skipping keeps happening."
+          ],
+          "answer": 3,
+          "explanation": "Options 1 and 2 are data fabrication: you would be inventing answers that nobody gave. Option 3 replaces the respondent's answer with someone else's guess, which is just as untrue and also breaks confidentiality. A blank answer is honest data. If one question is often skipped, that is useful information about the question itself."
+        },
+        {
+          "prompt": "Your topic is household drinking water. A 16-year-old opens the door, says his parents are out and offers to answer. Your guide has not approved surveying anyone under 18. What should you do?",
+          "options": [
+            "Interview him, because he lives in the house and knows about the water supply.",
+            "Interview him, but ask only the closed questions.",
+            "Thank him, do not interview him, ask when an adult might be at home, and note the visit in your field log.",
+            "Ask him to give consent on behalf of his parents."
+          ],
+          "answer": 2,
+          "explanation": "In this internship you must not survey anyone under 18 without your guide's specific approval. Shortening the interview (option 2) does not change this. A child cannot give consent on behalf of adults (option 4). Option 1 ignores the rule even though his knowledge may be real. Thanking him and returning later is respectful and follows your approved plan."
+        }
+      ]
+    },
+    {
+      "type": "reflection",
+      "heading": "Think about yourself in the field",
+      "prompt": "Imagine yourself at the first door in your chosen community. Write a short paragraph in your notebook. How might the people there see you: as a student, an official, a party worker or something else? Which of your own features, such as age, gender, language, background or the college you represent, could make it harder for someone to refuse you or to answer honestly? Which of the five principles do you think will be hardest for you to keep when you are tired or behind your target, and what will you do in that moment? Keep this paragraph, because it can become part of the reflective summary of your field log in Chapter 6."
+    }
+  ],
+  "questions": {
+    "understand": "In your own words, explain why an answer given under pressure, or given just to please the interviewer, is both an ethical problem and a data problem. Use one example from a community you know.",
+    "apply": "Look at your own proposed topic and community. Which two sensitive areas worry you most, and what exact safeguard will you propose to your guide for each one? Who are the possible gatekeepers in your site, and how will you stop their influence from becoming pressure?",
+    "analyze": "Some researchers choose to leave vulnerable people out of a survey entirely. Others include them with extra care. Compare the two choices for your own survey. What does each choice protect, what does each one risk losing from your findings, and which would you recommend to your guide, and why?"
+  },
+  "headerImage": {
+    "name": "l2-free-to-say-no.webp",
+    "alt": "A woman at her doorway politely declines with a raised palm, and the student fieldworker smiles and steps back."
+  }
+}

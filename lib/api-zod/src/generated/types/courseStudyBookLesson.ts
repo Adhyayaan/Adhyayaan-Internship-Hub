@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { StudyBookBlock } from './studyBookBlock';
+import type { StudyBookHeaderImage } from './studyBookHeaderImage';
 import type { StudyBookQuestions } from './studyBookQuestions';
 
 export interface CourseStudyBookLesson {
@@ -15,4 +16,5 @@ export interface CourseStudyBookLesson {
   minutes: number;
   blocks: StudyBookBlock[];
   questions: StudyBookQuestions;
+  headerImage?: StudyBookHeaderImage;
 }

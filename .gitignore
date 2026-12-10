@@ -59,3 +59,6 @@ Thumbs.db
 .cache/
 .local/
 /generated-artifacts/
+
+# Generated read-aloud audio (SPEECH_CACHE_DIR default in development)
+.data

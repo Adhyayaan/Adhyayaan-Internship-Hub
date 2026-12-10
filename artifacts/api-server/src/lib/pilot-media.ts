@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { objectStorageClient } from "./app-storage-client";
-import pilotScript from "../data/consent-pilot-script.json";
+import { consentPilotScript as pilotScript } from "../data/consent-pilot";
 
 export const PILOT_STORAGE_VERSION = pilotScript.version;
 export type PilotFile = "consent-pilot.mp4" | "consent-pilot.vtt" | "consent-pilot.jpg";

@@ -17,11 +17,17 @@ import { sendMail } from "../lib/mailer";
 import { publishChatSessionRevocation } from "../lib/chat-realtime";
 import {
   RESET_REQUESTED_MESSAGE, RESET_REQUESTS_PER_HOUR, RESET_TOKEN_TTL_MS, appOrigin, hashResetToken, isWellFormedResetToken,
-  maskEmail, newResetToken, passwordChangedEmail, resetEmail, resetLink,
+  maskEmail, newResetToken, passwordChangedEmail, resetEmail, resetLink, welcomeEmail,
 } from "../lib/password-reset";
 
 const router: IRouter = Router();
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many attempts. Please try again in 15 minutes." } });
+
+/** Sends the onboarding email after the reply; a failure never blocks sign-up. */
+function sendWelcomeEmail(user: Learner): void {
+  const origin = appOrigin();
+  if (origin) void sendMail({ to: user.email, ...welcomeEmail(user.name, `${origin}/`) }, "welcome");
+}
 
 router.get("/auth/me", (req, res) => {
   res.json(GetSessionResponse.parse({ user: req.learner ? publicUser(req.learner) : null }));
@@ -39,6 +45,7 @@ router.post("/auth/register", limiter, async (req, res): Promise<void> => {
   if (!user) { res.status(409).json({ error: "An account with this email already exists. Please sign in." }); return; }
   await createSession(req, res, user.id);
   res.status(201).json(GetSessionResponse.parse({ user: publicUser(user) }));
+  sendWelcomeEmail(user);
 });
 router.post("/auth/login", limiter, async (req, res): Promise<void> => {
   const parsed = LoginBody.safeParse(req.body);
@@ -270,7 +277,7 @@ async function accountForGoogle(profile: GoogleProfile): Promise<Learner> {
     id: randomUUID(), name: profile.name.slice(0, 100), email: profile.email, passwordHash: "",
     college: "", discipline: "", assessmentRequired: true,
   }).onConflictDoNothing({ target: learners.email }).returning();
-  if (created) return created;
+  if (created) { sendWelcomeEmail(created); return created; }
   const [raced] = await db.select().from(learners).where(eq(learners.email, profile.email)).limit(1);
   return raced!;
 }
