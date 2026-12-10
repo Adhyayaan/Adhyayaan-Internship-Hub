@@ -18,12 +18,17 @@ export function VoiceNoteRecorder({
   onChange,
   disabled,
   testId,
+  compact = false,
+  onRecordingChange,
 }: {
   file: File | null;
   duration: number;
   onChange: (file: File | null, duration: number) => void;
   disabled: boolean;
   testId: string;
+  /** One-row chat composer: an icon-only mic button and a single-line preview. */
+  compact?: boolean;
+  onRecordingChange?: (recording: boolean) => void;
 }) {
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -35,6 +40,7 @@ export function VoiceNoteRecorder({
   const startedAtRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const cancelRecordingRef = useRef(false);
+  useEffect(() => { onRecordingChange?.(recording); }, [recording, onRecordingChange]);
 
   useEffect(() => {
     if (!file) {
@@ -132,8 +138,17 @@ export function VoiceNoteRecorder({
     if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
   }
 
-  return <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid={`${testId}-voice-control`}>
-    {!file && !recording && <button type="button" onClick={() => void startRecording()} disabled={disabled} aria-label="Record a voice note" className="inline-flex min-h-10 items-center gap-2 rounded-full pr-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-primary disabled:opacity-50" data-testid={`${testId}-record`}>
+  const compactRoot = compact && (recording || file) ? "flex min-w-0 flex-1 flex-wrap items-center gap-2" : "flex min-w-0 flex-wrap items-center gap-2";
+  return <div className={compact ? compactRoot : "flex min-w-0 flex-wrap items-center gap-2"} data-testid={`${testId}-voice-control`}>
+    {compact && !file && !recording && <button type="button" onClick={() => void startRecording()} disabled={disabled} aria-label="Record a voice note" title="Voice note" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" data-testid={`${testId}-record`}>
+      <Mic className="h-5 w-5" />
+    </button>}
+    {compact && file && previewUrl && <div className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-full border border-border bg-background pl-1 pr-3" data-testid={`${testId}-preview`}>
+      <button type="button" onClick={() => { onChange(null, 0); setError(""); }} disabled={disabled} aria-label="Discard voice note" title="Discard" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50" data-testid={`${testId}-discard`}><Trash2 className="h-4 w-4" /></button>
+      <audio controls preload="metadata" src={previewUrl} aria-label={`Preview voice note, ${formatDuration(duration)}`} className="h-9 min-w-0 flex-1" data-testid={`${testId}-preview-player`} />
+      <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{formatDuration(duration)}</span>
+    </div>}
+    {!compact && !file && !recording && <button type="button" onClick={() => void startRecording()} disabled={disabled} aria-label="Record a voice note" className="inline-flex min-h-10 items-center gap-2 rounded-full pr-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-primary disabled:opacity-50" data-testid={`${testId}-record`}>
       <span className="grid h-10 w-10 place-items-center rounded-full bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))] transition-colors"><Mic className="h-[18px] w-[18px]" /></span>
       <span>Voice note</span>
     </button>}
@@ -151,7 +166,7 @@ export function VoiceNoteRecorder({
         <Square className="h-3 w-3 fill-current" />Stop
       </button>
     </div>}
-    {file && previewUrl && <div className="min-w-0 flex-1 rounded-2xl border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger-soft))]/35 p-2.5" data-testid={`${testId}-preview`}>
+    {!compact && file && previewUrl && <div className="min-w-0 flex-1 rounded-2xl border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger-soft))]/35 p-2.5" data-testid={`${testId}-preview`}>
       <div className="flex min-w-0 items-center gap-2">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[hsl(var(--ledger))] text-white"><Check className="h-4 w-4" /></span>
         <div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-primary">Voice note ready to send</p><p className="text-[10px] text-muted-foreground">Preview it or remove it before sending</p></div>

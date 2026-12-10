@@ -39,7 +39,7 @@ import { SuperadminCoursePage, SuperadminCoursesPage } from '@/pages/superadmin-
 import ChangePasswordPage from '@/pages/change-password';
 import { MentorshipListPage } from '@/pages/mentorship';
 import MentorshipThreadPage from '@/pages/mentorship';
-import { GuideSupportPage, SupportGroupPage, SupportGroupsPage } from '@/pages/support-groups';
+import { GuideSupportPage, SupportGroupsPage } from '@/pages/support-groups';
 import { JobHuntApplications, JobHuntExamDetail, JobHuntExams, JobHuntHome, JobHuntJobDetail, JobHuntJobs, JobHuntSaved } from '@/pages/jobhunt';
 import { JobHuntProfile } from '@/pages/jobhunt-profile';
 import { JobHuntSyllabus } from '@/pages/jobhunt-syllabus';
@@ -138,7 +138,8 @@ function Router() {
           <Route path="/guide/curriculum/:courseId" component={GuideCurriculumPage} />
           <Route path="/guide/curriculum" component={GuideCurriculumPage} />
           <Route path="/support-groups" component={SupportGroupsPage} />
-          <Route path="/support-groups/:groupId" component={SupportGroupPage} />
+          <Route path="/support-groups/:groupId/info" component={SupportGroupsPage} />
+          <Route path="/support-groups/:groupId" component={SupportGroupsPage} />
           <Route path="/projects" component={Projects} />
           <Route path="/logbook" component={Logbook} />
           <Route path="/practice" component={Practice} />

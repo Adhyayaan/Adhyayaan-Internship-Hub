@@ -5020,6 +5020,22 @@ export const CreateGuideSupportGroupBody = zod.object({
 
 export const createGuideSupportGroupResponseUnreadCountMin = 0;
 
+export const createGuideSupportGroupResponseInsightsActivityItemMin = 0;
+
+export const createGuideSupportGroupResponseInsightsPreviousActivityTotalMin = 0;
+
+export const createGuideSupportGroupResponseInsightsFilesDocumentsMin = 0;
+
+export const createGuideSupportGroupResponseInsightsFilesDatasetsMin = 0;
+
+export const createGuideSupportGroupResponseInsightsFilesImagesMin = 0;
+
+export const createGuideSupportGroupResponseInsightsFilesAudioMin = 0;
+
+export const createGuideSupportGroupResponseInsightsQuestionCountMin = 0;
+
+export const createGuideSupportGroupResponseInsightsMeetingCountMin = 0;
+
 
 
 export const CreateGuideSupportGroupResponse = zod.object({
@@ -5036,7 +5052,21 @@ export const CreateGuideSupportGroupResponse = zod.object({
   "lastMessagePreview": zod.string().nullable(),
   "lastMessageAt": zod.coerce.date().nullable(),
   "canManageMembers": zod.boolean(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "insights": zod.object({
+  "activity": zod.array(zod.number().int().min(createGuideSupportGroupResponseInsightsActivityItemMin)).describe('Messages sent on each of the last 14 days, oldest first; the last entry is the last 24 hours.'),
+  "previousActivityTotal": zod.number().int().min(createGuideSupportGroupResponseInsightsPreviousActivityTotalMin).describe('Messages sent in the 14 days before those.'),
+  "files": zod.object({
+  "documents": zod.number().int().min(createGuideSupportGroupResponseInsightsFilesDocumentsMin),
+  "datasets": zod.number().int().min(createGuideSupportGroupResponseInsightsFilesDatasetsMin),
+  "images": zod.number().int().min(createGuideSupportGroupResponseInsightsFilesImagesMin),
+  "audio": zod.number().int().min(createGuideSupportGroupResponseInsightsFilesAudioMin)
+}),
+  "questionCount": zod.number().int().min(createGuideSupportGroupResponseInsightsQuestionCountMin),
+  "meetingCount": zod.number().int().min(createGuideSupportGroupResponseInsightsMeetingCountMin),
+  "nextMeetingAt": zod.coerce.date().nullable(),
+  "recentSenders": zod.array(zod.string()).describe('Up to three distinct names of the most recent message senders, newest first.')
+}).describe('Counted from the group\'s own messages. Deleted messages are not counted.')
 })
 
 
@@ -5057,6 +5087,22 @@ export const UpdateGuideSupportGroupMembersBody = zod.object({
 
 export const updateGuideSupportGroupMembersResponseGroupUnreadCountMin = 0;
 
+export const updateGuideSupportGroupMembersResponseGroupInsightsActivityItemMin = 0;
+
+export const updateGuideSupportGroupMembersResponseGroupInsightsPreviousActivityTotalMin = 0;
+
+export const updateGuideSupportGroupMembersResponseGroupInsightsFilesDocumentsMin = 0;
+
+export const updateGuideSupportGroupMembersResponseGroupInsightsFilesDatasetsMin = 0;
+
+export const updateGuideSupportGroupMembersResponseGroupInsightsFilesImagesMin = 0;
+
+export const updateGuideSupportGroupMembersResponseGroupInsightsFilesAudioMin = 0;
+
+export const updateGuideSupportGroupMembersResponseGroupInsightsQuestionCountMin = 0;
+
+export const updateGuideSupportGroupMembersResponseGroupInsightsMeetingCountMin = 0;
+
 
 
 export const UpdateGuideSupportGroupMembersResponse = zod.object({
@@ -5074,7 +5120,21 @@ export const UpdateGuideSupportGroupMembersResponse = zod.object({
   "lastMessagePreview": zod.string().nullable(),
   "lastMessageAt": zod.coerce.date().nullable(),
   "canManageMembers": zod.boolean(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "insights": zod.object({
+  "activity": zod.array(zod.number().int().min(updateGuideSupportGroupMembersResponseGroupInsightsActivityItemMin)).describe('Messages sent on each of the last 14 days, oldest first; the last entry is the last 24 hours.'),
+  "previousActivityTotal": zod.number().int().min(updateGuideSupportGroupMembersResponseGroupInsightsPreviousActivityTotalMin).describe('Messages sent in the 14 days before those.'),
+  "files": zod.object({
+  "documents": zod.number().int().min(updateGuideSupportGroupMembersResponseGroupInsightsFilesDocumentsMin),
+  "datasets": zod.number().int().min(updateGuideSupportGroupMembersResponseGroupInsightsFilesDatasetsMin),
+  "images": zod.number().int().min(updateGuideSupportGroupMembersResponseGroupInsightsFilesImagesMin),
+  "audio": zod.number().int().min(updateGuideSupportGroupMembersResponseGroupInsightsFilesAudioMin)
+}),
+  "questionCount": zod.number().int().min(updateGuideSupportGroupMembersResponseGroupInsightsQuestionCountMin),
+  "meetingCount": zod.number().int().min(updateGuideSupportGroupMembersResponseGroupInsightsMeetingCountMin),
+  "nextMeetingAt": zod.coerce.date().nullable(),
+  "recentSenders": zod.array(zod.string()).describe('Up to three distinct names of the most recent message senders, newest first.')
+}).describe('Counted from the group\'s own messages. Deleted messages are not counted.')
 }),
   "members": zod.array(zod.object({
   "userId": zod.string().uuid(),
@@ -5086,6 +5146,22 @@ export const UpdateGuideSupportGroupMembersResponse = zod.object({
 
 
 export const listSupportGroupsResponseUnreadCountMin = 0;
+
+export const listSupportGroupsResponseInsightsActivityItemMin = 0;
+
+export const listSupportGroupsResponseInsightsPreviousActivityTotalMin = 0;
+
+export const listSupportGroupsResponseInsightsFilesDocumentsMin = 0;
+
+export const listSupportGroupsResponseInsightsFilesDatasetsMin = 0;
+
+export const listSupportGroupsResponseInsightsFilesImagesMin = 0;
+
+export const listSupportGroupsResponseInsightsFilesAudioMin = 0;
+
+export const listSupportGroupsResponseInsightsQuestionCountMin = 0;
+
+export const listSupportGroupsResponseInsightsMeetingCountMin = 0;
 
 
 
@@ -5103,7 +5179,21 @@ export const ListSupportGroupsResponseItem = zod.object({
   "lastMessagePreview": zod.string().nullable(),
   "lastMessageAt": zod.coerce.date().nullable(),
   "canManageMembers": zod.boolean(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "insights": zod.object({
+  "activity": zod.array(zod.number().int().min(listSupportGroupsResponseInsightsActivityItemMin)).describe('Messages sent on each of the last 14 days, oldest first; the last entry is the last 24 hours.'),
+  "previousActivityTotal": zod.number().int().min(listSupportGroupsResponseInsightsPreviousActivityTotalMin).describe('Messages sent in the 14 days before those.'),
+  "files": zod.object({
+  "documents": zod.number().int().min(listSupportGroupsResponseInsightsFilesDocumentsMin),
+  "datasets": zod.number().int().min(listSupportGroupsResponseInsightsFilesDatasetsMin),
+  "images": zod.number().int().min(listSupportGroupsResponseInsightsFilesImagesMin),
+  "audio": zod.number().int().min(listSupportGroupsResponseInsightsFilesAudioMin)
+}),
+  "questionCount": zod.number().int().min(listSupportGroupsResponseInsightsQuestionCountMin),
+  "meetingCount": zod.number().int().min(listSupportGroupsResponseInsightsMeetingCountMin),
+  "nextMeetingAt": zod.coerce.date().nullable(),
+  "recentSenders": zod.array(zod.string()).describe('Up to three distinct names of the most recent message senders, newest first.')
+}).describe('Counted from the group\'s own messages. Deleted messages are not counted.')
 })
 export const ListSupportGroupsResponse = zod.array(ListSupportGroupsResponseItem)
 
@@ -5113,6 +5203,22 @@ export const ListSupportGroupMessagesParams = zod.object({
 })
 
 export const listSupportGroupMessagesResponseGroupUnreadCountMin = 0;
+
+export const listSupportGroupMessagesResponseGroupInsightsActivityItemMin = 0;
+
+export const listSupportGroupMessagesResponseGroupInsightsPreviousActivityTotalMin = 0;
+
+export const listSupportGroupMessagesResponseGroupInsightsFilesDocumentsMin = 0;
+
+export const listSupportGroupMessagesResponseGroupInsightsFilesDatasetsMin = 0;
+
+export const listSupportGroupMessagesResponseGroupInsightsFilesImagesMin = 0;
+
+export const listSupportGroupMessagesResponseGroupInsightsFilesAudioMin = 0;
+
+export const listSupportGroupMessagesResponseGroupInsightsQuestionCountMin = 0;
+
+export const listSupportGroupMessagesResponseGroupInsightsMeetingCountMin = 0;
 
 export const listSupportGroupMessagesResponseMessagesItemQuestionOneOptionsItemMax = 200;
 
@@ -5138,7 +5244,21 @@ export const ListSupportGroupMessagesResponse = zod.object({
   "lastMessagePreview": zod.string().nullable(),
   "lastMessageAt": zod.coerce.date().nullable(),
   "canManageMembers": zod.boolean(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "insights": zod.object({
+  "activity": zod.array(zod.number().int().min(listSupportGroupMessagesResponseGroupInsightsActivityItemMin)).describe('Messages sent on each of the last 14 days, oldest first; the last entry is the last 24 hours.'),
+  "previousActivityTotal": zod.number().int().min(listSupportGroupMessagesResponseGroupInsightsPreviousActivityTotalMin).describe('Messages sent in the 14 days before those.'),
+  "files": zod.object({
+  "documents": zod.number().int().min(listSupportGroupMessagesResponseGroupInsightsFilesDocumentsMin),
+  "datasets": zod.number().int().min(listSupportGroupMessagesResponseGroupInsightsFilesDatasetsMin),
+  "images": zod.number().int().min(listSupportGroupMessagesResponseGroupInsightsFilesImagesMin),
+  "audio": zod.number().int().min(listSupportGroupMessagesResponseGroupInsightsFilesAudioMin)
+}),
+  "questionCount": zod.number().int().min(listSupportGroupMessagesResponseGroupInsightsQuestionCountMin),
+  "meetingCount": zod.number().int().min(listSupportGroupMessagesResponseGroupInsightsMeetingCountMin),
+  "nextMeetingAt": zod.coerce.date().nullable(),
+  "recentSenders": zod.array(zod.string()).describe('Up to three distinct names of the most recent message senders, newest first.')
+}).describe('Counted from the group\'s own messages. Deleted messages are not counted.')
 }),
   "members": zod.array(zod.object({
   "userId": zod.string().uuid(),
