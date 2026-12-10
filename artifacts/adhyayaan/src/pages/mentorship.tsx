@@ -1,13 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link, useParams } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowDown, ArrowLeft, ArrowUpRight, Bell, CalendarDays, CalendarPlus, CheckCheck, CheckCircle2, ClipboardPaste, Clock3,
-  Download, FileText, Image as ImageIcon, LockKeyhole, MessageCircle, MessageCircleQuestion, MessagesSquare, Paperclip, Search, Send,
-  Link2, PanelRightOpen, ShieldCheck, Sparkles, Users, Video, X,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Bell, CalendarDays, CalendarPlus, Check, CheckCheck, CheckCircle2, ClipboardPaste, Clock3,
+  Download, FileText, Image as ImageIcon, LockKeyhole, MessageCircle, MessageCircleQuestion, MessagesSquare, Paperclip, Search,
+  Link2, Loader2, PanelRightOpen, ShieldCheck, Sparkles, Users, Video, X,
 } from 'lucide-react';
 import {
   downloadMentorshipAttachment, getGetMentorshipNotificationPreferenceQueryKey,
@@ -31,7 +31,8 @@ import { SessionTimePicker } from '@/components/chat/session-time-picker';
 import { AudioNotePlayer, VoiceNoteRecorder } from '@/components/chat/voice-note';
 import { sendChatTyping, subscribeChatRealtime } from '@/lib/chat-realtime';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { CalendarArt, OrbitArt } from '@/components/mentorship/lounge-art';
 import { SecureChatGate, SecureChatNotice } from '@/components/chat/secure-chat-gate';
 import { decryptFile, encryptFile, type SecureAttachment, type SecurePayload } from '@/lib/chat-crypto';
 import { CHAT_IMAGE_TYPES, CHAT_VIDEO_TYPES, chatAttachmentType, chatMediaKind, uploadChatCiphertext } from '@/lib/chat-media';
@@ -477,7 +478,7 @@ function AttachmentAction({ attachment, onPreview }: { attachment: MentorshipAtt
       setActive(false);
     }
   }
-  const size = attachment.size >= 1024 * 1024 ? `${(attachment.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(attachment.size / 1024))} KB`;
+  const size = formatFileSize(attachment.size);
   return <div className="min-w-0">
     <button type="button" onClick={() => void openAttachment()} disabled={active} data-testid={`button-download-attachment-${attachment.id}`} className="flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-xl border border-border bg-card px-2.5 py-2 text-left text-xs text-foreground hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
       <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${attachment.isImage ? 'bg-[hsl(var(--turmeric)/.25)] text-primary' : 'bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]'}`}><Icon className="h-4 w-4" /></span>
@@ -635,12 +636,27 @@ function MeetingDetails({ message, title, now, viewerId, compact = false }: { me
   </div>;
 }
 
-function MessageCard({ message, own, canReply, canEdit, startsGroup, replyPreview, onPreview, onReply, onSaveEdit, onDelete, onReact, busy, meetingTitle, now, highlighted }: {
+/** Sent → Seen are the only receipt states the API reports (readByCount). The swap fades only when it happens while on screen. */
+function DeliveryIndicator({ message }: { message: MentorshipMessage }) {
+  const seen = message.readByCount > 0;
+  const initial = useRef(seen);
+  const label = seen ? 'Seen' : 'Sent';
+  return <span className={`mc-status inline-flex items-center ${seen && !initial.current ? 'mc-status-change' : ''}`} title={label} data-testid={`status-read-${message.id}`}>
+    {seen ? <CheckCheck className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden /> : <Check className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden />}
+    <span className="sr-only">{label}</span>
+  </span>;
+}
+
+function MessageCard({ message, own, canReply, canEdit, startsGroup, endsGroup, entering, replyPreview, onPreview, onReply, onSaveEdit, onDelete, onReact, busy, meetingTitle, now, highlighted }: {
   message: MentorshipMessage;
   own: boolean;
   canReply: boolean;
   canEdit: boolean;
   startsGroup: boolean;
+  /** Last bubble of a same-sender run: it carries the directional corner. */
+  endsGroup: boolean;
+  /** Arrived after the conversation was opened: animate in once. */
+  entering: boolean;
   replyPreview?: MentorshipMessage;
   onPreview: (url: string, name: string) => void;
   onReply: () => void;
@@ -660,42 +676,49 @@ function MessageCard({ message, own, canReply, canEdit, startsGroup, replyPrevie
     try { await onSaveEdit(draft.trim()); setEditing(false); } catch { /* The thread shows the save error; keep the draft open. */ }
   }
   const meeting = message.kind === 'meeting' && !message.deletedAt && !!message.meetingUrl;
-  const navy = own && !meeting;
-  return <div id={`message-${message.id}`} className={`flex w-full scroll-mt-24 items-end gap-2 ${own ? 'justify-end' : 'justify-start'} ${startsGroup ? 'mt-4' : 'mt-1'}`} data-testid={`message-row-${message.id}`}>
-    {!own && (startsGroup ? <Avatar name={message.senderName} seed={message.senderId} size="sm" className="mb-5" /> : <span className="w-8 shrink-0" aria-hidden />)}
-    <div className={`flex min-w-0 max-w-[min(38rem,calc(100%-2.5rem))] flex-col ${own ? 'items-end' : 'items-start'} ${meeting ? 'w-full sm:w-[30rem]' : ''}`}>
-      {startsGroup && !own && <span className="mb-1 px-1 text-xs font-bold text-primary">{message.senderName}</span>}
+  const bubble = !meeting;
+  const hasFiles = !message.deletedAt && message.attachments.length > 0;
+  const isEditing = editing && canEdit;
+  // Time and receipt ride on the last text line; they get their own row only after files or the edit box.
+  const inlineMeta = bubble && !hasFiles && !isEditing;
+  // min-h-3.5 = the receipt icon's height, so incoming times (no icon) sit on the same line position as outgoing ones.
+  const meta = <span className={`mc-meta inline-flex min-h-3.5 items-center gap-1 whitespace-nowrap text-[10.5px] leading-none tabular-nums ${inlineMeta ? 'float-right ml-2.5 mt-[0.45em]' : ''}`}>
+    {message.editedAt && !message.deletedAt && <span>edited</span>}
+    <time dateTime={message.createdAt} title={when(message.createdAt)}>{clock(message.createdAt)}</time>
+    {own && !message.deletedAt && <DeliveryIndicator message={message} />}
+  </span>;
+  const shape = !bubble ? '' : own ? `mc-bubble mc-out ${endsGroup ? 'mc-tail' : ''}` : `mc-bubble mc-in ${endsGroup ? 'mc-tail' : ''}`;
+  return <div id={`message-${message.id}`} className={`flex w-full scroll-mt-24 items-start gap-2 ${own ? 'justify-end' : 'justify-start'} ${startsGroup ? 'mt-4' : 'mt-1'} ${entering ? (own ? 'mc-enter-out' : 'mc-enter-in') : ''}`} data-testid={`message-row-${message.id}`}>
+    {!own && (startsGroup ? <span className="mc-avatar grid h-7 w-7 shrink-0 place-items-center rounded-full text-[10px] font-bold" aria-hidden="true">{initials(message.senderName)}</span> : <span className="w-7 shrink-0" aria-hidden />)}
+    <div className={`flex min-w-0 max-w-[min(38rem,88%)] flex-col sm:max-w-[min(38rem,75%)] ${own ? 'items-end' : 'items-start'} ${meeting ? 'w-full sm:w-[30rem]' : ''}`}>
+      {startsGroup && !own && <span className="mc-name mb-0.5 px-0.5 text-[11.5px] font-semibold">{message.senderName}</span>}
       <div className="group relative max-w-full">
-        <article className={`min-w-0 max-w-full rounded-3xl px-4 py-2.5 shadow-sm transition-shadow ${highlighted ? 'ring-4 ring-[hsl(var(--turmeric))]/70' : ''} ${meeting ? 'rounded-3xl border border-[hsl(var(--ledger))]/25 bg-card p-4' : navy ? `bg-primary text-primary-foreground ${startsGroup ? 'rounded-tr-lg' : ''}` : `border border-border bg-card ${startsGroup ? 'rounded-tl-lg' : ''}`}`} data-testid={`message-${message.id}`}>
-          {message.replyToMessageId && <div className={`mb-2 rounded-xl border-l-[3px] px-2.5 py-1.5 text-xs ${navy ? 'border-primary-foreground/60 bg-primary-foreground/10' : 'border-[hsl(var(--ledger))] bg-background/80'}`} data-testid={`quote-message-${message.id}`}>
-            <span className={`font-bold ${navy ? 'text-primary-foreground' : 'text-[hsl(var(--ledger))]'}`}>{replyPreview?.senderName ?? 'Earlier message'}</span>
-            <p className={`mt-0.5 max-w-full truncate ${navy ? 'text-primary-foreground/75' : 'text-muted-foreground'}`}>{replyPreview ? describe(replyPreview) : 'Message'}</p>
+        <article className={`min-w-0 max-w-full ${highlighted ? 'ring-4 ring-[hsl(var(--turmeric))]/70' : ''} ${meeting ? 'rounded-3xl border border-[hsl(var(--ledger))]/25 bg-card p-4 shadow-sm' : shape}`}
+          aria-label={`${own ? 'You' : message.senderName}, ${when(message.createdAt)}`} data-testid={`message-${message.id}`}>
+          {message.replyToMessageId && <div className="mc-quote mb-1.5 rounded-md border-l-[3px] px-2.5 py-1 text-xs" data-testid={`quote-message-${message.id}`}>
+            <span className="font-semibold">{replyPreview?.senderName ?? 'Earlier message'}</span>
+            <p className="mt-0.5 max-w-full truncate opacity-80">{replyPreview ? describe(replyPreview) : 'Message'}</p>
           </div>}
-          {message.deletedAt ? <p className={`text-sm italic ${navy ? 'text-primary-foreground/70' : 'text-muted-foreground'}`} data-testid={`text-deleted-message-${message.id}`}>This message was deleted.</p>
-            : editing && canEdit ? <div className="min-w-[min(20rem,70vw)] space-y-2">
+          {message.deletedAt ? <p className="mc-text flow-root italic opacity-75" data-testid={`text-deleted-message-${message.id}`}>This message was deleted.{inlineMeta && meta}</p>
+            : isEditing ? <div className="min-w-[min(20rem,70vw)] space-y-2">
               <textarea value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={5000} rows={3} autoFocus
                 className="min-h-20 w-full resize-y rounded-xl border border-input bg-background px-3 py-2 text-sm leading-relaxed text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label="Edit message" data-testid={`input-edit-message-${message.id}`} />
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="secondary" size="sm" onClick={() => { setEditing(false); setDraft(message.body); }} disabled={busy} data-testid={`button-cancel-edit-${message.id}`}>Cancel</Button>
-                <Button type="button" size="sm" variant={navy ? 'secondary' : 'default'} onClick={() => void saveEdit()} disabled={busy || !draft.trim()} data-testid={`button-save-edit-${message.id}`}>{busy ? 'Saving…' : 'Save'}</Button>
+                <Button type="button" size="sm" onClick={() => void saveEdit()} disabled={busy || !draft.trim()} data-testid={`button-save-edit-${message.id}`}>{busy ? 'Saving…' : 'Save'}</Button>
               </div>
             </div>
               : meeting ? <div data-testid={`meeting-card-${message.id}`}><MeetingDetails message={message} title={meetingTitle} now={now} viewerId={own ? message.senderId : ''} /></div>
-                : message.body && <ChatMessageText body={message.body} />}
-          {!message.deletedAt && message.attachments.length > 0 && <div className="mt-2 grid gap-2 sm:min-w-[16rem] sm:grid-cols-1">{message.attachments.map((attachment) => {
+                : message.body ? <ChatMessageText body={message.body} className="mc-text" trailing={inlineMeta && meta} />
+                  : inlineMeta && <p className="mc-text flow-root">{meta}</p>}
+          {hasFiles && <div className={`${message.body ? 'mt-2' : ''} grid gap-2 sm:min-w-[16rem] sm:grid-cols-1`}>{message.attachments.map((attachment) => {
             if (attachment.contentType.startsWith('audio/')) return <MentorshipAudioNote key={attachment.id} attachment={attachment} />;
             const kind = chatMediaKind(attachment.contentType);
             return kind ? <MentorshipMedia key={attachment.id} attachment={attachment} kind={kind} onPreview={onPreview} />
               : <AttachmentAction key={attachment.id} attachment={attachment} onPreview={onPreview} />;
           })}</div>}
-          <p className={`mt-1 flex items-center justify-end gap-1.5 text-[10px] tabular-nums ${navy ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
-            {message.editedAt && !message.deletedAt && <span>Edited ·</span>}
-            <time dateTime={message.createdAt} title={when(message.createdAt)}>{clock(message.createdAt)}</time>
-            {own && !message.deletedAt && <span className="inline-flex items-center gap-0.5" data-testid={`status-read-${message.id}`}>
-              {message.readByCount > 0 ? <><CheckCheck className={`h-3.5 w-3.5 ${navy ? 'text-[hsl(var(--turmeric))]' : 'text-[hsl(var(--ledger))]'}`} />Seen</> : <><CheckCircle2 className="h-3 w-3" />Sent</>}
-            </span>}
-          </p>
+          {!inlineMeta && <p className={`mt-1 flex justify-end ${meeting ? 'text-muted-foreground' : ''}`}>{meta}</p>}
         </article>
         {!message.deletedAt && (!editing || !canEdit) && <MessageToolbar
           floating
@@ -720,16 +743,6 @@ function MessageCard({ message, own, canReply, canEdit, startsGroup, replyPrevie
 /* Context panel                                                       */
 /* ------------------------------------------------------------------ */
 
-function PanelSection({ title, icon, count, children, action }: { title: string; icon: ReactNode; count?: number; children: ReactNode; action?: ReactNode }) {
-  return <section className="border-t border-border px-4 py-4">
-    <div className="mb-3 flex items-center justify-between gap-2">
-      <h3 className="flex items-center gap-2 text-sm font-bold text-primary">{icon}{title}{typeof count === 'number' && <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground">{count}</span>}</h3>
-      {action}
-    </div>
-    {children}
-  </section>;
-}
-
 function ContextPanel({ thread, isGuide, viewerId, messages, responsesByQuestion, onJump, onPreview, onSchedule, now, meetingTitle, className = '' }: {
   thread: MentorshipThread; isGuide: boolean; viewerId: string; messages: MentorshipMessage[]; responsesByQuestion: Map<string, MentorshipMessage[]>;
   onJump: (id: string) => void; onPreview: (url: string, name: string) => void; onSchedule?: () => void; now: number; meetingTitle: string; className?: string;
@@ -745,37 +758,74 @@ function ContextPanel({ thread, isGuide, viewerId, messages, responsesByQuestion
   const questions = live.filter((message) => message.kind === 'question');
   const waiting = questions.filter((question) => !(responsesByQuestion.get(question.id)?.length)).length;
   const files = live.flatMap((message) => message.attachments.filter((a) => !a.contentType.startsWith('audio/')).map((attachment) => ({ attachment, message }))).reverse();
-  return <aside className={`flex min-h-0 flex-col overflow-hidden rounded-3xl border border-border bg-card ${className}`} aria-label="Conversation details">
-    <div className="relative overflow-hidden px-4 pb-4 pt-5 text-center">
-      <div className="alpona-dots absolute inset-x-0 top-0 h-16 opacity-40" aria-hidden />
-      <Avatar name={name} seed={isGuide ? thread.studentId : thread.guideId ?? name} size="xl" className="relative mx-auto ring-4 ring-card" />
-      <p className="mt-3 font-display text-lg font-black text-primary">{name}</p>
-      <p className="text-xs font-semibold text-muted-foreground">{isGuide ? 'Learner' : 'Your Internship Guide'}</p>
-      <p className="mx-auto mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full bg-[hsl(var(--ledger-soft))] px-3 py-1 text-xs font-semibold text-[hsl(var(--ledger))]"><span className="truncate">{thread.courseTitle}</span><span className="shrink-0">· {thread.hours} h</span></p>
+  const role = isGuide ? 'Learner' : 'Your Internship Guide';
+  return <aside className={`ml-panel flex min-h-0 flex-col overflow-hidden ${className}`} aria-labelledby="ml-heading">
+    <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-3">
+      <h2 id="ml-heading" className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#8D7957]">Your guide &amp; resources</h2>
+      <SheetClose className="ml-close" aria-label="Close details" data-testid="button-close-conversation-details"><X className="h-4 w-4" aria-hidden /></SheetClose>
     </div>
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-      <PanelSection title="Sessions" icon={<Video className="h-4 w-4 text-accent" />} count={meetings.length}
-        action={isGuide && onSchedule ? <button type="button" onClick={onSchedule} className="text-xs font-bold text-primary underline-offset-2 hover:underline" data-testid="button-panel-schedule">Schedule</button> : undefined}>
-        {meetings.length ? <ul className="space-y-2">{meetings.slice(0, 4).map(({ message }) => <li key={message.id} className="rounded-2xl border border-border bg-background/60 p-3">
+    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-3 sm:px-4">
+      <section className="ml-identity ml-rise" aria-label={`${isGuide ? 'Learner' : 'Guide'} and pathway`}>
+        <OrbitArt className="ml-orbit-art" />
+        <div className="relative flex items-center gap-3.5">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-[#FFCE70] text-[22px] font-bold text-[#20245E]" aria-hidden="true">{initials(name)}</span>
+          <div className="min-w-0">
+            <p className="break-words font-display text-[21px] font-bold leading-tight tracking-[-0.01em] text-white" data-testid="text-panel-contact-name">{name}</p>
+            <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#CBD0E6]">{role}</p>
+          </div>
+        </div>
+        <div className="relative mt-4 border-t border-white/15 pt-3.5">
+          <p className="text-[9.5px] font-semibold uppercase tracking-[0.16em] text-[#FFCE70]">Your pathway</p>
+          <p className="mt-1 break-words text-[13.5px] font-medium leading-[1.55] text-white" data-testid="text-panel-pathway">{thread.courseTitle}</p>
+          <p className="mt-1.5 inline-flex items-center gap-1.5 text-[11.5px] text-[#FFCE70]"><Clock3 className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden />{thread.hours}-hour pathway</p>
+        </div>
+      </section>
+
+      <section className="ml-card ml-rise [animation-delay:50ms]" aria-labelledby="ml-sessions">
+        <div className="flex items-center gap-3">
+          <span className="ml-icon bg-[#F7E4D8] text-[#B75937]"><Video className="h-5 w-5" strokeWidth={1.75} aria-hidden /></span>
+          <h3 id="ml-sessions" className="min-w-0 flex-1 text-[13.5px] font-semibold text-[#20245E]">Sessions</h3>
+          {isGuide && onSchedule && <button type="button" onClick={onSchedule} className="ml-link" data-testid="button-panel-schedule">Schedule</button>}
+          <span className="ml-count text-[24px]" aria-label={`${meetings.length} session${meetings.length === 1 ? '' : 's'}`}>{meetings.length}</span>
+        </div>
+        {meetings.length ? <ul className="mt-3 space-y-2">{meetings.slice(0, 4).map(({ message }) => <li key={message.id} className="ml-item p-3">
           <MeetingDetails message={message} title={meetingTitle} now={now} viewerId={viewerId} compact />
-        </li>)}</ul> : <p className="text-xs leading-relaxed text-muted-foreground">{isGuide ? 'No sessions yet. Schedule a Google Meet session to talk face to face.' : 'Your guide has not scheduled a session yet.'}</p>}
-      </PanelSection>
-      <PanelSection title="Learning questions" icon={<MessageCircleQuestion className="h-4 w-4 text-[hsl(var(--ledger))]" />} count={questions.length}>
-        {questions.length ? <>
-          {waiting > 0 && <p className="mb-2 text-xs font-semibold text-accent">{waiting} waiting for {isGuide ? 'the learner' : 'your response'}</p>}
-          <ul className="space-y-1.5">{questions.slice(-4).reverse().map((question) => {
-            const answered = !!responsesByQuestion.get(question.id)?.length;
-            return <li key={question.id}><button type="button" onClick={() => onJump(question.id)} className="flex w-full items-start gap-2 rounded-xl px-2 py-2 text-left text-xs hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              {answered ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--ledger))]" aria-label="Answered" /> : <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-label="Waiting" />}
-              <span className="line-clamp-2 min-w-0 text-foreground">{question.body}</span>
-            </button></li>;
-          })}</ul>
-        </> : <p className="text-xs text-muted-foreground">No questions yet.</p>}
-      </PanelSection>
-      <PanelSection title="Shared files" icon={<Paperclip className="h-4 w-4 text-primary" />} count={files.length}>
-        {files.length ? <ul className="space-y-2">{files.slice(0, 5).map(({ attachment }) => <li key={attachment.id}><AttachmentAction attachment={attachment} onPreview={onPreview} /></li>)}</ul>
-          : <p className="text-xs text-muted-foreground">Files shared in this conversation appear here.</p>}
-      </PanelSection>
+        </li>)}</ul>
+          : <div className="mt-3 rounded-[10px] bg-[#F5F1E8] px-3 pb-3 pt-1 text-center">
+            <CalendarArt className="mx-auto h-[104px] w-auto" />
+            <p className="text-[12px] text-[#747487]">No sessions scheduled yet.</p>
+          </div>}
+      </section>
+
+      <section className="ml-card ml-rise [animation-delay:100ms]" aria-labelledby="ml-questions">
+        <div className="flex items-center gap-3">
+          <span className="ml-icon bg-[#E5EEE8] text-[#34796A]"><MessageCircleQuestion className="h-5 w-5" strokeWidth={1.75} aria-hidden /></span>
+          <div className="min-w-0 flex-1">
+            <h3 id="ml-questions" className="text-[13.5px] font-semibold text-[#20245E]">Learning questions</h3>
+            <p className={`text-[11.5px] ${waiting ? 'font-medium text-[#B75937]' : 'text-[#747487]'}`}>{!questions.length ? 'No questions yet.' : waiting ? `${waiting} waiting for ${isGuide ? 'the learner' : 'your response'}` : 'All answered'}</p>
+          </div>
+          <span className="ml-count text-[22px]" aria-label={`${questions.length} question${questions.length === 1 ? '' : 's'}`}>{questions.length}</span>
+        </div>
+        {questions.length > 0 && <ul className="mt-2.5 space-y-1">{questions.slice(-4).reverse().map((question) => {
+          const answered = !!responsesByQuestion.get(question.id)?.length;
+          return <li key={question.id}><button type="button" onClick={() => onJump(question.id)} className="ml-row flex w-full items-start gap-2 px-2 py-2 text-left text-xs">
+            {answered ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#34796A]" aria-label="Answered" /> : <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-[#B75937]" aria-label="Waiting" />}
+            <span className="line-clamp-2 min-w-0 break-words text-[#20245E]">{question.body}</span>
+          </button></li>;
+        })}</ul>}
+      </section>
+
+      <section className="ml-card ml-rise [animation-delay:150ms]" aria-labelledby="ml-files">
+        <div className="flex items-center gap-3">
+          <span className="ml-icon bg-[#E1E5F6] text-[#505D9D]"><Paperclip className="h-5 w-5" strokeWidth={1.75} aria-hidden /></span>
+          <div className="min-w-0 flex-1">
+            <h3 id="ml-files" className="text-[13.5px] font-semibold text-[#20245E]">Shared files</h3>
+            <p className="text-[11.5px] text-[#747487]">{!files.length ? 'No files shared yet.' : files.length > 5 ? 'Latest 5 shown' : 'Newest first'}</p>
+          </div>
+          <span className="ml-count text-[22px]" aria-label={`${files.length} file${files.length === 1 ? '' : 's'}`}>{files.length}</span>
+        </div>
+        {files.length > 0 && <ul className="mt-2.5 min-w-0 space-y-2">{files.slice(0, 5).map(({ attachment }) => <li key={attachment.id} className="min-w-0"><AttachmentAction attachment={attachment} onPreview={onPreview} /></li>)}</ul>}
+      </section>
     </div>
   </aside>;
 }
@@ -787,6 +837,15 @@ function ContextPanel({ thread, isGuide, viewerId, messages, responsesByQuestion
 export default function MentorshipThreadPage() {
   const { enrollmentId = '' } = useParams<{ enrollmentId: string }>();
   return <MentorshipConversation key={enrollmentId} enrollmentId={enrollmentId} />;
+}
+
+const formatFileSize = (bytes: number) => bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+/** Five rounded strokes, short–medium–tall–medium–short: the idle voice-note mark. */
+function WaveformIcon() {
+  return <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false">
+    <path d="M4 10.5v3M8 8v8M12 5v14M16 8v8M20 10.5v3" />
+  </svg>;
 }
 
 function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
@@ -833,12 +892,24 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const messageInput = useRef<HTMLTextAreaElement>(null);
+  const detailsTrigger = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const typingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const peerTypingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typingActive = useRef(false);
   const lastTypingSent = useRef(0);
   const messageForm = useForm<z.infer<typeof messageSchema>>({ resolver: zodResolver(messageSchema), defaultValues: { body: '' } });
+  const draftBody = messageForm.watch('body');
+  const [multiline, setMultiline] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [sendFly, setSendFly] = useState(0);
+  useLayoutEffect(() => {
+    const el = messageInput.current;
+    if (!el) return;
+    // field-sizing grows the textarea natively; size it by hand where that isn't supported yet.
+    if (!CSS.supports('field-sizing', 'content')) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; }
+    setMultiline(el.scrollHeight > 48);
+  }, [draftBody]);
   const questionForm = useForm<z.infer<typeof guideQuestionSchema>>({
     resolver: zodResolver(guideQuestionSchema),
     defaultValues: { prompt: '', type: 'open_response', optionsText: '' },
@@ -846,6 +917,17 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
   const meetingForm = useForm<z.infer<typeof meetingSchema>>({ resolver: zodResolver(meetingSchema), defaultValues: { mode: 'link', ...MEETING_DEFAULTS } });
   const meetingMode = meetingForm.watch('mode');
   const data = q.data;
+  // Messages present when a conversation opens are history (0); later arrivals record when they first rendered,
+  // so only they animate, once, and a re-render mid-animation does not restart or cut it.
+  const firstSeen = useRef<{ thread: string; at: Map<string, number> } | null>(null);
+  if (data && firstSeen.current?.thread !== enrollmentId) firstSeen.current = { thread: enrollmentId, at: new Map(data.messages.map((m) => [m.id, 0])) };
+  const isEntering = (id: string) => {
+    const seen = firstSeen.current?.at;
+    if (!seen) return false;
+    if (!seen.has(id)) seen.set(id, Date.now());
+    const at = seen.get(id)!;
+    return at > 0 && Date.now() - at < 400;
+  };
   const thread = data?.thread;
   const canSend = secure.status === 'ready' && !!thread?.canSend && !!thread.guideId && !!user;
   const messageActionsBusy = editMessage.isPending || deleteMessage.isPending || toggleReaction.isPending;
@@ -1096,6 +1178,7 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
     }
     if (!canSend || send.isPending || uploading || !user) return;
     setSendError('');
+    setSendFly((n) => n + 1); // purely visual; not a delivery signal
     try {
       setTyping(false);
       const files = [...pendingFiles];
@@ -1236,7 +1319,6 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
     .map((message) => ({ message, state: meetingState(message.meetingStartsAt, now) }))
     .filter(({ state }) => state === 'upcoming' || state === 'soon' || state === 'live')
     .sort((a, b) => (a.message.meetingStartsAt ?? '').localeCompare(b.message.meetingStartsAt ?? ''))[0]?.message;
-  const toolButton = 'inline-flex min-h-10 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
 
   const threadAside = <aside className="hidden min-h-0 min-w-0 lg:block"><ThreadList threads={threadsQuery.data} userId={user?.id} selectedId={enrollmentId} loading={threadsQuery.isLoading} error={threadsQuery.isError ? errMsg(threadsQuery.error) : undefined} onRetry={() => void threadsQuery.refetch()} isGuide={isGuide} className="h-full" /></aside>;
   if (!secure.unlocked || !secureContext) return <main className="flex min-w-0 flex-col gap-3">
@@ -1266,7 +1348,7 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {isGuide && canSend && <Button type="button" onClick={openMeeting} className="hidden min-h-10 rounded-full bg-[hsl(var(--ledger))] px-4 text-primary-foreground hover:bg-[hsl(var(--ledger))]/90 md:inline-flex" data-testid="button-header-meeting"><Video className="mr-2 h-4 w-4" />Schedule Meet</Button>}
-            <button type="button" onClick={() => setDetailsOpen(true)} aria-label="Conversation details" title="Sessions, questions and files" className="grid h-10 w-10 place-items-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-open-details"><PanelRightOpen className="h-4 w-4" /></button>
+            <button ref={detailsTrigger} type="button" onClick={() => setDetailsOpen(true)} aria-label="Conversation details" title="Sessions, questions and files" className="grid h-10 w-10 place-items-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-open-details"><PanelRightOpen className="h-4 w-4" /></button>
             <button type="button" onClick={() => { setMessageSearchOpen((open) => !open); setMessageSearch(''); }} aria-label={messageSearchOpen ? 'Close message search' : 'Search this conversation'} aria-expanded={messageSearchOpen} className={`grid h-10 w-10 place-items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${messageSearchOpen ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-muted-foreground hover:bg-secondary hover:text-primary'}`} data-testid="button-toggle-message-search"><Search className="h-4 w-4" /></button>
           </div>
         </header>
@@ -1295,11 +1377,14 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
             </div></div>
               : !visibleMessages.length ? <div className="grid h-full place-items-center py-12 text-center"><div><Search className="mx-auto h-6 w-6 text-muted-foreground" /><p className="mt-3 text-sm font-semibold text-primary">No messages found</p><p className="mt-1 text-xs text-muted-foreground">Try another word or file name.</p></div></div>
                 : Array.from(messageDays.entries()).map(([day, dayMessages]) => <div key={day} data-testid={`message-day-${day.toLowerCase().replace(/\s+/g, '-')}`}>
-                  <div className="mt-5 flex items-center gap-3"><span className="h-px flex-1 bg-border/70" /><span className="rounded-full border border-border bg-card px-3 py-1 text-[11px] font-semibold text-muted-foreground">{day}</span><span className="h-px flex-1 bg-border/70" /></div>
+                  <div className="mt-5 flex items-center gap-3" role="separator" aria-label={day}><span className="h-px flex-1 bg-border/80" /><span className="text-[11px] font-medium tabular-nums text-muted-foreground">{day}</span><span className="h-px flex-1 bg-border/80" /></div>
                   {dayMessages.map((message, index) => {
                     const previous = dayMessages[index - 1];
-                    const startsGroup = !previous || previous.senderId !== message.senderId || previous.kind !== 'text' || message.kind !== 'text'
-                      || Date.parse(message.createdAt) - Date.parse(previous.createdAt) > 5 * 60_000;
+                    const next = dayMessages[index + 1];
+                    const joins = (a: MentorshipMessage, b: MentorshipMessage) => a.senderId === b.senderId && a.kind === 'text' && b.kind === 'text'
+                      && Date.parse(b.createdAt) - Date.parse(a.createdAt) <= 5 * 60_000;
+                    const startsGroup = !previous || !joins(previous, message);
+                    const endsGroup = !next || !joins(message, next);
                     const canReply = canSend && (!thread.guideAssignedAt || message.createdAt >= thread.guideAssignedAt);
                     if (message.kind === 'question' && message.question) {
                       return <div key={message.id} id={`message-${message.id}`} className={`mt-4 w-full scroll-mt-24 sm:max-w-[min(44rem,92%)] ${highlightId === message.id ? 'rounded-3xl ring-4 ring-[hsl(var(--turmeric))]/70' : ''}`}>
@@ -1310,17 +1395,17 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
                         {!message.deletedAt && <ReactionPills messageId={message.id} values={message.reactions} onToggle={(reaction) => void reactToMessage(message.id, reaction)} disabled={messageActionsBusy} />}
                       </div>;
                     }
-                    return <MessageCard key={message.id} message={message} own={message.senderId === user.id} startsGroup={startsGroup}
+                    return <MessageCard key={message.id} message={message} own={message.senderId === user.id} startsGroup={startsGroup} endsGroup={endsGroup} entering={isEntering(message.id)}
                       canReply={canReply} canEdit={canReply && !!message.ciphertext && secure.isCurrent(message.ciphertext) && !!opened.get(message.id)?.payload}
                       replyPreview={message.replyToMessageId ? messagesById.get(message.replyToMessageId) : undefined} onPreview={openPreview}
                       onReply={() => startReply(message)} onSaveEdit={(body) => saveMessage(message.id, body)} onDelete={() => removeMessage(message.id)}
                       onReact={(reaction) => void reactToMessage(message.id, reaction)} busy={messageActionsBusy} meetingTitle={meetingTitle} now={now} highlighted={highlightId === message.id} />;
                   })}
                 </div>)}
-            {typingPeer && <div className="mt-4 flex items-end gap-2" role="status" data-testid="status-mentorship-typing">
-              <Avatar name={typingPeer} size="sm" />
-              <span className="flex items-center gap-1 rounded-3xl rounded-bl-lg border border-border bg-card px-4 py-3" aria-label={`${typingPeer} is typing`}>
-                <span className="h-2 w-2 animate-bounce rounded-full bg-[hsl(var(--ledger))]" /><span className="h-2 w-2 animate-bounce rounded-full bg-[hsl(var(--ledger))] [animation-delay:120ms]" /><span className="h-2 w-2 animate-bounce rounded-full bg-[hsl(var(--ledger))] [animation-delay:240ms]" />
+            {typingPeer && <div className="mc-enter-in mt-4 flex items-end gap-2" role="status" data-testid="status-mentorship-typing">
+              <span className="mc-avatar grid h-7 w-7 shrink-0 place-items-center rounded-full text-[10px] font-bold" aria-hidden="true">{initials(typingPeer)}</span>
+              <span className="mc-bubble mc-in mc-tail flex items-center gap-1 px-3 py-2.5" aria-label={`${typingPeer} is typing`}>
+                <span className="mc-dot" /><span className="mc-dot [animation-delay:160ms]" /><span className="mc-dot [animation-delay:320ms]" />
               </span>
             </div>}
           </div>
@@ -1335,37 +1420,38 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
               <div className="min-w-0 flex-1"><p className="text-xs font-bold text-[hsl(var(--ledger))]">Replying to {replyingTo.senderId === user.id ? 'yourself' : replyingTo.senderName}</p><p className="truncate text-xs text-muted-foreground">{describe(replyingTo)}</p></div>
               <button type="button" onClick={() => setReplyingTo(null)} aria-label="Cancel reply" className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-card" data-testid="button-cancel-mentorship-reply"><X className="h-4 w-4" /></button>
             </div>}
-            {pendingTokens.length > 0 && <div className="flex flex-wrap gap-1.5" role="status" aria-label={`${pendingTokens.length} attachment${pendingTokens.length === 1 ? '' : 's'} ready to send`} data-testid="list-pending-mentorship-attachments">
-              {pendingFileNames.map((name, index) => <span key={`${name}-${index}`} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[hsl(var(--ledger))]/20 bg-[hsl(var(--ledger-soft))]/60 px-3 py-1.5 text-xs font-semibold text-[hsl(var(--ledger))]"><Paperclip className="h-3.5 w-3.5 shrink-0" /><span className="max-w-[16rem] truncate">{name}</span></span>)}
-              <span className="sr-only">{pendingTokens.length} file{pendingTokens.length === 1 ? '' : 's'} ready to send</span>
-            </div>}
-            <div className="rounded-3xl border border-border bg-background px-3 pt-1 transition-shadow focus-within:border-[hsl(var(--ledger))]/50 focus-within:shadow-[0_0_0_4px_hsl(var(--ledger)/.12)] sm:px-4">
-              <FormField control={messageForm.control} name="body" render={({ field }) => <FormItem className="space-y-1"><FormLabel className="sr-only">Write a message</FormLabel><FormControl><textarea {...field} ref={(element) => { field.ref(element); messageInput.current = element; }} onChange={(event) => { field.onChange(event); setTyping(true); }} onBlur={() => { field.onBlur(); setTyping(false); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void messageForm.handleSubmit(submitText)(); } }} maxLength={5000} rows={1} placeholder={isGuide ? `Write to ${firstName(contactName)}…` : 'Write a message to your guide…'} disabled={!canSend || uploading} className="max-h-40 min-h-11 w-full resize-none bg-transparent py-2.5 text-[15px] leading-relaxed outline-none [field-sizing:content] placeholder:text-muted-foreground focus-visible:ring-0 disabled:opacity-60" data-testid="input-message-body" /></FormControl><FormMessage /></FormItem>} />
-              <div className="flex flex-wrap items-center gap-0.5 border-t border-border/70 py-1.5">
-                <button type="button" onClick={() => fileInput.current?.click()} disabled={uploading || pendingTokens.length + (voiceNote ? 1 : 0) >= MAX_FILES} className={toolButton} aria-label="Attach file" data-testid="button-attach-file"><Paperclip className="h-4 w-4" /><span className="hidden sm:inline">Attach</span></button>
-                <VoiceNoteRecorder file={voiceNote?.file ?? null} duration={voiceNote?.duration ?? 0} onChange={(file, duration) => setVoiceNote(file ? { file, duration } : null)} disabled={!canSend || uploading || send.isPending || pendingTokens.length >= MAX_FILES} testId="mentorship" />
-                {isGuide && <button type="button" onClick={openMeeting} disabled={send.isPending} aria-haspopup="dialog" aria-expanded={meetingOpen} aria-label="Schedule a Google Meet session" className={toolButton} data-testid="button-open-meeting"><Video className="h-4 w-4" /><span className="hidden sm:inline">Meet</span></button>}
-                {isGuide && <button type="button" onClick={openQuestion} disabled={send.isPending} aria-haspopup="dialog" aria-expanded={questionOpen} aria-label="Ask a learning question" className={toolButton} data-testid="button-open-question"><MessageCircleQuestion className="h-4 w-4" /><span className="hidden sm:inline">Ask question</span></button>}
-                <span className={`ml-auto max-w-full truncate px-1 text-[11px] ${uploadFailed ? 'text-destructive' : 'text-muted-foreground'}`} role={uploadFailed ? 'alert' : uploading ? 'status' : undefined} data-testid={uploadFailed ? 'status-upload-error' : undefined}>{uploadStatus}</span>
-                <Button type="submit" aria-label="Send message" disabled={send.isPending || uploading || (!messageForm.watch('body').trim() && pendingTokens.length === 0 && !voiceNote)} className="ml-auto h-10 min-w-10 rounded-full px-3 sm:px-4" data-testid="button-send-message"><Send className="h-4 w-4" /><span className="hidden sm:ml-1.5 sm:inline">{uploading ? 'Uploading…' : send.isPending ? 'Sending…' : 'Send'}</span></Button>
-              </div>
-              <input ref={fileInput} type="file" multiple accept={[...ACCEPTED, '.mp4', '.webm', '.mov'].join(',')} onChange={(e) => void onFiles(e.target.files)} className="sr-only" aria-label="Choose images, videos, or documents" data-testid="input-attachment-file" />
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-2 text-[10px] text-muted-foreground">
-              <span className="inline-flex items-center gap-1"><LockKeyhole className="h-3 w-3" />Private to this pathway · Enter to send, Shift + Enter for a new line</span>
-              <span>Up to {MAX_FILES} files · Videos {MAX_VIDEO_MB} MB each · Other files {MAX_FILE_MB} MB each</span>
+            {pendingFiles.length > 0 && <ul className="flex flex-wrap gap-1.5" aria-label={`${pendingFiles.length} attachment${pendingFiles.length === 1 ? '' : 's'} ready to send`} data-testid="list-pending-mentorship-attachments">
+              {pendingFiles.map((item) => <li key={item.token} className="fc-file">
+                {item.file.type.startsWith('image/') ? <ImageIcon className="h-4 w-4 shrink-0" aria-hidden /> : <FileText className="h-4 w-4 shrink-0" aria-hidden />}
+                <span className="min-w-0 max-w-[14rem] truncate font-medium">{item.file.name}</span>
+                <small className="shrink-0 tabular-nums">{formatFileSize(item.file.size)}</small>
+                <button type="button" onClick={() => setPendingFiles((current) => current.filter((pending) => pending.token !== item.token))} disabled={send.isPending || uploading} aria-label={`Remove ${item.file.name}`} data-testid="button-remove-pending-attachment"><X className="h-3.5 w-3.5" /></button>
+              </li>)}
+            </ul>}
+            {uploadStatus && <p className={`px-3 text-xs ${uploadFailed ? 'text-destructive' : 'text-muted-foreground'}`} role={uploadFailed ? 'alert' : 'status'} data-testid={uploadFailed ? 'status-upload-error' : 'status-upload'}>{uploadStatus}</p>}
+            <div className={`fc ${multiline || voiceNote ? 'fc-multi' : ''} ${recording ? 'fc-recording' : ''}`} data-testid="composer-surface">
+              {!recording && <button type="button" onClick={() => fileInput.current?.click()} disabled={uploading || pendingTokens.length + (voiceNote ? 1 : 0) >= MAX_FILES} className="fc-tool fc-attach" aria-label="Attach files" title="Attach files" data-testid="button-attach-file"><Paperclip className="h-[21px] w-[21px]" strokeWidth={1.75} aria-hidden /></button>}
+              {!recording && isGuide && <button type="button" onClick={openMeeting} disabled={send.isPending} aria-haspopup="dialog" aria-expanded={meetingOpen} aria-label="Schedule a Google Meet session" title="Schedule a Google Meet session" className="fc-tool" data-testid="button-open-meeting"><Video className="h-5 w-5" strokeWidth={1.75} aria-hidden /></button>}
+              {!recording && isGuide && <button type="button" onClick={openQuestion} disabled={send.isPending} aria-haspopup="dialog" aria-expanded={questionOpen} aria-label="Ask a learning question" title="Ask a learning question" className="fc-tool" data-testid="button-open-question"><MessageCircleQuestion className="h-5 w-5" strokeWidth={1.75} aria-hidden /></button>}
+              <FormField control={messageForm.control} name="body" render={({ field }) => <FormItem className={`fc-field space-y-0 ${recording ? 'hidden' : ''}`}><FormLabel className="sr-only">{isGuide ? `Message ${firstName(contactName)}` : 'Message your guide'}</FormLabel><FormControl><textarea {...field} ref={(element) => { field.ref(element); messageInput.current = element; }} onChange={(event) => { field.onChange(event); setTyping(true); }} onBlur={() => { field.onBlur(); setTyping(false); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void messageForm.handleSubmit(submitText)(); } }} maxLength={5000} rows={1} placeholder={isGuide ? `Message ${firstName(contactName)}…` : 'Message your guide…'} disabled={!canSend || uploading} aria-describedby="composer-hint" className="fc-input disabled:opacity-60" data-testid="input-message-body" /></FormControl><FormMessage className="px-0.5 pb-1 text-xs" /></FormItem>} />
+              <VoiceNoteRecorder compact idleIcon={<WaveformIcon />} idleClassName="fc-tool fc-voice" onRecordingChange={setRecording} file={voiceNote?.file ?? null} duration={voiceNote?.duration ?? 0} onChange={(file, duration) => setVoiceNote(file ? { file, duration } : null)} disabled={!canSend || uploading || send.isPending || pendingTokens.length >= MAX_FILES} testId="mentorship" />
+              {!recording && <button type="submit" aria-label={uploading ? 'Uploading attachments' : send.isPending ? 'Sending message' : 'Send message'} aria-busy={uploading || send.isPending} disabled={send.isPending || uploading || (!draftBody.trim() && pendingTokens.length === 0 && !voiceNote)} className="fc-send" data-testid="button-send-message">
+                {uploading ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <ArrowRight key={sendFly} className={`h-[22px] w-[22px] ${sendFly ? 'fc-fly' : ''}`} strokeWidth={2} aria-hidden />}
+              </button>}
+              <span id="composer-hint" className="sr-only">Enter to send, Shift + Enter for a new line. Up to {MAX_FILES} files: videos up to {MAX_VIDEO_MB} MB each, other files up to {MAX_FILE_MB} MB each.</span>
+              <input ref={fileInput} type="file" multiple accept={[...ACCEPTED, '.mp4', '.webm', '.mov'].join(',')} onChange={(e) => void onFiles(e.target.files)} className="sr-only" tabIndex={-1} aria-label="Choose images, videos, or documents" data-testid="input-attachment-file" />
             </div>
           </form></Form>
         </div>}
       </section>
 
       <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
-        <SheetContent side="right" className="w-[min(22rem,92vw)] overflow-hidden border-l-0 bg-transparent p-3 shadow-none sm:max-w-none" data-testid="sheet-conversation-details">
+        <SheetContent side="right" hideClose overlayClassName="ml-overlay" onCloseAutoFocus={(event) => { event.preventDefault(); if (!document.activeElement || document.activeElement === document.body) detailsTrigger.current?.focus(); }} className="ml-sheet w-[min(24rem,100vw)] overflow-hidden border-l-0 bg-transparent p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-none sm:max-w-none sm:p-2.5" data-testid="sheet-conversation-details">
           <SheetTitle className="sr-only">Conversation details</SheetTitle>
           <SheetDescription className="sr-only">Sessions, learning questions and shared files in this conversation.</SheetDescription>
           <ContextPanel thread={thread} isGuide={isGuide} viewerId={user.id} messages={messages} responsesByQuestion={responsesByQuestion}
             onJump={(id) => { setDetailsOpen(false); jumpTo(id); }} onPreview={openPreview}
-            onSchedule={isGuide && canSend ? () => { setDetailsOpen(false); openMeeting(); } : undefined} now={now} meetingTitle={meetingTitle} className="h-full shadow-xl" />
+            onSchedule={isGuide && canSend ? () => { setDetailsOpen(false); openMeeting(); } : undefined} now={now} meetingTitle={meetingTitle} className="h-full" />
         </SheetContent>
       </Sheet>
 

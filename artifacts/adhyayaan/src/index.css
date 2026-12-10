@@ -948,3 +948,121 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
 @media (prefers-reduced-motion: reduce){.practice-node{animation:none}}
 /* Exam questions, options and solutions: a rounded humanist face that reads well at length. */
 .exam-type{font-family:'Nunito Sans','Noto Sans Bengali',Lato,Arial,sans-serif}
+
+/* Mentorship — "Signature Conversations, Light Edition". Scoped to .mc-*.
+   Bubbles size to their content; the directional 3px corner sits on the last bubble of a sender run.
+   Timestamps are AA-adjusted from the brief (#676E91 → #5B6180, #747487 → #717183) for small text. */
+.mc-bubble{--mc-ease:cubic-bezier(.2,.75,.25,1);box-sizing:border-box;width:fit-content;max-width:100%;min-width:0;border:1px solid;border-radius:12px;padding:6px 11px 7px;transition:background-color 180ms var(--mc-ease)}
+.mc-out{background:#E1E5F6;border-color:#D5DBEE;color:#20245E}
+.mc-out .mc-meta{color:#5B6180}
+.mc-out .mc-status{color:#505D9D}
+.mc-out.mc-tail{border-bottom-right-radius:3px}
+.mc-in{background:#FFFDF9;border-color:#E3DFD5;color:#272941}
+.mc-in .mc-meta{color:#717183}
+.mc-in.mc-tail{border-bottom-left-radius:3px}
+@media (hover:hover){.mc-out:hover{background:#D9DFF2}.mc-in:hover{background:#FAF8F3}}
+.mc-text{font-size:14px;line-height:1.5}
+.mc-quote{border-color:currentColor;background:rgba(255,255,255,.55)}
+.mc-out .mc-quote{border-color:#505D9D}
+.mc-in .mc-quote{border-color:hsl(var(--ledger));background:#F6F1E7}
+.mc-avatar{background:#F1DFD3;color:#A04B32}
+.mc-name{color:#A04B32}
+.mc-status-change{animation:mc-fade 140ms ease-out both}
+@keyframes mc-fade{from{opacity:0}to{opacity:1}}
+.mc-enter-out{animation:mc-enter-out 200ms var(--mc-ease,cubic-bezier(.2,.75,.25,1)) both}
+.mc-enter-in{animation:mc-enter-in 200ms cubic-bezier(.2,.75,.25,1) both}
+@keyframes mc-enter-out{from{opacity:0;transform:translateY(4px) scale(.99)}to{opacity:1;transform:none}}
+@keyframes mc-enter-in{from{opacity:0;transform:translate(-3px,3px)}to{opacity:1;transform:none}}
+.mc-dot{height:5px;width:5px;border-radius:999px;background:#717183;animation:mc-dot 1.2s ease-in-out infinite}
+@keyframes mc-dot{0%,100%{opacity:.25}40%{opacity:.9}}
+@media (prefers-reduced-motion:reduce){
+  .mc-enter-out,.mc-enter-in,.mc-status-change{animation:none}
+  .mc-dot{animation:none;opacity:.6}
+  .mc-bubble{transition:none}
+}
+
+/* Mentorship — Fluid Composer (Soft Indigo): one surface holding paperclip · textarea · waveform · send. */
+.fc{--fc-ease:cubic-bezier(.2,.75,.25,1);box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;min-height:58px;padding:6px;background:#fff;border:1px solid #D5DAE9;border-radius:30px;box-shadow:0 1px 2px rgb(32 36 94 / .04);transition:border-color 220ms var(--fc-ease),box-shadow 220ms var(--fc-ease),border-radius 220ms var(--fc-ease)}
+.fc:focus-within{border-color:#9DA8D1;box-shadow:0 0 0 3px rgb(225 229 246 / .95)}
+.fc.fc-multi{border-radius:18px}
+.fc-field{flex:1 1 0;min-width:0;align-self:center}
+.fc-input{display:block;box-sizing:border-box;width:100%;max-height:152px;overflow-y:auto;resize:none;border:0;outline:none;background:transparent;padding:11px 4px;font-size:15px;line-height:22px;color:#20245E;field-sizing:content}
+.fc-input::placeholder{color:#777487;font-size:14px;opacity:1}
+.fc-input:placeholder-shown{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-tool{display:grid;place-items:center;flex-shrink:0;width:44px;height:44px;border-radius:9999px;background:transparent;color:#505D9D;transition:background-color 200ms var(--fc-ease),transform 110ms var(--fc-ease)}
+.fc-tool svg{transition:transform 180ms var(--fc-ease)}
+.fc-tool:hover:not(:disabled){background:#E8EBF8}
+.fc-tool:active:not(:disabled){transform:scale(.95)}
+.fc-tool:disabled{opacity:.45;cursor:not-allowed}
+.fc-attach{background:#E8EBF8}
+.fc-attach:hover:not(:disabled){background:#DCE2F3}
+.fc-attach:hover:not(:disabled) svg{transform:rotate(-8deg)}
+.fc-voice:hover:not(:disabled) svg{transform:scale(1.08)}
+.fc-send{display:grid;place-items:center;flex-shrink:0;width:44px;height:44px;border-radius:9999px;overflow:hidden;background:#505D9D;color:#fff;transition:background-color 200ms var(--fc-ease),color 200ms var(--fc-ease),transform 110ms var(--fc-ease)}
+.fc-send svg{transition:transform 200ms var(--fc-ease)}
+.fc-send:hover:not(:disabled){background:#414D89}
+.fc-send:hover:not(:disabled) svg{transform:translateX(3px)}
+.fc-send:active:not(:disabled){background:#39447E;transform:scale(.95)}
+.fc-send:disabled{background:#E8EBF3;color:#9299B7;cursor:not-allowed}
+.fc-tool:focus-visible,.fc-send:focus-visible,.fc-file button:focus-visible{outline:2px solid #505D9D;outline-offset:2px}
+.fc-fly{animation:fc-fly 420ms var(--fc-ease)}
+@keyframes fc-fly{0%{transform:none;opacity:1}45%{transform:translateX(16px);opacity:0}46%{transform:translateX(-8px);opacity:0}100%{transform:none;opacity:1}}
+/* Pending files: real name and size, removable. */
+.fc-file{--fc-ease:cubic-bezier(.2,.75,.25,1);display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:4px 4px 4px 10px;border:1px solid #E1E5F6;border-radius:10px;background:#F4F6FC;color:#20245E;font-size:12px;animation:fc-in 220ms var(--fc-ease) both}
+.fc-file svg{color:#505D9D}
+.fc-file small{color:#5B6180;font-size:11px}
+.fc-file button{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;color:#505D9D;transition:background-color 180ms}
+.fc-file button:hover:not(:disabled){background:#E1E5F6}
+@keyframes fc-in{from{opacity:0;transform:translateY(4px)}}
+/* Recording and voice preview reuse the shared recorder; restyled only inside this composer. */
+.fc.fc-recording{border-color:#9DA8D1}
+.fc [data-testid="mentorship-recording-panel"]{min-height:44px;border:0;background:transparent;padding:0 2px;animation:fc-in 240ms var(--fc-ease) both}
+.fc [data-testid="mentorship-recording-panel"] .flex-1 > span{background:#505D9D}
+.fc [data-testid="mentorship-stop"]{min-height:44px;padding:0 16px;background:#505D9D;transition:background-color 200ms var(--fc-ease)}
+.fc [data-testid="mentorship-stop"]:hover{background:#414D89}
+.fc [data-testid="mentorship-voice-control"]{display:contents}
+.fc [data-testid="mentorship-preview"],.fc [data-testid="mentorship-error"]{order:-1;flex-basis:100%}
+.fc:has([data-testid="mentorship-error"]){border-radius:18px}
+.fc [data-testid="mentorship-preview"]{border-color:#E1E5F6;background:#F4F6FC}
+@media (max-width:420px){.fc{gap:6px;padding:5px}}
+@media (prefers-reduced-motion:reduce){.fc,.fc *,.fc-file{transition:none!important;animation:none!important}}
+
+/* Mentorship — details drawer ("Signature Mentor Lounge"). Decorative motion runs only while the drawer is mounted. */
+.ml-overlay{background:rgb(23 27 52 / .32)!important}
+.ml-overlay[data-state=open]{animation:ml-fade 240ms cubic-bezier(.2,.75,.25,1) both}
+.ml-overlay[data-state=closed]{animation:ml-fade 240ms cubic-bezier(.2,.75,.25,1) reverse both}
+.ml-sheet[data-state=open]{animation:ml-slide 340ms cubic-bezier(.2,.75,.25,1) both}
+.ml-sheet[data-state=closed]{animation:ml-slide 250ms cubic-bezier(.4,0,.6,1) reverse both}
+@keyframes ml-fade{from{opacity:0}}
+@keyframes ml-slide{from{transform:translateX(calc(100% + 16px))}}
+.ml-panel{background:#F8F5EE;border:1px solid #E0DBCF;border-radius:20px;color:#20245E;box-shadow:0 12px 32px -12px rgb(23 27 52 / .28)}
+.ml-close{display:grid;place-items:center;width:32px;height:32px;border-radius:9999px;border:1px solid #E0DBCF;background:#FFFDF9;color:#20245E;position:relative;transition:background-color 200ms,transform 110ms}
+.ml-close::after{content:"";position:absolute;inset:-6px}
+.ml-close:hover{background:#F1ECE1}
+.ml-close:active{transform:scale(.94)}
+.ml-close:focus-visible,.ml-link:focus-visible,.ml-row:focus-visible{outline:2px solid #20245E;outline-offset:2px}
+.ml-identity{position:relative;overflow:hidden;isolation:isolate;border-radius:16px;background:#20245E;padding:18px}
+.ml-orbit-art{position:absolute;right:-56px;top:-52px;width:200px;height:200px;opacity:.26;pointer-events:none;z-index:-1}
+.ml-orbit{transform-box:view-box;transform-origin:100px 100px;animation:ml-spin 30s linear infinite}
+.ml-node{animation:ml-twinkle 3.6s ease-in-out infinite}
+@keyframes ml-spin{to{transform:rotate(360deg)}}
+@keyframes ml-twinkle{50%{opacity:.35}}
+.ml-card{border:1px solid #E4DFD4;border-radius:13px;background:#FFFDF9;padding:13px;transition:border-color 200ms}
+.ml-card:hover{border-color:#D6CFBF}
+.ml-icon{display:grid;place-items:center;flex-shrink:0;width:38px;height:38px;border-radius:10px}
+.ml-count{min-width:1.5ch;text-align:right;font-weight:700;line-height:1;color:#20245E;font-variant-numeric:tabular-nums}
+.ml-link{border-radius:6px;padding:4px 6px;font-size:12px;font-weight:700;color:#20245E;text-underline-offset:2px}
+.ml-link:hover{text-decoration:underline}
+.ml-item{border:1px solid #E4DFD4;border-radius:10px;background:#F8F5EE}
+.ml-row{border-radius:9px;transition:background-color 180ms}
+.ml-row:hover{background:#F3EEE4}
+.ml-rise{animation:ml-rise 220ms cubic-bezier(.2,.75,.25,1) both}
+@keyframes ml-rise{from{opacity:0;transform:translateY(5px)}}
+.ml-float{animation:ml-float 4s ease-in-out infinite}
+.ml-ground{transform-box:fill-box;transform-origin:center;animation:ml-ground 4s ease-in-out infinite}
+@keyframes ml-float{50%{transform:translateY(-3.5px)}}
+@keyframes ml-ground{50%{transform:scaleX(.9);opacity:.75}}
+.ml-hand{transform-box:fill-box;transform-origin:50% 100%;animation:ml-spin 9s linear infinite}
+.ml-hand-slow{transform-box:fill-box;transform-origin:50% 100%;animation:ml-spin 72s linear infinite}
+.ml-star{animation:ml-twinkle 3.2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.ml-overlay,.ml-sheet,.ml-sheet *{animation:none!important;transition:none!important}}
