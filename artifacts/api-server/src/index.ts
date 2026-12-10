@@ -1,10 +1,12 @@
 import { createServer } from "node:http";
-import app from "./app";
 import { logger } from "./lib/logger";
-import { startChatRealtime } from "./lib/chat-realtime";
-import { initializeJobhuntSources, startJobhuntIndexer } from "./lib/jobhunt-indexer";
-import { startNoticeReader } from "./lib/jobhunt-notice-reader";
-import { startNotificationScheduler } from "./lib/notification-scheduler";
+import { loadContentFromDatabase } from "./lib/content-loader";
+
+// Routes read the catalogue and question banks when they load, so fill the content store first.
+logger.info({ documents: await loadContentFromDatabase() }, "Content loaded from the database");
+const [{ default: app }, { startChatRealtime }, { initializeJobhuntSources, startJobhuntIndexer }, { startNoticeReader }, { startNotificationScheduler }] = await Promise.all([
+  import("./app"), import("./lib/chat-realtime"), import("./lib/jobhunt-indexer"), import("./lib/jobhunt-notice-reader"), import("./lib/notification-scheduler"),
+]);
 
 const rawPort = process.env["API_PORT"] ?? process.env["PORT"] ?? "3000";
 

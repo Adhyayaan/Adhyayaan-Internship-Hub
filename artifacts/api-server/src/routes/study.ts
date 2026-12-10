@@ -9,6 +9,7 @@ import { requireStudent } from "../lib/auth";
 import { aiLimit, oneAtATime } from "../lib/ai-guard";
 import { getStudyContent } from "../lib/study-content";
 import { getStudyBookModuleForLearner } from "./study-books";
+import { studyHtmlHeadings } from "../lib/study-book-html";
 import { teachingSignals } from "../lib/assessment";
 import { learnerAiProfilePrompt } from "../lib/learning-profile";
 import { plainLanguage } from "../lib/plain-language";
@@ -74,7 +75,9 @@ router.post("/study/:courseId/teach", requireStudent, aiLimit, oneAtATime, async
   const levelQuestion = chapter.lessons[0]?.questions[level] ?? "Explain the main idea and support your reasoning.";
   const sectionHeadings = chapter.lessons.flatMap((lesson) => [
     lesson.title,
-    ...lesson.blocks.flatMap((block) => ("heading" in block && block.heading ? [block.heading] : [])),
+    ...lesson.blocks.flatMap((block) => block.type === "html"
+      ? studyHtmlHeadings(block.html)
+      : "heading" in block && block.heading ? [block.heading] : []),
   ]);
   const responseLanguage = language === "bn"
     ? "natural Indian Bengali used in West Bengal"

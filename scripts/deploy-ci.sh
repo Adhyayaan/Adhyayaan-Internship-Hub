@@ -23,6 +23,8 @@ pnpm --filter @workspace/api-server build
   pg_restore --list "$backup.tmp" >/dev/null
   mv "$backup.tmp" "$backup"
   timeout 300 pnpm --filter @workspace/db run push </dev/null
+  # Adds content documents the database lacks; never overwrites content edited in the database.
+  timeout 120 pnpm --filter @workspace/scripts run content:seed
 )
 sudo -n install -d -o www-data -g www-data /var/www/demo-v1.adhyayaan.com
 sudo -n rsync -a --delete --chown=www-data:www-data artifacts/adhyayaan/dist/public/ /var/www/demo-v1.adhyayaan.com/

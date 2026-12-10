@@ -2229,6 +2229,7 @@ export type StudyBookBlockType = typeof StudyBookBlockType[keyof typeof StudyBoo
 
 
 export const StudyBookBlockType = {
+  html: 'html',
   paragraph: 'paragraph',
   callout: 'callout',
   list: 'list',
@@ -2241,6 +2242,9 @@ export const StudyBookBlockType = {
   video: 'video',
   reflection: 'reflection',
   code: 'code',
+  quiz: 'quiz',
+  glossary: 'glossary',
+  checklist: 'checklist',
 } as const;
 
 export type StudyBookBlockTone = typeof StudyBookBlockTone[keyof typeof StudyBookBlockTone];
@@ -2270,8 +2274,26 @@ export const StudyBookBlockVisualKind = {
   process: 'process',
 } as const;
 
+export interface StudyBookQuizQuestion {
+  prompt: string;
+  options: string[];
+  /** @minimum 0 */
+  answer: number;
+  explanation: string;
+}
+
+export interface StudyBookTerm {
+  term: string;
+  definition: string;
+}
+
 export interface StudyBookBlock {
   type: StudyBookBlockType;
+  /**
+     * @minLength 1
+     * @maxLength 48000
+     */
+  html?: string;
   heading?: string;
   body?: string;
   tone?: StudyBookBlockTone;
@@ -2300,12 +2322,61 @@ export interface StudyBookBlock {
   language?: string;
   code?: string;
   explanation?: string;
+  output?: string;
+  slotId?: string;
+  storyboard?: string[];
+  onScreenText?: string[];
+  questions?: StudyBookQuizQuestion[];
+  terms?: StudyBookTerm[];
+}
+
+export type StudyBookFrontMatterLevel = typeof StudyBookFrontMatterLevel[keyof typeof StudyBookFrontMatterLevel];
+
+
+export const StudyBookFrontMatterLevel = {
+  from_scratch: 'from_scratch',
+  some_background: 'some_background',
+} as const;
+
+export type StudyBookFrontMatterPrerequisitesItem = {
+  title: string;
+  why: string;
+  howToPrepare: string;
+};
+
+export type StudyBookFrontMatterCapstone = {
+  title: string;
+  description: string;
+  milestones: string[];
+};
+
+export interface StudyBookFrontMatter {
+  level: StudyBookFrontMatterLevel;
+  audience: string;
+  prerequisites: StudyBookFrontMatterPrerequisitesItem[];
+  outcomes: string[];
+  youWillNeed: string[];
+  capstone: StudyBookFrontMatterCapstone;
+  glossary: StudyBookTerm[];
 }
 
 export interface StudyBookQuestions {
   understand: string;
   apply: string;
   analyze: string;
+}
+
+/**
+ * The lesson header picture, served from /api/study-images/{name}.
+ */
+export interface StudyBookHeaderImage {
+  /** @pattern ^[a-z0-9-]+\.(?:svg|webp|png|jpe?g)$ */
+  name: string;
+  /**
+     * @minLength 1
+     * @maxLength 600
+     */
+  alt: string;
 }
 
 export interface CourseStudyBookLesson {
@@ -2315,6 +2386,7 @@ export interface CourseStudyBookLesson {
   minutes: number;
   blocks: StudyBookBlock[];
   questions: StudyBookQuestions;
+  headerImage?: StudyBookHeaderImage;
 }
 
 export interface CourseStudyBookModule {
@@ -2438,6 +2510,7 @@ export interface CourseStudyBook {
   introduction: string;
   editorialNote: string;
   presentation: StudyBookPresentation;
+  frontMatter?: StudyBookFrontMatter | null;
   modules: CourseStudyBookModule[];
   progress: StudyProgress[];
   teaching: StudyTeaching[];

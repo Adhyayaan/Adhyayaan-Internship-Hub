@@ -1,15 +1,19 @@
 import { OPENROUTER_BASE_URL } from "./openrouter";
 
 /**
- * Text to speech through OpenRouter's speech endpoint. Used for read-aloud
- * (routes/speech.ts) and lesson video narration (lib/study-media.ts).
+ * Text to speech for read-aloud (routes/speech.ts) and lesson video narration (lib/study-media.ts).
+ * Sarvam's Bulbul (a native Indian voice) when SARVAM_API_KEY is set, otherwise OpenRouter.
  *
  * Settings (environment):
+ *   SARVAM_TTS_MODEL       default bulbul:v3
+ *   SARVAM_TTS_SPEAKER     default ishita (female); must be one the model lists
  *   OPENROUTER_TTS_MODEL   default google/gemini-3.8-flash-tts
  *   OPENROUTER_TTS_VOICE   default Sulafat (a warm voice); must be one the model lists
  */
-export const TTS_MODEL = process.env.OPENROUTER_TTS_MODEL || "google/gemini-3.8-flash-tts";
-export const TTS_VOICE = process.env.OPENROUTER_TTS_VOICE || "Sulafat";
+const sarvam = () => !!process.env.SARVAM_API_KEY;
+export const TTS_MODEL = sarvam() ? process.env.SARVAM_TTS_MODEL || "bulbul:v3" : process.env.OPENROUTER_TTS_MODEL || "google/gemini-3.8-flash-tts";
+export const TTS_VOICE = sarvam() ? process.env.SARVAM_TTS_SPEAKER || "ishita" : process.env.OPENROUTER_TTS_VOICE || "Sulafat";
+const SARVAM_LANGUAGE: Record<"en" | "bn" | "hi", string> = { en: "en-IN", bn: "bn-IN", hi: "hi-IN" };
 
 export type SpeechLang = "en" | "bn" | "hi";
 
@@ -23,7 +27,7 @@ export class SpeechError extends Error {
   constructor(message: string, readonly status: number, readonly detail = "") { super(message); }
 }
 
-export const speechConfigured = () => !!process.env.OPENROUTER_API_KEY;
+export const speechConfigured = () => sarvam() || !!process.env.OPENROUTER_API_KEY;
 
 /** The script most letters are written in: Bengali, Devanagari (Hindi) or Latin. */
 export function speechLang(text: string): SpeechLang {
@@ -37,6 +41,7 @@ export function speechLang(text: string): SpeechLang {
 
 /** One piece of speech as a WAV file (24 kHz, 16-bit mono). Keep pieces to about 1,200 characters. */
 export async function synthesize(text: string, language: SpeechLang, signal?: AbortSignal): Promise<Buffer> {
+  if (sarvam()) return synthesizeSarvam(text, language, signal);
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) throw new SpeechError("Speech is not configured.", 503);
   const res = await fetch(`${OPENROUTER_BASE_URL}/audio/speech`, {
@@ -47,6 +52,20 @@ export async function synthesize(text: string, language: SpeechLang, signal?: Ab
   });
   if (!res.ok) throw new SpeechError("Speech generation failed.", res.status, (await res.text().catch(() => "")).slice(0, 300));
   const audio = Buffer.from(await res.arrayBuffer());
+  if (!audio.length) throw new SpeechError("Empty audio from speech service.", 502);
+  return audio;
+}
+
+async function synthesizeSarvam(text: string, language: SpeechLang, signal?: AbortSignal): Promise<Buffer> {
+  const res = await fetch("https://api.sarvam.ai/text-to-speech", {
+    method: "POST",
+    signal,
+    headers: { "api-subscription-key": process.env.SARVAM_API_KEY!, "Content-Type": "application/json" },
+    body: JSON.stringify({ text, language_code: SARVAM_LANGUAGE[language], model: TTS_MODEL, speaker: TTS_VOICE, speech_sample_rate: 24000, output_audio_codec: "wav" }),
+  });
+  if (!res.ok) throw new SpeechError("Speech generation failed.", res.status, (await res.text().catch(() => "")).slice(0, 300));
+  const body = await res.json().catch(() => null) as { audios?: string[] } | null;
+  const audio = Buffer.from(body?.audios?.[0] ?? "", "base64");
   if (!audio.length) throw new SpeechError("Empty audio from speech service.", 502);
   return audio;
 }

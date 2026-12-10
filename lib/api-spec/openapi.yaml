@@ -3884,7 +3884,8 @@ components:
       properties:
         type:
           type: string
-          enum: [paragraph, callout, list, steps, table, worked_example, activity, visual, animation, video, reflection, code]
+          enum: [html, paragraph, callout, list, steps, table, worked_example, activity, visual, animation, video, reflection, code, quiz, glossary, checklist]
+        html: { type: string, minLength: 1, maxLength: 48000 }
         heading: { type: string }
         body: { type: string }
         tone: { type: string, enum: [note, safety, ethics, source] }
@@ -3918,6 +3919,51 @@ components:
         language: { type: string }
         code: { type: string }
         explanation: { type: string }
+        output: { type: string }
+        slotId: { type: string }
+        storyboard: { type: array, items: { type: string } }
+        onScreenText: { type: array, items: { type: string } }
+        questions: { type: array, items: { $ref: "#/components/schemas/StudyBookQuizQuestion" } }
+        terms: { type: array, items: { $ref: "#/components/schemas/StudyBookTerm" } }
+    StudyBookQuizQuestion:
+      type: object
+      required: [prompt, options, answer, explanation]
+      properties:
+        prompt: { type: string }
+        options: { type: array, items: { type: string } }
+        answer: { type: integer, minimum: 0 }
+        explanation: { type: string }
+    StudyBookTerm:
+      type: object
+      required: [term, definition]
+      properties:
+        term: { type: string }
+        definition: { type: string }
+    StudyBookFrontMatter:
+      type: object
+      required: [level, audience, prerequisites, outcomes, youWillNeed, capstone, glossary]
+      properties:
+        level: { type: string, enum: [from_scratch, some_background] }
+        audience: { type: string }
+        prerequisites:
+          type: array
+          items:
+            type: object
+            required: [title, why, howToPrepare]
+            properties:
+              title: { type: string }
+              why: { type: string }
+              howToPrepare: { type: string }
+        outcomes: { type: array, items: { type: string } }
+        youWillNeed: { type: array, items: { type: string } }
+        capstone:
+          type: object
+          required: [title, description, milestones]
+          properties:
+            title: { type: string }
+            description: { type: string }
+            milestones: { type: array, items: { type: string } }
+        glossary: { type: array, items: { $ref: "#/components/schemas/StudyBookTerm" } }
     StudyBookQuestions:
       type: object
       required: [understand, apply, analyze]
@@ -3934,6 +3980,14 @@ components:
         minutes: { type: integer, minimum: 1 }
         blocks: { type: array, items: { $ref: "#/components/schemas/StudyBookBlock" } }
         questions: { $ref: "#/components/schemas/StudyBookQuestions" }
+        headerImage: { $ref: "#/components/schemas/StudyBookHeaderImage" }
+    StudyBookHeaderImage:
+      type: object
+      description: The lesson header picture, served from /api/study-images/{name}.
+      required: [name, alt]
+      properties:
+        name: { type: string, pattern: "^[a-z0-9-]+\\.(?:svg|webp|png|jpe?g)$" }
+        alt: { type: string, minLength: 1, maxLength: 600 }
     CourseStudyBookModule:
       type: object
       required: [id, title, extended, hours60, hours120, objectives, lessons]
@@ -3977,6 +4031,7 @@ components:
         introduction: { type: string }
         editorialNote: { type: string }
         presentation: { $ref: "#/components/schemas/StudyBookPresentation" }
+        frontMatter: { oneOf: [{ $ref: "#/components/schemas/StudyBookFrontMatter" }, { type: "null" }] }
         modules: { type: array, items: { $ref: "#/components/schemas/CourseStudyBookModule" } }
         progress: { type: array, items: { $ref: "#/components/schemas/StudyProgress" } }
         teaching: { type: array, items: { $ref: "#/components/schemas/StudyTeaching" } }

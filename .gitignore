@@ -59,3 +59,14 @@ Thumbs.db
 .cache/
 .local/
 /generated-artifacts/
+
+# Generated read-aloud audio (SPEECH_CACHE_DIR default in development)
+.data
+
+# Local-only material, not needed by the server
+AGENTS.md
+CLAUDE.md
+/attached_assets/
+/scripts/src/course-books/
+# Study-book sources: books are imported into the database. Files already tracked stay tracked.
+/artifacts/api-server/src/content-seed/course-books/

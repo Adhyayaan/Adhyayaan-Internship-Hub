@@ -8,7 +8,7 @@ import {
   jobhuntSources,
   type JobhuntSource,
 } from "@workspace/db";
-import { jobhuntSourceSeeds } from "../data/jobhunt-source-seeds";
+import { jobhuntSourceSeeds } from "../content-seed/jobhunt-source-seeds";
 import {
   isOfficialPortalUrl,
   isSourceNoticeCandidate,

@@ -33,3 +33,4 @@ export * from "./portfolio-files";
 export * from "./jobhunt";
 export * from "./notifications";
 export * from "./learning-profile";
+export * from "./content";

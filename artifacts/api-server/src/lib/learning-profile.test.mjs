@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LANGS, parts, partsForSitting, itemById } from "../data/learning-profile-v1.ts";
-import { adaptText, scaleText } from "../data/learning-profile-text.ts";
-import {
+import { setContentSnapshot } from "./content-store.ts";
+import { seedDocuments } from "../content-seed/index.ts";
+
+// The question bank comes from the content store; fill it from the seed copy before loading it.
+setContentSnapshot(seedDocuments());
+const { LANGS, parts, partsForSitting, itemById } = await import("../data/learning-profile-v1.ts");
+const { adaptText, scaleText } = await import("../data/learning-profile-text.ts");
+const {
   assessQuality, attemptOrder, scoreInterests, scoreReasoning, scoreScales, scoreScenarios, sittingComplete, validValue,
-} from "./learning-profile-score.ts";
-import { deriveAiProfile, deriveGuideSummary, firstLookScales } from "./learning-profile-derive.ts";
+} = await import("./learning-profile-score.ts");
+const { deriveAiProfile, deriveGuideSummary, firstLookScales } = await import("./learning-profile-derive.ts");
 
 const items = (sitting) => partsForSitting(sitting).flatMap((p) => p.items);
 /** Answer every item in a sitting with a function of the item. */
@@ -144,8 +149,8 @@ test("strong reasoning with confidence earns challenge scaffolding; first look p
 });
 
 import { readFileSync } from "node:fs";
-import { COURSE_WORK_TYPES, matchCourses } from "./course-match.ts";
-const catalog = JSON.parse(readFileSync(new URL("../data/courses.json", import.meta.url), "utf8"))
+const { COURSE_WORK_TYPES, matchCourses } = await import("./course-match.ts");
+const catalog = JSON.parse(readFileSync(new URL("../content-seed/courses.json", import.meta.url), "utf8"))
   .map(({ id, title, hours, disciplines }) => ({ id, title, hours, disciplines }));
 const interestsFor = (scores) => {
   const ranked = ["R", "I", "A", "S", "E", "C"].sort((a, b) => scores[b] - scores[a]);

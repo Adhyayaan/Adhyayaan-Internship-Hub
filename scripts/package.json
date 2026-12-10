@@ -7,10 +7,14 @@
     "hello": "tsx ./src/hello.ts",
     "generate:study-books": "tsx ../artifacts/api-server/src/scripts/generate-study-books.ts",
     "watch:study-books": "exec tail -n 20 -F ../generated-artifacts/study-book-generation.log",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "books:import": "tsx ../artifacts/api-server/src/scripts/import-course-books.ts",
+    "content:seed": "tsx ../artifacts/api-server/src/scripts/seed-content.ts"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@types/node": "catalog:",
-    "tsx": "catalog:"
+    "tsx": "catalog:",
+    "zod": "3.25.76"
   }
 }

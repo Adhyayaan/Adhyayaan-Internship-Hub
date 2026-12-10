@@ -10,6 +10,7 @@ export type StudyBookBlockType = typeof StudyBookBlockType[keyof typeof StudyBoo
 
 
 export const StudyBookBlockType = {
+  html: 'html',
   paragraph: 'paragraph',
   callout: 'callout',
   list: 'list',
@@ -22,4 +23,7 @@ export const StudyBookBlockType = {
   video: 'video',
   reflection: 'reflection',
   code: 'code',
+  quiz: 'quiz',
+  glossary: 'glossary',
+  checklist: 'checklist',
 } as const;

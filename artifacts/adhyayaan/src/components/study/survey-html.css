@@ -1,0 +1,756 @@
+/*
+ * Community Survey fieldbook: authored lesson HTML.
+ * Colour carries meaning. Each of the eight survey stages has its own colour (--st1 … --st8), used wherever
+ * stages appear, and each lesson has an accent (--lesson) set by [data-lesson] on the reader.
+ * Every colour below passes WCAG AA for text on white and on its own 10% tint.
+ */
+:is([data-design="survey-fieldbook"], [data-design="business-ledger"]) {
+  --st1: #c2410c; --st2: #b45309; --st3: #4d7c0f; --st4: #0f766e;
+  --st5: #0369a1; --st6: #4338ca; --st7: #7e22ce; --st8: #be185d;
+  --lesson: var(--st1);
+  --field-ink: #1c3349;
+  --field-muted: #4e6071;
+  --field-line: #dcd3c1;
+
+  --i-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3zM12 9v4M12 17h.01'/%3E%3C/svg%3E");
+  --i-stop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.86 2h8.28L22 7.86v8.28L16.14 22H7.86L2 16.14V7.86zM15 9l-6 6M9 9l6 6'/%3E%3C/svg%3E");
+  --i-pin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'/%3E%3C/svg%3E");
+  --i-task: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14l2 2 4-4'/%3E%3C/svg%3E");
+  --i-bulb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4'/%3E%3C/svg%3E");
+  --i-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E");
+  --i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  --i-folder: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z'/%3E%3C/svg%3E");
+  --i-send: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 2 11 13M22 2l-7 20-4-9-9-4z'/%3E%3C/svg%3E");
+  --i-clock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2'/%3E%3C/svg%3E");
+  --i-heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z'/%3E%3C/svg%3E");
+  --i-door: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 4h3a2 2 0 0 1 2 2v14M2 20h3M13 20h9M10 12v.01M13 4.56v16.16a.5.5 0 0 1-.6.49l-4.8-1A2 2 0 0 1 6 18.24V5.76a2 2 0 0 1 1.6-1.96l4.8-.96a.5.5 0 0 1 .6.49z'/%3E%3C/svg%3E");
+  --i-shield: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z'/%3E%3C/svg%3E");
+  --i-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E");
+  --i-honest: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4 12 14.01l-3-3'/%3E%3C/svg%3E");
+  --i-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01'/%3E%3C/svg%3E");
+  --i-chat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.9 20A9 9 0 1 0 4 16.1L2 22z'/%3E%3C/svg%3E");
+}
+:is([data-design="survey-fieldbook"], [data-design="business-ledger"])[data-lesson="2"] { --lesson: var(--st4); }
+:is([data-design="survey-fieldbook"], [data-design="business-ledger"])[data-lesson="3"] { --lesson: var(--st6); }
+
+.study-authored {
+  --lesson-soft: color-mix(in srgb, var(--lesson) 9%, #fffdf8);
+  min-width: 0;
+  color: var(--field-ink);
+  font-size: 1.0625rem;
+  line-height: 1.75;
+}
+
+/* ---------- Rhythm and headings ---------- */
+.study-authored > :is(section, aside) + :is(section, aside) { margin-block-start: 2.25rem; }
+.study-authored :is(h2, h3, h4) { line-height: 1.25; font-weight: 800; text-wrap: balance; }
+.study-authored h2 { margin: 0 0 .75rem; font-size: clamp(1.35rem, 2.6vw, 1.7rem); letter-spacing: -.01em; }
+.study-authored .fieldbook-section > h2::before {
+  content: "";
+  display: block;
+  width: 2.75rem;
+  height: .3rem;
+  margin-block-end: .7rem;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--lesson) 0 60%, color-mix(in srgb, var(--lesson) 35%, white) 60%);
+}
+.study-authored :is(h3, h4) { margin: .85rem 0 .4rem; font-size: 1.1rem; }
+.study-authored p { margin: .7rem 0; white-space: pre-line; }
+.study-authored strong { color: #10263b; }
+.study-authored :is(ul, ol) { margin: .9rem 0; padding-inline-start: 1.4rem; }
+.study-authored ul { list-style: disc; }
+.study-authored ol { list-style: decimal; }
+.study-authored li + li { margin-block-start: .5rem; }
+.study-authored li::marker { color: var(--lesson); font-weight: 800; }
+.study-authored blockquote { margin: 1rem 0; padding-inline-start: 1rem; border-inline-start: 3px solid var(--field-line); }
+
+/* Icon helper: every badge below is a coloured square with a white line icon. */
+.study-authored :is(.fieldbook-note, .fieldbook-example, .fieldbook-task, .fieldbook-reflection) {
+  position: relative;
+  padding: clamp(1.1rem, 3vw, 1.65rem);
+  padding-block-start: clamp(1.25rem, 3vw, 1.75rem);
+  border-radius: 1rem;
+  border: 1px solid var(--box-line);
+  background: var(--box-bg);
+  --box-icon: var(--i-alert);
+}
+.study-authored :is(.fieldbook-note, .fieldbook-example, .fieldbook-task, .fieldbook-reflection) > h2 {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: .4rem .75rem;
+  font-size: clamp(1.2rem, 2.4vw, 1.45rem);
+}
+.study-authored :is(.fieldbook-note, .fieldbook-example, .fieldbook-task, .fieldbook-reflection) > h2::before {
+  content: "";
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: .75rem;
+  background: var(--box-accent);
+  /* The icon is cut out of the coloured tile, so it shows the light box colour behind it. */
+  -webkit-mask: var(--box-icon) center / 1.3rem no-repeat, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: var(--box-icon) center / 1.3rem no-repeat exclude, linear-gradient(#000 0 0);
+}
+.study-authored :is(.fieldbook-note, .fieldbook-example, .fieldbook-task, .fieldbook-reflection) > h2::after {
+  content: var(--box-kicker);
+  order: -1;
+  grid-column: 1 / -1;
+  color: var(--box-accent);
+  font-size: .75rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.study-authored .fieldbook-note { --box-accent: #b45309; --box-bg: #fff7e0; --box-line: #f1d48f; --box-kicker: "Watch out"; }
+.study-authored .fieldbook-stop { --box-accent: #b91c1c; --box-bg: #fff0ee; --box-line: #f4b9b1; --box-kicker: "Stop · important"; --box-icon: var(--i-stop); border-width: 2px; }
+.study-authored .fieldbook-ethics { --box-accent: var(--st7); --box-bg: #f6effd; --box-line: #dcc6f2; --box-kicker: "Ethics"; --box-icon: var(--i-shield); }
+.study-authored .fieldbook-source { --box-accent: var(--st5); --box-bg: #edf6fc; --box-line: #bcd9ee; --box-kicker: "Check the source"; --box-icon: var(--i-info); }
+.study-authored .fieldbook-mistakes-box { --box-accent: #b91c1c; --box-bg: #fffaf8; --box-line: #f1cfc7; --box-kicker: "Common mistakes"; --box-icon: var(--i-x); }
+.study-authored .fieldbook-example { --box-accent: var(--st4); --box-bg: #edf7f3; --box-line: #b9ddd2; --box-kicker: "Field story"; --box-icon: var(--i-pin); }
+.study-authored .fieldbook-task { --box-accent: var(--st6); --box-bg: #eff0fe; --box-line: #c7cbf6; --box-kicker: "Your task"; --box-icon: var(--i-task); }
+.study-authored .fieldbook-reflection { --box-accent: var(--st8); --box-bg: #fdf0f6; --box-line: #f2c3d8; --box-kicker: "Reflect"; --box-icon: var(--i-bulb); }
+
+/* ---------- Field brief: the lesson's opening card ---------- */
+.study-authored .fieldbook-brief {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(1.25rem, 4vw, 2.1rem);
+  border-radius: 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--lesson) 30%, white);
+  background: var(--lesson-soft);
+}
+.study-authored .fieldbook-brief::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: .4rem;
+  background: linear-gradient(90deg, var(--st1) 0 12.5%, var(--st2) 0 25%, var(--st3) 0 37.5%, var(--st4) 0 50%, var(--st5) 0 62.5%, var(--st6) 0 75%, var(--st7) 0 87.5%, var(--st8) 0);
+}
+.study-authored .fieldbook-brief h2 { font-size: clamp(1.6rem, 3.6vw, 2.15rem); }
+.study-authored .fieldbook-brief > p:not(.fieldbook-label) { font-size: 1.1rem; }
+.study-authored .fieldbook-label {
+  display: inline-block;
+  margin: 0 0 .7rem;
+  padding: .25rem .7rem;
+  border-radius: 99px;
+  background: var(--lesson);
+  color: #fff;
+  font-size: .75rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.study-authored .fieldbook-record {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: .75rem;
+  margin: 1.1rem 0 0;
+}
+.study-authored .fieldbook-record > div {
+  padding: .85rem 1rem;
+  border-radius: .8rem;
+  background: #fff;
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--lesson) 25%, white), 0 8px 18px -14px #3a2a1066;
+}
+.study-authored .fieldbook-record dt { color: var(--lesson); font-size: .8rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.study-authored .fieldbook-record dd { margin: .25rem 0 0; color: var(--field-ink); font-size: .98rem; line-height: 1.5; }
+
+/* ---------- What you will hand in (Lesson 1) ---------- */
+.study-authored .fieldbook-deliverables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+  gap: .75rem;
+  margin: 1.1rem 0;
+}
+.study-authored .fieldbook-deliverable {
+  display: grid;
+  align-content: start;
+  gap: .15rem;
+  padding: 1rem 1.1rem;
+  border-radius: .9rem;
+  border-block-start: .3rem solid var(--c);
+  background: color-mix(in srgb, var(--c) 8%, white);
+  line-height: 1.45;
+}
+.study-authored .fieldbook-deliverable:nth-child(1) { --c: var(--st1); }
+.study-authored .fieldbook-deliverable:nth-child(2) { --c: var(--st4); }
+.study-authored .fieldbook-deliverable:nth-child(3) { --c: var(--st6); }
+.study-authored .fieldbook-big { color: var(--c); font-size: clamp(1.6rem, 3.4vw, 2rem); font-weight: 900; letter-spacing: -.02em; line-height: 1.1; }
+.study-authored .fieldbook-deliverable strong { font-size: 1rem; }
+.study-authored .fieldbook-deliverable span:last-child { color: var(--field-muted); font-size: .92rem; }
+
+/* ---------- Survey stages timeline ---------- */
+.study-authored .fieldbook-stages { counter-reset: stage; list-style: none; margin: 1.2rem 0; padding: 0; }
+.study-authored .fieldbook-stages > li {
+  position: relative;
+  counter-increment: stage;
+  display: block;
+  margin: 0;
+  padding: 0 0 1.15rem 3.6rem;
+  line-height: 1.6;
+}
+.study-authored .fieldbook-stages > li::before {
+  content: counter(stage);
+  position: absolute;
+  inset-inline-start: 0;
+  top: -.1rem;
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--c);
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 900;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 18%, white);
+}
+.study-authored .fieldbook-stages > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 1.2rem;
+  top: 2.6rem;
+  bottom: .1rem;
+  width: .2rem;
+  border-radius: 99px;
+  background: linear-gradient(var(--c), var(--c-next));
+}
+.study-authored .fieldbook-stages > li > strong:first-child { display: block; color: var(--c); font-size: 1.08rem; }
+.study-authored .fieldbook-stages > li:nth-child(1) { --c: var(--st1); --c-next: var(--st2); }
+.study-authored .fieldbook-stages > li:nth-child(2) { --c: var(--st2); --c-next: var(--st3); }
+.study-authored .fieldbook-stages > li:nth-child(3) { --c: var(--st3); --c-next: var(--st4); }
+.study-authored .fieldbook-stages > li:nth-child(4) { --c: var(--st4); --c-next: var(--st5); }
+.study-authored .fieldbook-stages > li:nth-child(5) { --c: var(--st5); --c-next: var(--st6); }
+.study-authored .fieldbook-stages > li:nth-child(6) { --c: var(--st6); --c-next: var(--st7); }
+.study-authored .fieldbook-stages > li:nth-child(7) { --c: var(--st7); --c-next: var(--st8); }
+.study-authored .fieldbook-stages > li:nth-child(8) { --c: var(--st8); --c-next: var(--st8); }
+.study-authored .fieldbook-stages-story > li > strong:first-child { margin-block-end: .1rem; }
+
+/* ---------- Numbered steps (tasks) and checks (worked examples) ---------- */
+.study-authored .fieldbook-steps,
+.study-authored .fieldbook-checks { counter-reset: step; list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .55rem; }
+.study-authored :is(.fieldbook-steps, .fieldbook-checks) > li {
+  counter-increment: step;
+  position: relative;
+  margin: 0;
+  padding: .75rem .9rem .75rem 3.3rem;
+  border-radius: .8rem;
+  background: #fff;
+  box-shadow: 0 1px 0 var(--box-line, var(--field-line));
+  line-height: 1.6;
+}
+.study-authored :is(.fieldbook-steps, .fieldbook-checks) > li::before {
+  content: counter(step);
+  position: absolute;
+  inset-inline-start: .8rem;
+  top: .75rem;
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--box-accent, var(--lesson));
+  color: #fff;
+  font-size: .85rem;
+  font-weight: 900;
+}
+.study-authored .fieldbook-checks > li::before { border-radius: .45rem; }
+.study-authored :is(.fieldbook-steps, .fieldbook-checks) > li > strong:first-child { display: block; }
+.study-authored .fieldbook-section .fieldbook-checks > li { background: var(--lesson-soft); box-shadow: none; }
+
+.study-authored .fieldbook-handin {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: .85rem;
+  margin-block-start: 1.1rem;
+  padding: 1rem 1.1rem;
+  border: 2px dashed color-mix(in srgb, var(--box-accent) 55%, white);
+  border-radius: .9rem;
+  background: #fff;
+}
+.study-authored .fieldbook-handin::before {
+  content: "";
+  grid-row: span 2;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  background: var(--box-accent);
+  -webkit-mask: var(--i-send) center / 1.1rem no-repeat, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: var(--i-send) center / 1.1rem no-repeat exclude, linear-gradient(#000 0 0);
+}
+.study-authored .fieldbook-handin p { margin: 0; }
+.study-authored .fieldbook-handin-label { color: var(--box-accent); font-weight: 800; }
+.study-authored .fieldbook-time {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  margin: 1rem 0 0;
+  padding: .3rem .75rem;
+  border-radius: 99px;
+  background: #fff;
+  color: var(--field-muted);
+  font-size: .85rem;
+  font-weight: 700;
+}
+.study-authored .fieldbook-time::before {
+  content: "";
+  width: 1rem;
+  height: 1rem;
+  background: currentColor;
+  -webkit-mask: var(--i-clock) center / contain no-repeat;
+  mask: var(--i-clock) center / contain no-repeat;
+}
+
+/* ---------- Mistakes ---------- */
+.study-authored .fieldbook-mistakes { list-style: none; margin: .9rem 0 0; padding: 0; display: grid; gap: .55rem; }
+.study-authored .fieldbook-mistakes > li { margin: 0; padding: .7rem .9rem; border-radius: .75rem; background: #fff; box-shadow: 0 1px 0 #f1cfc7; line-height: 1.55; }
+.study-authored .fieldbook-mistakes > li > strong:first-child,
+.study-authored .fieldbook-wrong,
+.study-authored .fieldbook-right { position: relative; display: block; padding-inline-start: 1.85rem; }
+.study-authored .fieldbook-mistakes > li > strong:first-child { color: #991b1b; }
+.study-authored .fieldbook-wrong { color: #991b1b; font-weight: 700; }
+.study-authored .fieldbook-right { margin-block-start: .3rem; color: #14532d; }
+.study-authored :is(.fieldbook-mistakes > li > strong:first-child, .fieldbook-wrong, .fieldbook-right)::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: .2rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+}
+.study-authored :is(.fieldbook-mistakes > li > strong:first-child, .fieldbook-wrong)::before {
+  background: #dc2626;
+  -webkit-mask: var(--i-x) center / .7rem no-repeat, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: var(--i-x) center / .7rem no-repeat exclude, linear-gradient(#000 0 0);
+}
+.study-authored .fieldbook-right::before {
+  background: #15803d;
+  -webkit-mask: var(--i-check) center / .75rem no-repeat, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: var(--i-check) center / .75rem no-repeat exclude, linear-gradient(#000 0 0);
+}
+/* A mistake written as prose: the fix follows the red title on its own line, aligned with it. */
+.study-authored .fieldbook-mistakes > li > strong:first-child { margin-block-end: .15rem; }
+.study-authored .fieldbook-mistakes > li:has(> strong:first-child) { padding-inline-start: calc(.9rem + 1.85rem); }
+.study-authored .fieldbook-mistakes > li:has(> strong:first-child) > strong:first-child { margin-inline-start: -1.85rem; }
+
+/* ---------- Five principles (Lesson 2) ---------- */
+.study-authored .fieldbook-principles {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14.5rem, 100%), 1fr));
+  gap: .7rem;
+  margin: 1.1rem 0;
+  padding: 0;
+}
+.study-authored .fieldbook-principles > li {
+  margin: 0;
+  padding: .95rem 1.05rem 1rem;
+  border-radius: .9rem;
+  border-block-start: .3rem solid var(--c);
+  background: color-mix(in srgb, var(--c) 8%, white);
+  line-height: 1.55;
+}
+.study-authored .fieldbook-principles > li > strong { display: flex; align-items: center; gap: .55rem; margin-block-end: .35rem; color: var(--c); font-size: 1.08rem; }
+.study-authored .fieldbook-principles > li > strong::before {
+  content: "";
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: .65rem;
+  background: var(--c);
+  -webkit-mask: var(--pi) center / 1.15rem no-repeat, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: var(--pi) center / 1.15rem no-repeat exclude, linear-gradient(#000 0 0);
+}
+.study-authored .fieldbook-principles > li:nth-child(1) { --c: var(--st1); --pi: var(--i-heart); }
+.study-authored .fieldbook-principles > li:nth-child(2) { --c: var(--st3); --pi: var(--i-door); }
+.study-authored .fieldbook-principles > li:nth-child(3) { --c: var(--st4); --pi: var(--i-shield); }
+.study-authored .fieldbook-principles > li:nth-child(4) { --c: var(--st6); --pi: var(--i-lock); }
+.study-authored .fieldbook-principles > li:nth-child(5) { --c: var(--st8); --pi: var(--i-honest); }
+.study-authored .fieldbook-principles > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+/* ---------- Folder structure (Lesson 1) ---------- */
+.study-authored .fieldbook-folders {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: .5rem;
+  margin: 1rem 0;
+  padding: 0;
+}
+.study-authored .fieldbook-folders > li {
+  position: relative;
+  margin: 0;
+  padding: .6rem .8rem .6rem 2.6rem;
+  border-radius: .65rem;
+  background: #fff;
+  border: 1px solid var(--field-line);
+  font-size: .93rem;
+  line-height: 1.45;
+}
+.study-authored .fieldbook-folders > li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: .8rem;
+  top: .7rem;
+  width: 1.15rem;
+  height: 1.15rem;
+  background: var(--c, #d99a1e);
+  -webkit-mask: var(--i-folder) center / contain no-repeat;
+  mask: var(--i-folder) center / contain no-repeat;
+}
+.study-authored .fieldbook-folders > li { --c: var(--lesson); }
+.study-authored .fieldbook-folders > li:last-child { grid-column: 1 / -1; background: var(--lesson-soft); border-style: dashed; }
+
+/* ---------- Tables ---------- */
+.study-authored .fieldbook-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: .9rem;
+  border: 1px solid var(--field-line);
+  background: #fff;
+  box-shadow: 0 10px 24px -22px #1c334999;
+}
+.study-authored table { width: 100%; min-width: 32rem; border-collapse: collapse; font-size: .93rem; line-height: 1.5; }
+.study-authored :is(th, td) { text-align: start; vertical-align: top; padding: .7rem .85rem; overflow-wrap: normal; word-break: normal; }
+.study-authored th { color: #fff; background: var(--field-ink); font-weight: 800; white-space: nowrap; }
+.study-authored thead th:first-child { border-start-start-radius: .85rem; }
+.study-authored thead th:last-child { border-start-end-radius: .85rem; }
+.study-authored tbody tr:nth-child(even) td { background: #faf6ec; }
+.study-authored tbody td:first-child { font-weight: 700; color: #10263b; }
+.study-authored tbody tr + tr td { border-block-start: 1px solid #efe8d8; }
+.study-authored .fieldbook-total td { background: var(--lesson-soft) !important; font-weight: 800; border-block-start: 2px solid color-mix(in srgb, var(--lesson) 40%, white); }
+/* The sample survey is the kind students will run, so its column stands out. */
+.study-authored .fieldbook-compare :is(th, td):nth-child(3) { background: color-mix(in srgb, var(--lesson) 9%, white) !important; }
+.study-authored .fieldbook-compare th:nth-child(3) { background: var(--lesson) !important; }
+.study-authored .fieldbook-compare th:nth-child(3)::after {
+  content: "Your survey";
+  margin-inline-start: .5rem;
+  padding: .1rem .45rem;
+  border-radius: 99px;
+  background: #fff;
+  color: var(--lesson);
+  font-size: .7rem;
+  vertical-align: .1em;
+}
+
+/* ---------- Figures: small diagrams and infographics ---------- */
+.study-authored .fieldbook-tone-1 { --c: var(--st1); }
+.study-authored .fieldbook-tone-2 { --c: var(--st2); }
+.study-authored .fieldbook-tone-3 { --c: var(--st3); }
+.study-authored .fieldbook-tone-4 { --c: var(--st4); }
+.study-authored .fieldbook-tone-5 { --c: var(--st5); }
+.study-authored .fieldbook-tone-6 { --c: var(--st6); }
+.study-authored .fieldbook-tone-7 { --c: var(--st7); }
+.study-authored .fieldbook-tone-8 { --c: var(--st8); }
+.study-authored img { display: block; max-width: 100%; height: auto; }
+.study-authored .fieldbook-figure {
+  margin: 1.5rem 0;
+  padding: clamp(1rem, 3vw, 1.4rem);
+  border: 1px solid var(--field-line);
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 12px 26px -24px #1c3349aa;
+}
+.study-authored .fieldbook-figure figcaption { margin-block-start: .9rem; color: var(--field-muted); font-size: .9rem; line-height: 1.5; }
+.study-authored .fieldbook-figure-title { margin: 0 0 1rem; color: var(--field-ink); font-size: 1.08rem; font-weight: 800; }
+.study-authored .fieldbook-figure :is(ul, ol) > li { margin: 0; }
+/* Lesson illustrations: the picture edge to edge in a soft frame, with a caption that carries the lesson colour. */
+.study-authored .fieldbook-illustration {
+  margin: 1.6rem 0;
+  overflow: hidden;
+  border: 1px solid var(--field-line);
+  border-radius: 1rem;
+  background: #fffdf8;
+  box-shadow: 0 14px 30px -24px #1c3349aa;
+}
+.study-authored .fieldbook-illustration img { display: block; width: 100%; height: auto; background: #efe6d4; }
+.study-authored .fieldbook-illustration figcaption {
+  margin: 0;
+  padding: .75rem 1rem .8rem;
+  border-top: 3px solid var(--lesson, var(--st1));
+  color: var(--field-ink);
+  font-size: .9rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.study-authored .fieldbook-illustration-pair { display: grid; gap: 1rem; margin: 1.6rem 0; }
+.study-authored .fieldbook-illustration-pair .fieldbook-illustration { display: flex; flex-direction: column; margin: 0; }
+.study-authored .fieldbook-illustration-pair figcaption { flex: 1; }
+@media (min-width: 720px) { .study-authored .fieldbook-illustration-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.study-authored .fieldbook-chip {
+  display: inline-block;
+  padding: .3rem .75rem;
+  border: 2px solid color-mix(in srgb, var(--c, var(--st2)) 45%, white);
+  border-radius: 99px;
+  background: #fff;
+  color: var(--field-ink);
+  font-size: .9rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* Who you ask: three house grids */
+.study-authored .fieldbook-reach { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10.5rem, 100%), 1fr)); gap: .75rem; }
+.study-authored .fieldbook-reach-item {
+  display: grid;
+  align-content: start;
+  gap: .15rem;
+  padding: .6rem .6rem .85rem;
+  border-radius: .85rem;
+  border-block-start: .3rem solid var(--c);
+  background: color-mix(in srgb, var(--c) 7%, white);
+}
+.study-authored .fieldbook-reach-item img { width: 100%; margin-block-end: .45rem; border-radius: .55rem; }
+.study-authored .fieldbook-reach-item strong { color: var(--c); font-size: 1.02rem; }
+.study-authored .fieldbook-reach-item span { color: var(--field-muted); font-size: .88rem; line-height: 1.4; }
+
+/* Notun Para at a glance: response funnel and headline numbers */
+.study-authored .fieldbook-funnel { list-style: none; display: grid; gap: .75rem; margin: 0; padding: 0; }
+.study-authored .fieldbook-funnel > li { display: block; font-size: .95rem; line-height: 1.4; }
+.study-authored .fieldbook-funnel strong { margin-inline-end: .2rem; color: var(--c); font-size: 1.2rem; font-weight: 900; }
+.study-authored .fieldbook-funnel-bar {
+  display: block;
+  height: .85rem;
+  margin-block-end: .35rem;
+  border-radius: 99px;
+  background: linear-gradient(var(--c), var(--c)) 0 0 / max(var(--w), .85rem) 100% no-repeat, #f1ece2;
+}
+.study-authored .fieldbook-w-100 { --w: 100%; }
+.study-authored .fieldbook-w-80 { --w: 80.4%; }
+.study-authored .fieldbook-w-12 { --w: 11.6%; }
+.study-authored .fieldbook-w-8 { --w: 8%; }
+.study-authored .fieldbook-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: .65rem; margin-block-start: 1.1rem; }
+.study-authored .fieldbook-stats > p { margin: 0; padding: .8rem .95rem; border-radius: .8rem; background: color-mix(in srgb, var(--c) 8%, white); color: var(--field-muted); font-size: .88rem; line-height: 1.4; }
+.study-authored .fieldbook-stats strong { display: block; color: var(--c); font-size: 1.65rem; font-weight: 900; line-height: 1.15; }
+
+/* Where your hours go: one bar split by survey stage */
+.study-authored .fieldbook-hours-bar { display: flex; gap: 3px; overflow: hidden; height: 2.75rem; border-radius: .75rem; }
+.study-authored .fieldbook-hours-bar > span {
+  display: grid;
+  min-width: 0;
+  place-items: center;
+  overflow: hidden;
+  background: var(--c);
+  color: #fff;
+  font-size: .85rem;
+  font-weight: 900;
+}
+.study-authored .fieldbook-g-3 { flex: 3; }
+.study-authored .fieldbook-g-4 { flex: 4; }
+.study-authored .fieldbook-g-5 { flex: 5; }
+.study-authored .fieldbook-g-6 { flex: 6; }
+.study-authored .fieldbook-g-7 { flex: 7; }
+.study-authored .fieldbook-g-10 { flex: 10; }
+.study-authored .fieldbook-g-22 { flex: 22; font-size: 1.05rem !important; }
+.study-authored .fieldbook-legend {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
+  gap: .35rem 1rem;
+  margin: .9rem 0 0;
+  padding: 0;
+  font-size: .9rem;
+}
+.study-authored .fieldbook-legend > li { display: flex; align-items: center; gap: .45rem; }
+.study-authored .fieldbook-legend > li::before { content: ""; flex: none; width: .85rem; height: .85rem; border-radius: .25rem; background: var(--c); }
+.study-authored .fieldbook-legend strong { margin-inline-start: auto; color: var(--c); }
+
+/* How people may see you */
+.study-authored .fieldbook-perceive-map { display: grid; grid-template-columns: minmax(0, 12rem) auto minmax(0, 1fr); align-items: center; gap: .9rem; }
+.study-authored .fieldbook-perceive-map::before { content: "→"; order: 1; color: var(--lesson); font-size: 1.8rem; font-weight: 900; line-height: 1; }
+.study-authored .fieldbook-perceive-you {
+  order: 0;
+  margin: 0;
+  padding: 1rem;
+  border-radius: .9rem;
+  background: var(--lesson);
+  color: #fff;
+  font-size: .9rem;
+  line-height: 1.45;
+}
+.study-authored .fieldbook-perceive-you strong { display: block; color: #fff; font-size: 1.35rem; }
+.study-authored .fieldbook-perceive-seen { order: 2; }
+.study-authored .fieldbook-perceive-label { margin: 0 0 .5rem; color: var(--field-muted); font-size: .9rem; font-weight: 800; }
+.study-authored .fieldbook-perceive-seen ul { list-style: none; display: flex; flex-wrap: wrap; gap: .45rem; margin: 0; padding: 0; }
+.study-authored .fieldbook-perceive-seen li {
+  padding: .4rem .8rem;
+  border: 2px dashed color-mix(in srgb, var(--st2) 55%, white);
+  border-radius: 99px;
+  background: #fff8e8;
+  font-size: .9rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* One cause, two problems */
+.study-authored .fieldbook-branch { text-align: center; }
+.study-authored .fieldbook-branch-root { display: inline-block; margin: 0; padding: .55rem 1rem; border-radius: 99px; background: var(--field-ink); color: #fff; font-weight: 800; line-height: 1.35; }
+.study-authored .fieldbook-branch-paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-block-start: 2rem; }
+.study-authored .fieldbook-branch-paths > div {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: .55rem;
+  padding: 1rem;
+  border-radius: .9rem;
+  border-block-start: .3rem solid var(--c);
+  background: color-mix(in srgb, var(--c) 7%, white);
+  line-height: 1.45;
+}
+.study-authored .fieldbook-branch-paths > div::before { content: "↓"; position: absolute; top: -1.85rem; left: 50%; translate: -50% 0; color: var(--c); font-size: 1.4rem; font-weight: 900; }
+.study-authored .fieldbook-branch-paths .fieldbook-chip { border-color: var(--c); background: var(--c); color: #fff; }
+
+/* The four parts of informed consent */
+.study-authored .fieldbook-parts { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin: 0; padding: 0; counter-reset: part; }
+.study-authored .fieldbook-parts > li {
+  counter-increment: part;
+  display: grid;
+  align-content: start;
+  gap: .3rem;
+  padding: .9rem;
+  border-radius: .9rem;
+  border-block-start: .3rem solid var(--c);
+  background: color-mix(in srgb, var(--c) 7%, white);
+  color: var(--field-muted);
+  font-size: .9rem;
+  line-height: 1.45;
+}
+.study-authored .fieldbook-parts > li::before {
+  content: "";
+  width: 2.2rem;
+  height: 2.2rem;
+  margin-block-end: .2rem;
+  border-radius: 50%;
+  background: var(--c);
+  -webkit-mask: var(--pi) center / 1.15rem no-repeat, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: var(--pi) center / 1.15rem no-repeat exclude, linear-gradient(#000 0 0);
+}
+.study-authored .fieldbook-parts > li:nth-child(1) { --pi: var(--i-info); }
+.study-authored .fieldbook-parts > li:nth-child(2) { --pi: var(--i-chat); }
+.study-authored .fieldbook-parts > li:nth-child(3) { --pi: var(--i-honest); }
+.study-authored .fieldbook-parts > li:nth-child(4) { --pi: var(--i-stop); }
+.study-authored .fieldbook-parts strong { color: var(--c); font-size: 1rem; }
+
+/* Details that add up to one person */
+.study-authored .fieldbook-combine-row { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin: 0; }
+.study-authored .fieldbook-op { color: var(--field-muted); font-size: 1.3rem; font-weight: 900; }
+.study-authored .fieldbook-combine .fieldbook-chip { --c: var(--st2); }
+.study-authored .fieldbook-chip-alert { border-color: #b91c1c !important; background: #b91c1c !important; color: #fff !important; }
+
+@media (max-width: 380px) {
+  .study-authored .fieldbook-parts { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+  .study-authored .fieldbook-perceive-map { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+  .study-authored .fieldbook-perceive-map::before { content: "↓"; }
+  .study-authored .fieldbook-perceive-seen ul { justify-content: center; }
+  .study-authored .fieldbook-hours-bar > span:not(.fieldbook-g-22, .fieldbook-g-10) { font-size: 0; }
+  /* Each house grid sits beside its label, so the three fit on one screen. */
+  .study-authored .fieldbook-reach-item { grid-template-columns: 8.5rem minmax(0, 1fr); align-items: center; column-gap: .8rem; }
+  .study-authored .fieldbook-reach-item img { grid-row: span 2; margin: 0; }
+  .study-authored .fieldbook-reach-item strong { align-self: end; }
+  .study-authored .fieldbook-reach-item span { align-self: start; }
+  .study-authored .fieldbook-branch-paths > div { padding: .8rem .6rem; font-size: .92rem; }
+}
+
+/* ---------- Consent rehearsal (React component) ---------- */
+.fieldbook-practice {
+  padding: clamp(1.1rem, 3vw, 1.65rem);
+  border-radius: 1rem;
+  border: 1px solid #c7cbf6;
+  background: #f3f4ff;
+}
+.fieldbook-practice .fieldbook-label { background: var(--st6); }
+.fieldbook-practice fieldset { min-width: 0; margin: .9rem 0 0; padding: 0; border: 0; }
+.fieldbook-practice legend { margin-block-end: .55rem; font-weight: 800; }
+.fieldbook-options { display: grid; gap: .55rem; }
+.fieldbook-practice button {
+  min-height: 2.75rem;
+  padding: .7rem .95rem;
+  border: 2px solid #d4d7f5;
+  border-radius: .75rem;
+  text-align: start;
+  font: inherit;
+  color: var(--field-ink);
+  background: #fff;
+  cursor: pointer;
+  transition: border-color .15s, background-color .15s, transform .15s;
+}
+.fieldbook-practice button:hover { border-color: var(--st6); }
+.fieldbook-practice button:active { transform: translateY(1px); }
+.fieldbook-practice button[aria-pressed='true'] { border-color: var(--st6); background: #e4e6ff; font-weight: 700; }
+.fieldbook-feedback p { margin: .9rem 0 0; padding: .75rem .95rem; border-radius: .75rem; background: #fff; border-inline-start: .3rem solid var(--st6); font-weight: 650; }
+.fieldbook-feedback:empty { display: none; }
+.fieldbook-practice .fieldbook-next { margin-block-start: .9rem; border-color: var(--st6); color: #fff; background: var(--st6); font-weight: 800; }
+.fieldbook-practice .fieldbook-next:hover { background: #3730a3; }
+
+.study-authored :focus-visible, .fieldbook-practice :focus-visible { outline: 3px solid var(--lesson); outline-offset: 3px; }
+
+@media (max-width: 480px) {
+  .study-authored { font-size: 1rem; }
+  .study-authored .fieldbook-deliverables { grid-template-columns: minmax(0, 1fr); }
+  .study-authored .fieldbook-stages > li { padding-inline-start: 3.1rem; }
+  .study-authored .fieldbook-stages > li::before { width: 2.2rem; height: 2.2rem; font-size: .95rem; }
+  .study-authored .fieldbook-stages > li:not(:last-child)::after { inset-inline-start: 1.05rem; top: 2.3rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fieldbook-practice button { transition: none; }
+}
+
+/* Numbered point cards: a section that works through several labelled points (First…, Test 1…, Rule 2…). */
+.study-authored .fieldbook-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  margin: 1.1rem 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: card;
+}
+.study-authored .fieldbook-cards > li {
+  --c: var(--st1);
+  position: relative;
+  margin: 0;
+  padding: .95rem 1rem 1rem 3.1rem;
+  border: 1px solid color-mix(in srgb, var(--c) 28%, white);
+  border-radius: .9rem;
+  background: color-mix(in srgb, var(--c) 5%, #fff);
+  counter-increment: card;
+  line-height: 1.6;
+}
+.study-authored .fieldbook-cards > li::before {
+  content: counter(card);
+  position: absolute;
+  inset-block-start: .95rem;
+  inset-inline-start: .9rem;
+  display: grid;
+  width: 1.65rem;
+  height: 1.65rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--c);
+  color: #fff;
+  font-size: .8rem;
+  font-weight: 900;
+}
+.study-authored .fieldbook-cards > li > strong { display: block; margin-block-end: .25rem; color: var(--c); font-size: 1.02rem; line-height: 1.35; }
+.study-authored .fieldbook-cards > li:nth-child(8n+2) { --c: var(--st4); }
+.study-authored .fieldbook-cards > li:nth-child(8n+3) { --c: var(--st6); }
+.study-authored .fieldbook-cards > li:nth-child(8n+4) { --c: var(--st8); }
+.study-authored .fieldbook-cards > li:nth-child(8n+5) { --c: var(--st3); }
+.study-authored .fieldbook-cards > li:nth-child(8n+6) { --c: var(--st5); }
+.study-authored .fieldbook-cards > li:nth-child(8n+7) { --c: var(--st7); }
+.study-authored .fieldbook-cards > li:nth-child(8n+8) { --c: var(--st2); }
+.study-authored .fieldbook-cards > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (max-width: 640px) { .study-authored .fieldbook-cards { grid-template-columns: minmax(0, 1fr); } }

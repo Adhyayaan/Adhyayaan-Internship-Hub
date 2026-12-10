@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { apiRequestAllowed } from "./api-access.ts";
+
+const host = "adhyayaan.example";
+
+test("pages on the same origin may call the API", () => {
+  assert.equal(apiRequestAllowed({ path: "/api/courses", fetchSite: "same-origin", host }), true);
+});
+
+test("address-bar visits and other sites are refused", () => {
+  for (const fetchSite of ["none", "cross-site", "same-site"]) {
+    assert.equal(apiRequestAllowed({ path: "/api/courses", fetchSite, host, origin: `https://${host}` }), false);
+  }
+});
+
+test("without fetch metadata, a same-host Origin or Referer is required", () => {
+  assert.equal(apiRequestAllowed({ path: "/api/courses", host }), false);
+  assert.equal(apiRequestAllowed({ path: "/api/courses", host, origin: "https://evil.example" }), false);
+  assert.equal(apiRequestAllowed({ path: "/api/courses", host, origin: `https://${host}` }), true);
+  assert.equal(apiRequestAllowed({ path: "/api/courses", host: "127.0.0.1:3000", forwardedHost: host, referer: `https://${host}/study/07` }), true);
+  assert.equal(apiRequestAllowed({ path: "/api/courses", host, origin: "not a url" }), false);
+});
+
+test("the health check stays open for deploy smoke tests", () => {
+  assert.equal(apiRequestAllowed({ path: "/api/healthz" }), true);
+  assert.equal(apiRequestAllowed({ path: "/api/healthz", fetchSite: "none" }), true);
+});

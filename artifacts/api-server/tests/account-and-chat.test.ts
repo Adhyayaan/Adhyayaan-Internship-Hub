@@ -27,6 +27,8 @@ process.env.LIVE_DAILY_MINUTES = "5";
 process.env.CHAT_KEY_SECRET = "test-chat-key-secret-of-at-least-32-characters";
 delete process.env.RESEND_API_KEY;
 
+// The app reads the catalogue at import time, so load content from the (seeded) test database first.
+await (await import("../src/lib/content-loader")).loadContentFromDatabase();
 const [{ default: app }, { startChatRealtime }, schema, { hashPassword }, { newResetToken }, { inArray }] = await Promise.all([
   import("../src/app"), import("../src/lib/chat-realtime"), import("@workspace/db"), import("../src/lib/auth"),
   import("../src/lib/password-reset"), import("drizzle-orm"),
@@ -59,7 +61,7 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
   const origin = `http://127.0.0.1:${address.port}`;
 
   const request = (path: string, cookie?: string, method = "GET", body?: unknown) => fetch(`${origin}/api${path}`, {
-    method, headers: { ...(cookie ? { Cookie: cookie } : {}), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    method, headers: { "Sec-Fetch-Site": "same-origin", ...(cookie ? { Cookie: cookie } : {}), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   async function expected(response: Response, status: number) {
@@ -218,7 +220,7 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     const signed = await (await expected(await request(`${path}/uploads`, student.cookie, "POST", { size: sealed.bytes.length }), 201)).json();
     assert.equal(new URL(signed.uploadUrl).origin, origin);
     const put = (cookie: string, bytes: Uint8Array<ArrayBuffer>) => fetch(signed.uploadUrl, {
-      method: "PUT", headers: { Cookie: cookie, "Content-Type": "application/octet-stream" }, body: bytes,
+      method: "PUT", headers: { "Sec-Fetch-Site": "same-origin", Cookie: cookie, "Content-Type": "application/octet-stream" }, body: bytes,
     });
     await expected(await put(guide.cookie, sealed.bytes), 403);
     await expected(await put(student.cookie, sealed.bytes.slice(1)), 400);
@@ -242,7 +244,7 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     const [file] = opened.attachments ?? [];
     assert.ok(attachment?.encrypted && file);
     assert.equal(attachment.fileName, "attachment");
-    const downloaded = await expected(await fetch(origin + attachment.downloadUrl, { headers: { Cookie: guide.cookie } }), 200);
+    const downloaded = await expected(await fetch(origin + attachment.downloadUrl, { headers: { "Sec-Fetch-Site": "same-origin", Cookie: guide.cookie } }), 200);
     const encryptedBytes = await downloaded.arrayBuffer();
     assert.deepEqual(new Uint8Array(encryptedBytes), sealed.bytes);
     assert.deepEqual(new Uint8Array(await decryptFile(encryptedBytes, file.key, file.iv)), originalFile);
@@ -261,7 +263,7 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     assert.equal(videoUpload.chunkSize, 1024 * 1024);
     const videoUrl = new URL(videoUpload.uploadUrl);
     const putPart = (part: Uint8Array<ArrayBuffer>) => fetch(videoUrl, {
-      method: "PUT", headers: { Cookie: student.cookie, "Content-Type": "application/octet-stream" }, body: part,
+      method: "PUT", headers: { "Sec-Fetch-Site": "same-origin", Cookie: student.cookie, "Content-Type": "application/octet-stream" }, body: part,
     });
     await expected(await putPart(sealedVideo.bytes.subarray(0, 1024)), 400);
     for (let offset = 0; offset < sealedVideo.bytes.length; offset += videoUpload.chunkSize) {
@@ -282,7 +284,7 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     }), 201)).json() as MentorshipMessagesResponse["messages"][number];
     const [videoAttachment] = sent.attachments;
     assert.ok(videoAttachment?.encrypted);
-    const received = await expected(await fetch(origin + videoAttachment.downloadUrl, { headers: { Cookie: guide.cookie } }), 200);
+    const received = await expected(await fetch(origin + videoAttachment.downloadUrl, { headers: { "Sec-Fetch-Site": "same-origin", Cookie: guide.cookie } }), 200);
     assert.deepEqual(new Uint8Array(await received.arrayBuffer()), sealedVideo.bytes);
   });
 

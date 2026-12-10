@@ -1,0 +1,237 @@
+/*
+ * Bookkeeper's ledger: an account book. Ruled paper with a red margin, serif headings, figures in a
+ * fixed-width face that line up on the right, debits in ink blue and credits in brick red, and totals
+ * ruled off with the accountant's double line. Lesson HTML shares the fieldbook vocabulary
+ * (survey-html.css); this file only re-colours and re-dresses it.
+ * Every colour below passes WCAG AA for text on white and on its own light tint.
+ */
+[data-design="business-ledger"] {
+  --st1: #b3261e; --st2: #8f5400; --st3: #2f6b4f; --st4: #0e6b6b;
+  --st5: #1d4e89; --st6: #4b3f8f; --st7: #7a3e6e; --st8: #6b5426;
+  --lesson: var(--st3);
+  --field-ink: #1d2f2a;
+  --field-muted: #4d5d57;
+  --field-line: #d6d2c2;
+  --ledger-dr: #1d4e89;
+  --ledger-cr: #a3361f;
+  --ledger-rule: #cfe0d4;
+  --ledger-margin: #e2a39c;
+  --ledger-paper: #fffef6;
+  --ledger-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --ledger-figures: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --i-book: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20M9 7h6M9 11h6'/%3E%3C/svg%3E");
+}
+.study-book[data-design="business-ledger"][data-lesson="2"] { --lesson: var(--st5); }
+.study-book[data-design="business-ledger"][data-lesson="3"] { --lesson: var(--st1); }
+
+/* ---------- Type ---------- */
+[data-design="business-ledger"] :is(.study-authored h2, .fieldbook-head h1, .fieldbook-display, .study-section-title) {
+  font-family: var(--ledger-serif);
+  letter-spacing: -.005em;
+}
+[data-design="business-ledger"] .study-authored h2 { font-weight: 700; }
+/* Section headings are ruled off like an account head, not marked with a bar. */
+[data-design="business-ledger"] .study-authored .fieldbook-section > h2::before { display: none; }
+[data-design="business-ledger"] .study-authored .fieldbook-section > h2 {
+  padding-block-end: .4rem;
+  border-block-end: 3px double color-mix(in srgb, var(--lesson) 55%, white);
+}
+
+/* ---------- Job brief: a docket on ruled paper ---------- */
+[data-design="business-ledger"] .study-authored .fieldbook-brief {
+  border-radius: .5rem;
+  border: 1px solid #d6d2c2;
+  border-inline-start: 4px double var(--ledger-margin);
+  background:
+    repeating-linear-gradient(180deg, transparent 0 1.85rem, var(--ledger-rule) 1.85rem calc(1.85rem + 1px)),
+    var(--ledger-paper);
+}
+[data-design="business-ledger"] .study-authored .fieldbook-brief::before {
+  background: linear-gradient(90deg, var(--ledger-dr) 0 50%, var(--ledger-cr) 50%);
+}
+[data-design="business-ledger"] .study-authored .fieldbook-label { border-radius: .2rem; background: var(--field-ink); }
+[data-design="business-ledger"] .study-authored .fieldbook-record > div { border-radius: .35rem; border-top: 3px solid var(--lesson); }
+
+/* ---------- Boxes ---------- */
+[data-design="business-ledger"] .study-authored .fieldbook-example { --box-kicker: "From Tara's books"; --box-icon: var(--i-book); }
+[data-design="business-ledger"] .study-authored .fieldbook-note:not(.fieldbook-ethics, .fieldbook-source, .fieldbook-stop, .fieldbook-mistakes-box) { --box-kicker: "Check this"; }
+
+/* ---------- Ledger tables ---------- */
+[data-design="business-ledger"] .study-authored .fieldbook-table-scroll {
+  border-radius: .4rem;
+  border-color: #cfd6c8;
+  border-inline-start: 4px double var(--ledger-margin);
+  background: var(--ledger-paper);
+}
+[data-design="business-ledger"] .study-authored th { background: #1d3b34; }
+[data-design="business-ledger"] .study-authored thead th { border-radius: 0 !important; }
+[data-design="business-ledger"] .study-authored tbody td { background: var(--ledger-paper) !important; }
+[data-design="business-ledger"] .study-authored tbody tr + tr td { border-block-start: 1px solid var(--ledger-rule); }
+[data-design="business-ledger"] .study-authored tbody td:first-child { color: var(--field-ink); }
+[data-design="business-ledger"] .study-authored .fieldbook-amt {
+  text-align: end;
+  white-space: nowrap;
+  font-family: var(--ledger-figures);
+  font-size: .9em;
+  font-variant-numeric: tabular-nums;
+}
+/* Money columns sit between the faint red verticals of a ledger page. */
+[data-design="business-ledger"] .study-authored td.fieldbook-amt { border-inline-start: 1px solid color-mix(in srgb, var(--ledger-margin) 60%, white); }
+[data-design="business-ledger"] .study-authored th.fieldbook-amt { font-family: inherit; font-size: inherit; }
+[data-design="business-ledger"] .study-authored th.fieldbook-dr { background: var(--ledger-dr); }
+[data-design="business-ledger"] .study-authored th.fieldbook-cr { background: var(--ledger-cr); }
+[data-design="business-ledger"] .study-authored td.fieldbook-dr { color: var(--ledger-dr); }
+[data-design="business-ledger"] .study-authored td.fieldbook-cr { color: var(--ledger-cr); }
+[data-design="business-ledger"] .study-authored .fieldbook-ledger td.fieldbook-dr { background: color-mix(in srgb, var(--ledger-dr) 4%, var(--ledger-paper)) !important; }
+[data-design="business-ledger"] .study-authored .fieldbook-ledger td.fieldbook-cr { background: color-mix(in srgb, var(--ledger-cr) 4%, var(--ledger-paper)) !important; }
+/* Totals are ruled off: a single line above the figure, a double line below. */
+[data-design="business-ledger"] .study-authored .fieldbook-total td {
+  background: #fff !important;
+  border-block-start: 1.5px solid var(--field-ink);
+  font-weight: 800;
+}
+[data-design="business-ledger"] .study-authored .fieldbook-total td.fieldbook-amt { box-shadow: inset 0 -4px 0 -1px #fff, inset 0 -5px 0 0 var(--field-ink), inset 0 -8px 0 -2px var(--field-ink); padding-block-end: .9rem; }
+
+/* ---------- Documents: invoices, statements and returns look like paper ---------- */
+[data-design="business-ledger"] .study-authored .fieldbook-doc {
+  position: relative;
+  padding: 1.6rem clamp(1rem, 3vw, 1.6rem) 1.2rem;
+  border: 1px solid #d9d4c4;
+  border-radius: .25rem;
+  background: #fff;
+  box-shadow: 0 1px 0 #e9e4d4, 0 18px 34px -28px #1d2f2acc;
+}
+/* A torn, perforated top edge. */
+[data-design="business-ledger"] .study-authored .fieldbook-doc::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: .5rem;
+  background: radial-gradient(circle at 50% 0, var(--study-page, #f1efe6) .3rem, transparent .32rem) 0 0 / .9rem .5rem repeat-x;
+}
+[data-design="business-ledger"] .study-authored .fieldbook-doc > h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem 1rem;
+  border-block-end: 2px solid var(--field-ink);
+}
+[data-design="business-ledger"] .study-authored .fieldbook-doc > h2::after {
+  content: "Document";
+  color: var(--field-muted);
+  font: 700 .72rem/1 var(--ledger-figures);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+[data-design="business-ledger"] .study-authored .fieldbook-doc .fieldbook-table-scroll { border: 0; border-radius: 0; box-shadow: none; background: #fff; }
+[data-design="business-ledger"] .study-authored .fieldbook-doc th { background: #f2f0e6 !important; color: var(--field-ink); border-block-end: 1.5px solid var(--field-ink); }
+[data-design="business-ledger"] .study-authored .fieldbook-doc tbody td { background: #fff !important; }
+[data-design="business-ledger"] .study-authored .fieldbook-doc td.fieldbook-amt { border-inline-start: 0; }
+
+/* ---------- Lesson header: a ruled page with a red margin ---------- */
+[data-design="business-ledger"] .fieldbook-head {
+  border-color: #d6d2c2;
+  border-radius: .75rem;
+  background:
+    linear-gradient(90deg, transparent 0 1.1rem, var(--ledger-margin) 1.1rem calc(1.1rem + 1px), transparent calc(1.1rem + 1px) calc(1.1rem + 4px), var(--ledger-margin) calc(1.1rem + 4px) calc(1.1rem + 5px), transparent 0) ,
+    radial-gradient(circle at 0 0, color-mix(in srgb, var(--lesson) 8%, transparent), transparent 22rem),
+    var(--ledger-paper);
+}
+
+/* ---------- Shared blocks ---------- */
+[data-design="business-ledger"] .study-reading-fill { background: linear-gradient(90deg, var(--ledger-dr), var(--st3), var(--ledger-cr)); }
+[data-design="business-ledger"] :is(.study-checklist, .study-quiz) {
+  border-radius: .5rem;
+  background: repeating-linear-gradient(180deg, transparent 0 27px, #eef3ee 27px 28px), #fff;
+}
+[data-design="business-ledger"] .study-quiz-number { font-family: var(--ledger-figures); }
+[data-design="business-ledger"] :is(.study-glossary, .study-glossary-item) { border-radius: .4rem; }
+[data-design="business-ledger"] .study-diagram .study-diagram-node { border-radius: .3rem; }
+[data-design="business-ledger"] code, [data-design="business-ledger"] pre { font-family: var(--ledger-figures); }
+
+/* ---------- Book chrome: contents, cover, chapter cards ---------- */
+[data-design="business-ledger"] .study-primary { background: #1d3b34; border-radius: .4rem; }
+[data-design="business-ledger"] .study-section-title { color: #1d3b34; font-size: 1.85rem; }
+[data-design="business-ledger"] .study-chapter {
+  border-top: 3px solid var(--ledger-cr);
+  border-radius: .35rem;
+  background: repeating-linear-gradient(180deg, transparent 0 27px, #edf3ee 27px 28px), #fff;
+  box-shadow: 0 10px 24px -22px rgb(29 47 42 / .7);
+}
+[data-design="business-ledger"] .study-chapter-n { border: 2px solid #1d3b34; border-radius: .3rem; background: var(--ledger-paper); color: #1d3b34; font-family: var(--ledger-figures); }
+[data-design="business-ledger"] .study-chapter-label { color: var(--ledger-cr); letter-spacing: .06em; }
+[data-design="business-ledger"] .study-front-card { border-top: 3px solid #1d3b34; border-radius: .35rem; background: #fff; }
+[data-design="business-ledger"] .study-bullet { background: var(--ledger-cr); }
+[data-design="business-ledger"] .study-milestone-n { border: 2px solid #1d3b34; border-radius: .25rem; background: #fff; color: #1d3b34; font-family: var(--ledger-figures); }
+[data-design="business-ledger"] .study-lesson-head {
+  border-top: 4px solid var(--ledger-cr);
+  border-radius: .4rem;
+  background: repeating-linear-gradient(180deg, transparent 0 31px, var(--ledger-rule) 31px 32px), var(--ledger-paper);
+}
+
+/* The cover is a cloth-bound account book: deep red, a gilt rule, and an open page beside it. */
+[data-design="business-ledger"] .fieldbook-cover { border-color: #d6d2c2; border-radius: .9rem; }
+[data-design="business-ledger"] .fieldbook-hero {
+  background:
+    linear-gradient(90deg, #d4b26a 0 100%) left 1.1rem top 0 / 2px 100% no-repeat,
+    linear-gradient(90deg, #d4b26a 0 100%) left 1.5rem top 0 / 1px 100% no-repeat,
+    repeating-linear-gradient(45deg, #ffffff08 0 2px, transparent 2px 5px),
+    radial-gradient(circle at 100% 0, #9b2c25, transparent 26rem),
+    linear-gradient(150deg, #7a1d18, #4a0f0c 75%);
+}
+[data-design="business-ledger"] .fieldbook-hero-copy { padding-inline-start: clamp(2.2rem, 5vw, 3.4rem); }
+[data-design="business-ledger"] .fieldbook-overline { color: #e9cf8f; }
+[data-design="business-ledger"] .fieldbook-subtitle, [data-design="business-ledger"] .fieldbook-intro-toggle { color: #e9cf8f; }
+[data-design="business-ledger"] .fieldbook-hero :is(.fieldbook-hero-primary, .study-primary) { background: #e9cf8f; color: #3b0c09; }
+[data-design="business-ledger"] .fieldbook-hero :is(.fieldbook-hero-primary, .study-primary):hover { background: #f5e2b2; }
+[data-design="business-ledger"] .fieldbook-hero .fieldbook-hero-secondary { border-color: #c98f86; }
+[data-design="business-ledger"] .fieldbook-cover-details svg, [data-design="business-ledger"] .fieldbook-cover-progress svg { color: var(--ledger-cr); }
+
+.ledger-cover-page {
+  position: relative;
+  align-self: center;
+  min-width: 0;
+  margin: 1.4rem 1.4rem 1.4rem 0;
+  padding: 1rem 1rem 2.6rem;
+  border-radius: .3rem;
+  background:
+    linear-gradient(90deg, transparent 0 2.4rem, var(--ledger-margin) 2.4rem calc(2.4rem + 1px), transparent 0),
+    repeating-linear-gradient(180deg, transparent 0 1.6rem, var(--ledger-rule) 1.6rem calc(1.6rem + 1px)),
+    var(--ledger-paper);
+  color: var(--field-ink);
+  box-shadow: 0 18px 30px -12px #1b0403aa, -6px 0 0 -2px #efe7d0, -10px 0 0 -4px #e3d9bd;
+  transform: rotate(1.2deg);
+}
+.ledger-cover-page-title {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 .4rem;
+  padding-block-end: .35rem;
+  border-block-end: 3px double var(--field-ink);
+  font: 700 1.05rem/1.2 var(--ledger-serif);
+}
+.ledger-cover-page-title span:last-child { color: var(--field-muted); font: 600 .75rem/1.6 var(--ledger-figures); }
+.ledger-cover-page table { width: 100%; border-collapse: collapse; font-size: .74rem; line-height: 1.6rem; }
+.ledger-cover-page th { color: var(--field-muted); font-weight: 700; text-align: start; }
+.ledger-cover-page :is(th, td):nth-child(n+3) { text-align: end; font-family: var(--ledger-figures); }
+.ledger-cover-page td:nth-child(3) { color: var(--ledger-dr); }
+.ledger-cover-page td:nth-child(4) { color: var(--ledger-cr); }
+.ledger-cover-page td:first-child { color: var(--field-muted); font-family: var(--ledger-figures); white-space: nowrap; padding-inline-end: .6rem; }
+.ledger-cover-stamp {
+  position: absolute;
+  right: 1.1rem;
+  bottom: .6rem;
+  padding: .2rem .6rem;
+  border: 2px solid #2f6b4f;
+  border-radius: .3rem;
+  color: #2f6b4f;
+  font: 700 .8rem/1.2 var(--ledger-figures);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  transform: rotate(-8deg);
+  opacity: .85;
+}
+@media (max-width: 640px) {
+  .ledger-cover-page { order: -1; margin: 1rem 1rem 0 2.2rem; transform: none; }
+}
