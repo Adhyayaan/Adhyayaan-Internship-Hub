@@ -3492,7 +3492,7 @@ components:
         joinedAt: { type: string, format: date-time }
     SupportGroup:
       type: object
-      required: [id, courseId, courseTitle, name, purpose, guideId, guideName, memberCount, messageCount, unreadCount, lastMessagePreview, lastMessageAt, canManageMembers, createdAt]
+      required: [id, courseId, courseTitle, name, purpose, guideId, guideName, memberCount, messageCount, unreadCount, lastMessagePreview, lastMessageAt, canManageMembers, createdAt, insights]
       properties:
         id: { type: string, format: uuid }
         courseId: { type: string }
@@ -3508,6 +3508,32 @@ components:
         lastMessageAt: { type: ["string", "null"], format: date-time }
         canManageMembers: { type: boolean }
         createdAt: { type: string, format: date-time }
+        insights: { $ref: "#/components/schemas/SupportGroupInsights" }
+    SupportGroupInsights:
+      type: object
+      description: Counted from the group's own messages. Deleted messages are not counted.
+      required: [activity, previousActivityTotal, files, questionCount, meetingCount, nextMeetingAt, recentSenders]
+      properties:
+        activity:
+          type: array
+          description: Messages sent on each of the last 14 days, oldest first; the last entry is the last 24 hours.
+          items: { type: integer, minimum: 0 }
+        previousActivityTotal: { type: integer, minimum: 0, description: Messages sent in the 14 days before those. }
+        files:
+          type: object
+          required: [documents, datasets, images, audio]
+          properties:
+            documents: { type: integer, minimum: 0 }
+            datasets: { type: integer, minimum: 0 }
+            images: { type: integer, minimum: 0 }
+            audio: { type: integer, minimum: 0 }
+        questionCount: { type: integer, minimum: 0 }
+        meetingCount: { type: integer, minimum: 0 }
+        nextMeetingAt: { type: ["string", "null"], format: date-time }
+        recentSenders:
+          type: array
+          description: Up to three distinct names of the most recent message senders, newest first.
+          items: { type: string }
     SupportGroupMembershipResponse:
       type: object
       required: [group, members]

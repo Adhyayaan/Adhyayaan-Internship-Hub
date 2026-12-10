@@ -578,7 +578,16 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;op
 .support-enter{animation:rise .4s cubic-bezier(.2,.8,.2,1) both}
 .support-message{animation:messageIn .24s ease-out both}
 @keyframes messageIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
-.support-scroll{scrollbar-color:hsl(var(--border)) transparent;scrollbar-width:thin}
+/* Course group panels scroll by wheel, touch or keyboard without a visible bar, as on the Mentorship page. */
+.support-scroll{scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior:contain}
+.support-scroll::-webkit-scrollbar{display:none}
+/* Course group chat: a quiet dotted wallpaper behind the bubbles, and a brief highlight when a quoted message is opened. */
+.chat-wallpaper{background-color:hsl(var(--secondary)/.55);background-image:radial-gradient(hsl(var(--support-moss)/.09) 1px,transparent 1.2px);background-size:18px 18px}
+.msg-flash>article{animation:msgFlash 1.6s ease-out}
+.msg-flash{animation:msgFlashRow 1.6s ease-out}
+@keyframes msgFlashRow{0%,35%{background-color:hsl(var(--support-moss)/.14)}100%{background-color:transparent}}
+@keyframes msgFlash{0%,35%{box-shadow:0 0 0 3px hsl(var(--support-moss)/.35)}100%{box-shadow:0 1px 1.5px hsl(232 30% 20%/.13)}}
+@media(prefers-reduced-motion:reduce){.msg-flash,.msg-flash>article{animation:none}}
 @media(prefers-reduced-motion:reduce){.support-enter,.support-message{animation:none}}
 
 /* Each course book carries its own authored presentation tokens. */

@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft, ArrowUpRight, CalendarDays, Check, CheckCheck, ChevronRight, CircleAlert, FileText,
-  Image as ImageIcon, LockKeyhole, MessageCircle, Paperclip, Plus, Search, Send, ShieldCheck, UsersRound, Video, X,
+  ArrowLeft, ArrowUpRight, Ban, CalendarDays, Check, CheckCheck, ChevronDown, ChevronRight, CircleAlert, Download, FileText,
+  Image as ImageIcon, Info, Loader2, LockKeyhole, MessageCircle, Paperclip, Plus, Search, Send, ShieldCheck, Smile, UsersRound, Video, X,
 } from 'lucide-react';
 import {
   getDownloadSupportGroupAttachmentQueryKey, getGetGuideSupportReviewQueryKey,
-  getListSupportGroupMessagesQueryKey, getListSupportGroupsQueryKey,
+  getListEnrollmentsQueryKey, getListSupportGroupMessagesQueryKey, getListSupportGroupsQueryKey, useListEnrollments,
   useAnswerSupportGroupQuestion, useCreateGuideSupportGroup, useDownloadSupportGroupAttachment,
   useDeleteSupportGroupMessage, useEditSupportGroupMessage, useToggleSupportGroupMessageReaction,
   useGetGuideSupportReview, useListSupportGroupMessages, useListSupportGroups,
@@ -16,11 +16,15 @@ import {
   type SupportGroupMessage, type SupportGroupMember,
   type AnswerSupportGroupQuestionMutationVariables, type CreateGuideSupportGroupMutationVariables,
   type RequestSupportGroupUploadMutationVariables, type SendSupportGroupMessageMutationVariables,
-  type SupportGroupMessagesResponse,
+  type SupportGroupMessagesResponse, type Enrollment,
   type UpdateGuideSupportGroupMembersMutationVariables,
   type ChatReactionInputReaction,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
+import { AVATAR_TONES, GroupSidebar, NoGroupSelected, groupTone, initials as groupInitials } from '@/components/support/group-list';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { GroupInfoPanel, SharedSpaceNote, ThreadStatus } from '@/components/support/group-thread';
 import { useAuth, errMsg, useTitle } from '@/lib/app';
 import { EmptyPanel, ErrorPanel, PageSkeleton } from '@/components/assessment/parts';
 import { MessageToolbar, ReactionPills } from '@/components/chat/message-controls';
@@ -64,54 +68,6 @@ function GroupCard({ group }: { group: SupportGroup }) {
       <span className="shrink-0">{stamp(group.lastMessageAt)}</span>
     </span>
   </Link>;
-}
-
-function GroupConversationLink({ group, selected }: { group: SupportGroup; selected: boolean }) {
-  return <Link href={`/support-groups/${encodeURIComponent(group.id)}`} aria-current={selected ? 'page' : undefined}
-    className={`block min-w-0 rounded-xl border p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selected ? 'border-[hsl(var(--support-moss))]/40 bg-[hsl(var(--support-wash))]/70' : 'border-transparent hover:border-border hover:bg-background'}`}
-    data-testid={`link-support-chat-${group.id}`}>
-    <span className="flex min-w-0 items-start justify-between gap-2">
-      <span className="min-w-0">
-        <span className="block truncate text-sm font-bold text-primary">{group.name}</span>
-        <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{group.courseTitle}</span>
-      </span>
-      <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">{stamp(group.lastMessageAt)}</span>
-    </span>
-    <span className="mt-2 flex min-w-0 items-center justify-between gap-2"><span className="min-w-0 truncate text-xs text-muted-foreground">{group.lastMessagePreview || 'Start a group conversation'}</span>{group.unreadCount > 0 && <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-[hsl(var(--support-moss))] px-1.5 text-[10px] font-bold text-white" data-testid={`status-support-group-unread-${group.id}`}>{group.unreadCount}</span>}</span>
-    <span className="mt-1 block text-[11px] text-muted-foreground">{group.memberCount} members</span>
-  </Link>;
-}
-
-export function SupportGroupsPage() {
-  useTitle('Support groups');
-  const { user, isLoading: authLoading } = useAuth();
-  const [search, setSearch] = useState('');
-  const query = useListSupportGroups({ query: { enabled: !!user, queryKey: getListSupportGroupsQueryKey() } });
-  const groups = (query.data ?? []).filter((group) => {
-    const term = search.trim().toLocaleLowerCase();
-    return !term || [group.name, group.courseTitle, group.purpose, group.lastMessagePreview].join(' ').toLocaleLowerCase().includes(term);
-  });
-  if (authLoading) return <main className="mx-auto max-w-5xl p-4 sm:p-8"><PageSkeleton /></main>;
-  if (!user) return <main className="mx-auto max-w-4xl p-4 sm:p-8"><EmptyPanel title="Sign in to view support groups" icon={<LockKeyhole className="h-6 w-6" />}><p>Groups are private. Sign in to see groups that you can access.</p><Button asChild variant="outline" className="mt-4"><Link href="/login">Sign in</Link></Button></EmptyPanel></main>;
-  return <main className="mx-auto max-w-6xl space-y-6 p-3 pb-24 sm:space-y-8 sm:p-7">
-    <header className="support-enter overflow-hidden rounded-[1.5rem] border border-primary/10 bg-card">
-      <div className="relative overflow-hidden bg-primary px-5 py-6 text-primary-foreground sm:px-8 sm:py-8">
-        <div className="absolute -right-5 -top-6 h-40 w-40 rounded-full border border-primary-foreground/10" aria-hidden />
-        <div className="absolute -right-1 top-0 h-28 w-28 rounded-full border border-primary-foreground/10" aria-hidden />
-        <p className="relative flex items-center gap-2 text-xs font-bold uppercase tracking-[.15em] text-[hsl(var(--turmeric))]"><UsersRound className="h-4 w-4" /> Shared course spaces</p>
-        <div className="relative mt-2 flex flex-wrap items-end justify-between gap-4">
-          <div><h1 className="font-display text-3xl font-black sm:text-4xl">Learn better, together.</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-primary-foreground/80">A private place to ask, share progress and work through course ideas with your group.</p></div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-3 py-2 text-xs font-semibold"><LockKeyhole className="h-4 w-4" /> Private to members and guide</span>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm sm:px-8"><span className="font-semibold text-primary">Your groups</span><span className="text-xs text-muted-foreground">{query.data ? `${groups.length} of ${query.data.length} ${query.data.length === 1 ? 'group' : 'groups'}` : 'Only invited groups appear here'}</span></div>
-    </header>
-    {query.isLoading ? <LoadingCards /> : query.isError ? <ErrorPanel title="Support groups did not load" message={errMsg(query.error)} onRetry={() => void query.refetch()} />
-      : !query.data?.length ? <EmptyPanel title="No groups yet" icon={<MessageCircle className="h-6 w-6" />}><p>A guide will invite you to a course group when there is a shared reason to work together. Groups are never created automatically.</p></EmptyPanel>
-        : <><label className="flex min-h-12 items-center gap-2 rounded-xl border border-border bg-card px-3.5 shadow-sm focus-within:border-[hsl(var(--support-moss))]/40 focus-within:ring-2 focus-within:ring-[hsl(var(--support-moss))]/10 sm:max-w-md"><Search className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="sr-only">Search your groups</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search groups, courses or messages" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" data-testid="input-search-my-support-groups" />{search && <button type="button" onClick={() => setSearch('')} aria-label="Clear search" className="grid h-8 w-8 place-items-center rounded-full hover:bg-secondary" data-testid="button-clear-my-support-group-search"><X className="h-4 w-4" /></button>}</label>
-          {groups.length ? <section className="grid min-w-0 gap-3 sm:grid-cols-2" aria-label="Available support groups">{groups.map((group) => <GroupCard key={group.id} group={group} />)}</section>
-            : <EmptyPanel title="No groups match" icon={<Search className="h-6 w-6" />}><p>Try a different group name, course or recent message.</p></EmptyPanel>}</>}
-  </main>;
 }
 
 function SupportLearnerRow({ learner, checked, onChange }: { learner: GuideSupportLearner; checked: boolean; onChange: () => void }) {
@@ -242,13 +198,21 @@ export function GuideSupportPage() {
 }
 
 function GroupAttachment({ attachment, onError, onPreview }: { attachment: SupportGroupMessage['attachments'][number]; onError: (message: string) => void; onPreview: (url: string, name: string) => void }) {
-  const query = useDownloadSupportGroupAttachment(attachment.id, { query: { enabled: false, queryKey: getDownloadSupportGroupAttachmentQueryKey(attachment.id) } });
+  // Images load straight into the chat as thumbnails, as in a phone messenger; documents download on tap.
+  const query = useDownloadSupportGroupAttachment(attachment.id, { query: { enabled: attachment.isImage, staleTime: Infinity, queryKey: getDownloadSupportGroupAttachmentQueryKey(attachment.id) } });
+  const [thumb, setThumb] = useState('');
+  useEffect(() => {
+    if (!attachment.isImage || !query.data) return;
+    const url = URL.createObjectURL(query.data);
+    setThumb(url);
+    return () => URL.revokeObjectURL(url);
+  }, [attachment.isImage, query.data]);
   async function open() {
     onError('');
     try {
-      const result = await query.refetch();
-      if (!result.data) throw new Error('This file could not be opened. Try again.');
-      const url = URL.createObjectURL(result.data);
+      const blob = attachment.isImage && query.data ? query.data : (await query.refetch()).data;
+      if (!blob) throw new Error('This file could not be opened. Try again.');
+      const url = URL.createObjectURL(blob);
       if (attachment.isImage) onPreview(url, attachment.fileName);
       else {
         const a = document.createElement('a'); a.href = url; a.download = attachment.fileName; a.rel = 'noopener'; a.click();
@@ -256,7 +220,16 @@ function GroupAttachment({ attachment, onError, onPreview }: { attachment: Suppo
       }
     } catch (error) { onError(errMsg(error)); }
   }
-  return <Button type="button" variant="outline" size="sm" onClick={() => void open()} disabled={query.isFetching} className="min-h-10 max-w-full justify-start" data-testid={`button-open-group-attachment-${attachment.id}`}>{attachment.isImage ? <ImageIcon className="mr-2 h-4 w-4 shrink-0" /> : <FileText className="mr-2 h-4 w-4 shrink-0" />}{query.isFetching ? 'Opening file…' : attachment.isImage ? 'View image' : `Open ${attachment.fileName}`}</Button>;
+  if (attachment.isImage && !query.isError) return <button type="button" onClick={() => void open()} aria-label={`View image ${attachment.fileName}`} className="block w-72 max-w-full overflow-hidden rounded-xl bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`button-open-group-attachment-${attachment.id}`}>
+    {thumb ? <img src={thumb} alt={attachment.fileName} className="max-h-72 w-full object-cover" />
+      : <span className="grid h-44 w-full animate-pulse place-items-center text-xs text-muted-foreground"><ImageIcon className="h-6 w-6" /><span className="sr-only">Loading image</span></span>}
+  </button>;
+  const ext = (attachment.fileName.split('.').pop() ?? '').slice(0, 4).toUpperCase();
+  return <button type="button" onClick={() => void open()} disabled={query.isFetching} className="flex w-72 max-w-full items-center gap-3 rounded-xl bg-background/70 p-2.5 text-left transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-70" data-testid={`button-open-group-attachment-${attachment.id}`}>
+    <span className="grid h-10 w-9 shrink-0 place-items-center rounded-md bg-[hsl(var(--support-moss))] text-[9px] font-black text-white">{attachment.isImage ? <ImageIcon className="h-4 w-4" /> : ext || <FileText className="h-4 w-4" />}</span>
+    <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold text-foreground">{attachment.fileName}</span><span className="block text-[11px] text-muted-foreground">{formatBytes(attachment.size)}{ext ? ` · ${ext}` : ''}</span></span>
+    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border text-muted-foreground">{query.isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}<span className="sr-only">{query.isFetching ? 'Opening file' : `Download ${attachment.fileName}`}</span></span>
+  </button>;
 }
 
 function GroupAudioNote({ attachment }: { attachment: SupportGroupMessage['attachments'][number] }) {
@@ -313,12 +286,19 @@ function QuestionThread({ question, messages, groupId }: { question: SupportGrou
   </article>;
 }
 
-function MessageItem({ message, own, groupId, messages, onReply, onSaveEdit, onDelete, onReact, onPreview, busy }: {
+const NAME_TONES = ['text-[hsl(var(--support-moss))]', 'text-primary', 'text-[hsl(var(--ledger))]'];
+function nameTone(id: string) { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return NAME_TONES[h % NAME_TONES.length]; }
+function clock(iso: string) { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); }
+
+function MessageItem({ message, own, firstInRun, groupId, messages, onReply, onJump, onSaveEdit, onDelete, onReact, onPreview, busy }: {
   message: SupportGroupMessage;
   own: boolean;
+  /** First message of a run from one sender: shows the name, avatar and bubble tail. */
+  firstInRun: boolean;
   groupId: string;
   messages: SupportGroupMessage[];
   onReply: (message: SupportGroupMessage) => void;
+  onJump: (messageId: string) => void;
   onSaveEdit: (messageId: string, body: string) => Promise<void>;
   onDelete: (messageId: string) => Promise<void>;
   onReact: (messageId: string, reaction: ChatReactionInputReaction) => void;
@@ -335,35 +315,52 @@ function MessageItem({ message, own, groupId, messages, onReply, onSaveEdit, onD
     if (!draft.trim() || draft.trim() === message.body) { setEditing(false); return; }
     try { await onSaveEdit(message.id, draft.trim()); setEditing(false); } catch { /* Keep the draft open; the chat shows the error. */ }
   }
-  if (message.kind === 'question') return <div className="support-message w-full max-w-3xl">
+  if (message.kind === 'question') return <div id={`group-message-${message.id}`} className="support-message group relative mx-auto mt-2 w-full max-w-3xl rounded-2xl">
     <QuestionThread question={message} messages={messages} groupId={groupId} />
     {!message.deletedAt && <ReactionPills messageId={message.id} values={message.reactions} onToggle={(reaction) => onReact(message.id, reaction)} disabled={busy} />}
-    {!message.deletedAt && <MessageToolbar messageId={message.id} canReply onReply={() => onReply(message)} canEdit={false} canDelete={false} onEdit={() => {}} onDelete={async () => {}} onReact={(reaction) => onReact(message.id, reaction)} busy={busy} />}
+    {!message.deletedAt && <MessageToolbar floating className="right-3" messageId={message.id} canReply onReply={() => onReply(message)} canEdit={false} canDelete={false} onEdit={() => {}} onDelete={async () => {}} onReact={(reaction) => onReact(message.id, reaction)} busy={busy} />}
   </div>;
-  return <div className={`group flex w-full items-end gap-2.5 ${own ? 'justify-end' : 'justify-start'}`} data-testid={`support-message-row-${message.id}`}>
-    {!own && <span className="mb-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-[10px] font-black text-primary-foreground" aria-hidden="true">{initials(message.senderName)}</span>}
-    <article className={`support-message w-fit max-w-[min(42rem,calc(100%-2.75rem))] min-w-0 rounded-2xl px-3.5 py-3 shadow-sm transition-shadow group-hover:shadow-md sm:px-4 ${own ? 'rounded-br-md border border-[hsl(var(--support-moss))]/15 bg-[hsl(var(--support-wash))]/70' : 'rounded-bl-md border border-border/75 bg-card'}`} data-testid={`support-message-${message.id}`}>
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><span className="text-xs font-bold text-primary">{message.senderName}{own ? ' · You' : message.senderRole === 'guide' ? ' · Guide' : ''}</span><span className="flex items-center gap-2">{message.editedAt && !message.deletedAt && <span className="text-[10px] text-muted-foreground">Edited</span>}<time className="text-[10px] tabular-nums text-muted-foreground" dateTime={message.createdAt}>{stamp(message.createdAt)}</time></span></div>
-      {message.replyToMessageId && <div className="mb-2 rounded-lg border-l-2 border-[hsl(var(--support-moss))] bg-background/75 px-2.5 py-1.5 text-xs" data-testid={`quote-group-message-${message.id}`}>
+  const plainText = !message.deletedAt && !editing && message.kind === 'text' && !!message.body && !message.attachments.length;
+  const meta = <span className="flex items-center justify-end gap-1 whitespace-nowrap text-[10px] leading-none text-muted-foreground">
+    {message.editedAt && !message.deletedAt && <span>Edited</span>}
+    <time className="tabular-nums" dateTime={message.createdAt} title={stamp(message.createdAt)}>{clock(message.createdAt)}</time>
+    {own && !message.deletedAt && <span className="inline-flex" title={message.readByCount > 0 ? `Seen by ${message.readByCount}` : 'Sent'} data-testid={`status-group-read-${message.id}`}>
+      {message.readByCount > 0 ? <CheckCheck className="h-3.5 w-3.5 text-[hsl(var(--ledger))]" aria-hidden /> : <Check className="h-3.5 w-3.5" aria-hidden />}
+      <span className="sr-only">{message.readByCount > 0 ? `Seen by ${message.readByCount}` : 'Sent'}</span>
+    </span>}
+  </span>;
+  const bubbleTone = own ? 'bg-[hsl(var(--support-wash))]' : 'bg-card';
+  return <div id={`group-message-${message.id}`} className={`flex w-full items-start gap-2 ${own ? 'justify-end' : 'justify-start'} ${firstInRun ? 'mt-2.5' : ''}`} data-testid={`support-message-row-${message.id}`}>
+    {!own && (firstInRun
+      ? <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[10px] font-black ${AVATAR_TONES[parseInt(message.senderId.replace(/\D/g, '').slice(-3) || '0', 10) % AVATAR_TONES.length]}`} aria-hidden="true">{initials(message.senderName)}</span>
+      : <span className="w-8 shrink-0" aria-hidden="true" />)}
+    <article className={`support-message group relative w-fit min-w-[6rem] max-w-[min(36rem,calc(100%-2.5rem))] rounded-xl px-2.5 py-1.5 shadow-[0_1px_1.5px_hsl(232_30%_20%/.13)] ${bubbleTone} ${firstInRun ? (own ? 'rounded-tr-none' : 'rounded-tl-none') : ''}`} data-testid={`support-message-${message.id}`}>
+      {firstInRun && <span aria-hidden="true" className={`absolute top-0 h-3 w-2 ${bubbleTone} ${own ? '-right-2 [clip-path:polygon(0_0,100%_0,0_100%)]' : '-left-2 [clip-path:polygon(0_0,100%_0,100%_100%)]'}`} />}
+      {own ? <span className="sr-only">You</span> : firstInRun && <p className={`mb-0.5 text-xs font-bold ${nameTone(message.senderId)}`}>{message.senderName}{message.senderRole === 'guide' && <span className="ml-1.5 rounded bg-primary/10 px-1 py-px text-[10px] font-bold text-primary">Guide</span>}</p>}
+      {message.replyToMessageId && <button type="button" onClick={() => onJump(message.replyToMessageId!)} className="mb-1 block w-full min-w-0 rounded-lg border-l-4 border-[hsl(var(--support-moss))] bg-foreground/[.05] px-2.5 py-1.5 text-left text-xs hover:bg-foreground/[.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`quote-group-message-${message.id}`}>
         <span className="font-bold text-[hsl(var(--support-moss))]">{replyPreview?.senderName ?? 'Earlier message'}</span>
-        <p className="mt-0.5 truncate text-muted-foreground">{replyPreview?.deletedAt ? 'This message was deleted.' : replyPreview?.body || 'Message'}</p>
-      </div>}
-      {message.deletedAt ? <p className="text-sm italic text-muted-foreground" data-testid={`text-group-deleted-${message.id}`}>This message was deleted.</p>
-        : editing ? <div className="space-y-2">
+        <span className="mt-0.5 line-clamp-2 block text-muted-foreground">{replyPreview?.deletedAt ? 'This message was deleted.' : replyPreview?.body || (replyPreview?.attachments.length ? 'Attachment' : 'Message')}</span>
+      </button>}
+      {message.deletedAt ? <p className="flex items-center gap-1.5 text-sm italic text-muted-foreground" data-testid={`text-group-deleted-${message.id}`}><Ban className="h-3.5 w-3.5" />This message was deleted.</p>
+        : editing ? <div className="w-[min(30rem,70vw)] space-y-2 py-1">
           <textarea value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={5000} rows={3} autoFocus aria-label="Edit message" data-testid={`input-edit-group-message-${message.id}`} className="min-h-20 w-full resize-y rounded-xl border border-input bg-background px-3 py-2 text-sm leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
           <div className="flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={() => { setEditing(false); setDraft(message.body); }} disabled={busy} data-testid={`button-cancel-group-edit-${message.id}`}>Cancel</Button><Button type="button" size="sm" onClick={() => void saveEdit()} disabled={busy || !draft.trim()} data-testid={`button-save-group-edit-${message.id}`}>{busy ? 'Saving…' : 'Save'}</Button></div>
         </div>
-        : message.kind === 'meeting' ? <div className="rounded-xl border border-[hsl(var(--support-moss))]/25 bg-background/80 p-3.5">
+        : message.kind === 'meeting' ? <div className="mt-0.5 w-72 max-w-full rounded-xl bg-background/75 p-3">
           <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[hsl(var(--support-wash))] text-[hsl(var(--support-moss))]"><Video className="h-5 w-5" /></span><div className="min-w-0 flex-1"><p className="font-bold text-primary">Group Meet</p>{message.meetingStartsAt && <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" />{stamp(message.meetingStartsAt)}</p>}{message.meetingAgenda && <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">{message.meetingAgenda}</p>}</div></div>
-          {message.meetingUrl && <a href={message.meetingUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[hsl(var(--support-moss))] px-4 text-sm font-bold text-white hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`link-join-group-meet-${message.id}`}>Open Meet <ArrowUpRight className="h-4 w-4" /></a>}
-        </div> : <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{message.body}</p>}
-      {!message.deletedAt && message.attachments.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{message.attachments.map((file) => <span key={file.id} className="min-w-0">{file.contentType.startsWith('audio/')
+          {message.meetingUrl && <a href={message.meetingUrl} target="_blank" rel="noreferrer" className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[hsl(var(--support-moss))] px-4 text-sm font-bold text-white hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`link-join-group-meet-${message.id}`}>Join Meet <ArrowUpRight className="h-4 w-4" /></a>}
+        </div> : null}
+      {!message.deletedAt && !editing && message.attachments.length > 0 && <div className="mt-0.5 space-y-1.5">{message.attachments.map((file) => <div key={file.id} className="min-w-0">{file.contentType.startsWith('audio/')
         ? <GroupAudioNote attachment={file} />
-        : <GroupAttachment attachment={file} onError={setAttachmentError} onPreview={onPreview} />}<span className="ml-2 break-all text-xs text-muted-foreground">{file.fileName} · {formatBytes(file.size)}</span></span>)}</div>}
-      {attachmentError && <p role="alert" className="mt-2 text-xs text-destructive">{attachmentError}</p>}
+        : <GroupAttachment attachment={file} onError={setAttachmentError} onPreview={onPreview} />}</div>)}</div>}
+      {!message.deletedAt && !editing && message.kind === 'text' && message.body && <p className={`flow-root whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground ${message.attachments.length ? 'mt-1.5' : ''}`}>
+        {message.body}
+        {plainText && <span className="relative top-1.5 float-right ml-3">{meta}</span>}
+      </p>}
+      {attachmentError && <p role="alert" className="mt-1.5 text-xs text-destructive">{attachmentError}</p>}
+      {!plainText && <div className="mt-1">{meta}</div>}
       {!message.deletedAt && <ReactionPills messageId={message.id} values={message.reactions} onToggle={(reaction) => onReact(message.id, reaction)} disabled={busy} />}
-      {own && !message.deletedAt && <p className="mt-1.5 flex items-center justify-end gap-1 text-[10px] text-muted-foreground" data-testid={`status-group-read-${message.id}`}>{message.readByCount > 0 ? <><CheckCheck className="h-3.5 w-3.5 text-[hsl(var(--support-moss))]" />Seen by {message.readByCount}</> : 'Sent'}</p>}
-      {!message.deletedAt && <MessageToolbar messageId={message.id} canReply onReply={() => onReply(message)} canEdit={own && message.kind === 'text'} canDelete={own && message.kind === 'text'} onEdit={() => { setDraft(message.body); setEditing(true); }} onDelete={() => onDelete(message.id)} onReact={(reaction) => onReact(message.id, reaction)} busy={busy} />}
+      {!message.deletedAt && !editing && <MessageToolbar floating className={own ? 'right-2' : 'left-2'} messageId={message.id} canReply onReply={() => onReply(message)} canEdit={own && message.kind === 'text'} canDelete={own && message.kind === 'text'} onEdit={() => { setDraft(message.body); setEditing(true); }} onDelete={() => onDelete(message.id)} onReact={(reaction) => onReact(message.id, reaction)} busy={busy} />}
     </article>
   </div>;
 }
@@ -380,18 +377,40 @@ function MemberPanel({ group, members, onUpdate }: { group: SupportGroup; member
   return <form onSubmit={submit} className="space-y-3 rounded-xl border border-border bg-background p-4" data-testid="form-manage-group-members">
     <h3 className="font-bold text-primary">Manage members</h3><p className="text-xs leading-relaxed text-muted-foreground">Only you, as the creating guide, can add or remove learners.</p>
     <div className="space-y-2">{members.map((member) => <label key={member.userId} className="flex min-h-11 items-center gap-3 rounded-lg border border-border bg-card px-3 text-sm"><input type="checkbox" checked={removed.includes(member.userId)} onChange={() => setRemoved((prev) => prev.includes(member.userId) ? prev.filter((id) => id !== member.userId) : [...prev, member.userId])} className="h-4 w-4 accent-destructive" /><span className="min-w-0 flex-1 truncate">{member.name}</span><span className="text-xs text-muted-foreground">Remove</span></label>)}</div>
-    <div className="block"><p className="mb-1.5 text-xs font-bold">Add learners from this course</p><div className="max-h-44 space-y-1 overflow-y-auto">{review.isLoading ? <p className="text-xs text-muted-foreground">Loading learners…</p> : review.isError ? <div className="text-xs text-destructive"><p>Learners could not load.</p><button type="button" onClick={() => void review.refetch()} className="mt-1 min-h-9 rounded-lg px-2 font-bold underline underline-offset-2">Try again</button></div> : candidates.length ? candidates.map((learner) => <label key={learner.enrollmentId} className="flex min-h-11 items-center gap-3 rounded-lg border border-border bg-card px-3 text-sm"><input type="checkbox" checked={selected.includes(learner.enrollmentId)} onChange={() => setSelected((prev) => prev.includes(learner.enrollmentId) ? prev.filter((id) => id !== learner.enrollmentId) : prev.length < 20 ? [...prev, learner.enrollmentId] : prev)} className="h-4 w-4 accent-[hsl(var(--support-moss))]" /><span className="min-w-0 flex-1 truncate">{learner.name}</span></label>) : <p className="rounded-lg bg-card p-3 text-xs text-muted-foreground">All assigned learners are already in this group.</p>}</div></div>
+    <div className="block"><p className="mb-1.5 text-xs font-bold">Add learners from this course</p><div className="support-scroll max-h-44 space-y-1 overflow-y-auto">{review.isLoading ? <p className="text-xs text-muted-foreground">Loading learners…</p> : review.isError ? <div className="text-xs text-destructive"><p>Learners could not load.</p><button type="button" onClick={() => void review.refetch()} className="mt-1 min-h-9 rounded-lg px-2 font-bold underline underline-offset-2">Try again</button></div> : candidates.length ? candidates.map((learner) => <label key={learner.enrollmentId} className="flex min-h-11 items-center gap-3 rounded-lg border border-border bg-card px-3 text-sm"><input type="checkbox" checked={selected.includes(learner.enrollmentId)} onChange={() => setSelected((prev) => prev.includes(learner.enrollmentId) ? prev.filter((id) => id !== learner.enrollmentId) : prev.length < 20 ? [...prev, learner.enrollmentId] : prev)} className="h-4 w-4 accent-[hsl(var(--support-moss))]" /><span className="min-w-0 flex-1 truncate">{learner.name}</span></label>) : <p className="rounded-lg bg-card p-3 text-xs text-muted-foreground">All assigned learners are already in this group.</p>}</div></div>
     {error && <p role="alert" className="text-xs text-destructive">{error}</p>}{saved && <p role="status" className="text-xs font-semibold text-[hsl(var(--support-moss))]">Member list updated.</p>}
     <Button type="submit" variant="outline" className="min-h-11 w-full" disabled={selected.length === 0 && removed.length === 0 || review.isLoading} data-testid="button-save-group-members"><Check className="mr-2 h-4 w-4" />Save member changes</Button>
   </form>;
 }
 
-function GroupComposer({ group, canGuide, afterSend, replyingTo, onClearReply }: {
+const EMOJIS = ['😀', '😂', '😊', '😍', '🤔', '😅', '😮', '😢', '🙏', '👍', '👏', '🙌', '🎉', '🔥', '💯', '❤️', '💡', '✅', '❌', '📌', '📎', '📊', '📚', '✍️'];
+const roundIcon = 'grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
+
+function PendingFile({ file, index, onRemove }: { file: File; index: number; onRemove: () => void }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    if (!file.type.startsWith('image/')) return;
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file]);
+  return <li className="relative flex min-w-0 max-w-[15rem] items-center gap-2 rounded-xl border border-border bg-background p-1.5 pr-9">
+    {url ? <img src={url} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+      : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[hsl(var(--support-wash))] text-[hsl(var(--support-moss))]"><FileText className="h-5 w-5" /></span>}
+    <span className="min-w-0"><span className="block truncate text-xs font-semibold">{file.name}</span><span className="block text-[10px] text-muted-foreground">{formatBytes(file.size)}</span></span>
+    <button type="button" onClick={onRemove} aria-label={`Remove ${file.name}`} className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-destructive" data-testid={`button-remove-group-file-${index}`}><X className="h-3.5 w-3.5" /></button>
+  </li>;
+}
+
+function GroupComposer({ group, canGuide, afterSend, replyingTo, onClearReply, droppedFiles, onDroppedFilesTaken }: {
   group: SupportGroup;
   canGuide: boolean;
   afterSend: (message: SupportGroupMessage) => void;
   replyingTo: SupportGroupMessage | null;
   onClearReply: () => void;
+  /** Files dropped onto the conversation; the composer adds them to the next message. */
+  droppedFiles: File[] | null;
+  onDroppedFilesTaken: () => void;
 }) {
   const send = useSendSupportGroupMessage();
   const upload = useRequestSupportGroupUpload();
@@ -404,10 +423,13 @@ function GroupComposer({ group, canGuide, afterSend, replyingTo, onClearReply }:
   const [optionsText, setOptionsText] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [voiceNote, setVoiceNote] = useState<{ file: File; duration: number } | null>(null);
+  const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
   const typingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typingActive = useRef(false);
   const lastTypingSent = useRef(0);
@@ -429,14 +451,45 @@ function GroupComposer({ group, canGuide, afterSend, replyingTo, onClearReply }:
     }
   }
   useEffect(() => () => { if (typingTimeout.current) clearTimeout(typingTimeout.current); }, []);
+  // The message box grows with the text, up to about six lines, like a phone messenger.
+  useLayoutEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [body, mode]);
+  // Reply focuses the message box.
+  useEffect(() => { if (replyingTo) textRef.current?.focus(); }, [replyingTo]);
+  function addFiles(list: File[]) {
+    if (!list.length) return;
+    setError(''); setNotice(''); setMode('text');
+    const room = voiceNote ? 4 : 5;
+    const merged = [...files];
+    for (const file of list) if (!merged.some((f) => f.name === file.name && f.size === file.size)) merged.push(file);
+    if (merged.length > room) setError('You can add up to 5 files to one message.');
+    setFiles(merged.slice(0, room));
+  }
+  useEffect(() => {
+    if (!droppedFiles) return;
+    addFiles(droppedFiles);
+    onDroppedFilesTaken();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [droppedFiles]);
+  function insertEmoji(emoji: string) {
+    const el = textRef.current;
+    const start = el?.selectionStart ?? body.length;
+    const end = el?.selectionEnd ?? body.length;
+    setBody(body.slice(0, start) + emoji + body.slice(end));
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(start + emoji.length, start + emoji.length); });
+  }
   async function post(event: React.FormEvent) {
     event.preventDefault(); setError(''); setNotice('');
     if (!body.trim() && mode === 'text' && !files.length && !voiceNote) { setError('Write a message, attach a file or record a voice note first.'); return; }
-     if (mode === 'meeting') {
-       try { const parsed = new URL(url); if (parsed.protocol !== 'https:' || parsed.hostname !== 'meet.google.com' || parsed.port || parsed.username || parsed.password || !/^\/[a-z0-9-]+\/?$/i.test(parsed.pathname)) throw new Error('Use a valid Google Meet link.'); } catch { setError('Use a valid link from meet.google.com.'); return; }
+    if (mode === 'meeting') {
+      try { const parsed = new URL(url); if (parsed.protocol !== 'https:' || parsed.hostname !== 'meet.google.com' || parsed.port || parsed.username || parsed.password || !/^\/[a-z0-9-]+\/?$/i.test(parsed.pathname)) throw new Error('Use a valid Google Meet link.'); } catch { setError('Use a valid link from meet.google.com.'); return; }
     }
     const options = optionsText.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-     if (mode === 'question' && questionType === 'multiple_choice' && (options.length < 2 || options.length > 6 || options.some((option) => option.length > 200) || new Set(options.map((s) => s.toLowerCase())).size !== options.length)) { setError('Add 2–6 different options of 200 characters or less, one on each line.'); return; }
+    if (mode === 'question' && questionType === 'multiple_choice' && (options.length < 2 || options.length > 6 || options.some((option) => option.length > 200) || new Set(options.map((s) => s.toLowerCase())).size !== options.length)) { setError('Add 2–6 different options of 200 characters or less, one on each line.'); return; }
     setBusy(true);
     try {
       const uploadTokens: string[] = [];
@@ -462,40 +515,83 @@ function GroupComposer({ group, canGuide, afterSend, replyingTo, onClearReply }:
       setTyping(false); onClearReply();
       setBody(''); setFiles([]); setVoiceNote(null); setUrl(''); setStartsAt(''); setAgenda(''); setOptionsText('');
       if (inputRef.current) inputRef.current.value = '';
-      setNotice(mode === 'question' ? 'Question shared. It is for learning, not grading.' : 'Your message is shared with the group.');
+      if (imageInputRef.current) imageInputRef.current.value = '';
+      // Text messages confirm themselves with a tick on the bubble; guide actions say what happened.
+      if (mode !== 'text') { setNotice(mode === 'question' ? 'Question shared. It is for learning, not grading.' : 'Meet details posted to the group.'); setMode('text'); }
+      textRef.current?.focus();
     } catch (cause) { setError(errMsg(cause)); }
     finally { setBusy(false); }
   }
-  return <form onSubmit={post} className="space-y-3 border-t border-border bg-card p-3 sm:p-4" data-testid="form-group-message">
-    {replyingTo && <div className="flex items-center gap-3 rounded-xl border border-[hsl(var(--support-moss))]/20 bg-[hsl(var(--support-wash))]/45 px-3 py-2" data-testid="banner-reply-to-group-message">
-      <span className="h-8 w-1 rounded-full bg-[hsl(var(--support-moss))]" />
+  const sending = busy || send.isPending || upload.isPending;
+  const sendLabel = sending ? 'Sending…' : mode === 'question' ? 'Share question' : mode === 'meeting' ? 'Post Meet details' : 'Send message';
+  const hasContent = mode !== 'text' || !!body.trim() || files.length > 0 || !!voiceNote;
+  return <form onSubmit={post} className="space-y-2 border-t border-border bg-card px-2 py-2 sm:px-3" data-testid="form-group-message">
+    {replyingTo && <div className="flex items-center gap-3 rounded-xl border-l-4 border-[hsl(var(--support-moss))] bg-[hsl(var(--support-wash))]/55 px-3 py-2" data-testid="banner-reply-to-group-message">
       <div className="min-w-0 flex-1"><p className="text-xs font-bold text-[hsl(var(--support-moss))]">Replying to {replyingTo.senderName}</p><p className="truncate text-xs text-muted-foreground">{replyingTo.deletedAt ? 'This message was deleted.' : replyingTo.body || 'Message'}</p></div>
-      <button type="button" onClick={onClearReply} aria-label="Cancel reply" className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-card" data-testid="button-cancel-group-reply"><X className="h-4 w-4" /></button>
+      <button type="button" onClick={onClearReply} aria-label="Cancel reply" className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-card" data-testid="button-cancel-group-reply"><X className="h-4 w-4" /></button>
     </div>}
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Message type">
-      <button type="button" aria-pressed={mode === 'text'} className={`${softButton} ${mode === 'text' ? 'border-primary/30 bg-primary/5' : ''}`} onClick={() => setMode('text')} data-testid="button-compose-text"><MessageCircle className="h-4 w-4" />Message</button>
-      {canGuide && <><button type="button" aria-pressed={mode === 'meeting'} className={`${softButton} ${mode === 'meeting' ? 'border-primary/30 bg-primary/5' : ''}`} onClick={() => setMode('meeting')} data-testid="button-compose-meeting"><Video className="h-4 w-4" />Meet</button><button type="button" aria-pressed={mode === 'question'} className={`${softButton} ${mode === 'question' ? 'border-primary/30 bg-primary/5' : ''}`} onClick={() => setMode('question')} data-testid="button-compose-question"><MessageCircle className="h-4 w-4" />Ask a question</button></>}
+    {mode !== 'text' && <div className="space-y-3 rounded-2xl border border-[hsl(var(--support-moss))]/20 bg-[hsl(var(--support-wash))]/35 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="flex items-center gap-2 text-sm font-bold text-primary">{mode === 'meeting' ? <><Video className="h-4 w-4 text-[hsl(var(--support-moss))]" />Share a Google Meet</> : <><MessageCircle className="h-4 w-4 text-[hsl(var(--support-moss))]" />Ask the group a question</>}</p>
+        <button type="button" onClick={() => { setMode('text'); setError(''); }} aria-label="Back to message" title="Back to message" className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-card" data-testid="button-compose-text"><X className="h-4 w-4" /></button>
+      </div>
+      {mode === 'meeting' && <div className="grid gap-3 sm:grid-cols-2"><label className="block sm:col-span-2"><span className="mb-1.5 block text-xs font-bold">Google Meet link</span><input type="url" required value={url} onChange={(e) => setUrl(e.target.value)} className={inputClass} placeholder="https://meet.google.com/..." data-testid="input-group-meet-url" /></label><label className="block"><span className="mb-1.5 block text-xs font-bold">Date and time</span><input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className={inputClass} data-testid="input-group-meet-date" /></label><label className="block"><span className="mb-1.5 block text-xs font-bold">Agenda</span><input value={agenda} onChange={(e) => setAgenda(e.target.value)} maxLength={1000} className={inputClass} placeholder="What will the group discuss?" data-testid="input-group-meet-agenda" /></label></div>}
+      {mode === 'question' && <div className="space-y-3"><label className="block"><span className="mb-1.5 block text-xs font-bold">Question for the group</span><textarea required value={body} onChange={(e) => setBody(e.target.value)} maxLength={1200} rows={3} className={inputClass} placeholder="Invite learners to explain their thinking…" data-testid="input-group-question" /></label><label className="block"><span className="mb-1.5 block text-xs font-bold">Response type</span><select value={questionType} onChange={(e) => setQuestionType(e.target.value as typeof questionType)} className={inputClass} data-testid="select-group-question-type"><option value="open_response">Open response</option><option value="multiple_choice">Choose an option</option></select></label>{questionType === 'multiple_choice' && <label className="block"><span className="mb-1.5 block text-xs font-bold">Options, one per line</span><textarea value={optionsText} onChange={(e) => setOptionsText(e.target.value)} rows={3} className={inputClass} placeholder={'First option\nSecond option'} data-testid="input-group-question-options" /></label>}<p className="text-xs leading-relaxed text-[hsl(var(--support-moss))]">Responses are shared with group members. This is a formative question, not a grade.</p></div>}
+    </div>}
+    {mode === 'text' && files.length > 0 && <ul className="flex flex-wrap gap-2" aria-label="Files to send" data-testid="list-group-pending-files">{files.map((file, index) => <PendingFile key={`${file.name}-${file.size}`} file={file} index={index} onRemove={() => setFiles((current) => current.filter((_, i) => i !== index))} />)}</ul>}
+    {error && <p role="alert" className="px-1 text-xs text-destructive" data-testid="status-group-send-error">{error}</p>}
+    {notice && <p role="status" className="px-1 text-xs font-semibold text-[hsl(var(--support-moss))]" data-testid="status-group-send-success">{notice}</p>}
+    <input ref={inputRef} type="file" multiple accept={ACCEPTED.join(',')} onChange={(e) => { addFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }} className="sr-only" tabIndex={-1} aria-hidden="true" id="group-file-input" data-testid="input-group-attachments" />
+    <input ref={imageInputRef} type="file" multiple accept={ACCEPTED.filter((type) => type.startsWith('image/')).join(',')} onChange={(e) => { addFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }} className="sr-only" tabIndex={-1} aria-hidden="true" data-testid="input-group-images" />
+    <div className="flex items-end gap-1 sm:gap-1.5">
+      {mode === 'text' && !recording && !voiceNote && <>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><button type="button" disabled={sending} aria-label="Attach files" title="Attach files" className={roundIcon} data-testid="button-open-group-attach"><Paperclip className="h-5 w-5" /></button></DropdownMenuTrigger>
+          <DropdownMenuContent align="start" side="top" className="w-56 rounded-xl">
+            <DropdownMenuItem onSelect={() => imageInputRef.current?.click()} data-testid="button-attach-group-images"><ImageIcon className="h-4 w-4 text-[hsl(var(--support-moss))]" />Photos</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => inputRef.current?.click()} data-testid="button-attach-group-documents"><FileText className="h-4 w-4 text-[hsl(var(--support-moss))]" />Document</DropdownMenuItem>
+            {canGuide && <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => { setMode('meeting'); setError(''); }} data-testid="button-compose-meeting"><Video className="h-4 w-4 text-[hsl(var(--support-moss))]" />Google Meet</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => { setMode('question'); setError(''); }} data-testid="button-compose-question"><MessageCircle className="h-4 w-4 text-[hsl(var(--support-moss))]" />Ask a question</DropdownMenuItem>
+            </>}
+            <DropdownMenuSeparator />
+            <p className="px-2 py-1.5 text-[11px] text-muted-foreground">Up to 5 files · 10 MB each</p>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Popover>
+          <PopoverTrigger asChild><button type="button" aria-label="Add an emoji" title="Emoji" className={`${roundIcon} hidden sm:grid`} data-testid="button-open-group-emoji"><Smile className="h-5 w-5" /></button></PopoverTrigger>
+          <PopoverContent side="top" align="start" className="w-auto rounded-2xl p-2">
+            <div className="grid grid-cols-8 gap-0.5" role="group" aria-label="Choose an emoji">{EMOJIS.map((emoji) => <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} aria-label={`Insert ${emoji}`} className="grid h-9 w-9 place-items-center rounded-lg text-xl transition-transform hover:scale-110 hover:bg-secondary">{emoji}</button>)}</div>
+          </PopoverContent>
+        </Popover>
+        <label className="sr-only" htmlFor="group-message-body">Write a message</label>
+        <textarea ref={textRef} id="group-message-body" value={body} rows={1}
+          onChange={(e) => { setBody(e.target.value); setTyping(true); }} onBlur={() => setTyping(false)}
+          onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }}
+          onPaste={(event) => { const pasted = Array.from(event.clipboardData.files); if (pasted.length) { event.preventDefault(); addFiles(pasted); } }}
+          maxLength={5000} placeholder="Type a message"
+          className="block max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-[1.375rem] border border-input bg-background px-4 py-2.5 text-sm leading-6 text-foreground placeholder:text-muted-foreground focus-visible:border-[hsl(var(--support-moss))]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--support-moss))]/15"
+          data-testid="input-group-message" />
+      </>}
+      {mode === 'text' && <VoiceNoteRecorder compact file={voiceNote?.file ?? null} duration={voiceNote?.duration ?? 0} onChange={(file, duration) => setVoiceNote(file ? { file, duration } : null)} onRecordingChange={setRecording} disabled={sending || files.length >= 5} testId="support-group" />}
+      {mode !== 'text' && <span className="flex-1" />}
+      {!recording && (mode === 'text'
+        ? <button type="submit" disabled={sending} title={sendLabel} className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-white shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60 ${hasContent ? 'bg-[hsl(var(--support-moss))] hover:brightness-95' : 'bg-[hsl(var(--support-moss))]/55'}`} data-testid="button-send-group-message">
+          {sending ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Send className="h-5 w-5 translate-x-px" aria-hidden />}<span className="sr-only">{sendLabel}</span>
+        </button>
+        : <Button type="submit" disabled={sending} className="min-h-11 rounded-full bg-[hsl(var(--support-moss))] hover:bg-[hsl(var(--support-moss))]/90" data-testid="button-send-group-message"><Send className="mr-2 h-4 w-4" />{sendLabel}</Button>)}
     </div>
-    {mode === 'text' && <><label className="sr-only" htmlFor="group-message-body">Write a message</label><textarea id="group-message-body" value={body} onChange={(e) => { setBody(e.target.value); setTyping(true); }} onBlur={() => setTyping(false)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} maxLength={5000} rows={3} className={`${inputClass} resize-y`} placeholder="Share a thought, question or useful detail…" data-testid="input-group-message" />
-      <div className="flex flex-wrap items-center gap-2"><input ref={inputRef} type="file" multiple accept={ACCEPTED.join(',')} onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, voiceNote ? 4 : 5))} className="sr-only" id="group-file-input" data-testid="input-group-attachments" /><label htmlFor="group-file-input" className={`${softButton} cursor-pointer`}><Paperclip className="h-4 w-4" />Attach files</label><span className="text-xs text-muted-foreground">Up to 5 files · audio notes up to 5 MB</span></div>
-      <VoiceNoteRecorder file={voiceNote?.file ?? null} duration={voiceNote?.duration ?? 0} onChange={(file, duration) => setVoiceNote(file ? { file, duration } : null)} disabled={busy || send.isPending || upload.isPending || mode !== 'text' || files.length >= 5} testId="support-group" />
-      {files.length > 0 && <p className="text-xs text-muted-foreground">{files.map((f) => f.name).join(' · ')}</p>}</>}
-    {mode === 'meeting' && <div className="grid gap-3 sm:grid-cols-2"><label className="block sm:col-span-2"><span className="mb-1.5 block text-sm font-bold">Google Meet link</span><input type="url" required value={url} onChange={(e) => setUrl(e.target.value)} className={inputClass} placeholder="https://meet.google.com/..." data-testid="input-group-meet-url" /></label><label className="block"><span className="mb-1.5 block text-sm font-bold">Date and time</span><input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className={inputClass} data-testid="input-group-meet-date" /></label><label className="block"><span className="mb-1.5 block text-sm font-bold">Agenda</span><input value={agenda} onChange={(e) => setAgenda(e.target.value)} maxLength={1000} className={inputClass} placeholder="What will the group discuss?" data-testid="input-group-meet-agenda" /></label></div>}
-     {mode === 'question' && <div className="space-y-3"><label className="block"><span className="mb-1.5 block text-sm font-bold">Question for the group</span><textarea required value={body} onChange={(e) => setBody(e.target.value)} maxLength={1200} rows={3} className={inputClass} placeholder="Invite learners to explain their thinking…" data-testid="input-group-question" /></label><label className="block"><span className="mb-1.5 block text-sm font-bold">Response type</span><select value={questionType} onChange={(e) => setQuestionType(e.target.value as typeof questionType)} className={inputClass} data-testid="select-group-question-type"><option value="open_response">Open response</option><option value="multiple_choice">Choose an option</option></select></label>{questionType === 'multiple_choice' && <label className="block"><span className="mb-1.5 block text-sm font-bold">Options, one per line</span><textarea value={optionsText} onChange={(e) => setOptionsText(e.target.value)} rows={3} className={inputClass} placeholder={'First option\\nSecond option'} data-testid="input-group-question-options" /></label>}<p className="rounded-lg bg-[hsl(var(--support-wash))]/70 p-3 text-xs leading-relaxed text-[hsl(var(--support-moss))]">Responses are shared with group members. This is a formative question, not a grade.</p></div>}
-    {error && <p role="alert" className="text-sm text-destructive" data-testid="status-group-send-error">{error}</p>}{notice && <p role="status" className="text-xs font-semibold text-[hsl(var(--support-moss))]" data-testid="status-group-send-success">{notice}</p>}
-    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[11px] leading-relaxed text-muted-foreground">{mode === 'text' ? 'Only group members and the creating guide can see this space.' : 'Guide action · visible only in this private group.'}</p><Button type="submit" disabled={busy || send.isPending || upload.isPending} className="min-h-11" data-testid="button-send-group-message"><Send className="mr-2 h-4 w-4" />{busy ? 'Sharing…' : mode === 'question' ? 'Share question' : mode === 'meeting' ? 'Post Meet details' : 'Send message'}</Button></div>
   </form>;
 }
 
-export function SupportGroupPage() {
-  const { groupId = '' } = useParams<{ groupId: string }>();
+function GroupChat({ groupId, infoOpen, enrollments, className = '' }: { groupId: string; infoOpen: boolean; enrollments: Enrollment[]; className?: string }) {
   const [, setLocation] = useLocation();
-  const { user, isLoading: authLoading } = useAuth();
+  const { user } = useAuth();
   const qc = useQueryClient();
   const messageKey = useMemo(() => getListSupportGroupMessagesQueryKey(groupId), [groupId]);
   const groupsKey = useMemo(() => getListSupportGroupsQueryKey(), []);
   const query = useListSupportGroupMessages(groupId, { query: { enabled: !!user && !!groupId, queryKey: messageKey } });
-  const groupListQuery = useListSupportGroups({ query: { enabled: !!user, queryKey: groupsKey } });
   const manage = useUpdateGuideSupportGroupMembers();
   const editMessage = useEditSupportGroupMessage();
   const deleteMessage = useDeleteSupportGroupMessage();
@@ -529,15 +625,20 @@ export function SupportGroupPage() {
     }));
   }, [groupId, groupsKey, messageKey, qc, user]);
   const endRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const atBottom = useRef(true);
+  const seenCount = useRef(0);
+  const [showJump, setShowJump] = useState(false);
+  const [unseen, setUnseen] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [droppedFiles, setDroppedFiles] = useState<File[] | null>(null);
   const [messageSearchOpen, setMessageSearchOpen] = useState(false);
   const [messageSearch, setMessageSearch] = useState('');
-  const [groupSearch, setGroupSearch] = useState('');
   const [replyingTo, setReplyingTo] = useState<SupportGroupMessage | null>(null);
   const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
   const [chatActionError, setChatActionError] = useState('');
   const [typingPeers, setTypingPeers] = useState<string[]>([]);
   const typingTimeouts = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  useTitle(data?.group.name || 'Support group');
   useEffect(() => () => { if (preview?.url) URL.revokeObjectURL(preview.url); }, [preview?.url]);
 
   useEffect(() => {
@@ -594,7 +695,38 @@ export function SupportGroupPage() {
       typingTimeouts.current.clear();
     };
   }, [cacheIncomingMessage, groupId, groupsKey, messageKey, qc, setLocation, user]);
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [data?.messages.length]);
+  // Scroll the message list itself to the newest message; scrollIntoView would also move the window past the header.
+  useEffect(() => { seenCount.current = 0; atBottom.current = true; setUnseen(0); setShowJump(false); }, [groupId]);
+  // Like a phone messenger: follow new messages while you are at the bottom, or when you sent them; otherwise
+  // count them on the "jump to latest" button instead of pulling you away from what you are reading.
+  useEffect(() => {
+    const list = listRef.current;
+    const messages = data?.messages ?? [];
+    if (!list) return;
+    const first = seenCount.current === 0;
+    const grew = messages.length > seenCount.current;
+    seenCount.current = messages.length;
+    if (!grew) return;
+    if (first || atBottom.current || messages.at(-1)?.senderId === user?.id) {
+      list.scrollTo({ top: list.scrollHeight, behavior: first ? 'auto' : 'smooth' });
+      setUnseen(0);
+    } else setUnseen((count) => count + 1);
+  }, [data?.messages, user?.id]);
+  function onListScroll() {
+    const list = listRef.current;
+    if (!list) return;
+    atBottom.current = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+    setShowJump(!atBottom.current);
+    if (atBottom.current) setUnseen(0);
+  }
+  function jumpToLatest() { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }); setUnseen(0); }
+  function jumpToMessage(messageId: string) {
+    const list = listRef.current;
+    const target = document.getElementById(`group-message-${messageId}`);
+    if (!list || !target) return;
+    list.scrollTo({ top: target.offsetTop - list.clientHeight / 3, behavior: 'smooth' });
+    target.classList.remove('msg-flash'); void target.offsetWidth; target.classList.add('msg-flash');
+  }
   async function saveMessage(messageId: string, body: string) {
     setChatActionError('');
     try { cacheIncomingMessage(await editMessage.mutateAsync({ groupId, messageId, data: { body } })); }
@@ -630,75 +762,72 @@ export function SupportGroupPage() {
   const messagesByDay = new Map<string, SupportGroupMessage[]>();
   for (const message of visibleMessages) {
     const date = new Date(message.createdAt);
-    const day = Number.isNaN(date.getTime()) ? 'Earlier' : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+    const today = new Date(); const yesterday = new Date(Date.now() - 86_400_000);
+    const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+    const day = Number.isNaN(date.getTime()) ? 'Earlier' : sameDay(date, today) ? 'Today' : sameDay(date, yesterday) ? 'Yesterday'
+      : date.toLocaleDateString('en-IN', { weekday: date.getTime() > Date.now() - 6 * 86_400_000 ? 'long' : undefined, day: 'numeric', month: 'long', year: date.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
     const items = messagesByDay.get(day) ?? [];
     items.push(message);
     messagesByDay.set(day, items);
   }
-  const visibleGroups = (groupListQuery.data ?? []).filter((group) => {
-    const term = groupSearch.trim().toLocaleLowerCase();
-    return !term || [group.name, group.courseTitle, group.lastMessagePreview].join(' ').toLocaleLowerCase().includes(term);
-  });
   const messageActionsBusy = editMessage.isPending || deleteMessage.isPending || toggleReaction.isPending;
-  if (authLoading) return <main className="mx-auto max-w-6xl p-4 sm:p-8"><PageSkeleton /></main>;
-  if (!user) return <main className="mx-auto max-w-4xl p-4 sm:p-8"><EmptyPanel title="Sign in to open this group" icon={<LockKeyhole className="h-6 w-6" />}><p>Group conversations are private. Sign in with an invited account to continue.</p><Button asChild variant="outline" className="mt-4"><Link href="/login">Sign in</Link></Button></EmptyPanel></main>;
-  return <main className="mx-auto max-w-6xl space-y-4 p-3 pb-24 sm:space-y-5 sm:p-6">
-     <Link href="/support-groups" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-bold text-[hsl(var(--support-moss))] hover:bg-[hsl(var(--support-wash))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:hidden" data-testid="link-back-support-groups"><ArrowLeft className="h-4 w-4" />All groups</Link>
-    {query.isLoading ? <div className="space-y-3" aria-label="Loading group conversation" aria-busy="true"><div className="h-36 animate-pulse rounded-2xl bg-card" /><div className="h-[26rem] animate-pulse rounded-2xl bg-card" /></div>
-      : query.isError || !data ? <ErrorPanel title="This group could not be opened" message={errMsg(query.error)} onRetry={() => void query.refetch()} />
+  if (!user) return null;
+  const enrollment = data ? enrollments.find((item) => item.course.id === data.group.courseId) : undefined;
+  const chatHref = `/support-groups/${encodeURIComponent(groupId)}`;
+  const openInfo = () => setLocation(`${chatHref}/info`);
+  return <div className={`relative flex min-h-0 min-w-0 flex-col bg-background ${className}`}>
+    {query.isLoading ? <div className="flex min-h-[70dvh] flex-1 flex-col lg:min-h-0" aria-label="Loading group conversation" aria-busy="true"><div className="h-16 shrink-0 animate-pulse border-b border-border bg-card" /><div className="chat-wallpaper flex-1" /></div>
+      : query.isError || !data ? <div className="p-4"><ErrorPanel title="This group could not be opened" message={errMsg(query.error)} onRetry={() => void query.refetch()} /></div>
         : <>
-          <header className="support-enter rounded-2xl border border-border bg-card">
-            <div className="flex flex-wrap items-start justify-between gap-3 p-4 sm:p-6">
-              <div className="flex min-w-0 items-start gap-3"><span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[hsl(var(--support-wash))] text-[hsl(var(--support-moss))]"><UsersRound className="h-6 w-6" /></span><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[.12em] text-[hsl(var(--support-moss))]">{data.group.courseTitle}</p><h1 className="mt-1 break-words font-display text-2xl font-black leading-tight text-primary sm:text-3xl">{data.group.name}</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">{data.group.purpose}</p></div></div>
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[hsl(var(--support-moss))]/20 bg-[hsl(var(--support-wash))]/60 px-3 py-2 text-xs font-semibold text-[hsl(var(--support-moss))]"><LockKeyhole className="h-3.5 w-3.5" />Private group</span>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground sm:px-6"><span className="flex flex-wrap gap-x-3 gap-y-1"><span>{data.members.length} members</span><span>Guide: {data.group.guideName}</span><span>{data.messages.length} messages</span></span><span>Only group members and the creating guide can read this</span></div>
-          </header>
-          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[15rem_minmax(0,1fr)_17rem]">
-            <aside className="hidden min-w-0 xl:block">
-              <section className="overflow-hidden rounded-2xl border border-border bg-card" aria-label="Your course group conversations">
-                <header className="border-b border-border px-3.5 py-4">
-                  <h2 className="font-display font-bold text-primary">Course groups</h2>
-                  <p className="mt-1 text-xs text-muted-foreground">{groupListQuery.data?.length ?? 0} available to you</p>
-                  <label className="mt-3 flex min-h-10 items-center gap-2 rounded-xl border border-border bg-background px-3 focus-within:border-[hsl(var(--support-moss))]/40 focus-within:ring-2 focus-within:ring-[hsl(var(--support-moss))]/10">
-                    <Search className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="sr-only">Search course groups</span>
-                    <input value={groupSearch} onChange={(event) => setGroupSearch(event.target.value)} placeholder="Search groups" className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground" data-testid="input-search-support-groups" />
-                    {groupSearch && <button type="button" onClick={() => setGroupSearch('')} aria-label="Clear group search" className="grid h-7 w-7 place-items-center rounded-full hover:bg-secondary" data-testid="button-clear-support-group-search"><X className="h-3.5 w-3.5" /></button>}
-                  </label>
-                </header>
-                <nav className="max-h-[68dvh] space-y-1 overflow-y-auto p-2" aria-label="Choose a group conversation">
-                  {groupListQuery.isLoading ? <div className="space-y-2 p-1" aria-busy="true" aria-label="Loading groups">{[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-xl bg-secondary/50" />)}</div>
-                    : groupListQuery.isError ? <div className="p-3 text-xs text-muted-foreground"><p>Groups did not load.</p><button type="button" onClick={() => void groupListQuery.refetch()} className="mt-2 min-h-9 font-bold text-primary underline underline-offset-4" data-testid="button-retry-group-list">Try again</button></div>
-                      : visibleGroups.length ? visibleGroups.map((group) => <GroupConversationLink key={group.id} group={group} selected={group.id === groupId} />)
-                        : <p className="p-3 text-xs leading-relaxed text-muted-foreground">{groupSearch ? 'No groups match that search.' : 'Groups you can access will appear here.'}</p>}
-                </nav>
-              </section>
-            </aside>
-            <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-background" aria-label="Group conversation">
-              <div className="flex min-h-14 items-center justify-between gap-2 border-b border-border bg-card px-3.5 sm:px-4">
-                <div className="min-w-0"><h2 className="font-bold text-primary">{data.group.name}</h2><p className="truncate text-[11px] text-muted-foreground">{data.members.length} members · {data.group.guideName} guides this space</p></div>
-                <div className="flex shrink-0 items-center gap-2"><span className="hidden text-xs text-muted-foreground sm:inline">{data.messages.length} messages</span><button type="button" onClick={() => { setMessageSearchOpen((open) => !open); setMessageSearch(''); }} aria-label={messageSearchOpen ? 'Close group message search' : 'Search group messages'} aria-expanded={messageSearchOpen} className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-background text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-toggle-group-message-search"><Search className="h-4 w-4" /></button></div>
+          {infoOpen && <GroupInfoPanel group={data.group} members={data.members} messages={data.messages} enrollment={enrollment} onClose={() => setLocation(chatHref)}
+            manage={data.group.canManageMembers ? <MemberPanel group={data.group} members={data.members} onUpdate={updateMembers} /> : undefined} className="min-h-[70dvh] flex-1 lg:min-h-0" />}
+          {/* The chat stays mounted while the info page is open, so a draft or scroll position survives. */}
+          <section className={`relative min-h-0 min-w-0 flex-1 flex-col ${infoOpen ? 'hidden' : 'flex'}`} aria-label="Group conversation"
+            onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true); } }}
+            onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
+            onDrop={(event) => { if (!event.dataTransfer.files.length) return; event.preventDefault(); setDragging(false); setDroppedFiles(Array.from(event.dataTransfer.files)); }}>
+              {dragging && <div className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-[hsl(var(--support-moss))] bg-[hsl(var(--support-wash))]/90 text-center" aria-hidden="true"><span><Paperclip className="mx-auto h-7 w-7 text-[hsl(var(--support-moss))]" /><span className="mt-2 block font-bold text-primary">Drop files to share them</span><span className="block text-xs text-muted-foreground">Images and documents, up to 5 at a time</span></span></div>}
+              <div className="flex min-h-16 shrink-0 items-center gap-1 border-b border-border bg-card px-2 py-1.5 sm:gap-2 sm:px-3">
+                <Link href="/support-groups" aria-label="All groups" title="All groups" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden" data-testid="link-back-support-groups"><ArrowLeft className="h-5 w-5" /></Link>
+                <h2 className="sr-only">{data.group.name}</h2>
+                <button type="button" onClick={openInfo} aria-label={`Open group info for ${data.group.name}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-1.5 py-1 text-left transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-group-header-info">
+                  <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-black ${groupTone(data.group.id)}`} aria-hidden>{groupInitials(data.group.name)}</span>
+                  <span className="min-w-0">
+                    <span className="flex min-w-0 items-center gap-2"><span className="truncate font-display font-bold text-primary">{data.group.name}</span><span className="hidden shrink-0 sm:inline-flex"><ThreadStatus group={data.group} /></span></span>
+                    {typingPeers.length > 0
+                      ? <span className="block truncate text-[11px] font-semibold text-[hsl(var(--support-moss))]">{typingPeers.length === 1 ? `${typingPeers[0]} is typing…` : `${typingPeers.length} people are typing…`}</span>
+                      : <span className="block truncate text-[11px] text-muted-foreground">{data.members.length} members · {data.group.guideName} guides this space</span>}
+                  </span>
+                </button>
+                <button type="button" onClick={() => { setMessageSearchOpen((open) => !open); setMessageSearch(''); }} aria-label={messageSearchOpen ? 'Close group message search' : 'Search group messages'} aria-expanded={messageSearchOpen} className="grid h-10 w-10 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-toggle-group-message-search"><Search className="h-5 w-5" /></button>
+                <button type="button" onClick={openInfo} aria-label="Group info and analytics" title="Group info" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-open-group-info"><Info className="h-5 w-5" /></button>
               </div>
+              <SharedSpaceNote group={data.group} />
               {messageSearchOpen && <label className="flex min-h-11 items-center gap-2 border-b border-border bg-card px-3 sm:px-4"><Search className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="sr-only">Search messages in this group</span><input autoFocus value={messageSearch} onChange={(event) => setMessageSearch(event.target.value)} placeholder="Search messages, people or files" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" data-testid="input-search-group-messages" />{messageSearch && <button type="button" onClick={() => setMessageSearch('')} aria-label="Clear message search" className="grid h-8 w-8 place-items-center rounded-full hover:bg-secondary" data-testid="button-clear-group-message-search"><X className="h-4 w-4" /></button>}</label>}
               {chatActionError && <p role="alert" className="border-b border-destructive/20 bg-destructive/5 px-4 py-2 text-xs font-medium text-destructive" data-testid="status-group-message-action-error">{chatActionError}</p>}
-              <div className="support-scroll flex min-h-64 max-h-[64dvh] flex-col gap-2.5 overflow-y-auto bg-secondary/35 p-3 sm:gap-3 sm:p-5" aria-live="polite">
+              <div className="relative min-h-0 lg:flex-1">
+              <div ref={listRef} onScroll={onListScroll} className="chat-wallpaper support-scroll relative flex h-[52dvh] min-h-72 flex-col gap-1 sm:h-[64dvh] lg:h-full lg:min-h-0 overflow-y-auto px-2.5 pb-3 pt-1 sm:px-5" aria-live="polite">
                 {!data.messages.length ? <div className="my-auto rounded-2xl border border-dashed border-border bg-card p-6 text-center"><MessageCircle className="mx-auto h-6 w-6 text-[hsl(var(--support-moss))]" /><p className="mt-3 font-bold text-primary">A quiet start</p><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Share a useful question, resource or next step with the group.</p></div>
                   : !visibleMessages.length ? <div className="m-auto py-10 text-center"><Search className="mx-auto h-6 w-6 text-muted-foreground" /><p className="mt-3 text-sm font-semibold text-primary">No messages found</p><p className="mt-1 text-xs text-muted-foreground">Try another word or file name.</p></div>
-                    : Array.from(messagesByDay.entries()).map(([day, dayMessages]) => <div key={day} className="space-y-3">
-                      <div className="flex items-center gap-3 py-1"><span className="h-px flex-1 bg-border/70" /><span className="rounded-full border border-border bg-card px-3 py-1 text-[10px] font-semibold text-muted-foreground">{day}</span><span className="h-px flex-1 bg-border/70" /></div>
-                      {dayMessages.map((message) => <MessageItem key={message.id} message={message} own={message.senderId === user.id} groupId={groupId} messages={data.messages} onReply={setReplyingTo} onSaveEdit={saveMessage} onDelete={removeMessage} onReact={reactToMessage} onPreview={(url, name) => setPreview({ url, name })} busy={messageActionsBusy} />)}
+                    : Array.from(messagesByDay.entries()).map(([day, dayMessages]) => <div key={day} className="space-y-1">
+                      <div className="sticky top-1 z-10 flex justify-center py-1.5"><span className="rounded-lg bg-card/95 px-3 py-1 text-[11px] font-semibold text-muted-foreground shadow-[0_1px_1.5px_hsl(232_30%_20%/.13)]">{day}</span></div>
+                      {dayMessages.map((message, index) => {
+                        const before = dayMessages[index - 1];
+                        const firstInRun = !before || before.senderId !== message.senderId || before.kind === 'question' || message.kind === 'question'
+                          || new Date(message.createdAt).getTime() - new Date(before.createdAt).getTime() > 5 * 60_000;
+                        return <MessageItem key={message.id} message={message} own={message.senderId === user.id} firstInRun={firstInRun} groupId={groupId} messages={data.messages} onReply={setReplyingTo} onJump={jumpToMessage} onSaveEdit={saveMessage} onDelete={removeMessage} onReact={reactToMessage} onPreview={(url, name) => setPreview({ url, name })} busy={messageActionsBusy} />;
+                      })}
                     </div>)}
-                {typingPeers.length > 0 && <div className="flex items-center gap-2 rounded-xl bg-card/80 px-3 py-2 text-xs font-medium text-muted-foreground" role="status" data-testid="status-group-typing"><span className="flex gap-1"><span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[hsl(var(--support-moss))]" /><span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[hsl(var(--support-moss))] [animation-delay:120ms]" /><span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[hsl(var(--support-moss))] [animation-delay:240ms]" /></span>{typingPeers.length === 1 ? `${typingPeers[0]} is typing…` : `${typingPeers.length} people are typing…`}</div>}
+                {typingPeers.length > 0 && <div className="mt-2 flex w-fit items-center gap-2 rounded-xl rounded-tl-none bg-card px-3 py-2.5 text-xs font-medium text-muted-foreground shadow-[0_1px_1.5px_hsl(232_30%_20%/.13)]" role="status" data-testid="status-group-typing"><span className="flex gap-1"><span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[hsl(var(--support-moss))]" /><span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[hsl(var(--support-moss))] [animation-delay:120ms]" /><span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[hsl(var(--support-moss))] [animation-delay:240ms]" /></span>{typingPeers.length === 1 ? `${typingPeers[0]} is typing…` : `${typingPeers.length} people are typing…`}</div>}
                 <div ref={endRef} />
               </div>
-              <GroupComposer group={data.group} canGuide={!!user.isGuide && data.group.canManageMembers} afterSend={cacheIncomingMessage} replyingTo={replyingTo} onClearReply={() => setReplyingTo(null)} />
-            </section>
-            <aside className="space-y-3">
-              <section className="rounded-2xl border border-border bg-card p-4" aria-label="Group members"><h2 className="flex items-center gap-2 font-bold text-primary"><UsersRound className="h-4 w-4 text-[hsl(var(--support-moss))]" />Members</h2><ul className="mt-3 space-y-2">{data.members.map((member) => <li key={member.userId} className="flex min-w-0 items-center gap-2.5"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-secondary text-[11px] font-bold text-primary">{initials(member.name)}</span><span className="min-w-0 flex-1 truncate text-sm font-semibold">{member.name}</span>{member.userId === data.group.guideId && <span className="text-[10px] font-bold text-[hsl(var(--support-moss))]">Guide</span>}</li>)}</ul></section>
-              <MemberPanel group={data.group} members={data.members} onUpdate={updateMembers} />
-              <p className="rounded-xl border border-border bg-card p-3 text-xs leading-relaxed text-muted-foreground"><ShieldCheck className="mr-1 inline h-3.5 w-3.5 text-[hsl(var(--support-moss))]" />Shared with invited members and the creating guide. This space does not use one-to-one mentorship messages.</p>
-            </aside>
-          </div>
+              {showJump && <button type="button" onClick={jumpToLatest} aria-label={unseen ? `Jump to latest, ${unseen} new` : 'Jump to latest message'} className="absolute bottom-3 right-3 z-10 grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-muted-foreground shadow-md transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-jump-latest-group-message">
+                <ChevronDown className="h-5 w-5" />
+                {unseen > 0 && <span className="absolute -top-1.5 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-[hsl(var(--support-moss))] px-1 text-[10px] font-bold text-white">{unseen}</span>}
+              </button>}
+              </div>
+              <GroupComposer group={data.group} canGuide={!!user.isGuide && data.group.canManageMembers} afterSend={cacheIncomingMessage} replyingTo={replyingTo} onClearReply={() => setReplyingTo(null)} droppedFiles={droppedFiles} onDroppedFilesTaken={() => setDroppedFiles(null)} />
+          </section>
           {preview && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-primary/85 p-3 backdrop-blur-sm sm:p-8" role="dialog" aria-modal="true" aria-label={`Image preview: ${preview.name}`} onClick={() => setPreview(null)} data-testid="dialog-group-image-preview">
             <div className="relative max-h-full w-full max-w-5xl overflow-hidden rounded-2xl border border-white/20 bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
               <div className="flex min-w-0 items-center justify-between gap-3 border-b border-border px-4 py-3"><p className="min-w-0 truncate text-sm font-semibold text-primary">{preview.name}</p><button type="button" onClick={() => setPreview(null)} aria-label="Close image preview" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-primary hover:bg-secondary" data-testid="button-close-group-image-preview"><X className="h-5 w-5" /></button></div>
@@ -706,5 +835,31 @@ export function SupportGroupPage() {
             </div>
           </div>}
         </>}
+  </div>;
+}
+
+export function SupportGroupsPage() {
+  // One screen for every course group, like a desktop messenger: the group list on the left, the open chat beside
+  // it, and the group's info and analytics at /support-groups/:id/info. All three addresses render this component,
+  // so moving between them keeps the chat's draft and scroll position.
+  const [location] = useLocation();
+  const parts = location.split('/').filter(Boolean);
+  let groupId = '';
+  try { groupId = parts[0] === 'support-groups' && parts[1] ? decodeURIComponent(parts[1]) : ''; } catch { groupId = ''; }
+  const infoOpen = !!groupId && parts[2] === 'info';
+  const { user, isLoading: authLoading } = useAuth();
+  const query = useListSupportGroups({ query: { enabled: !!user, queryKey: getListSupportGroupsQueryKey() } });
+  // A student's own progress in each group's course; guides have no enrolment here.
+  const enrollments = useListEnrollments({ query: { enabled: !!user && !user.isGuide, queryKey: getListEnrollmentsQueryKey() } });
+  const groups = query.data ?? [];
+  const selected = groups.find((group) => group.id === groupId);
+  useTitle(selected ? (infoOpen ? `${selected.name} · Group info` : selected.name) : 'Course groups');
+  if (authLoading) return <main className="mx-auto max-w-6xl p-4 sm:p-8"><PageSkeleton /></main>;
+  if (!user) return <main className="mx-auto max-w-4xl p-4 sm:p-8"><EmptyPanel title="Sign in to view course groups" icon={<LockKeyhole className="h-6 w-6" />}><p>Groups are private. Sign in with an invited account to see the groups you can access.</p><Button asChild variant="outline" className="mt-4"><Link href="/login">Sign in</Link></Button></EmptyPanel></main>;
+  return <main className="pb-24 lg:pb-0 xl:-mx-4 xl:-mt-6">
+    <div className="grid min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_1px_2px_hsl(232_55%_28%/.04),0_14px_34px_-26px_hsl(232_55%_28%/.35)] lg:h-[calc(100dvh-6.5rem)] lg:min-h-[34rem] lg:max-h-[60rem] lg:grid-cols-[19rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]">
+      <GroupSidebar groups={groups} isLoading={query.isLoading} isError={query.isError} onRetry={() => void query.refetch()} selectedId={groupId} canCreate={!!user.isGuide} className={groupId ? 'hidden lg:flex' : 'flex'} />
+      {groupId ? <GroupChat groupId={groupId} infoOpen={infoOpen} enrollments={enrollments.data ?? []} /> : <NoGroupSelected className="hidden lg:grid" />}
+    </div>
   </main>;
 }

@@ -1624,6 +1624,42 @@ export interface SupportGroupMember {
   joinedAt: string;
 }
 
+export type SupportGroupInsightsFiles = {
+  /** @minimum 0 */
+  documents: number;
+  /** @minimum 0 */
+  datasets: number;
+  /** @minimum 0 */
+  images: number;
+  /** @minimum 0 */
+  audio: number;
+};
+
+/**
+ * Counted from the group's own messages. Deleted messages are not counted.
+ */
+export interface SupportGroupInsights {
+  /**
+     * Messages sent on each of the last 14 days, oldest first; the last entry is the last 24 hours.
+     * @items.minimum 0
+     */
+  activity: number[];
+  /**
+     * Messages sent in the 14 days before those.
+     * @minimum 0
+     */
+  previousActivityTotal: number;
+  files: SupportGroupInsightsFiles;
+  /** @minimum 0 */
+  questionCount: number;
+  /** @minimum 0 */
+  meetingCount: number;
+  /** @nullable */
+  nextMeetingAt: string | null;
+  /** Up to three distinct names of the most recent message senders, newest first. */
+  recentSenders: string[];
+}
+
 export interface SupportGroup {
   id: string;
   courseId: string;
@@ -1642,6 +1678,7 @@ export interface SupportGroup {
   lastMessageAt: string | null;
   canManageMembers: boolean;
   createdAt: string;
+  insights: SupportGroupInsights;
 }
 
 export interface SupportGroupMembershipResponse {
