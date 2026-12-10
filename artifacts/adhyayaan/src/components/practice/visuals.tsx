@@ -1,4 +1,4 @@
-import { Check, Mountain, Sprout, Workflow } from 'lucide-react';
+import { Mountain, Sprout, Workflow } from 'lucide-react';
 
 /** Visual pieces for the Practice page. Every shape is drawn from the learner's own practice data. */
 
@@ -85,39 +85,31 @@ const LEVELS = [
 ];
 
 /** The three practice levels, the learner's next level and the rule for moving between them. */
-export function LevelPath({ current, scored }: { current: number; scored: boolean }) {
+export function LevelPath({ value, suggested, disabled, onChange }: {
+  value: number | null;
+  suggested: number | undefined;
+  disabled: boolean;
+  onChange: (level: number) => void;
+}) {
   return (
-    <ol className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] md:items-center md:gap-2" aria-label="Practice levels" data-testid="practice-level-path">
-      {LEVELS.flatMap((level, i) => {
-        const here = level.n === current;
-        const done = level.n < current;
-        const Icon = done ? Check : level.icon;
-        const step = (
-          <li key={level.name} aria-current={here ? 'step' : undefined}
-            className={`flex min-w-0 items-center gap-3 rounded-xl border px-3.5 py-3 transition-colors ${here ? 'border-primary/30 bg-primary/[.04] shadow-[0_6px_20px_-14px_hsl(232_55%_28%/.6)]' : 'border-transparent'}`}>
-            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border ${here ? 'border-primary bg-primary text-primary-foreground' : done ? 'border-[hsl(var(--ledger)/.35)] bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]' : 'border-border bg-card text-muted-foreground'}`} aria-hidden>
-              <Icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
+    <fieldset disabled={disabled} className="grid gap-3 md:grid-cols-3" aria-labelledby="level-heading" data-testid="practice-level-path">
+      {LEVELS.map((level) => {
+        const selected = value === level.n;
+        return (
+          <label key={level.name} className={`flex min-w-0 cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-3 transition-colors focus-within:ring-2 focus-within:ring-ring ${selected ? 'border-primary bg-primary/[.04]' : 'border-border hover:border-primary/40'}`}>
+            <input type="radio" name="practice-level" value={level.n} checked={selected} onChange={() => onChange(level.n)} className="sr-only" />
+            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border ${selected ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground'}`} aria-hidden>
+              <level.icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
             </span>
             <span className="min-w-0">
-              <span className="flex flex-wrap items-center gap-x-2 text-[11px] font-bold tabular-nums text-muted-foreground">
-                0{level.n}{here && <span className="rounded-full bg-accent/10 px-1.5 py-px text-[10px] uppercase tracking-wider text-accent">{scored ? 'Your next set' : 'Your first set'}</span>}
-                {done && <span className="sr-only">Passed</span>}
-              </span>
-              <span className={`block text-sm font-bold leading-tight ${here || done ? 'text-primary' : 'text-foreground/70'}`}>{level.name}</span>
+              <span className="block text-sm font-bold leading-tight text-primary">{level.name}</span>
               <span className="block text-xs text-muted-foreground">{level.what}</span>
+              {suggested === level.n && <span className="text-xs font-semibold text-accent">Suggested</span>}
             </span>
-          </li>
+          </label>
         );
-        if (i === LEVELS.length - 1) return [step];
-        return [step, (
-          <li key={`gap-${i}`} aria-hidden className="hidden items-center gap-1.5 px-1 md:flex">
-            <span className={`h-px w-6 ${level.n < current ? 'bg-[hsl(var(--ledger))]' : 'bg-border'}`} />
-            <span className="whitespace-nowrap rounded-full border border-border bg-card px-2 py-0.5 text-[10px] font-bold tabular-nums text-muted-foreground">4 of 5</span>
-            <span className={`h-px w-6 ${level.n < current ? 'bg-[hsl(var(--ledger))]' : 'bg-border'}`} />
-          </li>
-        )];
       })}
-    </ol>
+    </fieldset>
   );
 }
 
@@ -171,13 +163,13 @@ export function SkillRadar({ stats }: { stats: Record<string, { c: number; t: nu
 }
 
 /** Scores of the last sets, oldest to newest, out of the number of questions. */
-export function ScoreTrend({ scores, outOf = 5 }: { scores: number[]; outOf?: number }) {
-  if (scores.length < 2) return null;
-  const W = 260, H = 80, pad = 8, step = (W - pad * 2) / (scores.length - 1);
-  const pts = scores.map((s, i) => [pad + i * step, H - pad - (s / outOf) * (H - pad * 2)] as const);
+export function ScoreTrend({ percentages }: { percentages: number[] }) {
+  if (percentages.length < 2) return null;
+  const W = 260, H = 80, pad = 8, step = (W - pad * 2) / (percentages.length - 1);
+  const pts = percentages.map((percent, i) => [pad + i * step, H - pad - (percent / 100) * (H - pad * 2)] as const);
   const d = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-20 w-full" preserveAspectRatio="none" role="img" aria-label={`Scores of your last ${scores.length} sets, oldest first: ${scores.join(', ')} out of ${outOf}`}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-20 w-full" preserveAspectRatio="none" role="img" aria-label={`Scores of your last ${percentages.length} sets, oldest first: ${percentages.map((percent) => `${Math.round(percent)}%`).join(', ')}`}>
       {[0, 0.5, 1].map((f) => <line key={f} x1={0} x2={W} y1={pad + f * (H - pad * 2)} y2={pad + f * (H - pad * 2)} stroke={INK.rule} strokeDasharray={f === 1 ? undefined : '3 5'} vectorEffect="non-scaling-stroke" />)}
       <path d={`${d}L${pts[pts.length - 1]![0]},${H - pad}L${pad},${H - pad}Z`} fill={INK.teal} opacity={0.1} />
       <path d={d} fill="none" stroke={INK.teal} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />

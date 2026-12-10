@@ -139,7 +139,7 @@ export default function CoursePage() {
           <QuickLink href={`/study/${c.id}`} testId="link-course-study" icon={<BookOpenText className="h-5 w-5" />} tone="bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]"
             kicker="Open to everyone" title="Read the study book" sub="Chapters, activities and teach-backs with Adhya. Reading is separate from internship hours." />
           <QuickLink href={`/practice?course=${c.id}`} testId="link-course-practice" icon={<Dumbbell className="h-5 w-5" />} tone="bg-[hsl(var(--turmeric)/.3)] text-primary"
-            kicker="Adaptive practice" title="Test yourself" sub="Five questions that adapt to your score. Sign-in required." />
+            kicker="Adaptive practice" title="Test yourself" sub="Choose your level and question count. Sign-in required." />
         </aside>
 
         <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-2">

@@ -46,6 +46,7 @@ import {
   UpdateGuideSupportGroupMembersParams,
   UpdateGuideSupportGroupMembersResponse,
 } from "@workspace/api-zod";
+import { ACTIVITY_DAYS, activityByDay, countFiles, recentSenders } from "../lib/support-group-insights";
 import { checkAssessment, requireGuide, requireLearner } from "../lib/auth";
 import { courses, findCourse } from "../lib/catalog";
 import { enrollmentViews } from "../lib/learning";
@@ -156,6 +157,7 @@ async function groupView(group: GroupRow, user: Learner) {
   const guide = guideRow[0];
   if (!course || !guide) return null;
   const latest = latestRows[0];
+  const insights = await groupInsights(group.id);
   return {
     id: group.id,
     courseId: group.courseId,
@@ -171,6 +173,39 @@ async function groupView(group: GroupRow, user: Learner) {
     lastMessageAt: latest?.createdAt.toISOString() ?? null,
     canManageMembers: user.role === "guide" && user.id === group.guideId,
     createdAt: group.createdAt.toISOString(),
+    insights,
+  };
+}
+
+/** Activity, shared files and upcoming meetings for a group card, counted from messages that are not deleted. */
+async function groupInsights(groupId: string) {
+  const live = and(eq(supportGroupMessages.groupId, groupId), isNull(supportGroupMessages.deletedAt));
+  const age = sql<number>`floor(extract(epoch from (now() - ${supportGroupMessages.createdAt})) / 86400)::int`;
+  const [ages, files, kinds, nextMeeting, senders] = await Promise.all([
+    db.select({ age, total: count() }).from(supportGroupMessages)
+      .where(and(live, sql`${supportGroupMessages.createdAt} > now() - make_interval(days => ${ACTIVITY_DAYS * 2})`))
+      .groupBy(age),
+    db.select({ contentType: supportGroupAttachments.contentType }).from(supportGroupAttachments)
+      .innerJoin(supportGroupMessages, eq(supportGroupMessages.id, supportGroupAttachments.messageId))
+      .where(live),
+    db.select({ kind: supportGroupMessages.kind, total: count() }).from(supportGroupMessages)
+      .where(and(live, inArray(supportGroupMessages.kind, ["question", "meeting"])))
+      .groupBy(supportGroupMessages.kind),
+    db.select({ startsAt: supportGroupMessages.meetingStartsAt }).from(supportGroupMessages)
+      .where(and(live, eq(supportGroupMessages.kind, "meeting"), sql`${supportGroupMessages.meetingStartsAt} >= now()`))
+      .orderBy(asc(supportGroupMessages.meetingStartsAt)).limit(1),
+    db.select({ name: learners.name }).from(supportGroupMessages)
+      .innerJoin(learners, eq(learners.id, supportGroupMessages.senderId))
+      .where(live).orderBy(desc(supportGroupMessages.createdAt)).limit(20),
+  ]);
+  const kindTotal = (kind: string) => Number(kinds.find((row) => row.kind === kind)?.total ?? 0);
+  return {
+    ...activityByDay(ages.map((row) => ({ age: Number(row.age), total: Number(row.total) }))),
+    files: countFiles(files.map((row) => row.contentType)),
+    questionCount: kindTotal("question"),
+    meetingCount: kindTotal("meeting"),
+    nextMeetingAt: nextMeeting[0]?.startsAt?.toISOString() ?? null,
+    recentSenders: recentSenders(senders.map((row) => row.name)),
   };
 }
 
@@ -220,6 +255,8 @@ async function messageViews(groupId: string, viewerId: string, limit = 100) {
         size: attachment.size,
         downloadUrl: `/api/support-groups/attachments/${attachment.id}`,
         isImage: attachment.contentType.startsWith("image/"),
+        // Course-group files are not end-to-end encrypted; the shared attachment schema requires the flag.
+        encrypted: false,
       })),
     };
   });
@@ -793,6 +830,8 @@ router.post("/support-groups/:groupId/messages", async (req, res): Promise<void>
         size: attachment.size,
         downloadUrl: `/api/support-groups/attachments/${attachment.id}`,
         isImage: attachment.contentType.startsWith("image/"),
+        // Course-group files are not end-to-end encrypted; the shared attachment schema requires the flag.
+        encrypted: false,
       })),
     });
     await db.update(supportGroups).set({ updatedAt: new Date() })

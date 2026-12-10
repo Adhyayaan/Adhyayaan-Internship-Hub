@@ -16,7 +16,7 @@ An AI-supported, project-based internship learning platform for final-year colle
 - `pnpm --filter @workspace/db run push` updates development schema. Production schema changes use the Publish flow.
 - `node lib/db/scripts/check-learning-assessment.mjs` checks the running development API against synthetic accounts. It removes the accounts and their test records when it finishes. Only run it with the development database and preview.
 - `python3 scripts/import-course-plans.py` imports the supplied workbook archive without extracting archive paths into the project.
-- AI uses Replit AI Integrations for OpenAI; no user API key is needed. Usage consumes Replit credits.
+- Text AI tries Anthropic, OpenRouter, and OpenAI in that order. Configure the server with `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, and `OPENAI_API_KEY` (or `AI_INTEGRATIONS_OPENAI_API_KEY`). `ANTHROPIC_TEXT_MODEL` defaults to `claude-sonnet-4-6`. `ANTHROPIC_BOOK_MODEL` can override it for the shared study-book generator.
 
 ## Source of truth
 

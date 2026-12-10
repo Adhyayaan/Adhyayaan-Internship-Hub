@@ -9,8 +9,8 @@ import type { PracticeAnswer } from './practiceAnswer';
 
 export interface PracticeAnswers {
   /**
-     * @minItems 5
-     * @maxItems 5
+     * @minItems 2
+     * @maxItems 50
      */
   answers: PracticeAnswer[];
 }

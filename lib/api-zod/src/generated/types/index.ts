@@ -420,6 +420,8 @@ export * from './superadminStudentSummary';
 export * from './superadminWeek';
 export * from './supportGroup';
 export * from './supportGroupCreateInput';
+export * from './supportGroupInsights';
+export * from './supportGroupInsightsFiles';
 export * from './supportGroupMember';
 export * from './supportGroupMembershipInput';
 export * from './supportGroupMembershipResponse';

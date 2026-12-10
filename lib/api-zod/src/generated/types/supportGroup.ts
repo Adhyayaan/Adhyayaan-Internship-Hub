@@ -5,6 +5,7 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
+import type { SupportGroupInsights } from './supportGroupInsights';
 
 export interface SupportGroup {
   id: string;
@@ -24,4 +25,5 @@ export interface SupportGroup {
   lastMessageAt: Date | null;
   canManageMembers: boolean;
   createdAt: Date;
+  insights: SupportGroupInsights;
 }

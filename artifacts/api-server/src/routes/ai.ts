@@ -211,16 +211,30 @@ router.get("/practice", requireStudent, async (req, res): Promise<void> => {
   const rows = await db.select().from(practiceAttempts).where(eq(practiceAttempts.userId, req.learner!.id)).orderBy(desc(practiceAttempts.createdAt)).limit(50);
   res.json(ListPracticeResponse.parse(rows.map(practiceView)));
 });
+/** Earlier sets checked for repeats: at the 50-question maximum this is 2,000 questions. */
+const PRACTICE_HISTORY_SETS = 40;
 router.post("/practice", requireStudent, aiLimit, oneAtATime, async (req, res): Promise<void> => {
   const parsed = StartPracticeBody.safeParse(req.body);
   const course = parsed.success ? findCourse(parsed.data.courseId) : undefined;
-  if (!parsed.success || !course) { res.status(400).json({ error: "Choose a course and answer language." }); return; }
+  if (!parsed.success || !course) { res.status(400).json({ error: "Choose a valid course, language and practice level, with 2 to 50 questions." }); return; }
   const enrolled = await db.$count(enrollments, and(eq(enrollments.userId, req.learner!.id), eq(enrollments.courseId, course.id)));
   if (!enrolled) { res.status(403).json({ error: "Enrol in this course before you start practice." }); return; }
   try {
-    const profile = await learnerProfile(req.learner!.id, course.id);
-    const questions = await generateQuestions(JSON.stringify({ title: course.title, modules: course.modules.map((m) => m.title), deliverable: course.deliverable }), parsed.data.language, profile);
-    const [row] = await db.insert(practiceAttempts).values({ id: randomUUID(), userId: req.learner!.id, courseId: course.id, language: parsed.data.language, difficulty: profile.difficulty, adaptationReason: profile.reason, questions }).returning();
+    const [profile, recent] = await Promise.all([
+      learnerProfile(req.learner!.id, course.id),
+      db.select({ questions: practiceAttempts.questions }).from(practiceAttempts)
+        .where(and(eq(practiceAttempts.userId, req.learner!.id), eq(practiceAttempts.courseId, course.id)))
+        // Every level, newest first: questions must not repeat across Foundation, Intermediate and Advanced either.
+        .orderBy(desc(practiceAttempts.createdAt)).limit(PRACTICE_HISTORY_SETS),
+    ]);
+    const difficulty = parsed.data.difficulty ?? profile.difficulty;
+    const levelName = ["", "Foundation", "Intermediate", "Advanced"][difficulty];
+    const adaptationReason = parsed.data.difficulty === undefined
+      ? profile.reason
+      : `You chose ${levelName}.${profile.weakConcepts.length ? ` Topics to review: ${profile.weakConcepts.join(", ")}.` : ""}`;
+    const history = recent.flatMap((attempt, set) => attempt.questions.map((q) => ({ question: q.question, concept: q.concept, module: q.module, set })));
+    const questions = await generateQuestions({ title: course.title, modules: course.modules.map((m) => m.title) }, parsed.data.language, { ...profile, difficulty }, history, parsed.data.questionCount);
+    const [row] = await db.insert(practiceAttempts).values({ id: randomUUID(), userId: req.learner!.id, courseId: course.id, language: parsed.data.language, difficulty, adaptationReason, questions }).returning();
     res.status(201).json(StartPracticeResponse.parse(practiceView(row!)));
   } catch (error) {
     req.log.error({ err: error }, "Adaptive questionnaire generation failed");
@@ -230,7 +244,7 @@ router.post("/practice", requireStudent, aiLimit, oneAtATime, async (req, res): 
 router.post("/practice/:id/submit", requireStudent, async (req, res): Promise<void> => {
   const params = SubmitPracticeParams.safeParse(req.params);
   const parsed = SubmitPracticeBody.safeParse(req.body);
-  if (!params.success || !parsed.success) { res.status(400).json({ error: "Answer all five questions before submitting." }); return; }
+  if (!params.success || !parsed.success) { res.status(400).json({ error: "Answer every question before submitting." }); return; }
   let result: ReturnType<typeof practiceView> | undefined;
   let failure = "";
   await db.transaction(async (tx) => {
@@ -239,10 +253,11 @@ router.post("/practice/:id/submit", requireStudent, async (req, res): Promise<vo
     if (!attempt) { failure = "Practice attempt not found."; return; }
     if (attempt.score !== null) { result = practiceView(attempt); return; }
     const answers = parsed.data.answers;
-    if (new Set(answers.map((a) => a.questionId)).size !== 5 || attempt.questions.some((q) => !answers.some((a) => a.questionId === q.id))) {
-      failure = "Choose exactly one answer for each of the five questions."; return;
+    const answersById = new Map(answers.map((answer) => [answer.questionId, answer.selectedIndex]));
+    if (answers.length !== attempt.questions.length || attempt.questions.some((q) => !answersById.has(q.id))) {
+      failure = "Choose exactly one answer for each question."; return;
     }
-    const score = attempt.questions.reduce((sum, q) => sum + Number(answers.find((a) => a.questionId === q.id)!.selectedIndex === q.correctIndex), 0);
+    const score = attempt.questions.reduce((sum, q) => sum + Number(answersById.get(q.id) === q.correctIndex), 0);
     const [saved] = await tx.update(practiceAttempts).set({ answers, score, submittedAt: new Date() }).where(owner).returning();
     result = practiceView(saved!);
   });
