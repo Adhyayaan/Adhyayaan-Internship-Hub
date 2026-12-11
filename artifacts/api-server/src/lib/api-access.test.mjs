@@ -22,6 +22,11 @@ test("without fetch metadata, a same-host Origin or Referer is required", () => 
   assert.equal(apiRequestAllowed({ path: "/api/courses", host, origin: "not a url" }), false);
 });
 
+test("Google's redirect back to the sign-in callback is allowed", () => {
+  assert.equal(apiRequestAllowed({ path: "/api/auth/google/callback", fetchSite: "cross-site", referer: "https://accounts.google.com/" }), true);
+  assert.equal(apiRequestAllowed({ path: "/api/auth/google/start", fetchSite: "cross-site" }), false);
+});
+
 test("the health check stays open for deploy smoke tests", () => {
   assert.equal(apiRequestAllowed({ path: "/api/healthz" }), true);
   assert.equal(apiRequestAllowed({ path: "/api/healthz", fetchSite: "none" }), true);

@@ -15,7 +15,9 @@ export type ApiAccessRequest = {
   forwardedHost?: string;
 };
 
-const OPEN_PATHS = new Set(["/api/healthz"]);
+// Google redirects the browser back to the callback from accounts.google.com, so it is never same-origin;
+// the signed OAuth state cookie protects it instead.
+const OPEN_PATHS = new Set(["/api/healthz", "/api/auth/google/callback"]);
 
 function hostOf(url: string | undefined): string | null {
   if (!url) return null;
