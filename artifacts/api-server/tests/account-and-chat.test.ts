@@ -132,6 +132,47 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     assert.equal(JSON.parse(sent[1]!.arguments[1]!.body as string).subject, "Your Adhyayaan password was changed");
   });
 
+  await t.test("sign up only with the emailed code, within the try and resend limits", async (t) => {
+    process.env.RESEND_API_KEY = "re_test";
+    process.env.MAIL_FROM = "Adhyayaan <no-reply@example.test>";
+    t.after(() => { delete process.env.RESEND_API_KEY; delete process.env.MAIL_FROM; });
+    const codes: string[] = [];
+    const originalFetch = globalThis.fetch;
+    t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (input !== "https://api.resend.com/emails") return originalFetch(input, init);
+      codes.push(/Your code: (\d{6})/.exec(JSON.parse(init!.body as string).text)![1]!);
+      return Response.json({ id: randomUUID() });
+    });
+    const email = `${randomUUID()}@example.test`;
+    const details = { name: "New Student", email, password: "a long enough password", lifeStage: "undergraduate", college: "Test College", discipline: "B.Sc Physics" };
+
+    await expected(await request("/auth/register", undefined, "POST", { ...details, code: "123456" }), 400);
+    await expected(await request("/auth/register/code", undefined, "POST", { email }), 202);
+    assert.equal(codes.length, 1);
+    await expected(await request("/auth/register/code", undefined, "POST", { email }), 429);
+    assert.equal(codes.length, 1, "the cooldown stops a second email");
+
+    const wrong = codes[0] === "000000" ? "000001" : "000000";
+    const miss = await expected(await request("/auth/register", undefined, "POST", { ...details, code: wrong }), 400);
+    assert.match((await miss.json()).error, /4 tries left/);
+    await expected(await request("/auth/register", undefined, "POST", { ...details, college: "", code: codes[0] }), 400);
+    const created = await expected(await request("/auth/register", undefined, "POST", { ...details, code: codes[0] }), 201);
+    const { user } = await created.json();
+    accounts.push(user.id);
+    assert.equal(user.lifeStage, "undergraduate");
+    await expected(await request("/auth/register", undefined, "POST", { ...details, code: codes[0] }), 400);
+    await expected(await request("/auth/register/code", undefined, "POST", { email }), 409);
+
+    const [{ signupCodes }, { eq }] = await Promise.all([import("@workspace/db"), import("drizzle-orm")]);
+    const other = `${randomUUID()}@example.test`;
+    await expected(await request("/auth/register/code", undefined, "POST", { email: other }), 202);
+    t.after(() => db.delete(signupCodes).where(eq(signupCodes.email, other)));
+    await db.update(signupCodes).set({ attempts: 4 }).where(eq(signupCodes.email, other));
+    await expected(await request("/auth/register", undefined, "POST", { ...details, email: other, code: wrong === codes[1] ? "999999" : wrong }), 400);
+    const locked = await expected(await request("/auth/register", undefined, "POST", { ...details, email: other, code: codes[1] }), 400);
+    assert.match((await locked.json()).error, /Ask for a new code/, "the right code no longer works after the fifth wrong try");
+  });
+
   await t.test("read receipts, archived content and reassignment are scoped to the current guide", async () => {
     const [student, guide, replacement, admin] = await Promise.all([
       account("student"), account("guide"), account("guide"), account("superadmin"),

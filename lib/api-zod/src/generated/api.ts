@@ -7895,6 +7895,7 @@ export const GetSessionResponse = zod.object({
   "email": zod.string(),
   "college": zod.string(),
   "discipline": zod.string(),
+  "lifeStage": zod.union([zod.enum(['school', 'diploma', 'undergraduate', 'postgraduate', 'doctoral', 'job_seeking', 'exam_preparation', 'working', 'self_employed', 'career_break']).describe('Where the learner is now. Students name their institution; everyone names a course, class or qualification.'),zod.enum([''])]).describe('Empty until the learner has said.'),
   "assessmentRequired": zod.boolean(),
   "assessmentCompletedAt": zod.string().nullable(),
   "isAdmin": zod.boolean(),
@@ -7940,7 +7941,6 @@ export const DisconnectGoogleAccountResponse = zod.object({
 /**
  * Saves the college and discipline of a signed-in student, for accounts created with Google sign-in.
  */
-export const completeProfileBodyCollegeMin = 2;
 export const completeProfileBodyCollegeMax = 200;
 
 export const completeProfileBodyDisciplineMin = 2;
@@ -7949,7 +7949,8 @@ export const completeProfileBodyDisciplineMax = 100;
 
 
 export const CompleteProfileBody = zod.object({
-  "college": zod.string().min(completeProfileBodyCollegeMin).max(completeProfileBodyCollegeMax),
+  "lifeStage": zod.enum(['school', 'diploma', 'undergraduate', 'postgraduate', 'doctoral', 'job_seeking', 'exam_preparation', 'working', 'self_employed', 'career_break']).describe('Where the learner is now. Students name their institution; everyone names a course, class or qualification.'),
+  "college": zod.string().max(completeProfileBodyCollegeMax),
   "discipline": zod.string().min(completeProfileBodyDisciplineMin).max(completeProfileBodyDisciplineMax)
 })
 
@@ -7960,6 +7961,7 @@ export const CompleteProfileResponse = zod.object({
   "email": zod.string(),
   "college": zod.string(),
   "discipline": zod.string(),
+  "lifeStage": zod.union([zod.enum(['school', 'diploma', 'undergraduate', 'postgraduate', 'doctoral', 'job_seeking', 'exam_preparation', 'working', 'self_employed', 'career_break']).describe('Where the learner is now. Students name their institution; everyone names a course, class or qualification.'),zod.enum([''])]).describe('Empty until the learner has said.'),
   "assessmentRequired": zod.boolean(),
   "assessmentCompletedAt": zod.string().nullable(),
   "isAdmin": zod.boolean(),
@@ -7967,6 +7969,24 @@ export const CompleteProfileResponse = zod.object({
   "isSuperadmin": zod.boolean(),
   "mustChangePassword": zod.boolean()
 }),zod.null()])
+})
+
+
+/**
+ * Emails a 6-digit code that proves the person owns the address. Signup needs it.
+ */
+export const requestRegistrationCodeBodyEmailMax = 254;
+
+
+
+export const RequestRegistrationCodeBody = zod.object({
+  "email": zod.string().email().max(requestRegistrationCodeBodyEmailMax)
+})
+
+export const RequestRegistrationCodeResponse = zod.object({
+  "message": zod.string(),
+  "resendAfterSeconds": zod.number().int(),
+  "expiresInSeconds": zod.number().int()
 })
 
 
@@ -7980,16 +8000,20 @@ export const registerBodyPasswordMax = 128;
 
 export const registerBodyCollegeMax = 200;
 
+export const registerBodyDisciplineMin = 2;
 export const registerBodyDisciplineMax = 100;
 
+export const registerBodyCodeRegExp = new RegExp('^[0-9]{6}$');
 
 
 export const RegisterBody = zod.object({
   "name": zod.string().min(registerBodyNameMin).max(registerBodyNameMax),
   "email": zod.string().email().max(registerBodyEmailMax),
   "password": zod.string().min(registerBodyPasswordMin).max(registerBodyPasswordMax),
+  "lifeStage": zod.enum(['school', 'diploma', 'undergraduate', 'postgraduate', 'doctoral', 'job_seeking', 'exam_preparation', 'working', 'self_employed', 'career_break']).describe('Where the learner is now. Students name their institution; everyone names a course, class or qualification.'),
   "college": zod.string().max(registerBodyCollegeMax),
-  "discipline": zod.string().max(registerBodyDisciplineMax)
+  "discipline": zod.string().min(registerBodyDisciplineMin).max(registerBodyDisciplineMax),
+  "code": zod.string().regex(registerBodyCodeRegExp)
 })
 
 export const RegisterResponse = zod.object({
@@ -7999,6 +8023,7 @@ export const RegisterResponse = zod.object({
   "email": zod.string(),
   "college": zod.string(),
   "discipline": zod.string(),
+  "lifeStage": zod.union([zod.enum(['school', 'diploma', 'undergraduate', 'postgraduate', 'doctoral', 'job_seeking', 'exam_preparation', 'working', 'self_employed', 'career_break']).describe('Where the learner is now. Students name their institution; everyone names a course, class or qualification.'),zod.enum([''])]).describe('Empty until the learner has said.'),
   "assessmentRequired": zod.boolean(),
   "assessmentCompletedAt": zod.string().nullable(),
   "isAdmin": zod.boolean(),
@@ -8028,6 +8053,7 @@ export const LoginResponse = zod.object({
   "email": zod.string(),
   "college": zod.string(),
   "discipline": zod.string(),
+  "lifeStage": zod.union([zod.enum(['school', 'diploma', 'undergraduate', 'postgraduate', 'doctoral', 'job_seeking', 'exam_preparation', 'working', 'self_employed', 'career_break']).describe('Where the learner is now. Students name their institution; everyone names a course, class or qualification.'),zod.enum([''])]).describe('Empty until the learner has said.'),
   "assessmentRequired": zod.boolean(),
   "assessmentCompletedAt": zod.string().nullable(),
   "isAdmin": zod.boolean(),
@@ -8054,6 +8080,7 @@ export const CompleteInitialPasswordChangeResponse = zod.object({
   "email": zod.string(),
   "college": zod.string(),
   "discipline": zod.string(),
+  "lifeStage": zod.union([zod.enum(['school', 'diploma', 'undergraduate', 'postgraduate', 'doctoral', 'job_seeking', 'exam_preparation', 'working', 'self_employed', 'career_break']).describe('Where the learner is now. Students name their institution; everyone names a course, class or qualification.'),zod.enum([''])]).describe('Empty until the learner has said.'),
   "assessmentRequired": zod.boolean(),
   "assessmentCompletedAt": zod.string().nullable(),
   "isAdmin": zod.boolean(),
@@ -8115,6 +8142,7 @@ export const ResetPasswordResponse = zod.object({
   "email": zod.string(),
   "college": zod.string(),
   "discipline": zod.string(),
+  "lifeStage": zod.union([zod.enum(['school', 'diploma', 'undergraduate', 'postgraduate', 'doctoral', 'job_seeking', 'exam_preparation', 'working', 'self_employed', 'career_break']).describe('Where the learner is now. Students name their institution; everyone names a course, class or qualification.'),zod.enum([''])]).describe('Empty until the learner has said.'),
   "assessmentRequired": zod.boolean(),
   "assessmentCompletedAt": zod.string().nullable(),
   "isAdmin": zod.boolean(),
@@ -8200,6 +8228,7 @@ export const GetDashboardResponse = zod.object({
   "email": zod.string(),
   "college": zod.string(),
   "discipline": zod.string(),
+  "lifeStage": zod.union([zod.enum(['school', 'diploma', 'undergraduate', 'postgraduate', 'doctoral', 'job_seeking', 'exam_preparation', 'working', 'self_employed', 'career_break']).describe('Where the learner is now. Students name their institution; everyone names a course, class or qualification.'),zod.enum([''])]).describe('Empty until the learner has said.'),
   "assessmentRequired": zod.boolean(),
   "assessmentCompletedAt": zod.string().nullable(),
   "isAdmin": zod.boolean(),

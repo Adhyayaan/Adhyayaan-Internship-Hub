@@ -5,6 +5,7 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
+import type { LifeStage } from './lifeStage';
 
 export interface RegistrationInput {
   /**
@@ -19,8 +20,14 @@ export interface RegistrationInput {
      * @maxLength 128
      */
   password: string;
+  lifeStage: LifeStage;
   /** @maxLength 200 */
   college: string;
-  /** @maxLength 100 */
+  /**
+     * @minLength 2
+     * @maxLength 100
+     */
   discipline: string;
+  /** @pattern ^[0-9]{6}$ */
+  code: string;
 }

@@ -16,7 +16,7 @@ declare global {
 
 export function publicUser(user: Learner) {
   return {
-    id: user.id, name: user.name, email: user.email, college: user.college, discipline: user.discipline,
+    id: user.id, name: user.name, email: user.email, college: user.college, discipline: user.discipline, lifeStage: user.lifeStage,
     assessmentRequired: user.assessmentRequired, assessmentCompletedAt: user.assessmentCompletedAt?.toISOString() ?? null,
     isAdmin: user.role === "admin" || user.role === "superadmin",
     isGuide: user.role === "guide",

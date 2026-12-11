@@ -5,6 +5,7 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
+import type { UserLifeStage } from './userLifeStage';
 
 export interface User {
   id: string;
@@ -12,6 +13,8 @@ export interface User {
   email: string;
   college: string;
   discipline: string;
+  /** Empty until the learner has said. */
+  lifeStage: typeof UserLifeStage[keyof typeof UserLifeStage];
   assessmentRequired: boolean;
   /** @nullable */
   assessmentCompletedAt: string | null;

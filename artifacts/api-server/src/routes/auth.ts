@@ -2,9 +2,9 @@ import { Router, type IRouter } from "express";
 import { rateLimit } from "express-rate-limit";
 import { randomUUID } from "node:crypto";
 import type { Request, Response } from "express";
-import { db, learnerSessions, learners, oauthAccounts, passwordResetTokens, type Learner } from "@workspace/db";
-import { and, count, eq, gt, isNull, ne } from "drizzle-orm";
-import { RegisterBody, LoginBody, GetSessionResponse, CompleteInitialPasswordChangeBody, CompleteProfileBody, RequestPasswordResetBody, CheckPasswordResetTokenBody, CheckPasswordResetTokenResponse, ResetPasswordBody, GetAuthProvidersResponse, GetGoogleAccountResponse, DisconnectGoogleAccountResponse } from "@workspace/api-zod";
+import { db, learnerSessions, learners, oauthAccounts, passwordResetTokens, signupCodes, type Learner } from "@workspace/db";
+import { and, count, eq, gt, isNull, lt, lte, ne, sql } from "drizzle-orm";
+import { RequestRegistrationCodeBody, RequestRegistrationCodeResponse, RegisterBody, LoginBody, GetSessionResponse, CompleteInitialPasswordChangeBody, CompleteProfileBody, RequestPasswordResetBody, CheckPasswordResetTokenBody, CheckPasswordResetTokenResponse, ResetPasswordBody, GetAuthProvidersResponse, GetGoogleAccountResponse, DisconnectGoogleAccountResponse } from "@workspace/api-zod";
 import { publicUser, hashPassword, verifyPassword, createSession, clearSession } from "../lib/auth";
 import {
   OAUTH_STATE_COOKIE, OAUTH_STATE_MAX_AGE_MS, createOAuthState, encryptSecret, exchangeGoogleCode, fetchGoogleProfile,
@@ -17,11 +17,21 @@ import { sendMail } from "../lib/mailer";
 import { publishChatSessionRevocation } from "../lib/chat-realtime";
 import {
   RESET_REQUESTED_MESSAGE, RESET_REQUESTS_PER_HOUR, RESET_TOKEN_TTL_MS, appOrigin, hashResetToken, isWellFormedResetToken,
-  maskEmail, newResetToken, passwordChangedEmail, resetEmail, resetLink, welcomeEmail,
+  maskEmail, newResetToken, passwordChangedEmail, resetEmail, resetLink, signupCodeEmail, welcomeEmail,
 } from "../lib/password-reset";
+import {
+  CODE_TTL_MS, MAX_CODE_ATTEMPTS, RESEND_COOLDOWN_MS, STUDYING_STAGES, hashSignupCode, newSignupCode, nextCodeSend, signupCodeMatches,
+} from "../lib/signup-code";
 
 const router: IRouter = Router();
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many attempts. Please try again in 15 minutes." } });
+/** Signup has its own budget, so failed codes cannot lock out sign-in from the same network. */
+const registerLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many attempts. Please try again in 15 minutes." } });
+/** Per network; the per-address cap and cooldown live in signup_codes. */
+const codeLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many signup codes were requested from this network. Please try again in an hour." } });
+
+const trimmed = (value: unknown) => typeof value === "string" ? value.trim() : value;
+const normalEmail = (email: string) => email.toLowerCase().trim();
 
 /** Sends the onboarding email after the reply; a failure never blocks sign-up. */
 function sendWelcomeEmail(user: Learner): void {
@@ -32,16 +42,69 @@ function sendWelcomeEmail(user: Learner): void {
 router.get("/auth/me", (req, res) => {
   res.json(GetSessionResponse.parse({ user: req.learner ? publicUser(req.learner) : null }));
 });
-router.post("/auth/register", limiter, async (req, res): Promise<void> => {
-  const parsed = RegisterBody.safeParse(req.body);
-  if (!parsed.success) { res.status(400).json({ error: "Use a valid email, a name, and a password of 10–128 characters." }); return; }
+router.post("/auth/register/code", codeLimiter, async (req, res): Promise<void> => {
+  const parsed = RequestRegistrationCodeBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "Enter a valid email address." }); return; }
+  const email = normalEmail(parsed.data.email);
+  const [existing] = await db.select({ id: learners.id }).from(learners).where(eq(learners.email, email)).limit(1);
+  if (existing) { res.status(409).json({ error: "An account with this email already exists. Please sign in." }); return; }
+  const origin = appOrigin();
+  if (!origin) { logger.error("PUBLIC_APP_ORIGIN is not set; signup codes cannot be emailed"); res.status(503).json({ error: "We could not send the code. Please try again later." }); return; }
+
+  const now = new Date();
+  const [state] = await db.select().from(signupCodes).where(eq(signupCodes.email, email)).limit(1);
+  const send = nextCodeSend(state, now);
+  const wait = (seconds: number) => {
+    res.set("Retry-After", String(seconds));
+    res.status(429).json({ error: `Please wait ${seconds < 120 ? `${seconds} seconds` : `${Math.ceil(seconds / 60)} minutes`} before asking for another code.` });
+  };
+  if (!send.ok) { wait(send.retryAfterSeconds); return; }
+  const code = newSignupCode();
+  const values = {
+    codeHash: hashSignupCode(email, code), expiresAt: new Date(now.getTime() + CODE_TTL_MS), attempts: 0,
+    sendCount: send.sendCount, windowStartedAt: send.windowStartedAt, lastSentAt: now, requestedIp: req.ip ?? null,
+  };
+  // The cooldown check is repeated in the upsert, so two requests at once cannot both send.
+  const [saved] = await db.insert(signupCodes).values({ email, ...values }).onConflictDoUpdate({
+    target: signupCodes.email, set: values, setWhere: lte(signupCodes.lastSentAt, new Date(now.getTime() - RESEND_COOLDOWN_MS)),
+  }).returning({ email: signupCodes.email });
+  if (!saved) { wait(Math.ceil(RESEND_COOLDOWN_MS / 1000)); return; }
+
+  const sent = await sendMail({ to: email, ...signupCodeEmail(code, `${origin}/register`) });
+  if (!sent) {
+    if (process.env.NODE_ENV === "production") { res.status(503).json({ error: "We could not send the code. Please try again in a few minutes." }); return; }
+    // Local development often has no mail service; the code goes to the server log instead.
+    logger.warn({ email: maskEmail(email), code }, "Signup code not emailed (development): use the code from this log");
+  }
+  res.status(202).json(RequestRegistrationCodeResponse.parse({
+    message: `We sent a 6-digit code to ${maskEmail(email)}. It works for 10 minutes. Check your spam folder too.`,
+    resendAfterSeconds: Math.ceil(RESEND_COOLDOWN_MS / 1000), expiresInSeconds: Math.ceil(CODE_TTL_MS / 1000),
+  }));
+});
+
+router.post("/auth/register", registerLimiter, async (req, res): Promise<void> => {
+  const parsed = RegisterBody.safeParse({ ...req.body, name: trimmed(req.body?.name), college: trimmed(req.body?.college), discipline: trimmed(req.body?.discipline), code: trimmed(req.body?.code) });
+  if (!parsed.success) { res.status(400).json({ error: "Enter your name, a valid email, a password of 10–128 characters, your current status, your course or qualification, and the 6-digit code." }); return; }
   const data = parsed.data;
-  if (data.name.trim().length < 2) { res.status(400).json({ error: "Please enter your name." }); return; }
+  if (STUDYING_STAGES.has(data.lifeStage) && data.college.length < 2) { res.status(400).json({ error: "Enter the name of your school, college or university." }); return; }
+  const email = normalEmail(data.email);
+
+  // Each check uses up one try, atomically, so parallel guesses cannot get past the limit.
+  const [pending] = await db.update(signupCodes).set({ attempts: sql`${signupCodes.attempts} + 1` })
+    .where(and(eq(signupCodes.email, email), lt(signupCodes.attempts, MAX_CODE_ATTEMPTS), gt(signupCodes.expiresAt, new Date())))
+    .returning();
+  if (!pending || !signupCodeMatches(email, data.code, pending.codeHash)) {
+    const left = pending ? MAX_CODE_ATTEMPTS - pending.attempts : 0;
+    res.status(400).json({ error: left > 0 ? `That code is not right. You have ${left} ${left === 1 ? "try" : "tries"} left.` : "This code has expired or was entered wrongly too many times. Ask for a new code." });
+    return;
+  }
+
   const passwordHash = await hashPassword(data.password);
   const [user] = await db.insert(learners).values({
-    id: randomUUID(), name: data.name.trim(), email: data.email.toLowerCase().trim(), passwordHash,
-    college: data.college.trim(), discipline: data.discipline.trim(), assessmentRequired: true,
+    id: randomUUID(), name: data.name, email, passwordHash,
+    lifeStage: data.lifeStage, college: data.college, discipline: data.discipline, assessmentRequired: true,
   }).onConflictDoNothing({ target: learners.email }).returning();
+  await db.delete(signupCodes).where(eq(signupCodes.email, email));
   if (!user) { res.status(409).json({ error: "An account with this email already exists. Please sign in." }); return; }
   await createSession(req, res, user.id);
   res.status(201).json(GetSessionResponse.parse({ user: publicUser(user) }));
@@ -198,12 +261,10 @@ router.delete("/auth/google", limiter, async (req, res): Promise<void> => {
 
 router.post("/auth/profile", limiter, async (req, res): Promise<void> => {
   if (!req.learner) { res.status(401).json({ error: "Please sign in first." }); return; }
-  const parsed = CompleteProfileBody.safeParse({
-    college: typeof req.body?.college === "string" ? req.body.college.trim() : req.body?.college,
-    discipline: typeof req.body?.discipline === "string" ? req.body.discipline.trim() : req.body?.discipline,
-  });
-  if (!parsed.success) { res.status(400).json({ error: "Enter your college and discipline (at least 2 characters each)." }); return; }
-  const [user] = await db.update(learners).set({ college: parsed.data.college, discipline: parsed.data.discipline })
+  const parsed = CompleteProfileBody.safeParse({ lifeStage: req.body?.lifeStage, college: trimmed(req.body?.college), discipline: trimmed(req.body?.discipline) });
+  if (!parsed.success) { res.status(400).json({ error: "Choose your current status and enter your course or qualification (at least 2 characters)." }); return; }
+  if (STUDYING_STAGES.has(parsed.data.lifeStage) && parsed.data.college.length < 2) { res.status(400).json({ error: "Enter the name of your school, college or university." }); return; }
+  const [user] = await db.update(learners).set({ lifeStage: parsed.data.lifeStage, college: parsed.data.college, discipline: parsed.data.discipline })
     .where(eq(learners.id, req.learner.id)).returning();
   res.json(GetSessionResponse.parse({ user: publicUser(user!) }));
 });

@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { ArrowLeft, ArrowRight, CheckCircle2, Compass, Eye, EyeOff, Loader2, MailCheck } from 'lucide-react';
-import { getGetAuthProvidersQueryKey, useCheckPasswordResetToken, useCompleteProfile, useGetAuthProviders, useLogin, useRegister, useRequestPasswordReset, useResetPassword } from '@workspace/api-client-react';
+import { getGetAuthProvidersQueryKey, useCheckPasswordResetToken, useCompleteProfile, useGetAuthProviders, useLogin, useRegister, useRequestPasswordReset, useRequestRegistrationCode, useResetPassword } from '@workspace/api-client-react';
+import { AboutYou } from '@/components/auth/about-you';
+import { stageProblem, type StageForm } from '@/lib/life-stage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -222,53 +224,144 @@ export function Login() {
   );
 }
 
+const SIGNUP_STEPS = ['Your account', 'About you', 'Confirm email'] as const;
+
+function StepProgress({ step }: { step: number }) {
+  return (
+    <div className="mb-6" data-testid="signup-progress">
+      <p className="text-[13px] font-medium text-muted-foreground">Step {step + 1} of {SIGNUP_STEPS.length} · <span className="text-primary">{SIGNUP_STEPS[step]}</span></p>
+      <div className="mt-2 grid grid-cols-3 gap-1.5" aria-hidden>
+        {SIGNUP_STEPS.map((label, i) => <span key={label} className={`h-1.5 rounded-full transition-colors ${i <= step ? 'bg-accent' : 'bg-secondary'}`} />)}
+      </div>
+    </div>
+  );
+}
+
 export function Register() {
   useTitle('Create account');
   const reg = useRegister();
+  const requestCode = useRequestRegistrationCode();
   const reset = useResetForSession();
   const [, nav] = useLocation();
   const { blocked, next } = useSignedInRedirect('/');
-  const [f, setF] = useState({ name: '', email: '', password: '', college: '', discipline: '' });
+  const [step, setStep] = useState(0);
+  const [f, setF] = useState({ name: '', email: '', password: '' });
+  const [stage, setStage] = useState<StageForm>({ lifeStage: '', college: '', discipline: '' });
+  const [code, setCode] = useState('');
+  // The address the latest code went to; going back and keeping the same email does not send another.
+  const [sent, setSent] = useState<{ email: string; message: string; resendAt: number } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const [err, setErr] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
-  const submit = async (e: FormEvent) => {
+  const email = f.email.trim().toLowerCase();
+  useEffect(() => {
+    if (!sent || sent.resendAt <= Date.now()) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [sent]);
+  const go = (to: number) => { setErr(null); setStep(to); };
+  const sendCode = async () => {
+    setErr(null);
+    try {
+      const r = await requestCode.mutateAsync({ data: { email } });
+      setSent({ email, message: r.message, resendAt: Date.now() + r.resendAfterSeconds * 1000 }); setNow(Date.now()); setCode('');
+      return true;
+    } catch (x) { setErr(errMsg(x)); return false; }
+  };
+  const submitAccount = async (e: FormEvent) => {
     e.preventDefault(); setErr(null);
     if (f.name.trim().length < 2) return setErr('Please enter your full name.');
     if (f.password.length < 10) return setErr('Password needs at least 10 characters.');
-    try { const s = await reg.mutateAsync({ data: { ...f, name: f.name.trim(), email: f.email.trim(), college: f.college.trim(), discipline: f.discipline.trim() } }); reset(s); nav(assessmentHref(next), { replace: true }); }
-    catch (x) { setErr(errMsg(x)); }
+    // The code goes out now, so it is waiting in the inbox by the last step.
+    if (sent?.email === email || await sendCode()) go(1);
+  };
+  const submitAbout = (e: FormEvent) => {
+    e.preventDefault();
+    const problem = stageProblem(stage);
+    if (problem) return setErr(problem);
+    go(2);
+  };
+  const submitCode = async (e: FormEvent) => {
+    e.preventDefault(); setErr(null);
+    if (!/^\d{6}$/.test(code)) return setErr('Enter the 6-digit code from the email.');
+    if (!stage.lifeStage) return go(1);
+    try {
+      const s = await reg.mutateAsync({ data: { name: f.name.trim(), email, password: f.password, lifeStage: stage.lifeStage, college: stage.college.trim(), discipline: stage.discipline.trim(), code } });
+      reset(s); nav(assessmentHref(next), { replace: true });
+    } catch (x) { setErr(errMsg(x)); }
   };
   if (blocked && !reg.isPending && !reg.isSuccess) return <AuthSplash />;
   const pwLen = f.password.length;
+  const waitSeconds = sent ? Math.max(0, Math.ceil((sent.resendAt - now) / 1000)) : 0;
+  const back = (to: number, label: string) => (
+    <button type="button" onClick={() => go(to)} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline" data-testid={`button-back-${to}`}>
+      <ArrowLeft className="h-4 w-4" aria-hidden /> {label}
+    </button>
+  );
+  const primary = 'h-12 w-full rounded-xl bg-accent text-base hover:bg-accent/90';
+
   return (
     <Frame mode="register">
-      <h1 className="font-display text-4xl font-semibold leading-tight text-primary">Create your account</h1>
-      <p className="mt-2 text-muted-foreground">It’s free to join. After signup, build your <span className="font-medium text-primary">learning profile</span> (about 8 minutes) so we can guide your study.</p>
-      <GoogleSignIn next={next} label="Sign up with Google" />
-      <form onSubmit={submit} className="mt-6 space-y-4">
-        <Field id="name" label="Full name" minLength={2} maxLength={100} required autoFocus value={f.name} onChange={set('name')} autoComplete="name" />
-        <Field id="email" label="Email" type="email" inputMode="email" maxLength={254} required value={f.email} onChange={set('email')} autoComplete="email" placeholder="you@college.ac.in" />
-        <div>
-          <PasswordField id="password" label="Password" minLength={10} maxLength={128} required value={f.password} onChange={set('password')} autoComplete="new-password" hint={pwLen >= 10 ? 'Length looks good.' : `At least 10 characters (${pwLen}/10).`} />
-          <div className="mt-2 h-1 overflow-hidden rounded-full bg-secondary" aria-hidden>
-            <div className={`h-full origin-left rounded-full transition-transform duration-300 ${pwLen >= 10 ? 'bg-[hsl(168_40%_36%)]' : 'bg-accent'}`} style={{ transform: `scaleX(${Math.min(1, pwLen / 10)})` }} />
+      <StepProgress step={step} />
+      {step === 0 && <>
+        <h1 className="font-display text-4xl font-semibold leading-tight text-primary">Create your account</h1>
+        <p className="mt-2 text-muted-foreground">It’s free to join. It takes about a minute.</p>
+        <GoogleSignIn next={next} label="Sign up with Google" />
+        <form onSubmit={submitAccount} className="mt-6 space-y-4">
+          <Field id="name" label="Full name" minLength={2} maxLength={100} required autoFocus value={f.name} onChange={set('name')} autoComplete="name" />
+          <Field id="email" label="Email" type="email" inputMode="email" maxLength={254} required value={f.email} onChange={set('email')} autoComplete="email" placeholder="you@gmail.com" hint="We will send a code to this email to confirm it." />
+          <div>
+            <PasswordField id="password" label="Password" minLength={10} maxLength={128} required value={f.password} onChange={set('password')} autoComplete="new-password" hint={pwLen >= 10 ? 'Length looks good.' : `At least 10 characters (${pwLen}/10).`} />
+            <div className="mt-2 h-1 overflow-hidden rounded-full bg-secondary" aria-hidden>
+              <div className={`h-full origin-left rounded-full transition-transform duration-300 ${pwLen >= 10 ? 'bg-[hsl(168_40%_36%)]' : 'bg-accent'}`} style={{ transform: `scaleX(${Math.min(1, pwLen / 10)})` }} />
+            </div>
           </div>
+          <ErrorNote err={err} />
+          <Button type="submit" disabled={requestCode.isPending} className={primary} data-testid="button-next-about">
+            {requestCode.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Sending code</> : <>Next: about you <ArrowRight className="ml-2 h-4 w-4" /></>}
+          </Button>
+        </form>
+        <p className="mt-6 text-sm text-muted-foreground">Already registered? <Link href={authHref('login', next)} className="font-medium text-accent underline-offset-4 hover:underline" data-testid="link-login">Sign in</Link></p>
+      </>}
+
+      {step === 1 && <>
+        <h1 className="font-display text-4xl font-semibold leading-tight text-primary">Tell us about you</h1>
+        <p className="mt-2 text-muted-foreground">This helps us suggest the right internships. We have sent your code to <strong className="font-semibold text-foreground">{sent?.email}</strong>.</p>
+        <form onSubmit={submitAbout} className="mt-6 space-y-6">
+          <AboutYou f={stage} onChange={(value) => { setErr(null); setStage(value); }} />
+          <ErrorNote err={err} />
+          <Button type="submit" className={primary} data-testid="button-next-code">Next: confirm email <ArrowRight className="ml-2 h-4 w-4" /></Button>
+        </form>
+        <div className="mt-4">{back(0, 'Back')}</div>
+      </>}
+
+      {step === 2 && <>
+        <MailCheck className="h-10 w-10 text-accent" aria-hidden />
+        <h1 className="mt-4 font-display text-4xl font-semibold leading-tight text-primary">Check your email</h1>
+        <p className="mt-2 text-muted-foreground" role="status" data-testid="text-code-sent">{sent?.message}</p>
+        <form onSubmit={submitCode} className="mt-8 space-y-4" data-testid="form-signup-code">
+          <Field id="signup-code" label="6-digit code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required autoFocus
+            value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} className="h-14 rounded-xl bg-card px-4 text-center font-mono text-2xl tracking-[0.5em]" />
+          <ErrorNote err={err} />
+          <Button type="submit" disabled={reg.isPending} className={primary} data-testid="button-register">
+            {reg.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Creating account</> : <>Create my account <ArrowRight className="ml-2 h-4 w-4" /></>}
+          </Button>
+        </form>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          {back(1, 'Back')}
+          <span className="flex flex-wrap items-center gap-4 text-sm">
+            <button type="button" onClick={() => go(0)} className="min-h-11 font-medium text-primary underline-offset-4 hover:underline" data-testid="button-change-email">Change email</button>
+            <button type="button" onClick={sendCode} disabled={waitSeconds > 0 || requestCode.isPending} className="min-h-11 font-medium text-accent underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline" data-testid="button-resend-code">
+              {waitSeconds > 0 ? `Send a new code in ${waitSeconds}s` : requestCode.isPending ? 'Sending…' : 'Send a new code'}
+            </button>
+          </span>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="college" label="College" maxLength={200} required value={f.college} onChange={set('college')} placeholder="Jadavpur University" autoComplete="organization" />
-          <Field id="discipline" label="Discipline" maxLength={100} required value={f.discipline} onChange={set('discipline')} placeholder="B.Tech ECE" />
-        </div>
-        <ErrorNote err={err} />
-        <Button type="submit" disabled={reg.isPending} className="h-12 w-full rounded-xl bg-accent text-base hover:bg-accent/90" data-testid="button-register">
-          {reg.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Creating account</> : <>Create account <ArrowRight className="ml-2 h-4 w-4" /></>}
-        </Button>
-      </form>
-      <p className="mt-6 text-sm text-muted-foreground">Already registered? <Link href={authHref('login', next)} className="font-medium text-accent underline-offset-4 hover:underline" data-testid="link-login">Sign in</Link></p>
+      </>}
     </Frame>
   );
 }
 
-/** Accounts created with Google have no college or discipline yet; students add them here before continuing. */
+/** Accounts created with Google have no status, college or discipline yet; students add them here before continuing. */
 export function CompleteProfile() {
   useTitle('Complete your profile');
   const { user, isLoading } = useAuth();
@@ -276,16 +369,17 @@ export function CompleteProfile() {
   const reset = useResetForSession();
   const [, nav] = useLocation();
   const next = useNext();
-  const [f, setF] = useState({ college: '', discipline: '' });
+  const [f, setF] = useState<StageForm>({ lifeStage: '', college: '', discipline: '' });
   const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { if (user) setF((current) => ({ college: current.college || user.college, discipline: current.discipline || user.discipline })); }, [user]);
+  useEffect(() => { if (user) setF((current) => ({ lifeStage: current.lifeStage || user.lifeStage, college: current.college || user.college, discipline: current.discipline || user.discipline })); }, [user]);
   useEffect(() => { if (!isLoading && !user) nav(authHref('login', next || '/'), { replace: true }); }, [isLoading, user, nav, next]);
   if (isLoading || !user) return <AuthSplash />;
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setErr(null);
-    if (f.college.trim().length < 2 || f.discipline.trim().length < 2) return setErr('Enter your college and discipline.');
+    const problem = stageProblem(f);
+    if (problem || !f.lifeStage) return setErr(problem);
     try {
-      const s = await save.mutateAsync({ data: { college: f.college.trim(), discipline: f.discipline.trim() } });
+      const s = await save.mutateAsync({ data: { lifeStage: f.lifeStage, college: f.college.trim(), discipline: f.discipline.trim() } });
       reset(s);
       const destination = next || '/';
       nav(s.user?.assessmentRequired && !s.user.assessmentCompletedAt ? assessmentHref(destination) : destination, { replace: true });
@@ -295,10 +389,9 @@ export function CompleteProfile() {
     <Frame mode="profile">
       <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-accent">One more step</p>
       <h1 className="mt-2 font-display text-4xl font-semibold leading-tight text-primary">Welcome, {user.name.split(/\s+/)[0]}.</h1>
-      <p className="mt-2 text-muted-foreground">You signed in with Google as <strong className="font-semibold text-foreground">{user.email}</strong>. Tell us where you study, so we can suggest the right internships.</p>
+      <p className="mt-2 text-muted-foreground">You signed in with Google as <strong className="font-semibold text-foreground">{user.email}</strong>. Tell us a little about yourself, so we can suggest the right internships.</p>
       <form onSubmit={submit} className="mt-8 space-y-4" data-testid="form-complete-profile">
-        <Field id="college" label="College" minLength={2} maxLength={200} required autoFocus value={f.college} onChange={(e) => setF({ ...f, college: e.target.value })} placeholder="Jadavpur University" autoComplete="organization" />
-        <Field id="discipline" label="Discipline" minLength={2} maxLength={100} required value={f.discipline} onChange={(e) => setF({ ...f, discipline: e.target.value })} placeholder="B.Tech ECE" />
+        <AboutYou f={f} onChange={(value) => { setErr(null); setF(value); }} />
         <ErrorNote err={err} />
         <Button type="submit" disabled={save.isPending} className="h-12 w-full rounded-xl bg-accent text-base hover:bg-accent/90" data-testid="button-complete-profile">
           {save.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving</> : <>Continue <ArrowRight className="ml-2 h-4 w-4" /></>}

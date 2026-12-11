@@ -56,8 +56,8 @@ function Router() {
   // A reset link must open even for a signed-in account, or its token would be lost in a redirect.
   const recovering = loc === '/reset-password' || loc === '/forgot-password';
   if (!isLoading && user?.mustChangePassword && loc !== '/change-password' && !recovering) return <Redirect to="/change-password" replace />;
-  // Students who signed up with Google add their college and discipline before anything else.
-  const needsProfile = !!user && !user.isGuide && !user.isAdmin && !user.isSuperadmin && !user.mustChangePassword && (!user.college.trim() || !user.discipline.trim());
+  // Students who signed up with Google say what they are doing now before anything else. Older accounts with a college and discipline are not asked again.
+  const needsProfile = !!user && !user.isGuide && !user.isAdmin && !user.isSuperadmin && !user.mustChangePassword && !user.lifeStage && (!user.college.trim() || !user.discipline.trim());
   if (!isLoading && needsProfile && loc !== '/complete-profile' && !recovering) return <Redirect to={`/complete-profile?next=${encodeURIComponent(here)}`} replace />;
   if (loc === '/complete-profile') return <RoutedErrorBoundary><CompleteProfile /></RoutedErrorBoundary>;
   if (loc === '/login' || loc === '/register' || loc === '/forgot-password' || loc === '/reset-password') {

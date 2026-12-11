@@ -1878,6 +1878,25 @@ paths:
               schema: { $ref: "#/components/schemas/Session" }
         "400": { description: Invalid college or discipline }
         "401": { description: Not signed in }
+  /auth/register/code:
+    post:
+      operationId: requestRegistrationCode
+      description: Emails a 6-digit code that proves the person owns the address. Signup needs it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegistrationCodeInput" }
+      responses:
+        "202":
+          description: Code sent
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RegistrationCodeSent" }
+        "400": { description: Invalid email }
+        "409": { description: An account already uses this email }
+        "429": { description: Too many codes requested }
+        "503": { description: The email could not be sent }
   /auth/register:
     post:
       operationId: register
@@ -4202,13 +4221,18 @@ components:
         success: { type: boolean }
     User:
       type: object
-      required: [id, name, email, college, discipline, assessmentRequired, assessmentCompletedAt, isAdmin, isGuide, isSuperadmin, mustChangePassword]
+      required: [id, name, email, college, discipline, lifeStage, assessmentRequired, assessmentCompletedAt, isAdmin, isGuide, isSuperadmin, mustChangePassword]
       properties:
         id: { type: string }
         name: { type: string }
         email: { type: string }
         college: { type: string }
         discipline: { type: string }
+        lifeStage:
+          description: Empty until the learner has said.
+          anyOf:
+            - { $ref: "#/components/schemas/LifeStage" }
+            - { type: string, enum: [""] }
         assessmentRequired: { type: boolean }
         assessmentCompletedAt: { type: ["string", "null"] }
         isAdmin: { type: boolean }
@@ -4284,21 +4308,40 @@ components:
       required: [google]
       properties:
         google: { type: boolean }
+    LifeStage:
+      type: string
+      description: Where the learner is now. Students name their institution; everyone names a course, class or qualification.
+      enum: [school, diploma, undergraduate, postgraduate, doctoral, job_seeking, exam_preparation, working, self_employed, career_break]
     ProfileCompletionInput:
       type: object
-      required: [college, discipline]
+      required: [lifeStage, college, discipline]
       properties:
-        college: { type: string, minLength: 2, maxLength: 200 }
+        lifeStage: { $ref: "#/components/schemas/LifeStage" }
+        college: { type: string, maxLength: 200 }
         discipline: { type: string, minLength: 2, maxLength: 100 }
+    RegistrationCodeInput:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+    RegistrationCodeSent:
+      type: object
+      required: [message, resendAfterSeconds, expiresInSeconds]
+      properties:
+        message: { type: string }
+        resendAfterSeconds: { type: integer }
+        expiresInSeconds: { type: integer }
     RegistrationInput:
       type: object
-      required: [name, email, password, college, discipline]
+      required: [name, email, password, lifeStage, college, discipline, code]
       properties:
         name: { type: string, minLength: 2, maxLength: 100 }
         email: { type: string, format: email, maxLength: 254 }
         password: { type: string, minLength: 10, maxLength: 128 }
+        lifeStage: { $ref: "#/components/schemas/LifeStage" }
         college: { type: string, maxLength: 200 }
-        discipline: { type: string, maxLength: 100 }
+        discipline: { type: string, minLength: 2, maxLength: 100 }
+        code: { type: string, pattern: "^[0-9]{6}$" }
     Module:
       type: object
       required: [id, title, type, hours60, hours120, content]

@@ -17,6 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { ErrorPanel, Ring, SignInWall } from '@/components/app/bits';
 import { GoogleMark } from '@/components/app/google-mark';
+import { lifeStageLabel } from '@/lib/life-stage';
 import { errMsg, pacingLabel, progressOf, statusLabel, useAuth, useSignOut, useTitle } from '@/lib/app';
 
 /* Brand tones from design.md. Turmeric is only a fill: its text partner is navy for contrast. */
@@ -65,6 +66,7 @@ export default function Profile() {
 function IdentityCard({ user, signOut, signingOut }: { user: User; signOut: () => void; signingOut: boolean }) {
   const details: { key: string; label: string; value: string; icon: ReactNode }[] = [
     { key: 'email', label: 'Email', value: user.email, icon: <Mail className="h-4 w-4" /> },
+    ...(user.lifeStage ? [{ key: 'life-stage', label: 'Current status', value: lifeStageLabel(user.lifeStage), icon: <Compass className="h-4 w-4" /> }] : []),
     { key: 'college', label: 'College', value: user.college, icon: <Building2 className="h-4 w-4" /> },
     { key: 'discipline', label: 'Discipline', value: user.discipline, icon: <GraduationCap className="h-4 w-4" /> },
   ];
