@@ -8,6 +8,8 @@ export const learners = pgTable("learners", {
   passwordHash: text("password_hash").notNull(),
   college: text("college").notNull().default(""),
   discipline: text("discipline").notNull().default(""),
+  /** Where the learner is in life (studying, job hunting, working…); values are the API's LifeStage enum. Empty until they say. */
+  lifeStage: text("life_stage").notNull().default(""),
   assessmentRequired: boolean("assessment_required").notNull().default(false),
   mustChangePassword: boolean("must_change_password").notNull().default(false),
   assessmentCompletedAt: timestamp("assessment_completed_at", { withTimezone: true }),
@@ -96,6 +98,19 @@ export type LearningEnrollment = typeof enrollments.$inferSelect;
  * One-time password reset links. Only the SHA-256 of the token is stored; the token itself is
  * sent by email and is valid for 30 minutes.
  */
+/** The one email code pending for a signup address. Only the code's hash is kept. */
+export const signupCodes = pgTable("signup_codes", {
+  email: text("email").primaryKey(),
+  codeHash: text("code_hash").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  /** Wrong guesses against the current code. */
+  attempts: integer("attempts").notNull().default(0),
+  /** Codes sent to this address since windowStartedAt. */
+  sendCount: integer("send_count").notNull().default(0),
+  windowStartedAt: timestamp("window_started_at", { withTimezone: true }).notNull(),
+  lastSentAt: timestamp("last_sent_at", { withTimezone: true }).notNull(),
+  requestedIp: text("requested_ip"),
+});
 export const passwordResetTokens = pgTable("password_reset_tokens", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),

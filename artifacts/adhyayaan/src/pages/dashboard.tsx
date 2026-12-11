@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ErrorPanel } from '@/components/app/bits';
 import { formatHours, formatIndiaDate, ordinal, progressOf, statusLabel, useTitle } from '@/lib/app';
+import { lifeStageLabel } from '@/lib/life-stage';
 import { BlockError, Delta, EmptyBlock, KpiCard, KpiSkeleton, Panel, Segmented, Sparkline, TargetBar } from '@/components/dashboard/parts';
 import { PaceChart, PeriodHoursChart, PlanDonut } from '@/components/dashboard/charts';
 import { WelcomeBanner } from '@/components/dashboard/welcome';
@@ -307,6 +308,7 @@ function CoachWizard({ d, e, onClose }: { d: DashboardData; e?: Enrollment; onCl
   const p = e ? progressOf(e) : null;
   const remaining = p && e ? p.mods.filter((m) => !e.completedModules.includes(m.id)) : [];
   const scheduledHours = new Map(e?.pacing.moduleSchedule.map((item) => [item.moduleId, item.estimatedHours]) ?? []);
+  const studentLine = `Student: ${[lifeStageLabel(d.user?.lifeStage ?? ''), d.user?.discipline, d.user?.college].filter(Boolean).join(', ')}`;
   const moves = e ? NEXT_MOVES : [CHOOSE_MOVE];
   const move = moves.find((m) => m.id === moveId);
   const own = moveId === OWN_ID;
@@ -377,14 +379,14 @@ function CoachWizard({ d, e, onClose }: { d: DashboardData; e?: Enrollment; onCl
             start={move ? { move, key: askKey } : null}
             focusInput={own}
             getContext={() => e && p ? [
-              `Student: ${d.user?.discipline ?? ''} at ${d.user?.college ?? ''}`,
+              studentLine,
               `Internship: ${e.course.title} (${e.hours}-hour pathway, status ${statusLabel(e.status)})`,
               `Modules done ${p.done}/${p.mods.length}. Hours logged ${e.loggedHours}/${e.hours}.`,
               `Done: ${p.mods.filter((m) => e.completedModules.includes(m.id)).map((m) => m.title).join('; ') || 'none'}`,
               `Remaining: ${remaining.map((m) => `${m.title} (${scheduledHours.get(m.id) ?? 0}h planned)`).join('; ') || 'none'}`,
               `Deliverable: ${e.course.deliverable}`,
               `Other pathways: ${d.enrollments.filter((x) => x.id !== e.id).map((x) => x.course.title).join('; ') || 'none'}`,
-            ].join('\n') : `Student: ${d.user?.discipline ?? ''} at ${d.user?.college ?? ''}. No enrollments yet.`}
+            ].join('\n') : `${studentLine}. No enrollments yet.`}
             onClose={onClose}
             testId="coach-next"
           />

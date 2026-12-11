@@ -2684,12 +2684,35 @@ export interface Success {
   success: boolean;
 }
 
+/**
+ * Where the learner is now. Students name their institution; everyone names a course, class or qualification.
+ */
+export type LifeStage = typeof LifeStage[keyof typeof LifeStage];
+
+
+export const LifeStage = {
+  school: 'school',
+  diploma: 'diploma',
+  undergraduate: 'undergraduate',
+  postgraduate: 'postgraduate',
+  doctoral: 'doctoral',
+  job_seeking: 'job_seeking',
+  exam_preparation: 'exam_preparation',
+  working: 'working',
+  self_employed: 'self_employed',
+  career_break: 'career_break',
+} as const;
+
+export const UserLifeStage = {...LifeStage,  '': '',
+} as const
 export interface User {
   id: string;
   name: string;
   email: string;
   college: string;
   discipline: string;
+  /** Empty until the learner has said. */
+  lifeStage: typeof UserLifeStage[keyof typeof UserLifeStage];
   assessmentRequired: boolean;
   /** @nullable */
   assessmentCompletedAt: string | null;
@@ -2790,16 +2813,25 @@ export interface AuthProviders {
 }
 
 export interface ProfileCompletionInput {
-  /**
-     * @minLength 2
-     * @maxLength 200
-     */
+  lifeStage: LifeStage;
+  /** @maxLength 200 */
   college: string;
   /**
      * @minLength 2
      * @maxLength 100
      */
   discipline: string;
+}
+
+export interface RegistrationCodeInput {
+  /** @maxLength 254 */
+  email: string;
+}
+
+export interface RegistrationCodeSent {
+  message: string;
+  resendAfterSeconds: number;
+  expiresInSeconds: number;
 }
 
 export interface RegistrationInput {
@@ -2815,10 +2847,16 @@ export interface RegistrationInput {
      * @maxLength 128
      */
   password: string;
+  lifeStage: LifeStage;
   /** @maxLength 200 */
   college: string;
-  /** @maxLength 100 */
+  /**
+     * @minLength 2
+     * @maxLength 100
+     */
   discipline: string;
+  /** @pattern ^[0-9]{6}$ */
+  code: string;
 }
 
 export type EnrollmentInputHours = typeof EnrollmentInputHours[keyof typeof EnrollmentInputHours];

@@ -68,6 +68,8 @@ type AccountEmail = {
   greeting: string;
   description: string;
   steps?: { title: string; body: string }[];
+  /** A one-time code, shown large above the button. */
+  code?: string;
   action: { href: string; label: string };
   /** Short facts under the button, such as when a link expires. */
   facts?: string[];
@@ -104,7 +106,7 @@ function stepsHtml(steps: NonNullable<AccountEmail["steps"]>) {
 }
 
 function accountEmail(email: AccountEmail): { text: string; html: string } {
-  const { tone, heading, preheader, greeting, description, steps, action, facts, notice, reason } = email;
+  const { tone, heading, preheader, greeting, description, steps, code, action, facts, notice, reason } = email;
   const href = escapeHtml(action.href);
   const origin = new URL(action.href).origin;
   const logo = escapeHtml(`${origin}/adhyayaan-logo.png`);
@@ -169,6 +171,7 @@ function accountEmail(email: AccountEmail): { text: string; html: string } {
           <p style="margin:0 0 8px;font-weight:bold;">${escapeHtml(greeting)}</p>
           <p style="margin:0 0 24px;">${escapeHtml(description)}</p>
           ${steps?.length ? stepsHtml(steps) : ""}
+          ${code ? `<p style="margin:0 0 24px;padding:16px;border:1px dashed ${C.border};border-radius:10px;background-color:${C.canvas};text-align:center;color:${C.navy};font-family:Consolas,Menlo,monospace;font-size:34px;line-height:40px;font-weight:bold;letter-spacing:10px;">${escapeHtml(code)}</p>` : ""}
           <table role="presentation" cellspacing="0" cellpadding="0" border="0" class="email-button" style="margin-top:${steps?.length ? "4px" : "0"};">
             <tr><td bgcolor="${C.navy}" style="border-radius:8px;mso-padding-alt:14px 24px;">
               <a href="${href}" style="display:inline-block;padding:14px 24px;color:#ffffff;font-family:${FONT};font-size:16px;line-height:20px;font-weight:bold;text-decoration:none;border-radius:8px;">${escapeHtml(action.label)}</a>
@@ -196,6 +199,7 @@ function accountEmail(email: AccountEmail): { text: string; html: string } {
 
   const text = [
     greeting, description,
+    ...(code ? [`Your code: ${code}`] : []),
     ...(steps?.length ? ["Your first steps", ...steps.map((s, i) => `${i + 1}. ${s.title}: ${s.body}`)] : []),
     `${action.label}: ${action.href}`,
     ...(facts?.length ? [facts.join(" · ")] : []),
@@ -250,6 +254,22 @@ export function welcomeEmail(name: string, appLink: string) {
       ],
       action: { href: appLink, label: "Start learning" },
       reason: "You received this email because you created an Adhyayaan account with this address.",
+    }),
+  };
+}
+
+export function signupCodeEmail(code: string, appLink: string) {
+  return {
+    subject: `${code} is your Adhyayaan signup code`,
+    ...accountEmail({
+      tone: "security", heading: "Confirm your email", preheader: "Enter this code on the signup page within 10 minutes.",
+      greeting: "Hello,",
+      description: "Enter this code on the Adhyayaan signup page to confirm that this email address is yours.",
+      code,
+      action: { href: appLink, label: "Open the signup page" },
+      facts: ["Works once", "Expires in 10 minutes"],
+      notice: { heading: "If you didn’t try to sign up", body: "You can ignore this email. No account is created without the code." },
+      reason: "You received this email because someone started creating an Adhyayaan account with this address.",
     }),
   };
 }

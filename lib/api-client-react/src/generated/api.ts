@@ -160,6 +160,8 @@ import type {
   ProjectSubmissionInput,
   ProjectUploadInput,
   ProjectUploadResponse,
+  RegistrationCodeInput,
+  RegistrationCodeSent,
   RegistrationInput,
   SavedCareerJob,
   SavedCareerJobDirectory,
@@ -11020,6 +11022,91 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getCompleteProfileMutationOptions(options), queryClient);
+    }
+
+export const getRequestRegistrationCodeUrl = () => {
+
+
+
+
+  return `/api/auth/register/code`
+}
+
+/**
+ * Emails a 6-digit code that proves the person owns the address. Signup needs it.
+ */
+export const requestRegistrationCode = async (registrationCodeInput: RegistrationCodeInput, options?: Parameters<typeof customFetch>[1]): Promise<RegistrationCodeSent> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<RegistrationCodeSent>(getRequestRegistrationCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(registrationCodeInput)
+  }
+);}
+
+
+
+
+
+export const getRequestRegistrationCodeMutationKey = () => ['requestRegistrationCode'] as const;
+
+export const getRequestRegistrationCodeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestRegistrationCode>>, TError,RequestRegistrationCodeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestRegistrationCode>>, TError,RequestRegistrationCodeMutationVariables, TContext> => {
+
+const mutationKey = getRequestRegistrationCodeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestRegistrationCode>>, RequestRegistrationCodeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestRegistrationCode(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestRegistrationCodeMutationResult = NonNullable<Awaited<ReturnType<typeof requestRegistrationCode>>>
+    export type RequestRegistrationCodeMutationBody = BodyType<RegistrationCodeInput>
+    export type RequestRegistrationCodeMutationError = ErrorType<void>
+    export type RequestRegistrationCodeMutationVariables = {data: BodyType<RegistrationCodeInput>}
+
+    export const useRequestRegistrationCode = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestRegistrationCode>>, TError,RequestRegistrationCodeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestRegistrationCode>>,
+        TError,
+        RequestRegistrationCodeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestRegistrationCodeMutationOptions(options), queryClient);
     }
 
 export const getRegisterUrl = () => {

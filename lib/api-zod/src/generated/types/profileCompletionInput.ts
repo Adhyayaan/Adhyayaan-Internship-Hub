@@ -5,12 +5,11 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
+import type { LifeStage } from './lifeStage';
 
 export interface ProfileCompletionInput {
-  /**
-     * @minLength 2
-     * @maxLength 200
-     */
+  lifeStage: LifeStage;
+  /** @maxLength 200 */
   college: string;
   /**
      * @minLength 2
