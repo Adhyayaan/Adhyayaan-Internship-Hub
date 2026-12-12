@@ -85,6 +85,12 @@ router.get("/study-media/books/:courseId/:slotId/:kind", requireStudyAccess, asy
   if (!/^\d{2}-v\d{2}$/.test(slotId) || !slotId.startsWith(`${courseId}-`) || (kind !== "video" && kind !== "captions")) {
     res.status(404).json({ error: "Lesson video not found." }); return;
   }
+  // Only a player may fetch the video: opening its URL in a tab or saving the link is refused. Browsers that send no
+  // Sec-Fetch-Dest are let through, so this deters casual downloads without breaking older players.
+  const dest = req.get("sec-fetch-dest");
+  if (kind === "video" && dest && dest !== "video" && dest !== "audio") {
+    res.status(403).json({ error: "Lesson videos play only inside the study book." }); return;
+  }
   const [asset] = await db.select().from(contentAssets).where(eq(contentAssets.name, `${slotId}.${kind === "video" ? "mp4" : "vtt"}`)).limit(1);
   if (!asset) { res.status(404).json({ error: "Lesson video not found." }); return; }
   try {

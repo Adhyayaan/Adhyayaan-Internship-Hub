@@ -3,6 +3,7 @@ import { Check, CheckCircle2, ClipboardCheck, Clapperboard, Copy, Film, ListChec
 import type { StudyBookBlock } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { useStudyText } from '@/lib/study-i18n';
+import { LessonPlayer } from './lesson-player';
 
 /** Labels a design can change, so a lab manual says "Procedure" where a notebook says "In [ ]". */
 export type BlockLabels = { quiz: string; glossary: string; checklist: string; video: string; code: string };
@@ -104,7 +105,7 @@ export function VideoBlock({ block, heading, label, compactScript = false }: { b
   const ready = !!block.videoUrl;
   const showScriptCard = !ready && compactScript;
   return <section data-content-type="video" className={`study-content-block study-video not-prose overflow-hidden rounded-xl border bg-card${showScriptCard ? ' fieldbook-script' : ''}`} data-video-slot={block.slotId}>
-    {ready ? <video className="aspect-video w-full bg-primary" controls preload="metadata" src={block.videoUrl}>{block.captionsUrl && <track kind="captions" src={block.captionsUrl} srcLang="en" label={t.captions} default />}</video> : (
+    {ready ? <LessonPlayer src={block.videoUrl!} captionsUrl={block.captionsUrl} title={block.heading ?? label} /> : (
       !showScriptCard && <div className="study-video-screen relative grid aspect-video w-full place-items-center overflow-hidden">
         <div className="relative z-10 max-w-md px-6 text-center">
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-white/15 ring-1 ring-white/30"><Film className="h-6 w-6" aria-hidden /></span>
