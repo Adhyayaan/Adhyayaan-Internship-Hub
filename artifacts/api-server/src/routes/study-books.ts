@@ -102,7 +102,8 @@ async function buildBookResponse(edition: NonNullable<Awaited<ReturnType<typeof 
             return { type: "paragraph" as const, body: "This lesson section is unavailable." };
           }
         }
-        if (block.type !== "video" || !block.videoUrl || (!block.videoUrl.startsWith("/api/study-media/books/") && (block.videoUrl.startsWith("/api/") || block.videoUrl.startsWith("https://")))) return block;
+        // Same-site API media (including rendered videos under /api/study-media/books/) and HTTPS links play; anything else stays script-only.
+        if (block.type !== "video" || !block.videoUrl || block.videoUrl.startsWith("/api/") || block.videoUrl.startsWith("https://")) return block;
         const { videoUrl: _unused, ...scriptOnly } = block;
         return scriptOnly;
       }),

@@ -58,7 +58,9 @@
         "Promise only what you can do",
         "The respondent ID links the two sheets. Names never go on the answer form.",
         "Pause and check your draft"
-      ]
+      ],
+      "videoUrl": "/api/study-media/books/01/01-v04/video",
+      "captionsUrl": "/api/study-media/books/01/01-v04/captions"
     },
     {
       "type": "paragraph",
@@ -124,7 +126,9 @@
         "কোনো অসুবিধা নেই। আপনার সময়ের জন্য ধন্যবাদ। = No problem. Thank you for your time.",
         "Record refusals by house or form number, never by name",
         "1 Truthful introduction  2 Honest answers  3 Accept no at once"
-      ]
+      ],
+      "videoUrl": "/api/study-media/books/01/01-v05/video",
+      "captionsUrl": "/api/study-media/books/01/01-v05/captions"
     },
     {
       "type": "callout",

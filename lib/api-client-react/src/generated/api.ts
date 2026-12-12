@@ -9393,6 +9393,117 @@ export function useGetStudyMedia<TData = Awaited<ReturnType<typeof getStudyMedia
 
 
 
+export const getGetStudyBookVideoUrl = (courseId: string,
+    slotId: string,
+    kind: 'video' | 'captions',) => {
+
+
+
+
+  return `/api/study-media/books/${courseId}/${slotId}/${kind}`
+}
+
+export const getStudyBookVideo = async (courseId: string,
+    slotId: string,
+    kind: 'video' | 'captions', options?: Parameters<typeof customFetch>[1]): Promise<Blob | string | void> => {
+
+  return customFetch<Blob | string | void>(getGetStudyBookVideoUrl(courseId,slotId,kind),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStudyBookVideoQueryKey = (courseId: string,
+    slotId: string,
+    kind: 'video' | 'captions',) => {
+    return [
+    `/api/study-media/books/${courseId}/${slotId}/${kind}`
+    ] as const;
+    }
+
+
+export const getGetStudyBookVideoQueryOptions = <TData = Awaited<ReturnType<typeof getStudyBookVideo>>, TError = ErrorType<void>>(courseId: string,
+    slotId: string,
+    kind: 'video' | 'captions', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudyBookVideo>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStudyBookVideoQueryKey(courseId,slotId,kind);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStudyBookVideo>>> = ({ signal }) => getStudyBookVideo(courseId,slotId,kind, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: courseId !== null && courseId !== undefined && slotId !== null && slotId !== undefined && kind !== null && kind !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStudyBookVideo>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetStudyBookVideoQueryResult = NonNullable<Awaited<ReturnType<typeof getStudyBookVideo>>>
+export type GetStudyBookVideoQueryError = ErrorType<void>
+
+
+export function useGetStudyBookVideo<TData = Awaited<ReturnType<typeof getStudyBookVideo>>, TError = ErrorType<void>>(
+ courseId: string,
+    slotId: string,
+    kind: 'video' | 'captions', options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudyBookVideo>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStudyBookVideo>>,
+          TError,
+          Awaited<ReturnType<typeof getStudyBookVideo>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetStudyBookVideo<TData = Awaited<ReturnType<typeof getStudyBookVideo>>, TError = ErrorType<void>>(
+ courseId: string,
+    slotId: string,
+    kind: 'video' | 'captions', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudyBookVideo>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStudyBookVideo>>,
+          TError,
+          Awaited<ReturnType<typeof getStudyBookVideo>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetStudyBookVideo<TData = Awaited<ReturnType<typeof getStudyBookVideo>>, TError = ErrorType<void>>(
+ courseId: string,
+    slotId: string,
+    kind: 'video' | 'captions', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudyBookVideo>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetStudyBookVideo<TData = Awaited<ReturnType<typeof getStudyBookVideo>>, TError = ErrorType<void>>(
+ courseId: string,
+    slotId: string,
+    kind: 'video' | 'captions', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudyBookVideo>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetStudyBookVideoQueryOptions(courseId,slotId,kind,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetStudyMentorAvatarUrl = () => {
 
 

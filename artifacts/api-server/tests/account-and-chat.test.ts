@@ -26,15 +26,16 @@ process.env.AI_INTEGRATIONS_OPENAI_API_KEY = "test-config";
 process.env.LIVE_DAILY_MINUTES = "5";
 process.env.CHAT_KEY_SECRET = "test-chat-key-secret-of-at-least-32-characters";
 delete process.env.RESEND_API_KEY;
+delete process.env.S3_BUCKET; // Stored files use the temporary local folder below, never a real bucket.
 
 // The app reads the catalogue at import time, so load content from the (seeded) test database first.
 await (await import("../src/lib/content-loader")).loadContentFromDatabase();
-const [{ default: app }, { startChatRealtime }, schema, { hashPassword, createSession }, { newResetToken }, { inArray }] = await Promise.all([
+const [{ default: app }, { startChatRealtime }, schema, { hashPassword, createSession }, { newResetToken }, { inArray, eq }, { putContentAsset }] = await Promise.all([
   import("../src/app"), import("../src/lib/chat-realtime"), import("@workspace/db"), import("../src/lib/auth"),
-  import("../src/lib/password-reset"), import("drizzle-orm"),
+  import("../src/lib/password-reset"), import("drizzle-orm"), import("../src/lib/content-assets"),
 ]);
 
-const { db, pool, learners, enrollments, internshipGuides, mentorshipMessages, passwordResetTokens } = schema;
+const { db, pool, learners, enrollments, internshipGuides, mentorshipMessages, passwordResetTokens, contentAssets } = schema;
 
 test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_000 }, async (t) => {
   const storageRoot = await mkdtemp(join(tmpdir(), "adhyayaan-chat-test-"));
@@ -82,7 +83,7 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     return { id, email, cookie };
   }
 
-  await t.test("study book lessons open only to enrolled students with a guide", async () => {
+  await t.test("study book lessons open only to enrolled students with a guide", async (t) => {
     await expected(await request("/study-books/01"), 401);
     await expected(await request("/study/01"), 401);
     // Sessions are opened directly: the suite already uses every sign-in the login rate limit allows.
@@ -93,6 +94,11 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     await createSession({ cookies: {} } as never, { cookie: (name: string, value: string) => { cookie = `${name}=${value}`; } } as never, studentId);
     const student = { id: studentId, cookie };
     await expected(await request("/study-books/01", student.cookie), 403);
+    // A stored lesson video follows the same rule as the book it belongs to.
+    await db.insert(contentAssets).values(await putContentAsset("01-v98.mp4", Buffer.from("not really a video, but bytes to range over")));
+    t.after(() => db.delete(contentAssets).where(eq(contentAssets.name, "01-v98.mp4")));
+    await expected(await request("/study-media/books/01/01-v98/video"), 401);
+    await expected(await request("/study-media/books/01/01-v98/video", student.cookie), 403);
     const enrollmentId = randomUUID();
     await db.insert(enrollments).values({ id: enrollmentId, userId: student.id, courseId: "01", hours: 60 });
     await expected(await request("/study-books/01/locales/bn", student.cookie), 403);
@@ -100,6 +106,14 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     await db.update(enrollments).set({ guideId }).where(inArray(enrollments.id, [enrollmentId]));
     const opened = await request("/study-books/01", student.cookie);
     assert.ok(opened.status !== 401 && opened.status !== 403, `expected access, got ${opened.status}`);
+    const ranged = await fetch(`${origin}/api/study-media/books/01/01-v98/video`, { headers: { "Sec-Fetch-Site": "same-origin", Cookie: student.cookie, Range: "bytes=0-9" } });
+    assert.equal(ranged.status, 206);
+    assert.equal(ranged.headers.get("content-type"), "video/mp4");
+    assert.equal(await ranged.text(), "not really");
+    await expected(await request("/study-media/books/01/01-v97/video", student.cookie), 404);
+    await expected(await request("/study-media/books/01/01-v98/captions", student.cookie), 404);
+    // A slot from another course is not reachable through this course's access.
+    await expected(await request("/study-media/books/01/07-v01/video", student.cookie), 404);
   });
 
   await t.test("send a reset link through Resend, consume one of two links and disconnect the old signed-in socket", async (t) => {
