@@ -1,5 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;0,900;1,400;1,700&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&family=Noto+Sans+Bengali:wght@400;600;700&family=Tiro+Bangla:ital@0;1&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&family=Noto+Sans+Bengali:wght@400;600;700&family=Tiro+Bangla:ital@0;1&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
@@ -1069,3 +1069,5 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
 
 /* Bengali study books: Tiro Bangla for Bengali letters, Lato keeps the Latin ones. Scoped to the reader and its contents sheet. */
 :is(.study-book,.study-sheet):lang(bn){--app-font-sans:'Lato','Tiro Bangla',Arial,sans-serif;--font-sans:var(--app-font-sans);font-family:var(--app-font-sans)}
+/* Hindi study books: Tiro Devanagari Hindi, also for the fieldbook's handwritten headings, since Kalam would otherwise draw the Devanagari. */
+:is(.study-book,.study-sheet):lang(hi){--app-font-sans:'Lato','Tiro Devanagari Hindi',Arial,sans-serif;--font-sans:var(--app-font-sans);font-family:var(--app-font-sans);--study-hand:'Tiro Devanagari Hindi',serif}
