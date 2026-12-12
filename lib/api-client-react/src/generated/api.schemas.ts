@@ -281,6 +281,11 @@ export interface LearningProfilePartSummary {
   title: string;
   minutes: number;
   itemCount: number;
+  /**
+     * Seconds allowed for this part when it is timed; null when it is not.
+     * @nullable
+     */
+  timeLimitSec: number | null;
 }
 
 export type LearningProfileSittingStatus = typeof LearningProfileSittingStatus[keyof typeof LearningProfileSittingStatus];

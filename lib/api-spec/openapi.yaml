@@ -109,6 +109,18 @@ paths:
               schema: { $ref: "#/components/schemas/LearningProfileState" }
         "400": { description: Invalid language or consent version }
         "401": { description: Sign in first }
+  /learning-profile/skip:
+    post:
+      operationId: skipLearningProfile
+      description: Lets a student who has not taken the learning assessment use the platform for this sign-in only. The next sign-in asks again.
+      responses:
+        "200":
+          description: The assessment is postponed for this session
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "401": { description: Sign in first }
+        "403": { description: Students only }
   /learning-profile/context:
     put:
       operationId: saveLearningProfileContext
@@ -2528,12 +2540,15 @@ components:
         connectivity: { type: string, enum: [good, patchy, poor] }
     LearningProfilePartSummary:
       type: object
-      required: [id, title, minutes, itemCount]
+      required: [id, title, minutes, itemCount, timeLimitSec]
       properties:
         id: { type: string }
         title: { type: string }
         minutes: { type: integer }
         itemCount: { type: integer }
+        timeLimitSec:
+          description: Seconds allowed for this part when it is timed; null when it is not.
+          type: ["integer", "null"]
     LearningProfileSitting:
       type: object
       required: [sitting, status, minutes, parts, attemptId, answered, total, completedAt, quality]

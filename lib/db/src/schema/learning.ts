@@ -20,6 +20,8 @@ export const learnerSessions = pgTable("learner_sessions", {
   tokenHash: text("token_hash").primaryKey(),
   userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  /** The student chose "take the assessment later" in this sign-in; a new sign-in asks again. */
+  assessmentSkippedAt: timestamp("assessment_skipped_at", { withTimezone: true }),
 });
 /**
  * A social sign-in account (currently Google) linked to an Adhyayaan account. Tokens are stored

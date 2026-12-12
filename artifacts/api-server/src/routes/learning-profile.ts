@@ -5,9 +5,9 @@ import { db, enrollments, learners, learningProfileAttempts, learningProfiles } 
 import {
   GetLearnerProfileSummaryResponse, GetProfileCourseMatchesResponse, GetLearningProfileReportResponse, GetLearningProfileResponse, SaveLearningProfileConsentBody,
   SaveLearningProfileContextBody, SaveLearningProfileFeedbackBody, SaveLearningProfileResponsesBody, SaveLearningProfileResponsesParams,
-  StartLearningProfileSittingResponse, SubmitLearningProfileAttemptParams,
+  SkipLearningProfileResponse, StartLearningProfileSittingResponse, SubmitLearningProfileAttemptParams,
 } from "@workspace/api-zod";
-import { requireLearner, requireStudent } from "../lib/auth";
+import { publicUser, requireLearner, requireStudent, skipAssessmentForSession } from "../lib/auth";
 import { bankVersion, partsForSitting, scaleTitles, type ScaleId } from "../data/learning-profile-v1";
 import {
   assessQuality, attemptOrder, knownItem, scoreInterests, scoreReasoning, scoreScales, scoreScenarios, sittingComplete, validValue,
@@ -47,6 +47,11 @@ router.get("/learning-profile", async (req, res): Promise<void> => {
 router.get("/learning-profile/recommendations", async (req, res): Promise<void> => {
   const joined = (await db.select({ courseId: enrollments.courseId }).from(enrollments).where(eq(enrollments.userId, req.learner!.id))).map((r) => r.courseId);
   res.json(GetProfileCourseMatchesResponse.parse(await profileCourseMatches(req.learner!, joined)));
+});
+
+router.post("/learning-profile/skip", async (req, res): Promise<void> => {
+  await skipAssessmentForSession(req);
+  res.json(SkipLearningProfileResponse.parse({ user: publicUser(req.learner!) }));
 });
 
 router.post("/learning-profile/consent", async (req, res): Promise<void> => {

@@ -8,7 +8,7 @@
  * Any database that is not on localhost also needs --production, so a stray shell variable cannot
  * change the live site.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
@@ -20,7 +20,9 @@ import {
   studyBookEditions,
   studyBookFrontMatterSchema,
   studyBookLocaleContentSchema,
+  studyBookLessonContentSchema,
   studyBookLocales,
+  type StudyBookModuleContent,
   type StudyBookPresentation,
 } from "@workspace/db";
 import { loadAuthoredLessons, validateStudyModuleHtml } from "../lib/study-book-html";
@@ -44,6 +46,30 @@ const bookSchema = studyBookLocaleContentSchema.extend({
   frontMatter: studyBookFrontMatterSchema,
 });
 
+/**
+ * translations/<language>/<lesson id>.json holds a translated lesson with the same blocks as the English one.
+ * Each language becomes its own locale; lessons not translated yet keep their English page.
+ */
+function loadTranslations(dir: string, english: StudyBookModuleContent[]) {
+  const root = path.join(dir, "translations");
+  if (!existsSync(root)) return [];
+  return readdirSync(root).filter((name) => /^[a-z]{2,3}$/.test(name)).sort().map((languageCode) => {
+    let count = 0;
+    const modules = english.map((module) => ({
+      ...module,
+      lessons: module.lessons.map((lesson) => {
+        const file = path.join(root, languageCode, `${lesson.id}.json`);
+        if (!existsSync(file)) return lesson;
+        const translated = studyBookLessonContentSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+        if (translated.id !== lesson.id) throw new Error(`${file} is for lesson ${translated.id}.`);
+        count += 1;
+        return translated;
+      }),
+    }));
+    return [languageCode, modules, count] as const;
+  });
+}
+
 async function importBook(courseId: string, publish: boolean) {
   const dir = path.join(booksDir, courseId);
   const book = bookSchema.parse(JSON.parse(readFileSync(path.join(dir, "book.en.json"), "utf8")));
@@ -52,6 +78,7 @@ async function importBook(courseId: string, publish: boolean) {
   if (existsSync(path.join(dir, "html"))) book.modules = loadAuthoredLessons(dir, book.modules);
   const modules = validateStudyModuleHtml(studyBookLocaleContentSchema.shape.modules.parse(book.modules));
   const lessons = book.modules.reduce((sum, module) => sum + module.lessons.length, 0);
+  const translations = loadTranslations(dir, modules);
 
   const version = await db.transaction(async (tx) => {
     const [latest] = await tx.select({ version: studyBookEditions.version }).from(studyBookEditions)
@@ -68,13 +95,14 @@ async function importBook(courseId: string, publish: boolean) {
       status: publish ? "published" : "draft", presentation,
       ...(publish ? { publishedAt: new Date() } : {}),
     });
-    await tx.insert(studyBookLocales).values({
-      editionId: id, languageCode: "en", title: book.title, introduction: book.introduction,
-      editorialNote: book.editorialNote, modules, frontMatter: book.frontMatter,
-    });
+    await tx.insert(studyBookLocales).values([["en", modules] as const, ...translations].map(([languageCode, localeModules]) => ({
+      editionId: id, languageCode, title: book.title, introduction: book.introduction,
+      editorialNote: book.editorialNote, modules: localeModules, frontMatter: book.frontMatter,
+    })));
     return next;
   });
   console.log(`${courseId}: version ${version} saved as ${publish ? "published" : "draft"} (${book.modules.length} chapters, ${lessons} lessons, design ${presentation.layoutId}).`);
+  for (const [languageCode, , count] of translations) console.log(`${courseId}: ${languageCode} edition has ${count} of ${lessons} lessons translated; the rest are in English.`);
 }
 
 async function main() {
