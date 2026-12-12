@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { Captions, Loader2, Maximize, Minimize, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
-import { useStudyText } from '@/lib/study-i18n';
+import { useStudyLang, useStudyText } from '@/lib/study-i18n';
 import { bufferedEnd, clock, nextSpeed } from '@/lib/video-player';
 
 type IOSVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
@@ -12,6 +12,7 @@ type IOSVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
  */
 export function LessonPlayer({ src, captionsUrl, title }: { src: string; captionsUrl?: string; title: string }) {
   const text = useStudyText();
+  const language = useStudyLang();
   const t = text.player;
   const wrap = useRef<HTMLDivElement>(null);
   const video = useRef<IOSVideo>(null);
@@ -135,7 +136,7 @@ export function LessonPlayer({ src, captionsUrl, title }: { src: string; caption
       onEnded={() => { setPlaying(false); setIdle(false); }}
       onWaiting={() => setWaiting(true)} onPlaying={() => setWaiting(false)} onCanPlay={() => setWaiting(false)}
       onVolumeChange={(event) => setMuted(event.currentTarget.muted)} onError={() => setFailed(true)}>
-      {captionsUrl && <track ref={trackEl} kind="captions" src={captionsUrl} srcLang="en" label={text.captions} default onLoad={showCaptions} />}
+      {captionsUrl && <track ref={trackEl} kind="captions" src={captionsUrl} srcLang={language} label={text.captions} default onLoad={showCaptions} />}
     </video>
 
     {failed && <p role="alert" className="absolute inset-0 grid place-items-center bg-primary/90 p-6 text-center text-sm">{t.error}</p>}

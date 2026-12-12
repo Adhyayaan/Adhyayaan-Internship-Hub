@@ -5661,7 +5661,7 @@ export const GetStudyMediaParams = zod.object({
 export const GetStudyMediaResponse = zod.unknown()
 
 
-export const getStudyBookVideoPathSlotIdRegExp = new RegExp('^[0-9]{2}-v[0-9]{2}$');
+export const getStudyBookVideoPathSlotIdRegExp = new RegExp('^[0-9]{2}-v[0-9]{2}(-(bn|hi))?$');
 
 
 export const GetStudyBookVideoParams = zod.object({
