@@ -290,7 +290,7 @@ function LessonReader({ book, lessonId, language, setLanguage, userId, enrollmen
           <Sheet open={tocOpen} onOpenChange={setTocOpen}><SheetTrigger asChild><Button variant="outline" className="min-h-11 lg:hidden"><ListTree className="mr-2 h-4 w-4" />Contents</Button></SheetTrigger><SheetContent side="left" className="w-[90vw] max-w-sm overflow-y-auto"><SheetHeader className="sr-only"><SheetTitle>{book.title}</SheetTitle></SheetHeader><div className="mt-6"><Contents design={design} book={book} lessons={lessons} current={lesson.id} progress={progress} enrollment={enrollment} baseHref={baseHref} onPick={() => setTocOpen(false)} /></div></SheetContent></Sheet>
         </div>
       </div>
-      <article className="mx-auto max-w-[52rem]" aria-labelledby="lesson-heading">
+      <article lang={language} className="mx-auto max-w-[52rem]" aria-labelledby="lesson-heading">
         {surveyLesson ? <>
           <SurveyLessonHero lesson={lesson} lessons={module.lessons} baseHref={baseHref} sectionLabel={design.chapterLabel(moduleIndex)} chapterTitle={module.title}
             objectives={lessonIndex === 0 ? module.objectives : undefined} actions={lessonActions} listen={<ReadAlong key={lesson.id} rootId="lesson-brief" titleId="lesson-heading" />} practiceLabel={consentPractice ? 'Try the consent rehearsal' : quizIndex >= 0 ? 'Self-check' : undefined}
