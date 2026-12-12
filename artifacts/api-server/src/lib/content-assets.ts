@@ -1,11 +1,15 @@
-import { createHash } from "node:crypto";
-import { access, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { access, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { objectStorageClient } from "./app-storage-client";
+import { s3Configured, s3Exists, s3Put } from "./s3-storage";
 
 /** Study-book image names: lower-case words and hyphens, one image extension. */
 export const CONTENT_IMAGE_NAME = /^[a-z0-9-]+\.(?:svg|webp|png|jpe?g)$/;
-const TYPES: Record<string, string> = { svg: "image/svg+xml", webp: "image/webp", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg" };
+/** Lesson video files named after their slot: 01-v01.mp4 and its captions 01-v01.vtt. */
+export const CONTENT_VIDEO_NAME = /^\d{2}-v\d{2}\.(?:mp4|vtt)$/;
+const TYPES: Record<string, string> = { svg: "image/svg+xml", webp: "image/webp", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", mp4: "video/mp4", vtt: "text/vtt" };
 
 export const contentImageType = (name: string) => TYPES[name.split(".").pop() ?? ""] ?? null;
 
@@ -14,6 +18,9 @@ function useLocalDisk() {
   const provider = process.env.STORAGE_PROVIDER;
   return provider === "local" || (!provider && !process.env.PRIVATE_OBJECT_DIR);
 }
+
+/** Lesson videos and captions live in S3 once it is configured; images move there later. */
+export const contentOnS3 = (storageKey: string) => s3Configured() && /\.(?:mp4|vtt)$/.test(storageKey);
 
 function localPath(storageKey: string) {
   const root = process.env.LOCAL_STORAGE_ROOT || (process.env.NODE_ENV === "production" ? "/var/lib/adhyayaan/storage" : resolve(".local", "storage"));
@@ -26,13 +33,15 @@ function bucketFile(storageKey: string) {
   return objectStorageClient.bucket(bucketName).file([...prefix, storageKey].filter(Boolean).join("/"));
 }
 
-/** Stores the bytes under their hash, so a changed image never overwrites the old one mid-request. */
-export async function putContentImage(name: string, bytes: Buffer) {
+/** Stores the bytes under their hash, so a changed file never overwrites the old one mid-request. */
+export async function putContentAsset(name: string, bytes: Buffer) {
   const contentType = contentImageType(name);
-  if (!CONTENT_IMAGE_NAME.test(name) || !contentType) throw new Error(`Invalid image name: ${name}`);
+  if (!(CONTENT_IMAGE_NAME.test(name) || CONTENT_VIDEO_NAME.test(name)) || !contentType) throw new Error(`Invalid content file name: ${name}`);
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const storageKey = `content/${sha256}.${name.split(".").pop()}`;
-  if (useLocalDisk()) {
+  if (contentOnS3(storageKey)) {
+    await s3Put(storageKey, bytes, contentType);
+  } else if (useLocalDisk()) {
     const path = localPath(storageKey);
     await mkdir(join(path, ".."), { recursive: true, mode: 0o750 });
     await writeFile(`${path}.${process.pid}.tmp`, bytes, { mode: 0o640 });
@@ -50,8 +59,38 @@ export async function readContentImage(storageKey: string): Promise<Buffer> {
 }
 
 /** Whether this server's storage holds the bytes (a database row may have been seeded from another machine). */
-export async function contentImageStored(storageKey: string): Promise<boolean> {
+export async function contentAssetStored(storageKey: string): Promise<boolean> {
+  if (contentOnS3(storageKey)) return s3Exists(storageKey);
   if (useLocalDisk()) return access(localPath(storageKey)).then(() => true, () => false);
   const [exists] = await bucketFile(storageKey).exists();
   return exists;
+}
+
+const cached = new Map<string, Promise<string>>();
+
+/** A local path for bytes not kept in S3, so Express can serve byte ranges (video seeking). App Storage files are cached on disk once. */
+export function contentFilePath(storageKey: string): Promise<string> {
+  if (useLocalDisk()) return Promise.resolve(localPath(storageKey));
+  let path = cached.get(storageKey);
+  if (!path) {
+    path = cacheFromBucket(storageKey);
+    cached.set(storageKey, path);
+    path.catch(() => cached.delete(storageKey));
+  }
+  return path;
+}
+
+async function cacheFromBucket(storageKey: string) {
+  // Keys are content hashes, so a cached copy never goes stale.
+  const local = join(tmpdir(), "adhyayaan-content", storageKey);
+  try { await access(local); return local; } catch { /* Download it below. */ }
+  await mkdir(join(local, ".."), { recursive: true });
+  const temp = `${local}.${randomUUID()}.partial`;
+  try {
+    await bucketFile(storageKey).download({ destination: temp });
+    await rename(temp, local);
+    return local;
+  } finally {
+    await rm(temp, { force: true });
+  }
 }

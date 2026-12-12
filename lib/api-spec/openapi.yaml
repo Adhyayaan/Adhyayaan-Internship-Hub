@@ -1640,6 +1640,31 @@ paths:
           description: Video generation rate limit reached
         "503":
           description: Video renderer unavailable; the lesson transcript remains readable
+  /study-media/books/{courseId}/{slotId}/{kind}:
+    parameters:
+      - { name: courseId, in: path, required: true, schema: { type: string } }
+      - { name: slotId, in: path, required: true, schema: { type: string, pattern: '^[0-9]{2}-v[0-9]{2}$' } }
+      - { name: kind, in: path, required: true, schema: { type: string, enum: [video, captions] } }
+    get:
+      operationId: getStudyBookVideo
+      responses:
+        "200":
+          description: Rendered lesson video or its captions, for readers of the course's study book
+          content:
+            video/mp4:
+              schema: { type: string, format: binary }
+            text/vtt:
+              schema: { type: string }
+        "206":
+          description: Byte range for video playback
+        "401":
+          description: Sign in first
+        "403":
+          description: Study book access required
+        "404":
+          description: Video not found
+        "503":
+          description: Video storage unavailable; the lesson transcript remains readable
   /study-media/mentor-avatar.png:
     get:
       operationId: getStudyMentorAvatar

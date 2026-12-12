@@ -120,7 +120,9 @@
         "No promises",
         "Adults only, unless your guide approves",
         "Your task: write one sentence that makes refusal feel easy"
-      ]
+      ],
+      "videoUrl": "/api/study-media/books/01/01-v03/video",
+      "captionsUrl": "/api/study-media/books/01/01-v03/captions"
     },
     {
       "type": "paragraph",

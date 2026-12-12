@@ -8,6 +8,11 @@ import { bengaliConsentPilotCaptions } from "../data/study/community-bengali";
 import { chapterDiagram, chapterVideo } from "../lib/study-media";
 import { getPilotMedia, type PilotFile } from "../lib/pilot-media";
 import { checkAssessment } from "../lib/auth";
+import { eq } from "drizzle-orm";
+import { contentAssets, db } from "@workspace/db";
+import { contentFilePath, contentOnS3 } from "../lib/content-assets";
+import { sendS3Object } from "../lib/s3-storage";
+import { requireStudyAccess } from "./study-books";
 
 const router: IRouter = Router();
 const moduleDir = path.dirname(fileURLToPath(import.meta.url));
@@ -68,6 +73,30 @@ router.get("/study-media/01/:file", limit, protectGeneratedVideo, async (req, re
   } catch (error) {
     req.log.error({ err: error }, "AI-narrated lesson rendering failed");
     res.set("Cache-Control", "no-store").status(503).json({ error: "The narrated lesson could not be prepared. Its full transcript remains available in the lesson." });
+  }
+});
+
+/**
+ * Rendered lesson videos for study books, open only to readers of that course's book.
+ * The path has no file extension because study-book media URLs may not contain dots.
+ */
+router.get("/study-media/books/:courseId/:slotId/:kind", requireStudyAccess, async (req, res): Promise<void> => {
+  const { courseId, slotId, kind } = req.params as Record<string, string>;
+  if (!/^\d{2}-v\d{2}$/.test(slotId) || !slotId.startsWith(`${courseId}-`) || (kind !== "video" && kind !== "captions")) {
+    res.status(404).json({ error: "Lesson video not found." }); return;
+  }
+  const [asset] = await db.select().from(contentAssets).where(eq(contentAssets.name, `${slotId}.${kind === "video" ? "mp4" : "vtt"}`)).limit(1);
+  if (!asset) { res.status(404).json({ error: "Lesson video not found." }); return; }
+  try {
+    res.set("Cache-Control", "private, max-age=3600").set("X-Content-Type-Options", "nosniff");
+    if (contentOnS3(asset.storageKey)) { await sendS3Object(req, res, asset.storageKey, asset.contentType, asset.size); return; }
+    const file = await contentFilePath(asset.storageKey);
+    // sendFile answers byte-range requests, which video seeking needs. The path is ours (a content hash), and dev storage sits under .local.
+    res.type(asset.contentType).sendFile(file, { dotfiles: "allow" });
+  } catch (error) {
+    req.log.error({ err: error, slotId, kind }, "Lesson video could not be loaded");
+    if (res.headersSent) { res.destroy(); return; }
+    res.set("Cache-Control", "no-store").status(503).json({ error: "The lesson video could not be loaded. Its transcript remains available." });
   }
 });
 

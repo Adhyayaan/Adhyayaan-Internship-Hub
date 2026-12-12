@@ -43,7 +43,9 @@
         "Main source of drinking water, Notun Para (fictional). Number of households: 90",
         "'In our sample of 90 households...', not 'everyone in Howrah'",
         "Question → questionnaire → sample → pilot → fieldwork → data → charts → report"
-      ]
+      ],
+      "videoUrl": "/api/study-media/books/01/01-v01/video",
+      "captionsUrl": "/api/study-media/books/01/01-v01/captions"
     },
     {
       "type": "paragraph",
@@ -183,7 +185,9 @@
         "Flag = milestone: show your guide",
         "120-hour pathway: Chapters 11 to 16",
         "Find your box. Look at the next one."
-      ]
+      ],
+      "videoUrl": "/api/study-media/books/01/01-v02/video",
+      "captionsUrl": "/api/study-media/books/01/01-v02/captions"
     },
     {
       "type": "worked_example",

@@ -5661,6 +5661,18 @@ export const GetStudyMediaParams = zod.object({
 export const GetStudyMediaResponse = zod.unknown()
 
 
+export const getStudyBookVideoPathSlotIdRegExp = new RegExp('^[0-9]{2}-v[0-9]{2}$');
+
+
+export const GetStudyBookVideoParams = zod.object({
+  "courseId": zod.coerce.string(),
+  "slotId": zod.coerce.string().regex(getStudyBookVideoPathSlotIdRegExp),
+  "kind": zod.enum(['video', 'captions'])
+})
+
+export const GetStudyBookVideoResponse = zod.unknown()
+
+
 export const GetStudyMentorAvatarResponse = zod.unknown()
 
 
