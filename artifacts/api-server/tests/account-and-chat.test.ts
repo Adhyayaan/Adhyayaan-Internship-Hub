@@ -29,7 +29,7 @@ delete process.env.RESEND_API_KEY;
 
 // The app reads the catalogue at import time, so load content from the (seeded) test database first.
 await (await import("../src/lib/content-loader")).loadContentFromDatabase();
-const [{ default: app }, { startChatRealtime }, schema, { hashPassword }, { newResetToken }, { inArray }] = await Promise.all([
+const [{ default: app }, { startChatRealtime }, schema, { hashPassword, createSession }, { newResetToken }, { inArray }] = await Promise.all([
   import("../src/app"), import("../src/lib/chat-realtime"), import("@workspace/db"), import("../src/lib/auth"),
   import("../src/lib/password-reset"), import("drizzle-orm"),
 ]);
@@ -81,6 +81,26 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     assert.ok(cookie);
     return { id, email, cookie };
   }
+
+  await t.test("study book lessons open only to enrolled students with a guide", async () => {
+    await expected(await request("/study-books/01"), 401);
+    await expected(await request("/study/01"), 401);
+    // Sessions are opened directly: the suite already uses every sign-in the login rate limit allows.
+    const [studentId, guideId] = [randomUUID(), randomUUID()];
+    await db.insert(learners).values([studentId, guideId].map((id, i) => ({ id, email: `${id}@example.test`, role: i ? "guide" as const : "student" as const, passwordHash, name: "study", college: "Test College", discipline: "General" })));
+    accounts.push(studentId, guideId);
+    let cookie = "";
+    await createSession({ cookies: {} } as never, { cookie: (name: string, value: string) => { cookie = `${name}=${value}`; } } as never, studentId);
+    const student = { id: studentId, cookie };
+    await expected(await request("/study-books/01", student.cookie), 403);
+    const enrollmentId = randomUUID();
+    await db.insert(enrollments).values({ id: enrollmentId, userId: student.id, courseId: "01", hours: 60 });
+    await expected(await request("/study-books/01/locales/bn", student.cookie), 403);
+    await expected(await request("/study/01/progress", student.cookie, "PATCH", { lessonId: "01-1-l1", read: true }), 403);
+    await db.update(enrollments).set({ guideId }).where(inArray(enrollments.id, [enrollmentId]));
+    const opened = await request("/study-books/01", student.cookie);
+    assert.ok(opened.status !== 401 && opened.status !== 403, `expected access, got ${opened.status}`);
+  });
 
   await t.test("send a reset link through Resend, consume one of two links and disconnect the old signed-in socket", async (t) => {
     process.env.RESEND_API_KEY = "re_test";

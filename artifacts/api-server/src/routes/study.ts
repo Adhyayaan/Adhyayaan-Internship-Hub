@@ -8,14 +8,14 @@ import { ai, AI_MODEL } from "../lib/openrouter";
 import { requireStudent } from "../lib/auth";
 import { aiLimit, oneAtATime } from "../lib/ai-guard";
 import { getStudyContent } from "../lib/study-content";
-import { getStudyBookModuleForLearner } from "./study-books";
+import { getStudyBookModuleForLearner, requireStudyAccess } from "./study-books";
 import { studyHtmlHeadings } from "../lib/study-book-html";
 import { teachingSignals } from "../lib/assessment";
 import { learnerAiProfilePrompt } from "../lib/learning-profile";
 import { plainLanguage } from "../lib/plain-language";
 
 const router: IRouter = Router();
-router.get("/study/:courseId", async (req, res): Promise<void> => {
+router.get("/study/:courseId", requireStudyAccess, async (req, res): Promise<void> => {
   if (req.learner && req.learner.role !== "student") { res.status(403).json({ error: "Student access is required for personal study progress." }); return; }
   const params = GetStudyBookParams.safeParse(req.params);
   const book = params.success ? getStudyContent(params.data.courseId, "en") : undefined;
@@ -29,7 +29,7 @@ router.get("/study/:courseId", async (req, res): Promise<void> => {
   res.json(GetStudyBookResponse.parse({ ...book, progress: progress.map(x => ({ ...x, updatedAt: x.updatedAt.toISOString() })), teaching: teaching.map(x => ({ ...x, createdAt: x.createdAt.toISOString() })) }));
 });
 
-router.get("/study/:courseId/bn", async (req, res): Promise<void> => {
+router.get("/study/:courseId/bn", requireStudyAccess, async (req, res): Promise<void> => {
   if (req.learner && req.learner.role !== "student") { res.status(403).json({ error: "Student access is required for personal study progress." }); return; }
   const params = GetStudyBookBengaliParams.safeParse(req.params);
   const book = params.success ? getStudyContent(params.data.courseId, "bn") : undefined;
@@ -43,7 +43,7 @@ router.get("/study/:courseId/bn", async (req, res): Promise<void> => {
   res.json(GetStudyBookBengaliResponse.parse({ ...book, progress: progress.map(x => ({ ...x, updatedAt: x.updatedAt.toISOString() })), teaching: teaching.map(x => ({ ...x, createdAt: x.createdAt.toISOString() })) }));
 });
 
-router.patch("/study/:courseId/progress", requireStudent, async (req, res): Promise<void> => {
+router.patch("/study/:courseId/progress", requireStudent, requireStudyAccess, async (req, res): Promise<void> => {
   const params = SaveStudyProgressParams.safeParse(req.params);
   const input = SaveStudyProgressBody.safeParse(req.body);
   const book = params.success ? await getStudyBookModuleForLearner(params.data.courseId, req.learner!.id, "en") : null;
@@ -63,7 +63,7 @@ const feedbackSchema = z.object({
   nextPrompt: z.string().min(10).max(1500),
 }).strict();
 const levels = ["understand", "apply", "analyze"] as const;
-router.post("/study/:courseId/teach", requireStudent, aiLimit, oneAtATime, async (req, res): Promise<void> => {
+router.post("/study/:courseId/teach", requireStudent, requireStudyAccess, aiLimit, oneAtATime, async (req, res): Promise<void> => {
   const params = TeachStudyParams.safeParse(req.params);
   const input = TeachStudyBody.safeParse(req.body);
   const book = params.success && input.success

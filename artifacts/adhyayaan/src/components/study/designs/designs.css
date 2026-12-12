@@ -31,18 +31,18 @@
 /* ===================== 01 · Survey fieldbook: ruled sections and review exercises ================ */
 [data-design="survey-fieldbook"]{--sv-ink:#1F3A5F;--sv-red:#C8412B;--sv-hi:#F7E07A;--sv-rule:#D9E3EF;--sv-paper:#FFFDF6}
 [data-design="survey-fieldbook"] .study-primary{background:var(--sv-ink);border-radius:.5rem}
-[data-design="survey-fieldbook"] .study-section-title,[data-design="survey-fieldbook"] .study-chapter-label{font-family:Kalam,cursive}
+[data-design="survey-fieldbook"] .study-section-title,[data-design="survey-fieldbook"] .study-chapter-label{font-family:Kalam,'Tiro Bangla',cursive}
 [data-design="survey-fieldbook"] .study-section-title{color:var(--sv-ink);font-size:1.9rem}
 [data-design="survey-fieldbook"] .study-chapter{background:#fff;background-image:linear-gradient(180deg,transparent 0 3.6rem,transparent 3.6rem),repeating-linear-gradient(180deg,transparent 0 27px,#eef2f7 27px 28px);border-top:3px solid var(--sv-red);border-radius:.35rem;box-shadow:0 10px 24px -22px rgb(31 58 95/.7)}
-[data-design="survey-fieldbook"] .study-chapter-n{border-radius:.35rem;border:2px solid var(--sv-ink);background:var(--sv-paper);color:var(--sv-ink);font-family:Kalam,cursive}
+[data-design="survey-fieldbook"] .study-chapter-n{border-radius:.35rem;border:2px solid var(--sv-ink);background:var(--sv-paper);color:var(--sv-ink);font-family:Kalam,'Tiro Bangla',cursive}
 [data-design="survey-fieldbook"] .study-chapter-label{font-size:.95rem;letter-spacing:.04em;text-transform:none;color:var(--sv-red)}
 [data-design="survey-fieldbook"] .study-front-card{background:#fff;border-radius:.35rem;border-top:3px solid var(--sv-ink)}
 [data-design="survey-fieldbook"] .study-bullet{background:var(--sv-red)}
 [data-design="survey-fieldbook"] .study-milestone-n{border:2px solid var(--sv-ink);background:#fff;color:var(--sv-ink);border-radius:.25rem}
 [data-design="survey-fieldbook"] .study-lesson-head{background:var(--sv-paper);background-image:repeating-linear-gradient(180deg,transparent 0 31px,var(--sv-rule) 31px 32px);border-top:4px solid var(--sv-red);border-radius:.4rem}
 [data-design="survey-fieldbook"] .study-lesson-kicker{color:var(--sv-red)}
-[data-design="survey-fieldbook"] #lesson-heading{font-family:Kalam,cursive;color:var(--sv-ink)}
-[data-design="survey-fieldbook"] .reader-prose [data-content-type="paragraph"] h2,[data-design="survey-fieldbook"] .reader-prose [data-content-type="steps"] h2{display:inline;font-family:Kalam,cursive;color:var(--sv-ink);background:linear-gradient(transparent 58%,var(--sv-hi) 58% 92%,transparent 92%)}
+[data-design="survey-fieldbook"] #lesson-heading{font-family:Kalam,'Tiro Bangla',cursive;color:var(--sv-ink)}
+[data-design="survey-fieldbook"] .reader-prose [data-content-type="paragraph"] h2,[data-design="survey-fieldbook"] .reader-prose [data-content-type="steps"] h2{display:inline;font-family:Kalam,'Tiro Bangla',cursive;color:var(--sv-ink);background:linear-gradient(transparent 58%,var(--sv-hi) 58% 92%,transparent 92%)}
 [data-design="survey-fieldbook"] [data-content-type="callout"][data-tone="note"]{border:0;background:#FFF3B0;transform:rotate(-.35deg);box-shadow:0 12px 22px -18px rgb(80 60 0/.7);border-radius:.25rem}
 [data-design="survey-fieldbook"] [data-content-type="callout"]:is([data-tone="ethics"],[data-tone="safety"]){border-left-color:var(--sv-red);background:#FCEDEA}
 [data-design="survey-fieldbook"] [data-content-type="callout"] > p:first-child{color:var(--sv-red)}
@@ -52,7 +52,7 @@
 [data-design="survey-fieldbook"] [data-content-type="reflection"]{background:#FFFDF6;border-left-color:var(--sv-red)}
 [data-design="survey-fieldbook"] .study-quiz,[data-design="survey-fieldbook"] .study-checklist{background:#fff;background-image:repeating-linear-gradient(180deg,transparent 0 27px,#f0f3f8 27px 28px);border-top:3px solid var(--sv-ink)}
 [data-design="survey-fieldbook"] .study-quiz-box{border:2px solid var(--sv-ink);border-radius:.2rem}
-[data-design="survey-fieldbook"] .study-quiz-number{font-family:Kalam,cursive;color:var(--sv-red)}
+[data-design="survey-fieldbook"] .study-quiz-number{font-family:Kalam,'Tiro Bangla',cursive;color:var(--sv-red)}
 [data-design="survey-fieldbook"] .study-checkbox{accent-color:var(--sv-red)}
 [data-design="survey-fieldbook"] .study-checklist-item[data-checked="true"] span{text-decoration:line-through;text-decoration-color:var(--sv-red);opacity:.75}
 [data-design="survey-fieldbook"] .study-block-kicker{color:var(--sv-red)}

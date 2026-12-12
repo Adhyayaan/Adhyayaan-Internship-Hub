@@ -87,7 +87,7 @@ function Pathway({ e, tone }: { e: Enrollment; tone: Tone }) {
   const moduleSchedule = new Map(e.pacing.moduleSchedule.map((item) => [item.moduleId, item]));
   const nextId = p.mods.find((m) => !e.completedModules.includes(m.id))?.id;
   // Reading progress in the course's study book, when it has one.
-  const book = useGetCourseStudyBook(e.course.id, { query: { queryKey: getGetCourseStudyBookQueryKey(e.course.id), retry: false } });
+  const book = useGetCourseStudyBook(e.course.id, { query: { queryKey: getGetCourseStudyBookQueryKey(e.course.id), enabled: !!e.assignedGuide, retry: false } });
   const bookLessons = book.data?.modules.flatMap((m) => m.lessons) ?? [];
   const readIds = new Set(book.data?.progress.filter((x) => x.read).map((x) => x.lessonId) ?? []);
   const bookRead = bookLessons.filter((l) => readIds.has(l.id)).length;

@@ -48,8 +48,9 @@ export function AdhyaGuide() {
   const studyRoute = location.startsWith('/study/');
   const courseRoute = location.startsWith('/courses/');
   const courseQuery = useGetCourse(courseId, { query: { enabled: !!courseId && courseRoute, queryKey: getGetCourseQueryKey(courseId) } });
-  const bookQuery = useGetStudyBook(courseId, { query: { enabled: !!courseId && studyRoute, queryKey: getGetStudyBookQueryKey(courseId) } });
   const enrollments = useListEnrollments({ query: { enabled: true, queryKey: getListEnrollmentsQueryKey() } });
+  const canReadBook = !!user?.isSuperadmin || !!enrollments.data?.find((e) => e.course.id === courseId)?.assignedGuide;
+  const bookQuery = useGetStudyBook(courseId, { query: { enabled: !!courseId && studyRoute && canReadBook, retry: false, queryKey: getGetStudyBookQueryKey(courseId) } });
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const dockRef = useRef<HTMLElement>(null);

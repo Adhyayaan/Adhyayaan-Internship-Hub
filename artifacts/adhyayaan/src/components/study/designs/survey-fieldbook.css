@@ -56,7 +56,7 @@
 .fieldbook-display {
   margin: .6rem 0 0;
   color: #fffdf6;
-  font: 700 clamp(2rem, 4.2vw, 3.2rem)/1.06 Georgia, 'Noto Sans Bengali', serif;
+  font: 700 clamp(2rem, 4.2vw, 3.2rem)/1.06 Georgia, 'Tiro Bangla', serif;
   letter-spacing: -.035em;
   text-wrap: balance;
 }
@@ -252,7 +252,7 @@
 [data-design="survey-fieldbook"] .fieldbook-head #lesson-heading {
   margin: .55rem 0 0;
   color: #172c42;
-  font: 700 clamp(1.6rem, 4.4cqi, 2.4rem)/1.12 Georgia, 'Noto Sans Bengali', serif;
+  font: 700 clamp(1.6rem, 4.4cqi, 2.4rem)/1.12 Georgia, 'Tiro Bangla', serif;
   letter-spacing: -.025em;
   text-wrap: pretty;
 }

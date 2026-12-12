@@ -50,23 +50,44 @@ const bookSchema = studyBookLocaleContentSchema.extend({
  * translations/<language>/<lesson id>.json holds a translated lesson with the same blocks as the English one.
  * Each language becomes its own locale; lessons not translated yet keep their English page.
  */
+const bookTitlesSchema = z.object({
+  title: z.string().min(1).optional(),
+  modules: z.record(z.string(), z.object({ title: z.string().min(1), objectives: z.array(z.string().min(1)).optional() })).default({}),
+  lessons: z.record(z.string(), z.string().min(1)).default({}),
+  introduction: z.string().min(1).optional(),
+  editorialNote: z.string().min(1).optional(),
+  frontMatter: studyBookFrontMatterSchema.optional(),
+});
+
 function loadTranslations(dir: string, english: StudyBookModuleContent[]) {
   const root = path.join(dir, "translations");
   if (!existsSync(root)) return [];
   return readdirSync(root).filter((name) => /^[a-z]{2,3}$/.test(name)).sort().map((languageCode) => {
+    // translations/<language>/book.json names the book, chapters and lessons, so contents read in the language even before every lesson is translated.
+    const titlesFile = path.join(root, languageCode, "book.json");
+    const titles = bookTitlesSchema.parse(existsSync(titlesFile) ? JSON.parse(readFileSync(titlesFile, "utf8")) : {});
+    const unknown = [...Object.keys(titles.modules).filter((id) => !english.some((module) => module.id === id)),
+      ...Object.keys(titles.lessons).filter((id) => !english.some((module) => module.lessons.some((lesson) => lesson.id === id)))];
+    if (unknown.length) throw new Error(`${titlesFile} names ids not in the book: ${unknown.join(", ")}.`);
     let count = 0;
-    const modules = english.map((module) => ({
-      ...module,
-      lessons: module.lessons.map((lesson) => {
-        const file = path.join(root, languageCode, `${lesson.id}.json`);
-        if (!existsSync(file)) return lesson;
-        const translated = studyBookLessonContentSchema.parse(JSON.parse(readFileSync(file, "utf8")));
-        if (translated.id !== lesson.id) throw new Error(`${file} is for lesson ${translated.id}.`);
-        count += 1;
-        return translated;
-      }),
-    }));
-    return [languageCode, modules, count] as const;
+    const modules = english.map((module) => {
+      const named = titles.modules[module.id];
+      if (named?.objectives && named.objectives.length !== module.objectives.length) throw new Error(`${titlesFile}: ${module.id} needs ${module.objectives.length} objectives.`);
+      return {
+        ...module,
+        ...(named ? { title: named.title, objectives: named.objectives ?? module.objectives } : {}),
+        lessons: module.lessons.map((lesson) => {
+          const file = path.join(root, languageCode, `${lesson.id}.json`);
+          if (!existsSync(file)) return titles.lessons[lesson.id] ? { ...lesson, title: titles.lessons[lesson.id]! } : lesson;
+          const translated = studyBookLessonContentSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+          if (translated.id !== lesson.id) throw new Error(`${file} is for lesson ${translated.id}.`);
+          count += 1;
+          return translated;
+        }),
+      };
+    });
+    // translations/<language>/html/<lesson id>.html is the designed page, like html/ for English.
+    return [languageCode, validateStudyModuleHtml(loadAuthoredLessons(path.join(root, languageCode), modules)), count, { title: titles.title, introduction: titles.introduction, editorialNote: titles.editorialNote, frontMatter: titles.frontMatter }] as const;
   });
 }
 
@@ -75,10 +96,11 @@ async function importBook(courseId: string, publish: boolean) {
   const book = bookSchema.parse(JSON.parse(readFileSync(path.join(dir, "book.en.json"), "utf8")));
   const presentation: StudyBookPresentation = designSchema.parse(JSON.parse(readFileSync(path.join(dir, "design.json"), "utf8")));
   if (book.courseId !== courseId) throw new Error(`${courseId}: book.en.json belongs to course ${book.courseId}.`);
+  const plainModules = book.modules;
   if (existsSync(path.join(dir, "html"))) book.modules = loadAuthoredLessons(dir, book.modules);
   const modules = validateStudyModuleHtml(studyBookLocaleContentSchema.shape.modules.parse(book.modules));
   const lessons = book.modules.reduce((sum, module) => sum + module.lessons.length, 0);
-  const translations = loadTranslations(dir, modules);
+  const translations = loadTranslations(dir, plainModules);
 
   const version = await db.transaction(async (tx) => {
     const [latest] = await tx.select({ version: studyBookEditions.version }).from(studyBookEditions)
@@ -95,9 +117,9 @@ async function importBook(courseId: string, publish: boolean) {
       status: publish ? "published" : "draft", presentation,
       ...(publish ? { publishedAt: new Date() } : {}),
     });
-    await tx.insert(studyBookLocales).values([["en", modules] as const, ...translations].map(([languageCode, localeModules]) => ({
-      editionId: id, languageCode, title: book.title, introduction: book.introduction,
-      editorialNote: book.editorialNote, modules: localeModules, frontMatter: book.frontMatter,
+    await tx.insert(studyBookLocales).values([["en", modules, 0, {}] as const, ...translations].map(([languageCode, localeModules, , own]: readonly [string, StudyBookModuleContent[], number, { title?: string; introduction?: string; editorialNote?: string; frontMatter?: typeof book.frontMatter }]) => ({
+      editionId: id, languageCode, title: own.title ?? book.title, introduction: own.introduction ?? book.introduction,
+      editorialNote: own.editorialNote ?? book.editorialNote, modules: localeModules, frontMatter: own.frontMatter ?? book.frontMatter,
     })));
     return next;
   });

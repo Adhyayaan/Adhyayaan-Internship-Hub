@@ -1,6 +1,5 @@
-import { Link } from 'wouter';
-import { ArrowRight, BadgeCheck, Clapperboard, GraduationCap, Layers } from 'lucide-react';
-import { getGetCourseStudyBookQueryKey, useGetCourseStudyBook } from '@workspace/api-client-react';
+import { BadgeCheck, Clapperboard, GraduationCap, Layers } from 'lucide-react';
+import { getGetCourseStudyBookPreviewQueryKey, useGetCourseStudyBookPreview } from '@workspace/api-client-react';
 
 /**
  * "Before you start" on the internship overview, from the course book's front matter: whether the course
@@ -8,11 +7,10 @@ import { getGetCourseStudyBookQueryKey, useGetCourseStudyBook } from '@workspace
  * Renders nothing for books written before front matter existed.
  */
 export function CourseReadiness({ courseId }: { courseId: string }) {
-  const book = useGetCourseStudyBook(courseId, { query: { queryKey: getGetCourseStudyBookQueryKey(courseId), enabled: !!courseId, retry: false } });
-  const fm = book.data?.frontMatter;
-  if (!book.data || !fm) return null;
-  const lessons = book.data.modules.reduce((sum, m) => sum + m.lessons.length, 0);
-  const videos = book.data.modules.reduce((sum, m) => sum + m.lessons.reduce((s, l) => s + l.blocks.filter((b) => b.type === 'video').length, 0), 0);
+  const preview = useGetCourseStudyBookPreview(courseId, { query: { queryKey: getGetCourseStudyBookPreviewQueryKey(courseId), enabled: !!courseId, retry: false } });
+  const fm = preview.data?.frontMatter;
+  if (!preview.data || !fm) return null;
+  const { lessonCount: lessons, videoCount: videos } = preview.data;
   const fromScratch = fm.level === 'from_scratch';
   return <section className="ink-card p-5 sm:p-6" aria-labelledby="readiness-title" data-testid="section-course-readiness">
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -32,6 +30,5 @@ export function CourseReadiness({ courseId }: { courseId: string }) {
         <span><span className="font-semibold text-primary">{p.title}.</span> <span className="text-muted-foreground">{p.howToPrepare}</span></span>
       </li>)}
     </ul>}
-    <Link href={`/study/${courseId}#contents`} className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-accent hover:underline">See everything you need and the full contents<ArrowRight className="h-4 w-4" aria-hidden /></Link>
   </section>;
 }

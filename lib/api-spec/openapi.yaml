@@ -1714,13 +1714,26 @@ paths:
       operationId: getCourseStudyBook
       responses:
         "200":
-          description: Published course book; learners may receive their assigned guide edition, while Superadmins receive the shared edition
+          description: Published course book for a student enrolled in the course with a guide assigned (their guide's edition when curated); Superadmins receive the shared edition
           content:
             application/json:
               schema: { $ref: "#/components/schemas/CourseStudyBook" }
         "404":
           description: Course book or requested language not available
-        "403": { description: Guide and standard Admin access is not allowed }
+        "401": { description: Sign-in required }
+        "403": { description: "Not enrolled, no guide assigned yet, or a Guide/Admin account" }
+  /study-books/{courseId}/preview:
+    parameters:
+      - { name: courseId, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getCourseStudyBookPreview
+      responses:
+        "200":
+          description: What the course book covers, open to everyone; no lesson content
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CourseStudyBookPreview" }
+        "404": { description: Course book not available }
   /study-books/{courseId}/locales/{language}:
     parameters:
       - { name: courseId, in: path, required: true, schema: { type: string } }
@@ -1735,7 +1748,8 @@ paths:
               schema: { $ref: "#/components/schemas/CourseStudyBook" }
         "404":
           description: Course book or requested language not available
-        "403": { description: Guide and standard Admin access is not allowed }
+        "401": { description: Sign-in required }
+        "403": { description: "Not enrolled, no guide assigned yet, or a Guide/Admin account" }
   /guide/study-books:
     get:
       operationId: listGuideStudyBooks
@@ -4069,6 +4083,15 @@ components:
         modules: { type: array, items: { $ref: "#/components/schemas/CourseStudyBookModule" } }
         progress: { type: array, items: { $ref: "#/components/schemas/StudyProgress" } }
         teaching: { type: array, items: { $ref: "#/components/schemas/StudyTeaching" } }
+    CourseStudyBookPreview:
+      type: object
+      required: [courseId, title, lessonCount, videoCount]
+      properties:
+        courseId: { type: string }
+        title: { type: string }
+        frontMatter: { oneOf: [{ $ref: "#/components/schemas/StudyBookFrontMatter" }, { type: "null" }] }
+        lessonCount: { type: integer, minimum: 0 }
+        videoCount: { type: integer, minimum: 0 }
     GuideStudyBookSummary:
       type: object
       required: [courseId, courseTitle, learnerCount, sharedVersion, hasDraft, guideVersion, languageCodes]

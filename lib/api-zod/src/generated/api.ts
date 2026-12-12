@@ -6077,6 +6077,44 @@ export const GetCourseStudyBookResponse = zod.object({
 })
 
 
+export const GetCourseStudyBookPreviewParams = zod.object({
+  "courseId": zod.coerce.string()
+})
+
+export const getCourseStudyBookPreviewResponseLessonCountMin = 0;
+
+export const getCourseStudyBookPreviewResponseVideoCountMin = 0;
+
+
+
+export const GetCourseStudyBookPreviewResponse = zod.object({
+  "courseId": zod.string(),
+  "title": zod.string(),
+  "frontMatter": zod.union([zod.object({
+  "level": zod.enum(['from_scratch', 'some_background']),
+  "audience": zod.string(),
+  "prerequisites": zod.array(zod.object({
+  "title": zod.string(),
+  "why": zod.string(),
+  "howToPrepare": zod.string()
+})),
+  "outcomes": zod.array(zod.string()),
+  "youWillNeed": zod.array(zod.string()),
+  "capstone": zod.object({
+  "title": zod.string(),
+  "description": zod.string(),
+  "milestones": zod.array(zod.string())
+}),
+  "glossary": zod.array(zod.object({
+  "term": zod.string(),
+  "definition": zod.string()
+}))
+}),zod.null()]).optional(),
+  "lessonCount": zod.number().int().min(getCourseStudyBookPreviewResponseLessonCountMin),
+  "videoCount": zod.number().int().min(getCourseStudyBookPreviewResponseVideoCountMin)
+})
+
+
 export const getCourseStudyBookLocalePathLanguageRegExp = new RegExp('^[a-zA-Z]{2,3}(-[a-zA-Z0-9]+)*$');
 
 
