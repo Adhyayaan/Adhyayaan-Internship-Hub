@@ -1071,3 +1071,14 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
 :is(.study-book,.study-sheet):lang(bn){--app-font-sans:'Lato','Tiro Bangla',Arial,sans-serif;--font-sans:var(--app-font-sans);font-family:var(--app-font-sans)}
 /* Hindi study books: Tiro Devanagari Hindi, also for the fieldbook's handwritten headings, since Kalam would otherwise draw the Devanagari. */
 :is(.study-book,.study-sheet):lang(hi){--app-font-sans:'Lato','Tiro Devanagari Hindi',Arial,sans-serif;--font-sans:var(--app-font-sans);font-family:var(--app-font-sans);--study-hand:'Tiro Devanagari Hindi',serif}
+
+/* Lesson video player (components/study/lesson-player.tsx): a transparent range input over drawn track bars, and the control bar's fade. */
+.lp-bar{transition:opacity .25s ease}
+.lp-cue{transition:bottom .25s ease}
+.lp-range{appearance:none;-webkit-appearance:none;height:1.5rem;background:transparent;cursor:pointer;margin:0}
+.lp-range::-webkit-slider-runnable-track{height:.375rem;background:transparent}
+.lp-range::-moz-range-track{height:.375rem;background:transparent}
+.lp-range::-webkit-slider-thumb{-webkit-appearance:none;width:.875rem;height:.875rem;margin-top:-.25rem;border-radius:9999px;background:#fff;box-shadow:0 0 0 2px hsl(var(--primary))}
+.lp-range::-moz-range-thumb{width:.875rem;height:.875rem;border:0;border-radius:9999px;background:#fff;box-shadow:0 0 0 2px hsl(var(--primary))}
+.lp-range:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:9999px}
+@media (prefers-reduced-motion:reduce){.lp-bar,.lp-cue{transition:none}}

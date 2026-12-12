@@ -110,6 +110,11 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     assert.equal(ranged.status, 206);
     assert.equal(ranged.headers.get("content-type"), "video/mp4");
     assert.equal(await ranged.text(), "not really");
+    // Opening the video URL in a tab is refused; a video element's request plays.
+    const asTab = await fetch(`${origin}/api/study-media/books/01/01-v98/video`, { headers: { "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Dest": "document", Cookie: student.cookie } });
+    assert.equal(asTab.status, 403);
+    const asPlayer = await fetch(`${origin}/api/study-media/books/01/01-v98/video`, { headers: { "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Dest": "video", Cookie: student.cookie, Range: "bytes=0-2" } });
+    assert.equal(asPlayer.status, 206);
     await expected(await request("/study-media/books/01/01-v97/video", student.cookie), 404);
     await expected(await request("/study-media/books/01/01-v98/captions", student.cookie), 404);
     // A slot from another course is not reachable through this course's access.
