@@ -1,14 +1,16 @@
-import { and, count, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, sql } from "drizzle-orm";
 import {
   db,
   enrollments,
   guideProjectAssignments,
   guideProjectSubmissions,
   guideProjectTargets,
+  learners,
   studyTeaching,
 } from "@workspace/db";
 import { findCourse } from "./catalog";
-import { calculatePacing } from "./pacing";
+import { calculatePacing, indiaCalendarDate, indiaDateWindow } from "./pacing";
+import { partsForSitting } from "../data/learning-profile-v1";
 import { supportReviewSignals } from "./support-review";
 import { notifyUsers } from "./notifications";
 import { collectJobhuntReminders } from "./jobhunt-reminders";
@@ -120,20 +122,42 @@ async function collectProjectDeadlineNotifications(now: Date) {
   });
 }
 
+/** One reminder per India day for students who still owe the learning assessment, starting the day after sign-up. */
+async function collectAssessmentReminders(now: Date) {
+  const today = indiaCalendarDate(now);
+  const pending = await db.select({ id: learners.id }).from(learners).where(and(
+    eq(learners.role, "student"),
+    eq(learners.assessmentRequired, true),
+    isNull(learners.assessmentCompletedAt),
+    lt(learners.createdAt, indiaDateWindow(today).start),
+  ));
+  const minutes = partsForSitting(1).reduce((n, part) => n + part.minutes, 0);
+  return pending.map((learner) => ({
+    recipientId: learner.id,
+    type: "learning_assessment_pending",
+    title: "Your learning assessment is still waiting",
+    body: `It takes about ${minutes} minutes. Adhya, practice and study help use it to explain things the way that suits you.`,
+    href: "/onboarding",
+    dedupeKey: `learning-assessment:${today}`,
+  }));
+}
+
 export async function runNotificationSweep(now = new Date()) {
-  const [pacingNotifications, deadlineNotifications, jobhuntReminders] = await Promise.all([
+  const [pacingNotifications, deadlineNotifications, assessmentReminders, jobhuntReminders] = await Promise.all([
     collectPacingNotifications(now),
     collectProjectDeadlineNotifications(now),
+    collectAssessmentReminders(now),
     collectJobhuntReminders(now).catch((error) => {
       logger.warn({ err: error }, "JobHunt reminders could not be collected");
       return [];
     }),
   ]);
-  const created = await notifyUsers([...pacingNotifications, ...deadlineNotifications, ...jobhuntReminders]);
+  const created = await notifyUsers([...pacingNotifications, ...deadlineNotifications, ...assessmentReminders, ...jobhuntReminders]);
   logger.info({
     checkedAt: now.toISOString(),
     pacingCandidates: pacingNotifications.length,
     deadlineCandidates: deadlineNotifications.length,
+    assessmentCandidates: assessmentReminders.length,
     jobhuntCandidates: jobhuntReminders.length,
     notificationsCreated: created,
   }, "Notification schedule sweep finished");

@@ -262,7 +262,8 @@ export const GetLearningProfileResponse = zod.object({
   "id": zod.string(),
   "title": zod.string(),
   "minutes": zod.number().int(),
-  "itemCount": zod.number().int()
+  "itemCount": zod.number().int(),
+  "timeLimitSec": zod.number().int().nullable().describe('Seconds allowed for this part when it is timed; null when it is not.')
 })),
   "attemptId": zod.string().nullable(),
   "answered": zod.number().int(),
@@ -324,7 +325,8 @@ export const SaveLearningProfileConsentResponse = zod.object({
   "id": zod.string(),
   "title": zod.string(),
   "minutes": zod.number().int(),
-  "itemCount": zod.number().int()
+  "itemCount": zod.number().int(),
+  "timeLimitSec": zod.number().int().nullable().describe('Seconds allowed for this part when it is timed; null when it is not.')
 })),
   "attemptId": zod.string().nullable(),
   "answered": zod.number().int(),
@@ -336,6 +338,27 @@ export const SaveLearningProfileConsentResponse = zod.object({
   "fullCompletedAt": zod.string().nullable(),
   "dueAt": zod.string().nullable(),
   "hasLegacyReport": zod.boolean()
+})
+
+
+/**
+ * Lets a student who has not taken the learning assessment use the platform for this sign-in only. The next sign-in asks again.
+ */
+export const SkipLearningProfileResponse = zod.object({
+  "user": zod.union([zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "college": zod.string(),
+  "discipline": zod.string(),
+  "lifeStage": zod.union([zod.enum(['school', 'diploma', 'undergraduate', 'postgraduate', 'doctoral', 'job_seeking', 'exam_preparation', 'working', 'self_employed', 'career_break']).describe('Where the learner is now. Students name their institution; everyone names a course, class or qualification.'),zod.enum([''])]).describe('Empty until the learner has said.'),
+  "assessmentRequired": zod.boolean(),
+  "assessmentCompletedAt": zod.string().nullable(),
+  "isAdmin": zod.boolean(),
+  "isGuide": zod.boolean(),
+  "isSuperadmin": zod.boolean(),
+  "mustChangePassword": zod.boolean()
+}),zod.null()])
 })
 
 
@@ -397,7 +420,8 @@ export const SaveLearningProfileContextResponse = zod.object({
   "id": zod.string(),
   "title": zod.string(),
   "minutes": zod.number().int(),
-  "itemCount": zod.number().int()
+  "itemCount": zod.number().int(),
+  "timeLimitSec": zod.number().int().nullable().describe('Seconds allowed for this part when it is timed; null when it is not.')
 })),
   "attemptId": zod.string().nullable(),
   "answered": zod.number().int(),

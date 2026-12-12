@@ -173,6 +173,43 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     assert.match((await locked.json()).error, /Ask for a new code/, "the right code no longer works after the fifth wrong try");
   });
 
+  await t.test("skipping the learning assessment lasts for one sign-in only", async () => {
+    const [{ eq }, { createHash, randomBytes }] = await Promise.all([import("drizzle-orm"), import("node:crypto")]);
+    const student = { id: randomUUID() };
+    await db.insert(learners).values({ id: student.id, email: `${student.id}@example.test`, role: "student", passwordHash, name: "student", college: "Test College", discipline: "General", assessmentRequired: true });
+    accounts.push(student.id);
+    // Two sign-ins, made directly so this test does not spend the login rate limit the later tests need.
+    const signIn = async () => {
+      const token = randomBytes(32).toString("base64url");
+      await db.insert(schema.learnerSessions).values({ tokenHash: createHash("sha256").update(token).digest("hex"), userId: student.id, expiresAt: new Date(Date.now() + 60 * 60_000) });
+      return `adhyayaan_session=${token}`;
+    };
+    const cookie = await signIn();
+    const blocked = await expected(await request("/dashboard", cookie), 403);
+    assert.equal((await blocked.json()).code, "ASSESSMENT_REQUIRED");
+
+    const skipped = await expected(await request("/learning-profile/skip", cookie, "POST"), 200);
+    assert.equal((await skipped.json()).user.assessmentRequired, false);
+    await expected(await request("/dashboard", cookie), 200);
+    assert.equal((await (await request("/auth/me", cookie)).json()).user.assessmentRequired, false);
+
+    const fresh = await signIn();
+    await expected(await request("/dashboard", fresh), 403);
+    assert.equal((await (await request("/auth/me", fresh)).json()).user.assessmentRequired, true, "a new sign-in asks again");
+
+    const [{ runNotificationSweep }, { and }] = await Promise.all([import("../src/lib/notification-scheduler"), import("drizzle-orm")]);
+    const reminders = () => db.select().from(schema.userNotifications)
+      .where(and(eq(schema.userNotifications.recipientId, student.id), eq(schema.userNotifications.type, "learning_assessment_pending")));
+    await runNotificationSweep();
+    assert.equal((await reminders()).length, 0, "no reminder on the day of sign-up");
+    await db.update(learners).set({ createdAt: new Date(Date.now() - 2 * 24 * 60 * 60_000) }).where(eq(learners.id, student.id));
+    await runNotificationSweep();
+    await runNotificationSweep();
+    const sent = await reminders();
+    assert.equal(sent.length, 1, "one reminder a day");
+    assert.equal(sent[0]!.href, "/onboarding");
+  });
+
   await t.test("read receipts, archived content and reassignment are scoped to the current guide", async () => {
     const [student, guide, replacement, admin] = await Promise.all([
       account("student"), account("guide"), account("guide"), account("superadmin"),

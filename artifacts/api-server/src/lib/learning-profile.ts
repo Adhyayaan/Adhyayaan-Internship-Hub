@@ -58,7 +58,7 @@ export function canRetake(done: LearningProfileAttempt, now = Date.now()) {
   return qualityLevel(done.quality) === "retake" || now - done.completedAt!.getTime() >= RETAKE_AFTER_DAYS * 86_400_000;
 }
 
-const partSummary = (part: Part, lang: Lang) => ({ id: part.id, title: part.title[lang], minutes: part.minutes, itemCount: part.items.length });
+const partSummary = (part: Part, lang: Lang) => ({ id: part.id, title: part.title[lang], minutes: part.minutes, itemCount: part.items.length, timeLimitSec: part.timeLimitSec ?? null });
 const sittingTotal = (sitting: 1 | 2) => partsForSitting(sitting).reduce((n, p) => n + p.items.length, 0);
 
 export async function profileState(learner: Learner) {

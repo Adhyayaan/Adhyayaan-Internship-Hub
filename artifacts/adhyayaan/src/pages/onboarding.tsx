@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Check, Clock, Eye, Loader2, LogOut, RotateCcw, ShieldCheck, Sparkles, Target } from 'lucide-react';
+import { ArrowRight, Check, Clock, Eye, Loader2, LogOut, RotateCcw, ShieldCheck, Sparkles, Target, Timer } from 'lucide-react';
 import {
   getGetLearningProfileQueryKey, getGetLearningProfileReportQueryKey, getGetSessionQueryKey, getGetDashboardQueryKey,
-  saveLearningProfileConsent, saveLearningProfileContext, startLearningProfileSitting, useGetLearningProfile, useGetLearningProfileReport,
+  saveLearningProfileConsent, saveLearningProfileContext, skipLearningProfile, startLearningProfileSitting, useGetLearningProfile, useGetLearningProfileReport,
   type LearningProfileAttempt, type LearningProfileContext, type LearningProfileReport, type LearningProfileState,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { errMsg, safeNext, useAuth, useSignOut, useTitle } from '@/lib/app';
-import { CONTEXT_ORDER, LANG_NAMES, contextQuestions, fmtDate, tr, type ContextKey, type Lang } from '@/lib/learning-profile-i18n';
+import { CONTEXT_ORDER, LANG_NAMES, contextQuestions, fmtDate, tr, type ContextKey, type Lang, type UiKey } from '@/lib/learning-profile-i18n';
 import { FocusShell, LanguagePicker, MobileStep, type StepId } from '@/components/learning-profile/shell';
 import { ProfileRunner } from '@/components/learning-profile/runner';
 import { AdaptList, FitQuestion } from '@/components/learning-profile/report';
@@ -72,9 +72,19 @@ export default function Onboarding() {
     setLang(l);
   };
 
+  // Postpone the assessment for this sign-in only; the next sign-in brings the student back here.
+  const skip = async () => {
+    if (pendingRef.current && !window.confirm(tr(lang, 'leaveWarning'))) return;
+    if (required) qc.setQueryData(getGetSessionQueryKey(), await skipLearningProfile());
+    nav(next);
+  };
+
   const right = (
     <>
       <LanguagePicker lang={lang} onChange={(l) => void changeLang(l)} />
+      {required && step !== 'welcome' && step !== 'firstLook' && (
+        <Button variant="ghost" size="sm" className="h-9" onClick={() => void skip().catch(() => undefined)} data-testid="button-profile-skip-header">{tr(lang, 'later')}</Button>
+      )}
       {required ? (
         <Button variant="outline" size="sm" onClick={() => void signOut()} disabled={signingOut} className="h-9" data-testid="button-signout">
           {signingOut ? <Loader2 className="h-4 w-4 animate-spin sm:mr-1.5" /> : <LogOut className="h-4 w-4 sm:mr-1.5" />}<span className="hidden sm:inline">{tr(lang, 'signOut')}</span>
@@ -98,7 +108,7 @@ export default function Onboarding() {
   let body;
   if (q.isLoading || !user) body = <Centered><Loader2 aria-hidden className="h-7 w-7 animate-spin text-accent" /></Centered>;
   else if (!state) body = <LoadError lang={lang} error={q.error} onRetry={() => q.refetch()} />;
-  else if (step === 'welcome') body = <Welcome lang={lang} setLang={setLang} state={state} onDone={(s) => qc.setQueryData(profileKey, s)} />;
+  else if (step === 'welcome') body = <Welcome lang={lang} setLang={setLang} state={state} onDone={(s) => qc.setQueryData(profileKey, s)} onSkip={skip} />;
   else if (step === 'about') body = <AboutYou lang={lang} state={state} onDone={(s) => qc.setQueryData(profileKey, s)} />;
   else if (step === 'part1') body = <Sitting lang={lang} sitting={1} pendingRef={pendingRef} onSubmitted={finishedPartOne} />;
   else body = <FirstLook lang={lang} state={state} initial={firstLook} next={next} onRetake={() => setRetaking(true)} />;
@@ -133,41 +143,82 @@ export function Sitting({ lang, sitting, pendingRef, onSubmitted }: {
 /* Welcome and consent                                                 */
 /* ------------------------------------------------------------------ */
 
-function Welcome({ lang, setLang, state, onDone }: { lang: Lang; setLang: (l: Lang) => void; state: LearningProfileState; onDone: (s: LearningProfileState) => void }) {
+const PART_LABELS: Record<string, UiKey> = { work: 'howYouWork', learn: 'howYouLearn', think: 'howYouThink', enjoy: 'whatYouEnjoy', scenarios: 'workScenarios' };
+
+function Welcome({ lang, setLang, state, onDone, onSkip }: {
+  lang: Lang; setLang: (l: Lang) => void; state: LearningProfileState; onDone: (s: LearningProfileState) => void; onSkip: () => Promise<void>;
+}) {
   const [agreed, setAgreed] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'begin' | 'skip' | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [a, b] = state.sittings.map((s) => s.minutes);
   const firstName = state.prefill.name.trim().split(/\s+/)[0];
   const draft = !state.reviewedLanguages.includes(lang);
+  const aboutCount = CONTEXT_ORDER.length;
+  const totalQuestions = aboutCount + state.sittings.reduce((n, s) => n + s.total, 0);
+  const totalMinutes = 2 + state.sittings.reduce((n, s) => n + s.minutes, 0);
 
-  const go = async () => {
-    setBusy(true); setError(null);
-    try { onDone(await saveLearningProfileConsent({ language: lang, consentVersion: state.consentVersion })); }
-    catch (e) { setError(errMsg(e)); setBusy(false); }
+  const run = async (kind: 'begin' | 'skip', action: () => Promise<void>) => {
+    setBusy(kind); setError(null);
+    try { await action(); } catch (e) { setError(errMsg(e)); setBusy(null); }
   };
+  const begin = () => run('begin', async () => onDone(await saveLearningProfileConsent({ language: lang, consentVersion: state.consentVersion })));
 
+  const steps = [
+    { key: 'about', label: tr(lang, 'stepAbout'), when: tr(lang, 'now'), meta: [tr(lang, 'questionsN', { n: aboutCount }), tr(lang, 'aboutMin', { n: 2 })], sub: tr(lang, 'aboutYouSub', { n: aboutCount }), parts: [] as LearningProfileState['sittings'][number]['parts'] },
+    ...state.sittings.map((s) => ({
+      key: `part${s.sitting}`, label: tr(lang, s.sitting === 1 ? 'stepPartOne' : 'stepPartTwo'),
+      when: s.sitting === 1 ? tr(lang, 'now') : tr(lang, 'withinDays', { n: 7 }),
+      meta: [tr(lang, 'questionsN', { n: s.total }), tr(lang, 'aboutMin', { n: s.minutes })], sub: '', parts: s.parts,
+    })),
+  ];
   const facts = [
     { icon: <Target className="h-4 w-4" />, title: tr(lang, 'noRightAnswers'), sub: tr(lang, 'noRightAnswersSub') },
-    { icon: <Clock className="h-4 w-4" />, title: tr(lang, 'twoSittings'), sub: tr(lang, 'twoSittingsSub', { a: a ?? 12, b: b ?? 13 }) },
     { icon: <ShieldCheck className="h-4 w-4" />, title: tr(lang, 'saved'), sub: tr(lang, 'savedSub') },
   ];
   const sees = [tr(lang, 'whoSeesYou'), tr(lang, 'whoSeesGuide'), tr(lang, 'whoSeesAi'), tr(lang, 'whoSeesAdmin')];
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-6">
-      <section className="relative overflow-hidden rounded-2xl bg-primary p-6 text-primary-foreground sm:p-8">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-6">
+      <section className="relative overflow-hidden rounded-2xl bg-primary p-6 text-primary-foreground sm:p-8" aria-labelledby="profile-welcome-title">
         <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-accent/25 blur-2xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-20 left-10 h-48 w-48 rounded-full bg-[hsl(var(--turmeric)/0.18)] blur-2xl" />
         <p className="relative text-xs font-bold uppercase tracking-wide text-[hsl(var(--turmeric))]">{tr(lang, 'welcomeKicker')}{firstName ? ` · ${firstName}` : ''}</p>
-        <h1 className="font-display relative mt-2 text-[1.7rem] font-bold leading-tight sm:text-4xl">{tr(lang, 'welcomeTitle')}</h1>
+        <h1 id="profile-welcome-title" className="font-display relative mt-2 text-[1.7rem] font-bold leading-tight sm:text-4xl">{tr(lang, 'welcomeTitle')}</h1>
         <p className="relative mt-3 max-w-xl text-[15px] leading-relaxed text-primary-foreground/85">{tr(lang, 'welcomeLead')}</p>
-        <ul className="relative mt-6 grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+
+        <div className="relative mt-6 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 className="text-sm font-bold">{tr(lang, 'inside')}</h2>
+          <p className="flex items-center gap-1.5 text-[13px] font-semibold text-[hsl(var(--turmeric))]" data-testid="text-profile-totals"><Clock aria-hidden className="h-3.5 w-3.5" />{tr(lang, 'totals', { q: totalQuestions, m: totalMinutes })}</p>
+        </div>
+        <ol className="relative mt-3 space-y-2.5">
+          {steps.map((st, i) => (
+            <li key={st.key} className="rounded-xl bg-white/10 p-3.5 backdrop-blur-sm" data-testid={`profile-plan-${st.key}`}>
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-white">{i + 1}</span>
+                <span className="text-sm font-bold">{st.label}</span>
+                <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide">{st.when}</span>
+                <span className="ml-auto text-[13px] text-primary-foreground/80">{st.meta.join(' · ')}</span>
+              </div>
+              {st.sub && <p className="mt-1.5 pl-[2.125rem] text-[13px] leading-snug text-primary-foreground/75">{st.sub}</p>}
+              {st.parts.length > 0 && (
+                <ul className="mt-1.5 space-y-1 pl-[2.125rem]">
+                  {st.parts.map((p) => (
+                    <li key={p.id} className="flex flex-wrap items-center gap-x-2 text-[13px] leading-snug text-primary-foreground/80">
+                      <span className="font-medium text-primary-foreground">{PART_LABELS[p.id] ? tr(lang, PART_LABELS[p.id]!) : p.title}</span>
+                      <span>· {tr(lang, 'questionsN', { n: p.itemCount })}</span>
+                      {p.timeLimitSec ? <span className="inline-flex items-center gap-1 rounded-full bg-[hsl(var(--turmeric)/0.22)] px-2 py-0.5 text-[11px] font-semibold text-[hsl(var(--turmeric))]"><Timer aria-hidden className="h-3 w-3" />{tr(lang, 'timer', { n: Math.round(p.timeLimitSec / 60) })}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ol>
+        <ul className="relative mt-4 grid gap-2.5 sm:grid-cols-2">
           {facts.map((f) => (
-            <li key={f.title} className="rounded-xl bg-white/10 p-3.5 backdrop-blur-sm">
-              <span aria-hidden className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent text-white">{f.icon}</span>
-              <p className="mt-2 text-sm font-bold">{f.title}</p>
-              <p className="mt-0.5 text-[13px] leading-snug text-primary-foreground/75">{f.sub}</p>
+            <li key={f.title} className="flex gap-2.5 rounded-xl bg-white/10 p-3 backdrop-blur-sm">
+              <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent text-white">{f.icon}</span>
+              <span><span className="block text-sm font-bold">{f.title}</span><span className="block text-[13px] leading-snug text-primary-foreground/75">{f.sub}</span></span>
             </li>
           ))}
         </ul>
@@ -199,9 +250,16 @@ function Welcome({ lang, setLang, state, onDone }: { lang: Lang; setLang: (l: La
           <span className="text-[13px] font-medium leading-snug text-primary">{tr(lang, 'consentLabel')}</span>
         </label>
         {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
-        <Button onClick={() => void go()} disabled={!agreed || busy} className="mt-4 min-h-11 w-full" data-testid="button-profile-consent">
-          {busy ? <Loader2 aria-hidden className="mr-2 h-4 w-4 animate-spin" /> : null}{tr(lang, 'begin')}<ArrowRight aria-hidden className="ml-2 h-4 w-4" />
+        <Button onClick={() => void begin()} disabled={!agreed || busy !== null} className="mt-4 min-h-11 w-full" data-testid="button-profile-consent">
+          {busy === 'begin' ? <Loader2 aria-hidden className="mr-2 h-4 w-4 animate-spin" /> : null}{tr(lang, 'begin')}<ArrowRight aria-hidden className="ml-2 h-4 w-4" />
         </Button>
+
+        <div className="mt-4 border-t border-border pt-4">
+          <Button variant="outline" onClick={() => void run('skip', onSkip)} disabled={busy !== null} className="min-h-11 w-full" data-testid="button-profile-skip">
+            {busy === 'skip' ? <Loader2 aria-hidden className="mr-2 h-4 w-4 animate-spin" /> : null}{tr(lang, 'skipNow')}
+          </Button>
+          <p className="mt-2 text-xs leading-snug text-muted-foreground">{tr(lang, 'skipNote')}</p>
+        </div>
       </section>
     </div>
   );

@@ -61,10 +61,8 @@ export async function loadLearner(req: Request, _res: Response, next: NextFuncti
   try {
     const token = req.cookies?.[cookieName];
     if (typeof token === "string" && token.length < 128) {
-      const [row] = await db.select({ user: learners }).from(learnerSessions)
-        .innerJoin(learners, eq(learnerSessions.userId, learners.id))
-        .where(and(eq(learnerSessions.tokenHash, digest(token)), gt(learnerSessions.expiresAt, new Date()))).limit(1);
-      if (row) req.learner = row.user;
+      const learner = await getLearnerForSessionToken(token);
+      if (learner) req.learner = learner;
     }
     next();
   } catch (error) { next(error); }
@@ -72,11 +70,21 @@ export async function loadLearner(req: Request, _res: Response, next: NextFuncti
 
 export async function getLearnerForSessionToken(token: string): Promise<Learner | null> {
   if (!token || token.length >= 128) return null;
-  const [row] = await db.select({ user: learners }).from(learnerSessions)
+  const [row] = await db.select({ user: learners, skippedAt: learnerSessions.assessmentSkippedAt }).from(learnerSessions)
     .innerJoin(learners, eq(learnerSessions.userId, learners.id))
     .where(and(eq(learnerSessions.tokenHash, digest(token)), gt(learnerSessions.expiresAt, new Date())))
     .limit(1);
-  return row?.user ?? null;
+  if (!row) return null;
+  // A student who postponed the assessment in this sign-in is not held at the gate until they sign in again.
+  return row.skippedAt ? { ...row.user, assessmentRequired: false } : row.user;
+}
+
+/** Postpones the learning assessment for the signed-in session only. */
+export async function skipAssessmentForSession(req: Request) {
+  const token = req.cookies?.[cookieName];
+  if (typeof token !== "string" || !req.learner) return;
+  await db.update(learnerSessions).set({ assessmentSkippedAt: new Date() }).where(eq(learnerSessions.tokenHash, digest(token)));
+  req.learner = { ...req.learner, assessmentRequired: false };
 }
 
 export function requireLearner(req: Request, res: Response, next: NextFunction) {

@@ -811,6 +811,77 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getSaveLearningProfileConsentMutationOptions(options), queryClient);
     }
 
+export const getSkipLearningProfileUrl = () => {
+
+
+
+
+  return `/api/learning-profile/skip`
+}
+
+/**
+ * Lets a student who has not taken the learning assessment use the platform for this sign-in only. The next sign-in asks again.
+ */
+export const skipLearningProfile = async ( options?: Parameters<typeof customFetch>[1]): Promise<Session> => {
+
+  return customFetch<Session>(getSkipLearningProfileUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSkipLearningProfileMutationKey = () => ['skipLearningProfile'] as const;
+
+export const getSkipLearningProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skipLearningProfile>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof skipLearningProfile>>, TError,void, TContext> => {
+
+const mutationKey = getSkipLearningProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof skipLearningProfile>>, void> = () => {
+
+
+          return  skipLearningProfile(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SkipLearningProfileMutationResult = NonNullable<Awaited<ReturnType<typeof skipLearningProfile>>>
+
+    export type SkipLearningProfileMutationError = ErrorType<void>
+
+
+    export const useSkipLearningProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skipLearningProfile>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof skipLearningProfile>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getSkipLearningProfileMutationOptions(options), queryClient);
+    }
+
 export const getSaveLearningProfileContextUrl = () => {
 
 
