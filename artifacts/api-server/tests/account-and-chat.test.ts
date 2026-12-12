@@ -95,8 +95,9 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     const student = { id: studentId, cookie };
     await expected(await request("/study-books/01", student.cookie), 403);
     // A stored lesson video follows the same rule as the book it belongs to.
+    t.after(() => db.delete(contentAssets).where(inArray(contentAssets.name, ["01-v98.mp4", "01-v98-bn.mp4"])));
     await db.insert(contentAssets).values(await putContentAsset("01-v98.mp4", Buffer.from("not really a video, but bytes to range over")));
-    t.after(() => db.delete(contentAssets).where(eq(contentAssets.name, "01-v98.mp4")));
+    await db.insert(contentAssets).values(await putContentAsset("01-v98-bn.mp4", Buffer.from("bengali recording bytes")));
     await expected(await request("/study-media/books/01/01-v98/video"), 401);
     await expected(await request("/study-media/books/01/01-v98/video", student.cookie), 403);
     const enrollmentId = randomUUID();
@@ -115,6 +116,12 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     assert.equal(asTab.status, 403);
     const asPlayer = await fetch(`${origin}/api/study-media/books/01/01-v98/video`, { headers: { "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Dest": "video", Cookie: student.cookie, Range: "bytes=0-2" } });
     assert.equal(asPlayer.status, 206);
+    // A translated edition's recording is the slot id plus its language.
+    const bengali = await fetch(`${origin}/api/study-media/books/01/01-v98-bn/video`, { headers: { "Sec-Fetch-Site": "same-origin", Cookie: student.cookie, Range: "bytes=0-7" } });
+    assert.equal(bengali.status, 206);
+    assert.equal(await bengali.text(), "bengali ");
+    await expected(await request("/study-media/books/01/01-v98-hi/video", student.cookie), 404);
+    await expected(await request("/study-media/books/01/01-v98-fr/video", student.cookie), 404);
     await expected(await request("/study-media/books/01/01-v97/video", student.cookie), 404);
     await expected(await request("/study-media/books/01/01-v98/captions", student.cookie), 404);
     // A slot from another course is not reachable through this course's access.

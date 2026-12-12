@@ -7,8 +7,10 @@ import { s3Configured, s3Exists, s3Put } from "./s3-storage";
 
 /** Study-book image names: lower-case words and hyphens, one image extension. */
 export const CONTENT_IMAGE_NAME = /^[a-z0-9-]+\.(?:svg|webp|png|jpe?g)$/;
+/** A lesson video slot: 01-v01, or 01-v01-bn / 01-v01-hi for that edition's own recording. */
+export const LESSON_VIDEO_SLOT = /^\d{2}-v\d{2}(?:-(?:bn|hi))?$/;
 /** Lesson video files named after their slot: 01-v01.mp4 and its captions 01-v01.vtt. */
-export const CONTENT_VIDEO_NAME = /^\d{2}-v\d{2}\.(?:mp4|vtt)$/;
+export const CONTENT_VIDEO_NAME = new RegExp(`${LESSON_VIDEO_SLOT.source.slice(0, -1)}\\.(?:mp4|vtt)$`);
 const TYPES: Record<string, string> = { svg: "image/svg+xml", webp: "image/webp", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", mp4: "video/mp4", vtt: "text/vtt" };
 
 export const contentImageType = (name: string) => TYPES[name.split(".").pop() ?? ""] ?? null;

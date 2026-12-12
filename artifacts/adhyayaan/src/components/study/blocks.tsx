@@ -119,8 +119,9 @@ export function VideoBlock({ block, heading, label, compactScript = false }: { b
       {showScriptCard ? <header className="fieldbook-script-heading">
         <span className="fieldbook-script-icon"><Clapperboard aria-hidden size={21} /></span>
         <div>
-          <p className="study-block-kicker text-xs font-bold uppercase tracking-wider">{t.videoScript}{block.durationMinutes ? ` · ${t.minutes(Math.round(block.durationMinutes))}` : ''}</p>
+          <p className="study-block-kicker text-xs font-bold uppercase tracking-wider">{t.videoSoon(Math.round(block.durationMinutes ?? 0))}</p>
           {heading}
+          <p className="mt-1 text-sm text-muted-foreground">{t.untilRecorded}</p>
         </div>
       </header> : <>
         <p className="study-block-kicker flex flex-wrap items-center gap-x-2 text-xs font-bold uppercase tracking-wider"><Clapperboard className="h-4 w-4" aria-hidden />{label}{block.slotId && <span className="font-mono normal-case tracking-normal text-muted-foreground">#{block.slotId}</span>}</p>

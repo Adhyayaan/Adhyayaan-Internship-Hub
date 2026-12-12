@@ -1643,7 +1643,7 @@ paths:
   /study-media/books/{courseId}/{slotId}/{kind}:
     parameters:
       - { name: courseId, in: path, required: true, schema: { type: string } }
-      - { name: slotId, in: path, required: true, schema: { type: string, pattern: '^[0-9]{2}-v[0-9]{2}$' } }
+      - { name: slotId, in: path, required: true, schema: { type: string, pattern: '^[0-9]{2}-v[0-9]{2}(-(bn|hi))?$', description: 'Slot id; -bn or -hi names the Bengali or Hindi recording' } }
       - { name: kind, in: path, required: true, schema: { type: string, enum: [video, captions] } }
     get:
       operationId: getStudyBookVideo

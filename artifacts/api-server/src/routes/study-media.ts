@@ -10,7 +10,7 @@ import { getPilotMedia, type PilotFile } from "../lib/pilot-media";
 import { checkAssessment } from "../lib/auth";
 import { eq } from "drizzle-orm";
 import { contentAssets, db } from "@workspace/db";
-import { contentFilePath, contentOnS3 } from "../lib/content-assets";
+import { LESSON_VIDEO_SLOT, contentFilePath, contentOnS3 } from "../lib/content-assets";
 import { sendS3Object } from "../lib/s3-storage";
 import { requireStudyAccess } from "./study-books";
 
@@ -82,7 +82,7 @@ router.get("/study-media/01/:file", limit, protectGeneratedVideo, async (req, re
  */
 router.get("/study-media/books/:courseId/:slotId/:kind", requireStudyAccess, async (req, res): Promise<void> => {
   const { courseId, slotId, kind } = req.params as Record<string, string>;
-  if (!/^\d{2}-v\d{2}$/.test(slotId) || !slotId.startsWith(`${courseId}-`) || (kind !== "video" && kind !== "captions")) {
+  if (!LESSON_VIDEO_SLOT.test(slotId) || !slotId.startsWith(`${courseId}-`) || (kind !== "video" && kind !== "captions")) {
     res.status(404).json({ error: "Lesson video not found." }); return;
   }
   // Only a player may fetch the video: opening its URL in a tab or saving the link is refused. Browsers that send no
