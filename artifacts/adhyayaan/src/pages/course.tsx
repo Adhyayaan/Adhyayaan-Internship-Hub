@@ -137,7 +137,7 @@ export default function CoursePage() {
           </section>
 
           <QuickLink href={`/study/${c.id}`} testId="link-course-study" icon={<BookOpenText className="h-5 w-5" />} tone="bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]"
-            kicker="Open to everyone" title="Read the study book" sub="Chapters, activities and teach-backs with Adhya. Reading is separate from internship hours." />
+            kicker={existing?.assignedGuide ? 'Your course book' : 'Opens after enrolment'} title="Read the study book" sub={existing?.assignedGuide ? 'Chapters, activities and teach-backs with Adhya. Reading is separate from internship hours.' : 'Chapters, activities and teach-backs open once you enroll and a guide is assigned to you.'} />
           <QuickLink href={`/practice?course=${c.id}`} testId="link-course-practice" icon={<Dumbbell className="h-5 w-5" />} tone="bg-[hsl(var(--turmeric)/.3)] text-primary"
             kicker="Adaptive practice" title="Test yourself" sub="Choose your level and question count. Sign-in required." />
         </aside>

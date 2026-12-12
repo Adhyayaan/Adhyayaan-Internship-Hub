@@ -113,6 +113,7 @@ export * from './course';
 export * from './courseStudyBook';
 export * from './courseStudyBookLesson';
 export * from './courseStudyBookModule';
+export * from './courseStudyBookPreview';
 export * from './courseStudyBookScope';
 export * from './dashboard';
 export * from './eligibilityReason';

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { json, Router, type IRouter } from "express";
+import { json, Router, type IRouter, type NextFunction, type Request, type Response } from "express";
 import { and, desc, eq, inArray, isNull, max } from "drizzle-orm";
 import {
   db,
@@ -19,6 +19,8 @@ import {
   GetCourseStudyBookResponse,
   GetCourseStudyBookLocaleParams,
   GetCourseStudyBookLocaleResponse,
+  GetCourseStudyBookPreviewParams,
+  GetCourseStudyBookPreviewResponse,
   GetGuideStudyBookParams,
   GetGuideStudyBookResponse,
   GetGuideStudyBookLocaleParams,
@@ -203,10 +205,38 @@ export async function getStudyBookModuleForLearner(courseId: string, userId: str
   return { edition, locale, module, course: findCourse(courseId)! };
 }
 
-router.get("/study-books/:courseId", async (req, res): Promise<void> => {
+/** Lessons open to Superadmins and to students enrolled in the course once a guide is assigned; everyone else gets the preview. */
+async function studyAccessDenied(courseId: string, learner: Request["learner"]): Promise<{ status: number; error: string } | null> {
+  if (!learner) return { status: 401, error: "Sign in to read the study book." };
+  if (learner.role === "superadmin") return null;
+  if (learner.role !== "student") return { status: 403, error: "Student or Superadmin access is required." };
+  const [enrollment] = await db.select({ guideId: enrollments.guideId }).from(enrollments)
+    .where(and(eq(enrollments.courseId, courseId), eq(enrollments.userId, learner.id))).limit(1);
+  if (!enrollment) return { status: 403, error: "Enroll in this internship to read its study book." };
+  if (!enrollment.guideId) return { status: 403, error: "The study book opens once a guide is assigned to your internship." };
+  return null;
+}
+
+export async function requireStudyAccess(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const denied = await studyAccessDenied(String(req.params.courseId ?? ""), req.learner);
+  if (denied) { res.status(denied.status).json({ error: denied.error }); return; }
+  next();
+}
+
+router.get("/study-books/:courseId/preview", async (req, res): Promise<void> => {
+  const params = GetCourseStudyBookPreviewParams.safeParse(req.params);
+  const book = params.success ? await handleStudentBook(params.data.courseId, "en", undefined) : null;
+  if (!book) { res.status(404).json({ error: "Course book not found." }); return; }
+  const lessons = book.modules.flatMap((module) => module.lessons);
+  res.json(GetCourseStudyBookPreviewResponse.parse({
+    courseId: book.courseId, title: book.title, frontMatter: book.frontMatter ?? null, lessonCount: lessons.length,
+    videoCount: lessons.reduce((sum, lesson) => sum + lesson.blocks.filter((block) => block.type === "video").length, 0),
+  }));
+});
+
+router.get("/study-books/:courseId", requireStudyAccess, async (req, res): Promise<void> => {
   const params = GetCourseStudyBookParams.safeParse(req.params);
   if (!params.success || !findCourse(params.data.courseId)) { res.status(404).json({ error: "Course book not found." }); return; }
-  if (req.learner && req.learner.role !== "student" && req.learner.role !== "superadmin") { res.status(403).json({ error: "Student or Superadmin access is required." }); return; }
   const studentId = req.learner?.role === "student" ? req.learner.id : undefined;
   const data = await handleStudentBook(params.data.courseId, "en", studentId);
   if (!data) { res.status(404).json({ error: "The English edition is not available yet." }); return; }
@@ -214,10 +244,9 @@ router.get("/study-books/:courseId", async (req, res): Promise<void> => {
   res.json(GetCourseStudyBookResponse.parse(data));
 });
 
-router.get("/study-books/:courseId/locales/:language", async (req, res): Promise<void> => {
+router.get("/study-books/:courseId/locales/:language", requireStudyAccess, async (req, res): Promise<void> => {
   const params = GetCourseStudyBookLocaleParams.safeParse(req.params);
   if (!params.success || !findCourse(params.data.courseId)) { res.status(404).json({ error: "Course book not found." }); return; }
-  if (req.learner && req.learner.role !== "student" && req.learner.role !== "superadmin") { res.status(403).json({ error: "Student or Superadmin access is required." }); return; }
   const studentId = req.learner?.role === "student" ? req.learner.id : undefined;
   const data = await handleStudentBook(params.data.courseId, params.data.language, studentId);
   if (!data) { res.status(404).json({ error: "The requested language is not available for this course." }); return; }

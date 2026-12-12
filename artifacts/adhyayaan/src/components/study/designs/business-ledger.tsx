@@ -1,10 +1,12 @@
 import { BookOpenCheck } from 'lucide-react';
 import { FieldbookCover } from './survey-fieldbook';
 import type { BookDesign, CoverProps } from './types';
+import { useStudyText } from '@/lib/study-i18n';
 import './business-ledger.css';
 
 /** A page from the practice business's bank account, drawn in the book's own ledger style. */
 function LedgerPage() {
+  const t = useStudyText();
   const rows: [string, string, string, string][] = [
     ['01 Apr', 'Balance b/d', '1,48,500', ''],
     ['06 Apr', 'Green Valley School', '18,000', ''],
@@ -13,7 +15,7 @@ function LedgerPage() {
     ['20 Apr', 'GST paid, March', '', '18,400'],
     ['24 Apr', 'Salary', '', '18,000'],
   ];
-  return <div className="ledger-cover-page" role="img" aria-label="A ruled ledger page for the bank account of the practice business, April 2026, with debit and credit columns and a stamp reading Balanced.">
+  return <div className="ledger-cover-page" role="img" aria-label={t.ledgerArt}>
     <p className="ledger-cover-page-title"><span>Bank account</span><span>April 2026</span></p>
     <table aria-hidden>
       <thead><tr><th>Date</th><th>Particulars</th><th>Dr ₹</th><th>Cr ₹</th></tr></thead>
@@ -23,8 +25,11 @@ function LedgerPage() {
   </div>;
 }
 
-const LedgerCover = (props: CoverProps) => <FieldbookCover {...props} testId="cover-business-ledger"
-  overline={<><BookOpenCheck aria-hidden size={16} /> Bookkeeper's Ledger</>} art={<LedgerPage />} />;
+function LedgerCover(props: CoverProps) {
+  const t = useStudyText();
+  return <FieldbookCover {...props} testId="cover-business-ledger"
+    overline={<><BookOpenCheck aria-hidden size={16} /> {t.ledgerOverline}</>} art={<LedgerPage />} />;
+}
 
 export const businessLedgerDesign: BookDesign = {
   id: 'business-ledger',

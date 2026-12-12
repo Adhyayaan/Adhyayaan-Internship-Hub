@@ -4,6 +4,7 @@ import { Headphones, Loader2, LocateFixed, Pause, Play, SkipBack, SkipForward, X
 import { SILENCE } from '@/components/app/read-aloud';
 import { detectLang, langName, speechTag, type AiLang } from '@/lib/ai-languages';
 import { passages, pickIndianFemaleVoice, sentenceSpans, spokenText, type Passage } from '@/lib/read-along';
+import { useStudyText } from '@/lib/study-i18n';
 import './read-along.css';
 
 /*
@@ -334,6 +335,7 @@ class ReadAlongEngine {
  * `rootId` is the lesson content; `titleId` is the lesson heading, read first.
  */
 export function ReadAlong({ rootId, titleId, className = '' }: { rootId: string; titleId: string; className?: string }) {
+  const t = useStudyText();
   const [status, setStatus] = useState<Status>('idle');
   const [position, setPosition] = useState({ index: 0, total: 0 });
   const [following, setFollowing] = useState(true);
@@ -382,7 +384,7 @@ export function ReadAlong({ rootId, titleId, className = '' }: { rootId: string;
     const reader = engine();
     reader.items = collectItems(root, document.getElementById(titleId));
     reader.groups = passages(reader.items);
-    if (!reader.items.length) { setNote('There is no text to read on this page.'); return; }
+    if (!reader.items.length) { setNote(t.nothingToRead); return; }
     reader.follow = true;
     setFollowing(true);
     reader.unlock();
@@ -392,37 +394,37 @@ export function ReadAlong({ rootId, titleId, className = '' }: { rootId: string;
   if (typeof window === 'undefined' || (typeof Audio === 'undefined' && !synth)) return null;
 
   const pct = position.total ? ((position.index + 1) / position.total) * 100 : 0;
-  const title = status === 'loading' ? 'Preparing the voice…' : status === 'paused' ? 'Paused' : 'Reading aloud';
+  const title = status === 'loading' ? t.preparingVoice : status === 'paused' ? t.paused : t.readingAloud;
 
   return <>
     <button type="button" className={`read-along-trigger ${className}`} aria-pressed={active} data-testid="button-read-along"
       onClick={() => (active ? engineRef.current?.stop() : start())}>
       {active ? <X size={16} aria-hidden /> : <Headphones size={16} aria-hidden />}
-      {active ? 'Stop listening' : 'Listen to this lesson'}
+      {active ? t.stopListening : t.listen}
     </button>
     {note && !active && <p className="read-along-done" role="status">{note}</p>}
     {active && createPortal(
-      <div className="read-along-bar" role="region" aria-label="Lesson read aloud" data-testid="read-along-bar">
+      <div className="read-along-bar" role="region" aria-label={t.readAloudRegion} data-testid="read-along-bar">
         <div className="read-along-info">
           <span className="read-along-wave" data-status={status} aria-hidden><span /><span /><span /></span>
           <div className="min-w-0">
             <p className="read-along-title" aria-live="polite">{title}</p>
-            <p className="read-along-sub">{voice} · {position.index + 1} of {position.total}</p>
+            <p className="read-along-sub">{voice} · {t.partOf(position.index + 1, position.total)}</p>
           </div>
         </div>
         <div className="read-along-controls">
-          <button type="button" onClick={() => engineRef.current?.previous()} aria-label="Previous paragraph" title="Previous paragraph"><SkipBack size={18} aria-hidden /></button>
+          <button type="button" onClick={() => engineRef.current?.previous()} aria-label={t.prevParagraph} title={t.prevParagraph}><SkipBack size={18} aria-hidden /></button>
           <button type="button" className="read-along-main" data-testid="button-read-along-toggle"
             onClick={() => (status === 'paused' ? engineRef.current?.resume() : engineRef.current?.pause())}
-            aria-label={status === 'paused' ? 'Resume reading' : 'Pause reading'} title={status === 'paused' ? 'Resume' : 'Pause'}>
+            aria-label={status === 'paused' ? t.resumeReadingAloud : t.pauseReading} title={status === 'paused' ? t.resume : t.pause}>
             {status === 'loading' ? <Loader2 size={20} className="animate-spin motion-reduce:animate-none" aria-hidden />
               : status === 'paused' ? <Play size={20} aria-hidden /> : <Pause size={20} aria-hidden />}
           </button>
-          <button type="button" onClick={() => engineRef.current?.next()} aria-label="Next paragraph" title="Next paragraph"><SkipForward size={18} aria-hidden /></button>
-          <button type="button" onClick={() => engineRef.current?.stop()} aria-label="Stop reading aloud" title="Stop"><X size={18} aria-hidden /></button>
+          <button type="button" onClick={() => engineRef.current?.next()} aria-label={t.nextParagraph} title={t.nextParagraph}><SkipForward size={18} aria-hidden /></button>
+          <button type="button" onClick={() => engineRef.current?.stop()} aria-label={t.stopReading} title={t.stop}><X size={18} aria-hidden /></button>
         </div>
         {!following && <button type="button" className="read-along-follow" onClick={() => { engineRef.current?.refocus(); setFollowing(true); }}>
-          <LocateFixed size={15} aria-hidden /> Back to the reading position
+          <LocateFixed size={15} aria-hidden /> {t.backToPosition}
         </button>}
         {note && <p className="read-along-note" role="alert">{note}</p>}
         <span className="read-along-progress" aria-hidden><span style={{ width: `${pct}%` }} /></span>

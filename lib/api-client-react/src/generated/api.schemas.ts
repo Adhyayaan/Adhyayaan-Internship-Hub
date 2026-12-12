@@ -2521,6 +2521,16 @@ export interface CourseStudyBook {
   teaching: StudyTeaching[];
 }
 
+export interface CourseStudyBookPreview {
+  courseId: string;
+  title: string;
+  frontMatter?: StudyBookFrontMatter | null;
+  /** @minimum 0 */
+  lessonCount: number;
+  /** @minimum 0 */
+  videoCount: number;
+}
+
 export interface GuideStudyBookSummary {
   courseId: string;
   courseTitle: string;

@@ -3,7 +3,8 @@ import { Link } from 'wouter';
 import { ArrowDown, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, ChevronDown, ClipboardList, Clock3, FileText, ListTree, LockKeyhole, MapPin, Target } from 'lucide-react';
 import type { CourseStudyBookLesson } from '@workspace/api-client-react';
 import { Intro } from './default';
-import { readingTime, type BookDesign, type CoverProps } from './types';
+import { type BookDesign, type CoverProps } from './types';
+import { useStudyLang, useStudyText } from '@/lib/study-i18n';
 import './survey-fieldbook.css';
 
 const letter = (index: number) => String.fromCharCode(65 + (index % 26));
@@ -40,15 +41,17 @@ const lessonLabels: Record<string, string> = {
 };
 
 function FieldworkImage() {
+  const t = useStudyText();
   return <div className="fieldbook-hero-image">
     <img src={fieldworkImage} width={1280} height={853} fetchPriority="high"
-      alt="Two student fieldworkers talk with a resident at her doorway" />
+      alt={t.fieldworkAlt} />
   </div>;
 }
 
 /** The fieldbook cover layout, shared by books that bring their own overline and artwork. */
 export function FieldbookCover({ book, stats, primaryAction, contentsHref, nextUp, isSignedIn, previewMode, pacingNote, guideCurated, overline, art, testId }: CoverProps & { overline: ReactNode; art: ReactNode; testId: string }) {
-  const level = book.frontMatter?.level === 'from_scratch' ? 'Starts from scratch' : book.frontMatter ? 'Some background needed' : null;
+  const t = useStudyText();
+  const level = book.frontMatter?.level === 'from_scratch' ? t.startsFromScratch : book.frontMatter ? t.someBackground : null;
   const [title, ...subtitle] = book.title.split(': ');
   return <header className="fieldbook-cover" data-testid={testId}>
     <div className="fieldbook-hero">
@@ -60,27 +63,30 @@ export function FieldbookCover({ book, stats, primaryAction, contentsHref, nextU
         <Intro text={book.introduction} className="fieldbook-intro" buttonClassName="fieldbook-intro-toggle" />
         <div className="fieldbook-hero-actions">
           {primaryAction}
-          <a href={contentsHref} className="fieldbook-hero-secondary"><ListTree size={16} aria-hidden /> View contents</a>
+          <a href={contentsHref} className="fieldbook-hero-secondary"><ListTree size={16} aria-hidden /> {t.viewContents}</a>
         </div>
       </div>
       {art}
     </div>
     <div className="fieldbook-cover-details">
-      <span><BookOpen size={17} aria-hidden /><strong>{stats.chapters}</strong> {stats.chapters === 1 ? 'chapter' : 'chapters'}</span>
-      <span><FileText size={17} aria-hidden /><strong>{stats.lessons}</strong> {stats.lessons === 1 ? 'lesson' : 'lessons'}</span>
-      <span><Clock3 size={17} aria-hidden />{readingTime(stats.minutes)}</span>
+      <span><BookOpen size={17} aria-hidden /><strong>{stats.chapters}</strong> {t.chapterWord(stats.chapters)}</span>
+      <span><FileText size={17} aria-hidden /><strong>{stats.lessons}</strong> {t.lessonWord(stats.lessons)}</span>
+      <span><Clock3 size={17} aria-hidden />{t.readingTime(stats.minutes)}</span>
       {level && <span><CheckCircle2 size={17} aria-hidden />{level}</span>}
     </div>
     {!previewMode && (isSignedIn || pacingNote) && <div className="fieldbook-cover-progress">
-      {isSignedIn && <span>{stats.read} of {stats.lessons} read{nextUp && <> · <Link href={nextUp.href}>Next lesson</Link></>}</span>}
+      {isSignedIn && <span>{t.readOfTotal(stats.read, stats.lessons)}{nextUp && <> · <Link href={nextUp.href}>{t.nextLesson}</Link></>}</span>}
       {pacingNote && <span><ClipboardList size={16} aria-hidden />{pacingNote}</span>}
-      {guideCurated && <span><LockKeyhole size={16} aria-hidden />Guide-curated edition</span>}
+      {guideCurated && <span><LockKeyhole size={16} aria-hidden />{t.guideCurated}</span>}
     </div>}
   </header>;
 }
 
-const SurveyCover = (props: CoverProps) => <FieldbookCover {...props} testId="cover-survey-fieldbook"
-  overline={<><MapPin aria-hidden size={16} /> Community Survey Fieldbook</>} art={<FieldworkImage />} />;
+function SurveyCover(props: CoverProps) {
+  const t = useStudyText();
+  return <FieldbookCover {...props} testId="cover-survey-fieldbook"
+    overline={<><MapPin aria-hidden size={16} /> {t.fieldbookOverline}</>} art={<FieldworkImage />} />;
+}
 
 export function SurveyLessonHero({ lesson, lessons, baseHref, sectionLabel, chapterTitle, objectives, actions, listen, practiceLabel, targetWeeks }: {
   lesson: CourseStudyBookLesson;
@@ -98,15 +104,17 @@ export function SurveyLessonHero({ lesson, lessons, baseHref, sectionLabel, chap
   practiceLabel?: string;
   targetWeeks?: string;
 }) {
+  const t = useStudyText();
+  const english = useStudyLang() === 'en';
   const media = lesson.blocks.filter((block) => block.type === 'video');
   const videos = media.filter((block) => block.videoUrl).length;
   const scripts = media.length - videos;
   const art = lesson.headerImage;
   return <header className="fieldbook-head" data-testid="survey-lesson-hero">
-    <nav className="fieldbook-head-steps" aria-label={`Lessons in ${sectionLabel}`}>
+    <nav className="fieldbook-head-steps" aria-label={t.lessonsIn(sectionLabel)}>
       {lessons.map((item, index) => <Link key={item.id} href={`${baseHref}/${item.id}`} aria-current={item.id === lesson.id ? 'page' : undefined}>
         <span className="fieldbook-head-step-number" aria-hidden>{index + 1}</span>
-        <span>{lessonLabels[item.id] ?? item.title}</span>
+        <span>{(english ? lessonLabels[item.id] : t.stepLabels[item.id]) ?? item.title}</span>
       </Link>)}
     </nav>
     <div className="fieldbook-head-main">
@@ -114,13 +122,13 @@ export function SurveyLessonHero({ lesson, lessons, baseHref, sectionLabel, chap
         <p className="fieldbook-head-kicker">{sectionLabel} · {chapterTitle}</p>
         <h1 id="lesson-heading" data-testid="text-lesson-title">{lesson.title}</h1>
         <ul className="fieldbook-head-meta">
-          <li><Clock3 size={15} aria-hidden />{lesson.minutes} min</li>
-          {videos > 0 && <li>{videos} {videos === 1 ? 'video' : 'videos'}</li>}
-          {scripts > 0 && <li>{scripts} video {scripts === 1 ? 'script' : 'scripts'}</li>}
-          {targetWeeks && <li><CalendarDays size={15} aria-hidden />Week {targetWeeks}</li>}
+          <li><Clock3 size={15} aria-hidden />{t.minutes(lesson.minutes)}</li>
+          {videos > 0 && <li>{t.videoCount(videos)}</li>}
+          {scripts > 0 && <li>{t.videoScripts(scripts)}</li>}
+          {targetWeeks && <li><CalendarDays size={15} aria-hidden />{t.week(targetWeeks)}</li>}
         </ul>
         <div className="fieldbook-head-actions">
-          <a href="#lesson-brief" className="fieldbook-head-start">Start reading <ArrowDown size={16} aria-hidden /></a>
+          <a href="#lesson-brief" className="fieldbook-head-start">{t.startReading} <ArrowDown size={16} aria-hidden /></a>
           {listen}
         </div>
       </div>
@@ -130,7 +138,7 @@ export function SurveyLessonHero({ lesson, lessons, baseHref, sectionLabel, chap
     </div>
     <div className="fieldbook-head-foot">
       {objectives && objectives.length > 0 && <details className="fieldbook-head-goals">
-        <summary><Target size={16} aria-hidden /> Chapter goals <ChevronDown size={16} aria-hidden /></summary>
+        <summary><Target size={16} aria-hidden /> {t.chapterGoals} <ChevronDown size={16} aria-hidden /></summary>
         <ul>{objectives.map((objective) => <li key={objective}>{objective}</li>)}</ul>
       </details>}
       {practiceLabel && <a href="#lesson-practice" className="fieldbook-head-practice">{practiceLabel} <ArrowUpRight size={15} aria-hidden /></a>}
