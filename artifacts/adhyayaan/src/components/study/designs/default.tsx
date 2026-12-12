@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'wouter';
 import { BookOpen, Clock3, Layers, ListTree, LockKeyhole } from 'lucide-react';
 import { defaultBlockLabels } from '@/components/study/blocks';
+import { useStudyText } from '@/lib/study-i18n';
 import { pad, readingTime, type BookDesign, type CoverProps } from './types';
 
 export function ProgressRing({ value, color, track = 'rgb(255 255 255 / .18)' }: { value: number; color: string; track?: string }) {
@@ -20,10 +21,11 @@ export function ProgressRing({ value, color, track = 'rgb(255 255 255 / .18)' }:
 
 /** The introduction, shortened to three lines with a "Read more" toggle. */
 export function Intro({ text, className = '', buttonClassName = '' }: { text: string; className?: string; buttonClassName?: string }) {
+  const t = useStudyText();
   const [open, setOpen] = useState(false);
   return <>
     <p className={`${className} ${open ? '' : 'line-clamp-3'}`}>{text}</p>
-    {text.length > 220 && <button type="button" onClick={() => setOpen((o) => !o)} className={`mt-1 text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${buttonClassName}`} aria-expanded={open}>{open ? 'Show less' : 'Read more'}</button>}
+    {text.length > 220 && <button type="button" onClick={() => setOpen((o) => !o)} className={`mt-1 text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${buttonClassName}`} aria-expanded={open}>{open ? t.showLess : t.readMore}</button>}
   </>;
 }
 
