@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Languages } from 'lucide-react';
 import { getListReelsQueryKey, listReels } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { CardSkeletons, Empty, ErrorPanel, SignInWall } from '@/components/app/bits';
 import { ReelCard } from '@/components/reels/reel-card';
 import { useAuth, useTitle } from '@/lib/app';
-import { REEL_LANGUAGES, type ReelLanguageFilter } from '@/lib/reels';
+import { REEL_LANGUAGES, reelLanguageLabel, type ReelLanguageFilter } from '@/lib/reels';
 
 function useReducedMotion() {
   const [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -27,6 +28,7 @@ export default function ReelsPage() {
   const [muted, setMuted] = useState(true);
   const reducedMotion = useReducedMotion();
   const feed = useRef<HTMLDivElement>(null);
+  const page = useRef<HTMLDivElement>(null);
   const canWatch = !!user && !user.isGuide && !user.isAdmin;
 
   const params = { language };
@@ -54,6 +56,21 @@ export default function ReelsPage() {
     if (active >= reels.length - 2 && query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
   }, [active, reels.length, query]);
 
+  // The player fills the space from its top edge to the bottom of the window (above the phone menu bar), whatever the header heights are.
+  useLayoutEffect(() => {
+    const el = page.current;
+    if (!el) return;
+    const fit = () => {
+      const nav = document.querySelector<HTMLElement>('.mobile-bottom-nav');
+      const below = nav && getComputedStyle(nav).display !== 'none' ? nav.offsetHeight : 0;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      el.style.setProperty('--rl-h', `${Math.round(window.innerHeight - top - below - 16)}px`);
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  });
+
   const go = (index: number) => {
     const target = feed.current?.querySelector<HTMLElement>(`[data-index="${index}"]`);
     target?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
@@ -68,15 +85,8 @@ export default function ReelsPage() {
   if (!canWatch) return <Empty title="Reels are for students" body="Short learning videos appear here for students on their own accounts." />;
 
   return (
-    <div className="rl-page">
+    <div className="rl-page" ref={page}>
       <h1 className="sr-only">Reels: learn something in a minute</h1>
-      <div className="rl-chips" role="group" aria-label="Language">
-        {REEL_LANGUAGES.map((l) => (
-          <Button key={l.code} type="button" size="sm" variant={language === l.code ? 'default' : 'outline'} aria-pressed={language === l.code} onClick={() => chooseLanguage(l.code)} data-testid={`button-reel-language-${l.code}`}>
-            {l.label}
-          </Button>
-        ))}
-      </div>
       {query.isLoading ? <CardSkeletons n={1} h="h-[75dvh]" />
         : query.isError ? <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
         : reels.length === 0 ? (
@@ -87,6 +97,24 @@ export default function ReelsPage() {
           />
         ) : (
           <div className="rl-stage">
+            <div className="rl-lang">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" size="sm" variant="secondary" className="rl-lang-btn" aria-label={`Language: ${reelLanguageLabel(language)}. Change language`} data-testid="button-reel-language">
+                    <Languages className="h-4 w-4" aria-hidden="true" />
+                    {language === 'all' ? 'All' : reelLanguageLabel(language)}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {REEL_LANGUAGES.map((l) => (
+                    <DropdownMenuItem key={l.code} onSelect={() => chooseLanguage(l.code)} aria-checked={language === l.code} role="menuitemradio" data-testid={`button-reel-language-${l.code}`}>
+                      <Check className={`h-4 w-4 ${language === l.code ? '' : 'invisible'}`} aria-hidden="true" />
+                      {l.code === 'all' ? 'All languages' : l.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
             <div
               key={language} // A new feed per language starts at the top, in step with the active reel.
               ref={feed}

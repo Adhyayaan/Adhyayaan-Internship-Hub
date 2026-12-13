@@ -1087,11 +1087,10 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
 
 /* Reels: one 9:16 video per screen, snap scrolling. */
 /* Reels: a full-height 9:16 player, actions beside it (inside it on phones), arrows at the far right. */
-.rl-page{--rl-h:calc(100dvh - 12.5rem);margin-top:-.5rem}
-@media (min-width:1280px){.rl-page{--rl-h:calc(100dvh - 10.5rem);margin-top:-1.5rem}}
-.rl-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;margin-bottom:.75rem}
+.rl-page{--rl-h:calc(100dvh - 10rem);margin-top:-.5rem} /* Fallback; the page measures the real space. */
+@media (min-width:1280px){.rl-page{margin-top:-1.5rem}}
 .rl-stage{position:relative;display:flex;justify-content:center;align-items:center}
-.rl-feed{height:max(28rem,var(--rl-h));overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column;gap:1rem;border-radius:1rem}
+.rl-feed{height:max(24rem,var(--rl-h));overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column;gap:1rem;border-radius:1rem}
 .rl-feed::-webkit-scrollbar{display:none}
 .rl-feed:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:3px}
 .rl-slot{height:100%;flex:none;scroll-snap-align:start;scroll-snap-stop:always}
@@ -1111,6 +1110,8 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
 .rl-btn{display:grid;place-items:center;width:3.25rem;height:3.25rem;border-radius:9999px;background:hsl(var(--muted));color:hsl(var(--foreground));transition:background-color .15s}
 .rl-action:hover .rl-btn{background:hsl(var(--border))}
 .rl-action-label{font-size:.75rem;font-weight:600;color:hsl(var(--foreground))}
+.rl-lang{position:absolute;top:0;right:0;z-index:2}
+.rl-lang-btn{gap:.4rem;border-radius:9999px}
 .rl-nav{position:absolute;right:0;top:50%;transform:translateY(-50%);display:none;flex-direction:column;gap:1rem}
 .rl-nav-btn{display:grid;place-items:center;width:3.5rem;height:3.5rem;border-radius:9999px;background:hsl(var(--muted));color:hsl(var(--foreground))}
 .rl-nav-btn:hover:not(:disabled){background:hsl(var(--border))}
@@ -1119,6 +1120,8 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
 @media (min-width:1024px){.rl-nav{display:flex}}
 @media (max-width:767px){
   .rl-feed{width:100%;border-radius:1rem}
+  .rl-lang{top:.75rem;right:.75rem}
+  .rl-lang-btn{background:rgb(255 255 255/.92);color:hsl(var(--primary))}
   .rl-item{position:relative;display:block}
   .rl-frame{width:100%;aspect-ratio:auto}
   .rl-overlay{padding-right:4.5rem}
