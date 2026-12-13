@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { Check, CheckCircle2, ClipboardCheck, Clapperboard, Copy, Film, ListChecks, X, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, ClipboardCheck, Copy, ListChecks, X, XCircle } from 'lucide-react';
 import type { StudyBookBlock } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { useStudyText } from '@/lib/study-i18n';
@@ -37,7 +37,7 @@ export function QuizBlock({ block, heading, label }: { block: StudyBookBlock; he
                   <span className="study-quiz-box mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded border" aria-hidden>
                     {state === 'right' ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : state === 'wrong' ? <X className="h-3.5 w-3.5" strokeWidth={3} /> : String.fromCharCode(65 + oi)}
                   </span>
-                  <span>{option}</span>
+                  <span className="[overflow-wrap:anywhere]">{option}</span>
                 </button>;
               })}
             </div>
@@ -96,41 +96,10 @@ export function ChecklistBlock({ block, heading, label, storageKey }: { block: S
   </section>;
 }
 
-/**
- * A planned lesson video. Until the team uploads it, learners see the storyboard and full script, so the
- * lesson still teaches; the slot id is what the upload page matches on.
- */
-export function VideoBlock({ block, heading, label, compactScript = false }: { block: StudyBookBlock; heading: ReactNode; label: string; compactScript?: boolean }) {
-  const t = useStudyText();
-  const ready = !!block.videoUrl;
-  const showScriptCard = !ready && compactScript;
-  return <section data-content-type="video" className={`study-content-block study-video not-prose overflow-hidden rounded-xl border bg-card${showScriptCard ? ' fieldbook-script' : ''}`} data-video-slot={block.slotId}>
-    {ready ? <LessonPlayer src={block.videoUrl!} captionsUrl={block.captionsUrl} title={block.heading ?? label} /> : (
-      !showScriptCard && <div className="study-video-screen relative grid aspect-video w-full place-items-center overflow-hidden">
-        <div className="relative z-10 max-w-md px-6 text-center">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-white/15 ring-1 ring-white/30"><Film className="h-6 w-6" aria-hidden /></span>
-          <p className="mt-3 text-xs font-bold uppercase tracking-[.18em] opacity-80">{t.videoSoon(Math.round(block.durationMinutes ?? 0))}</p>
-          <p className="mt-1 font-display text-lg font-bold leading-snug">{block.heading}</p>
-          <p className="mt-2 text-sm opacity-80">{t.untilRecorded}</p>
-        </div>
-      </div>
-    )}
-    <div className="p-4 sm:p-5">
-      {showScriptCard ? <header className="fieldbook-script-heading">
-        <span className="fieldbook-script-icon"><Clapperboard aria-hidden size={21} /></span>
-        <div>
-          <p className="study-block-kicker text-xs font-bold uppercase tracking-wider">{t.videoSoon(Math.round(block.durationMinutes ?? 0))}</p>
-          {heading}
-          <p className="mt-1 text-sm text-muted-foreground">{t.untilRecorded}</p>
-        </div>
-      </header> : <>
-        <p className="study-block-kicker flex flex-wrap items-center gap-x-2 text-xs font-bold uppercase tracking-wider"><Clapperboard className="h-4 w-4" aria-hidden />{label}{block.slotId && <span className="font-mono normal-case tracking-normal text-muted-foreground">#{block.slotId}</span>}</p>
-        {ready && heading}
-      </>}
-      {block.onScreenText && block.onScreenText.length > 0 && <div className="mt-3"><p className="text-xs font-semibold text-muted-foreground">{t.onScreen}</p><ul className="mt-1.5 flex flex-wrap gap-1.5">{block.onScreenText.map((text, i) => <li key={i} className="rounded-md bg-secondary px-2 py-1 text-xs font-semibold text-primary">{text}</li>)}</ul></div>}
-      {block.storyboard && block.storyboard.length > 0 && <details className="mt-3 group"><summary className="min-h-11 cursor-pointer py-2 font-semibold text-primary">{t.storyboard(block.storyboard.length)}</summary><ol className="mt-1 grid gap-2 sm:grid-cols-2">{block.storyboard.map((shot, i) => <li key={i} className="study-storyboard-shot rounded-lg border bg-background p-3 text-sm leading-relaxed"><span className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{t.shot(i + 1)}</span>{shot.replace(/^shot\s*\d+\s*[:.-]\s*/i, '')}</li>)}</ol></details>}
-      {block.transcript && <details className="mt-1"><summary className="min-h-11 cursor-pointer py-2 font-semibold text-primary">{ready ? t.readTranscript : t.readScript}</summary><div className="mt-1 space-y-2 text-sm leading-relaxed">{block.transcript.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}</div></details>}
-    </div>
+export function VideoBlock({ block, label }: { block: StudyBookBlock; label: string }) {
+  if (!block.videoUrl) return null;
+  return <section data-content-type="video" className="study-content-block study-video not-prose overflow-hidden rounded-2xl bg-primary shadow-sm">
+    <LessonPlayer key={block.videoUrl} src={block.videoUrl} captionsUrl={block.captionsUrl} title={block.heading || label} />
   </section>;
 }
 

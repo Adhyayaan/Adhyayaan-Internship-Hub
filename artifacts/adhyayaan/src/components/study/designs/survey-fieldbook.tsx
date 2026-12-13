@@ -106,9 +106,7 @@ export function SurveyLessonHero({ lesson, lessons, baseHref, sectionLabel, chap
 }) {
   const t = useStudyText();
   const english = useStudyLang() === 'en';
-  const media = lesson.blocks.filter((block) => block.type === 'video');
-  const videos = media.filter((block) => block.videoUrl).length;
-  const scripts = media.length - videos;
+  const videos = lesson.blocks.filter((block) => block.type === 'video' && block.videoUrl).length;
   const art = lesson.headerImage;
   return <header className="fieldbook-head" data-testid="survey-lesson-hero">
     <nav className="fieldbook-head-steps" aria-label={t.lessonsIn(sectionLabel)}>
@@ -124,7 +122,6 @@ export function SurveyLessonHero({ lesson, lessons, baseHref, sectionLabel, chap
         <ul className="fieldbook-head-meta">
           <li><Clock3 size={15} aria-hidden />{t.minutes(lesson.minutes)}</li>
           {videos > 0 && <li>{t.videoCount(videos)}</li>}
-          {scripts > 0 && <li>{t.videoScripts(scripts)}</li>}
           {targetWeeks && <li><CalendarDays size={15} aria-hidden />{t.week(targetWeeks)}</li>}
         </ul>
         <div className="fieldbook-head-actions">

@@ -35,6 +35,7 @@ import {
 } from "@workspace/api-zod";
 import { requireGuide } from "../lib/auth";
 import { courses, findCourse } from "../lib/catalog";
+import { studyVideo } from "../lib/study-video";
 import { canonicalStudyHtml, validateStudyModuleHtml } from "../lib/study-book-html";
 
 const router: IRouter = Router();
@@ -78,7 +79,7 @@ async function localeRows(editionId: string) {
     .where(eq(studyBookLocales.editionId, editionId)).orderBy(studyBookLocales.languageCode);
 }
 
-async function buildBookResponse(edition: NonNullable<Awaited<ReturnType<typeof latestSharedEdition>>>, languageCode: string, userId?: string) {
+async function buildBookResponse(edition: NonNullable<Awaited<ReturnType<typeof latestSharedEdition>>>, languageCode: string, userId?: string, audience: "student" | "editor" = "editor") {
   const [locale] = await db.select().from(studyBookLocales)
     .where(and(eq(studyBookLocales.editionId, edition.id), eq(studyBookLocales.languageCode, languageCode))).limit(1);
   if (!locale) return null;
@@ -102,10 +103,7 @@ async function buildBookResponse(edition: NonNullable<Awaited<ReturnType<typeof 
             return { type: "paragraph" as const, body: "This lesson section is unavailable." };
           }
         }
-        // Same-site API media (including rendered videos under /api/study-media/books/) and HTTPS links play; anything else stays script-only.
-        if (block.type !== "video" || !block.videoUrl || block.videoUrl.startsWith("/api/") || block.videoUrl.startsWith("https://")) return block;
-        const { videoUrl: _unused, ...scriptOnly } = block;
-        return scriptOnly;
+        return block.type === "video" ? studyVideo(block, audience) : block;
       }),
     })),
   }));
@@ -192,7 +190,7 @@ async function handleStudentBook(courseId: string, languageCode: string, userId:
   if (!languageCodePattern.test(languageCode)) return null;
   const edition = await selectedStudentEdition(courseId, userId);
   if (!edition) return null;
-  return buildBookResponse(edition, languageCode, userId);
+  return buildBookResponse(edition, languageCode, userId, userId ? "student" : "editor");
 }
 
 export async function getStudyBookModuleForLearner(courseId: string, userId: string | undefined, languageCode: string, moduleId?: string) {
@@ -231,7 +229,7 @@ router.get("/study-books/:courseId/preview", async (req, res): Promise<void> => 
   const lessons = book.modules.flatMap((module) => module.lessons);
   res.json(GetCourseStudyBookPreviewResponse.parse({
     courseId: book.courseId, title: book.title, frontMatter: book.frontMatter ?? null, lessonCount: lessons.length,
-    videoCount: lessons.reduce((sum, lesson) => sum + lesson.blocks.filter((block) => block.type === "video").length, 0),
+    videoCount: lessons.reduce((sum, lesson) => sum + lesson.blocks.filter((block) => block.type === "video" && block.videoUrl).length, 0),
   }));
 });
 
