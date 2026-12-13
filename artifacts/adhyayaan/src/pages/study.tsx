@@ -94,7 +94,7 @@ function BookCover({ book, language, setLanguage, isSignedIn, enrollment, guideC
     minutes: items.reduce((sum, item) => sum + item.lesson.minutes, 0),
     minutesLeft: items.filter((item) => !progress.get(item.lesson.id)?.read).reduce((sum, item) => sum + item.lesson.minutes, 0),
     bookmarks: items.filter((item) => progress.get(item.lesson.id)?.bookmarked).length,
-    videos: items.reduce((sum, item) => sum + item.lesson.blocks.filter((block) => block.type === 'video').length, 0),
+    videos: items.reduce((sum, item) => sum + videoCount(item.lesson), 0),
   };
   const availableLanguages = Array.from(new Set(['en', ...book.availableLanguages]));
   const primaryAction = resume && <Button asChild size="lg" className="study-primary min-h-12 rounded-xl font-bold" data-testid="button-open-study-book"><Link href={`${baseHref}/${resume.lesson.id}`}>{latest ? t.resumeReading : t.startReading}<ArrowRight className="ml-2 h-4 w-4" /></Link></Button>;
@@ -325,7 +325,7 @@ function LessonReader({ book, lessonId, language, setLanguage, userId, enrollmen
         {lessonIndex === 0 && module.objectives.length > 0 && !surveyLesson && (<section className="mt-5 rounded-2xl border-l-4 border-[hsl(var(--ledger))] bg-[hsl(var(--ledger-soft)/.65)] p-5"><h2 className="flex items-center gap-2 text-sm font-bold text-[hsl(var(--ledger))]"><Target className="h-4 w-4" aria-hidden />{t.byEndOfChapter}</h2><ul className="mt-3 space-y-2">{module.objectives.map((objective) => <li key={objective} className="flex gap-2 text-sm leading-relaxed"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--ledger))]" />{objective}</li>)}</ul></section>)}
         <div id={surveyLesson ? 'lesson-brief' : undefined} className="reader-prose mt-7 scroll-mt-24 space-y-7 px-1 sm:px-3">
           {lesson.blocks.map((block, index) => {
-            const content = <ContentBlock block={block} index={index} labels={design.blockLabels} compactScript={surveyLesson} storageKey={`adhyayaan-check-${book.courseId}-${lesson.id}-${index}`} />;
+            const content = <ContentBlock block={block} index={index} labels={design.blockLabels} storageKey={`adhyayaan-check-${book.courseId}-${lesson.id}-${index}`} />;
             const key = `${lesson.id}-${index}`;
             if (consentPractice && index === 0) return <Fragment key={key}>{content}<div id="lesson-practice" className="scroll-mt-24"><SurveyConsentPractice /></div></Fragment>;
             if (surveyLesson && !consentPractice && index === quizIndex) return <div key={key} id="lesson-practice" className="scroll-mt-24">{content}</div>;
@@ -402,17 +402,17 @@ function Contents({ design, book, lessons, current, progress, enrollment, baseHr
 const weekSpan = (schedule: { startWeek: number; endWeek: number }) => schedule.startWeek === schedule.endWeek ? String(schedule.startWeek) : `${schedule.startWeek}–${schedule.endWeek}`;
 
 function videoCount(lesson: CourseStudyBookLesson) {
-  return lesson.blocks.filter((block) => block.type === 'video').length;
+  return lesson.blocks.filter((block) => block.type === 'video' && block.videoUrl).length;
 }
 
-function ContentBlock({ block, index, labels = defaultBlockLabels, compactScript, storageKey }: { block: StudyBookBlock; index: number; labels?: BlockLabels; compactScript?: boolean; storageKey: string }) {
+function ContentBlock({ block, index, labels = defaultBlockLabels, storageKey }: { block: StudyBookBlock; index: number; labels?: BlockLabels; storageKey: string }) {
   const t = useStudyText();
   if (block.type === 'html' && block.html) return <AuthoredStudySection html={block.html} />;
   const heading = block.heading && <h2 className="font-display text-2xl font-bold leading-tight text-primary">{block.heading}</h2>;
   if (block.type === 'quiz') return <QuizBlock block={block} heading={heading} label={labels.quiz} />;
   if (block.type === 'glossary') return <GlossaryBlock block={block} label={labels.glossary} />;
   if (block.type === 'checklist') return <ChecklistBlock block={block} heading={heading} label={labels.checklist} storageKey={storageKey} />;
-  if (block.type === 'video') return <VideoBlock block={block} heading={heading} label={labels.video} compactScript={compactScript} />;
+  if (block.type === 'video') return <VideoBlock block={block} label={labels.video} />;
   if (block.type === 'code') return <CodeBlock block={block} label={labels.code} />;
   if (block.type === 'callout' || block.type === 'reflection') return <aside data-content-type={block.type} data-tone={block.tone} className="study-content-block rounded-xl border-l-4 border-accent bg-secondary/70 px-5 py-4 not-prose"><p className="text-xs font-bold uppercase tracking-wider text-accent">{block.type === 'reflection' ? t.reflect : block.tone ?? t.keepInMind}</p>{heading}<div className="mt-2 space-y-2 text-base leading-relaxed">{(block.body ?? block.prompt ?? '').split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}</div></aside>;
   if (block.type === 'steps') return <section data-content-type="steps" className="study-content-block not-prose">{heading}<ol className="study-steps mt-3 space-y-3">{(block.steps ?? []).map((step, i) => <li key={`${index}-${i}`} className="study-step flex gap-3"><span className="study-step-n grid h-7 w-7 shrink-0 place-items-center rounded-full bg-secondary text-sm font-bold text-primary" aria-hidden>{i + 1}</span><div className="min-w-0 pt-0.5"><p className="font-semibold text-primary">{step.title}</p><p className="mt-0.5 leading-relaxed">{step.body ?? step.description}</p></div></li>)}</ol></section>;

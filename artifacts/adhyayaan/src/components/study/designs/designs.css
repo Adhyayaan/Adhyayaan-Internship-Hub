@@ -12,8 +12,6 @@
 .study-quiz-option[data-state="wrong"] .study-quiz-box{background:hsl(var(--destructive));border-color:hsl(var(--destructive));color:#fff}
 .study-quiz-box{font-size:11px;font-weight:700}
 .study-glossary-item{border-color:color-mix(in srgb,var(--book-accent) 45%,transparent)}
-.study-video-screen{background:radial-gradient(120% 90% at 20% 0%,color-mix(in srgb,var(--book-accent) 55%,var(--book-ink)),var(--book-ink));color:#fff}
-.study-video-screen::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgb(255 255 255/.04) 0 1px,transparent 1px 48px),repeating-linear-gradient(0deg,rgb(255 255 255/.04) 0 1px,transparent 1px 48px)}
 .study-code{background:var(--book-ink);color:#e6edf3;border-color:transparent}
 .study-code-bar{background:rgb(0 0 0/.22)}
 .study-code-output{background:rgb(0 0 0/.18);border-color:rgb(255 255 255/.08)}
@@ -57,7 +55,6 @@
 [data-design="survey-fieldbook"] .study-checklist-item[data-checked="true"] span{text-decoration:line-through;text-decoration-color:var(--sv-red);opacity:.75}
 [data-design="survey-fieldbook"] .study-block-kicker{color:var(--sv-red)}
 [data-design="survey-fieldbook"] .study-step-n{border:2px solid var(--sv-ink);background:#fff;border-radius:.25rem}
-[data-design="survey-fieldbook"] .study-video-screen{background:radial-gradient(120% 90% at 20% 0%,#2E5A8A,var(--sv-ink))}
 [data-design="survey-fieldbook"] .study-diagram-node{border-style:dashed}
 
 /* ===================== 10 · Python notebook: an editor window, cells, file tree ====================== */
@@ -120,7 +117,6 @@
 [data-design="python-notebook"] .study-quiz-box{font-family:"JetBrains Mono",monospace;border-radius:.3rem}
 [data-design="python-notebook"] .study-checkbox{accent-color:var(--nb-teal)}
 [data-design="python-notebook"] .study-step-n{border-radius:.3rem;background:var(--nb-bg);color:var(--nb-amber);font-family:"JetBrains Mono",monospace}
-[data-design="python-notebook"] .study-video-screen{background:linear-gradient(160deg,#16314D,var(--nb-bg))}
 [data-design="python-notebook"] .study-diagram-node span:first-child{font-family:"JetBrains Mono",monospace;background:var(--nb-bg);color:var(--nb-amber);border-radius:.3rem}
 
 /* ===================== 22 · Lab SOP: a controlled document, hazard band, petri dish ================== */
@@ -187,5 +183,4 @@
 [data-design="lab-sop"] .study-code button:hover{background:rgb(0 0 0/.06)}
 [data-design="lab-sop"] [data-content-type="table"]{border-radius:.3rem}
 [data-design="lab-sop"] [data-content-type="table"] th{background:var(--sop-soft);font-family:"IBM Plex Sans Condensed",sans-serif;text-transform:uppercase;letter-spacing:.06em;font-size:.75rem}
-[data-design="lab-sop"] .study-video-screen{background:radial-gradient(110% 90% at 80% 10%,#1E6A8C,#0B2630)}
 [data-design="lab-sop"] .study-diagram-node{border-radius:.25rem}
