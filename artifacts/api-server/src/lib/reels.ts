@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { and, eq, isNull, or } from "drizzle-orm";
-import { db, reels } from "@workspace/db";
+import { contentAssets, db, reels } from "@workspace/db";
 import { deleteContentObject, putContentBytes } from "./content-assets";
 import { checkVideoProbe } from "./reel-rules";
 
@@ -66,7 +66,7 @@ export async function attachReelVideo(reelId: string, bytes: Buffer, onPosterErr
   return updated.length ? "attached" : "exists";
 }
 
-/** Deletes the reel, then its stored bytes unless another reel uses the same file. Returns false when there was no such reel. */
+/** Deletes the reel, then its stored bytes unless another reel or a lesson asset uses the same file. Returns false when there was no such reel. */
 export async function deleteReel(reelId: string, onCleanupError?: (error: unknown) => void): Promise<boolean> {
   const [gone] = await db.delete(reels).where(eq(reels.id, reelId)).returning({ storageKey: reels.storageKey, posterKey: reels.posterKey });
   if (!gone) return false;
@@ -74,7 +74,8 @@ export async function deleteReel(reelId: string, onCleanupError?: (error: unknow
     if (!key) continue;
     try {
       const [shared] = await db.select({ id: reels.id }).from(reels).where(or(eq(reels.storageKey, key), eq(reels.posterKey, key))).limit(1);
-      if (!shared) await deleteContentObject(key);
+      const [lesson] = shared ? [] : await db.select({ name: contentAssets.name }).from(contentAssets).where(eq(contentAssets.storageKey, key)).limit(1);
+      if (!shared && !lesson) await deleteContentObject(key);
     } catch (error) {
       onCleanupError?.(error); // The reel is gone; leftover bytes only cost storage.
     }

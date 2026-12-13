@@ -21,10 +21,10 @@ process.env.AI_INTEGRATIONS_OPENAI_API_KEY = "test-config";
 delete process.env.S3_BUCKET; // Stored files use the temporary local folder below, never a real bucket.
 
 await (await import("../src/lib/content-loader")).loadContentFromDatabase();
-const [{ default: app }, schema, { hashPassword, createSession }, { inArray }] = await Promise.all([
-  import("../src/app"), import("@workspace/db"), import("../src/lib/auth"), import("drizzle-orm"),
+const [{ default: app }, schema, { hashPassword, createSession }, { inArray }, { putContentAsset, contentAssetStored }] = await Promise.all([
+  import("../src/app"), import("@workspace/db"), import("../src/lib/auth"), import("drizzle-orm"), import("../src/lib/content-assets"),
 ]);
-const { db, pool, learners, reels } = schema;
+const { db, pool, learners, reels, contentAssets } = schema;
 
 const hasFfmpeg = (() => { try { execFileSync("ffprobe", ["-version"]); execFileSync("ffmpeg", ["-version"]); return true; } catch { return false; } })();
 
@@ -119,5 +119,18 @@ test("reels: students watch ready reels, the superadmin uploads and deletes", { 
     await expected(await video(first.id), 404);
     await expected(await video(second.id), 200);
     await expected(await call(`/reels/${second.id}/poster`, student), 200);
+  });
+
+  await t.test("deleting a reel keeps a lesson video that has the same bytes", { skip: !hasFfmpeg && "ffmpeg is not installed" }, async (t) => {
+    const file = join(storageRoot, "lesson.mp4");
+    execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc=duration=2:size=96x160:rate=10", "-pix_fmt", "yuv420p", "-y", file]);
+    const bytes = await readFile(file);
+    const lesson = await putContentAsset("01-v97.mp4", bytes);
+    await db.insert(contentAssets).values(lesson);
+    t.after(() => db.delete(contentAssets).where(inArray(contentAssets.name, ["01-v97.mp4"])));
+    const reel = await create();
+    await expected(await upload(reel.id, bytes), 200);
+    await expected(await call(`/superadmin/reels/${reel.id}`, superadmin, { method: "DELETE" }), 204);
+    assert.equal(await contentAssetStored(lesson.storageKey), true);
   });
 });
