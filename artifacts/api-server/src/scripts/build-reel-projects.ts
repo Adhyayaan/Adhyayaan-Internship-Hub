@@ -1,6 +1,8 @@
 /**
  * Writes one HyperFrames project per seed reel, ready to render:
  *   pnpm --filter @workspace/scripts run reels:projects     (after reels:narrate)
+ * Reels whose scene data is a list of key points use the card design below; the others name one of the designs in reel-templates.ts.
+ * Pass slugs to build only those:  pnpm --filter @workspace/scripts run reels:projects -- en-check-the-source
  * Reads src/content-seed/reels/reels.json, compositions/beats.json and generated-artifacts/reels/<slug>.wav + .cues.json.
  * Writes generated-artifacts/reels/projects/<slug>/ (not in git). Render each with:
  *   node <hyperframes skill>/scripts/plugin-cli.mjs render --quality delivery -o ../../<slug>.mp4   (run inside the project folder)
@@ -8,6 +10,7 @@
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import type { CaptionCue } from "../lib/caption-cues";
+import { templateReelHtml, type Scene } from "./reel-templates";
 
 type Lang = "en" | "hi" | "bn";
 type ManifestReel = { slug: string; language: Lang; category: "educational" | "motivational"; title: string };
@@ -17,7 +20,7 @@ const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const seedDir = here("../content-seed/reels/");
 const outDir = here("../../../../generated-artifacts/reels/");
 const manifest = JSON.parse(await readFile(`${seedDir}reels.json`, "utf8")) as ManifestReel[];
-const beatsBySlug = JSON.parse(await readFile(`${seedDir}compositions/beats.json`, "utf8")) as Record<string, Beat[]>;
+const beatsBySlug = JSON.parse(await readFile(`${seedDir}compositions/beats.json`, "utf8")) as Record<string, Beat[] | Scene>;
 
 const VOICE_AT = 0.3; // The narration starts just after the first frame, so frame 0 already shows the title.
 const END_CARD = 2.4;
@@ -141,16 +144,17 @@ export function reelHtml(reel: ManifestReel, beats: Beat[], cues: CaptionCue[], 
 `;
 }
 
-for (const reel of manifest) {
+const only = process.argv.slice(2).filter((a) => !a.startsWith("-"));
+for (const reel of manifest.filter((r) => !only.length || only.includes(r.slug))) {
   const beats = beatsBySlug[reel.slug];
-  if (!beats?.length) throw new Error(`No key points for ${reel.slug} in compositions/beats.json.`);
+  if (!beats || (Array.isArray(beats) && !beats.length)) throw new Error(`No scene data for ${reel.slug} in compositions/beats.json.`);
   const { durationSeconds, cues } = JSON.parse(await readFile(`${outDir}${reel.slug}.cues.json`, "utf8")) as { durationSeconds: number; cues: CaptionCue[] };
   const project = `${outDir}projects/${reel.slug}/`;
   await mkdir(`${project}assets/fonts`, { recursive: true });
   await copyFile(`${outDir}${reel.slug}.wav`, `${project}assets/narration.wav`);
   await copyFile(`${seedDir}compositions/assets/adhyayaan-logo.png`, `${project}assets/adhyayaan-logo.png`);
   for (const font of ["NotoSansDevanagari.ttf", "NotoSansBengali.ttf", "OFL.txt"]) await copyFile(`${seedDir}compositions/assets/fonts/${font}`, `${project}assets/fonts/${font}`);
-  await writeFile(`${project}index.html`, reelHtml(reel, beats, cues, durationSeconds));
+  await writeFile(`${project}index.html`, Array.isArray(beats) ? reelHtml(reel, beats, cues, durationSeconds) : templateReelHtml(reel, beats, cues, durationSeconds));
   await writeFile(`${project}hyperframes.json`, JSON.stringify({
     $schema: "https://hyperframes.heygen.com/schema/hyperframes.json",
     paths: { blocks: "compositions", components: "compositions/components", assets: "assets" },

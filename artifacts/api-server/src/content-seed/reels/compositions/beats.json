@@ -1,62 +1,399 @@
 {
   "en-ask-before-you-record": [
-    { "sentence": 1, "text": "Say who you are and why" },
-    { "sentence": 2, "text": "They can say no, any time" },
-    { "sentence": 4, "text": "Note their yes and the date" },
-    { "sentence": 5, "text": "Unsure? Do not push" }
+    {
+      "sentence": 1,
+      "text": "Say who you are and why"
+    },
+    {
+      "sentence": 2,
+      "text": "They can say no, any time"
+    },
+    {
+      "sentence": 4,
+      "text": "Note their yes and the date"
+    },
+    {
+      "sentence": 5,
+      "text": "Unsure? Do not push"
+    }
   ],
   "en-logbook-in-five-minutes": [
-    { "sentence": 2, "text": "Date and hours" },
-    { "sentence": 3, "text": "What you did" },
-    { "sentence": 4, "text": "One thing you learnt" },
-    { "sentence": 5, "text": "One question for your guide" }
+    {
+      "sentence": 2,
+      "text": "Date and hours"
+    },
+    {
+      "sentence": 3,
+      "text": "What you did"
+    },
+    {
+      "sentence": 4,
+      "text": "One thing you learnt"
+    },
+    {
+      "sentence": 5,
+      "text": "One question for your guide"
+    }
   ],
   "en-one-question-at-a-time": [
-    { "sentence": 0, "text": "One thing per question" },
-    { "sentence": 4, "text": "Simple words" },
-    { "sentence": 5, "text": "Do not push an answer" },
-    { "sentence": 7, "text": "Test with 2 or 3 people" }
+    {
+      "sentence": 0,
+      "text": "One thing per question"
+    },
+    {
+      "sentence": 4,
+      "text": "Simple words"
+    },
+    {
+      "sentence": 5,
+      "text": "Do not push an answer"
+    },
+    {
+      "sentence": 7,
+      "text": "Test with 2 or 3 people"
+    }
   ],
   "en-a-steady-week": [
-    { "sentence": 2, "text": "Steady, not perfect" },
-    { "sentence": 4, "text": "One small task today" },
-    { "sentence": 6, "text": "Write it in your logbook" },
-    { "sentence": 9, "text": "Stuck? Ask your guide" }
+    {
+      "sentence": 2,
+      "text": "Steady, not perfect"
+    },
+    {
+      "sentence": 4,
+      "text": "One small task today"
+    },
+    {
+      "sentence": 6,
+      "text": "Write it in your logbook"
+    },
+    {
+      "sentence": 9,
+      "text": "Stuck? Ask your guide"
+    }
   ],
   "hi-galti-se-seekhiye": [
-    { "sentence": 2, "text": "देखिए, गलती कहाँ हुई" },
-    { "sentence": 3, "text": "सोचिए, क्यों हुई" },
-    { "sentence": 4, "text": "ठीक कीजिए और लिखिए" },
-    { "sentence": 6, "text": "गाइड से बात कीजिए" }
+    {
+      "sentence": 2,
+      "text": "देखिए, गलती कहाँ हुई"
+    },
+    {
+      "sentence": 3,
+      "text": "सोचिए, क्यों हुई"
+    },
+    {
+      "sentence": 4,
+      "text": "ठीक कीजिए और लिखिए"
+    },
+    {
+      "sentence": 6,
+      "text": "गाइड से बात कीजिए"
+    }
   ],
   "hi-har-bill-ka-saboot": [
-    { "sentence": 1, "text": "तारीख देखिए" },
-    { "sentence": 2, "text": "उसी दिन दर्ज कीजिए" },
-    { "sentence": 3, "text": "हर बिल को नंबर दीजिए" },
-    { "sentence": 4, "text": "बैंक से मिलान कीजिए" }
+    {
+      "sentence": 1,
+      "text": "तारीख देखिए"
+    },
+    {
+      "sentence": 2,
+      "text": "उसी दिन दर्ज कीजिए"
+    },
+    {
+      "sentence": 3,
+      "text": "हर बिल को नंबर दीजिए"
+    },
+    {
+      "sentence": 4,
+      "text": "बैंक से मिलान कीजिए"
+    }
   ],
   "hi-madad-kaise-maangein": [
-    { "sentence": 3, "text": "आप क्या कर रहे थे" },
-    { "sentence": 4, "text": "अब तक क्या किया" },
-    { "sentence": 5, "text": "कहाँ अटक गए" },
-    { "sentence": 7, "text": "साफ़ सवाल, जल्दी जवाब" }
+    {
+      "sentence": 3,
+      "text": "आप क्या कर रहे थे"
+    },
+    {
+      "sentence": 4,
+      "text": "अब तक क्या किया"
+    },
+    {
+      "sentence": 5,
+      "text": "कहाँ अटक गए"
+    },
+    {
+      "sentence": 7,
+      "text": "साफ़ सवाल, जल्दी जवाब"
+    }
   ],
   "bn-protidin-ektu-ektu": [
-    { "sentence": 2, "text": "আজ একটা ছোট কাজ" },
-    { "sentence": 3, "text": "লগবুকে দু'লাইন" },
-    { "sentence": 4, "text": "কাল পরের কাজ" },
-    { "sentence": 5, "text": "আটকে গেলে গাইডকে বলো" }
+    {
+      "sentence": 2,
+      "text": "আজ একটা ছোট কাজ"
+    },
+    {
+      "sentence": 3,
+      "text": "লগবুকে দু'লাইন"
+    },
+    {
+      "sentence": 4,
+      "text": "কাল পরের কাজ"
+    },
+    {
+      "sentence": 5,
+      "text": "আটকে গেলে গাইডকে বলো"
+    }
   ],
   "bn-mathe-nirapad-thako": [
-    { "sentence": 1, "text": "কাউকে জানিয়ে যাও" },
-    { "sentence": 2, "text": "দল বেঁধে যাও" },
-    { "sentence": 5, "text": "ঢোকার আগে অনুমতি নাও" },
-    { "sentence": 6, "text": "অস্বস্তি হলে ফিরে এসো" }
+    {
+      "sentence": 1,
+      "text": "কাউকে জানিয়ে যাও"
+    },
+    {
+      "sentence": 2,
+      "text": "দল বেঁধে যাও"
+    },
+    {
+      "sentence": 5,
+      "text": "ঢোকার আগে অনুমতি নাও"
+    },
+    {
+      "sentence": 6,
+      "text": "অস্বস্তি হলে ফিরে এসো"
+    }
   ],
   "bn-tothyo-surokkhito-rakho": [
-    { "sentence": 2, "text": "নাম আলাদা রাখো" },
-    { "sentence": 3, "text": "উত্তরদাতাকে কোড দাও" },
-    { "sentence": 4, "text": "তালা আর পাসওয়ার্ড" },
-    { "sentence": 5, "text": "রিপোর্টে নাম নয়" }
-  ]
+    {
+      "sentence": 2,
+      "text": "নাম আলাদা রাখো"
+    },
+    {
+      "sentence": 3,
+      "text": "উত্তরদাতাকে কোড দাও"
+    },
+    {
+      "sentence": 4,
+      "text": "তালা আর পাসওয়ার্ড"
+    },
+    {
+      "sentence": 5,
+      "text": "রিপোর্টে নাম নয়"
+    }
+  ],
+  "en-two-project-myths": {
+    "style": "myth",
+    "rounds": [
+      {
+        "sentence": 1,
+        "myth": "A good project needs expensive tools",
+        "factSentence": 2,
+        "fact": "A notebook, a phone and honest data are enough"
+      },
+      {
+        "sentence": 4,
+        "myth": "Asking questions makes you look weak",
+        "factSentence": 5,
+        "fact": "Good questions show you are thinking"
+      }
+    ]
+  },
+  "en-check-the-source": {
+    "style": "quiz",
+    "askSentence": 1,
+    "question": "You found a number online. What do you do first?",
+    "options": [
+      "Copy it straight in",
+      "Check who published it, and when",
+      "Round it up so it looks neat"
+    ],
+    "optionSentences": [
+      3,
+      4,
+      5
+    ],
+    "answer": 1,
+    "revealSentence": 7,
+    "takeaway": {
+      "sentence": 8,
+      "text": "Find the source, check the date, credit it under the table"
+    }
+  },
+  "en-tell-your-guide-early": {
+    "style": "chat",
+    "chatName": "Project guide",
+    "messages": [
+      {
+        "sentence": 3,
+        "side": "me",
+        "text": "I can't finish the report by Friday."
+      },
+      {
+        "sentence": 4,
+        "side": "me",
+        "text": "Data is collected. Analysis is half done."
+      },
+      {
+        "sentence": 5,
+        "side": "me",
+        "text": "Can I send what I have on Friday and finish by Monday?"
+      },
+      {
+        "sentence": 6,
+        "side": "them",
+        "text": "Thank you for telling me early."
+      },
+      {
+        "sentence": 7,
+        "side": "them",
+        "text": "Yes, send it on Friday."
+      }
+    ],
+    "lesson": {
+      "sentence": 8,
+      "text": "Tell early. Show what is done. Suggest a new date."
+    }
+  },
+  "en-start-before-ready": {
+    "style": "kinetic",
+    "emphasis": [
+      "ready",
+      "perfect",
+      "rough",
+      "one",
+      "Small",
+      "finished",
+      "begin",
+      "now",
+      "small",
+      "going"
+    ]
+  },
+  "hi-slide-par-kam-shabd": {
+    "style": "quiz",
+    "askSentence": 1,
+    "question": "स्लाइड पर कितना लिखना चाहिए?",
+    "options": [
+      "पूरा पैराग्राफ़",
+      "छोटे पॉइंट, बाकी आप बोलिए",
+      "कुछ भी नहीं"
+    ],
+    "optionSentences": [
+      2,
+      3,
+      4
+    ],
+    "answer": 1,
+    "revealSentence": 6,
+    "takeaway": {
+      "sentence": 7,
+      "text": "कम शब्द, एक मुख्य बात, बड़े अक्षर"
+    }
+  },
+  "hi-team-mein-kaam-baantiye": {
+    "style": "chat",
+    "chatName": "प्रोजेक्ट ग्रुप",
+    "messages": [
+      {
+        "sentence": 3,
+        "side": "me",
+        "text": "सर्वे: मैं और अमित, शुक्रवार तक"
+      },
+      {
+        "sentence": 4,
+        "side": "me",
+        "text": "डेटा टेबल: प्रिया, सोमवार तक"
+      },
+      {
+        "sentence": 5,
+        "side": "me",
+        "text": "पहला ड्राफ़्ट: रोहन, बुधवार तक"
+      },
+      {
+        "sentence": 6,
+        "side": "them",
+        "who": "अमित",
+        "text": "ठीक है"
+      },
+      {
+        "sentence": 6,
+        "side": "them",
+        "who": "प्रिया",
+        "text": "ठीक है, सोमवार तक"
+      }
+    ],
+    "lesson": {
+      "sentence": 7,
+      "text": "हर काम के साथ नाम और तारीख़"
+    }
+  },
+  "hi-report-ke-chaar-kadam": {
+    "style": "steps",
+    "steps": [
+      {
+        "sentence": 2,
+        "text": "ढाँचा बनाइए"
+      },
+      {
+        "sentence": 3,
+        "text": "डेटा और नोट्स एक जगह"
+      },
+      {
+        "sentence": 4,
+        "text": "पहला ड्राफ़्ट, बिना रुके"
+      },
+      {
+        "sentence": 5,
+        "text": "एक दिन बाद सुधारिए"
+      }
+    ]
+  },
+  "bn-dutto-bhul-dharona": {
+    "style": "myth",
+    "rounds": [
+      {
+        "sentence": 1,
+        "myth": "চাকরির জন্য শুধু নম্বরই সব",
+        "factSentence": 2,
+        "fact": "প্রজেক্টে কী শিখেছ, সেটাও জরুরি"
+      },
+      {
+        "sentence": 4,
+        "myth": "ইংরেজি ভালো না হলে কিছু হবে না",
+        "factSentence": 5,
+        "fact": "পরিষ্কার ভাবনা সব ভাষায় বোঝা যায়"
+      }
+    ]
+  },
+  "bn-nijer-songe-tulona": {
+    "style": "kinetic",
+    "emphasis": [
+      "আলাদা",
+      "নিজের",
+      "তুলনা",
+      "নতুন",
+      "এগোচ্ছ",
+      "উন্নতি",
+      "পথ"
+    ]
+  },
+  "bn-interview-er-age": {
+    "style": "steps",
+    "steps": [
+      {
+        "sentence": 1,
+        "text": "প্রতিষ্ঠান সম্পর্কে পড়ো"
+      },
+      {
+        "sentence": 2,
+        "text": "প্রজেক্ট দুই মিনিটে বলো"
+      },
+      {
+        "sentence": 3,
+        "text": "দুটো প্রশ্ন তৈরি রাখো"
+      },
+      {
+        "sentence": 4,
+        "text": "দশ মিনিট আগে পৌঁছাও"
+      }
+    ]
+  }
 }

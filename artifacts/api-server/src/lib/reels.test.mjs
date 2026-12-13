@@ -21,14 +21,14 @@ test("only an MP4 with a video stream, up to 90 seconds, is accepted", () => {
   assert.equal(checkVideoProbe({}).ok, false);
 });
 
-test("the seed reel manifest: 4 English, 3 Hindi, 3 Bengali, each valid as uploaded", async () => {
+test("the seed reel manifest: 8 English, 6 Hindi, 6 Bengali, each valid as uploaded", async () => {
   const { readFile } = await import("node:fs/promises");
   const { CreateSuperadminReelBody } = await import("../../../../lib/api-zod/src/generated/api.ts");
   const manifest = JSON.parse(await readFile(new URL("../content-seed/reels/reels.json", import.meta.url), "utf8"));
-  assert.equal(manifest.length, 10);
+  assert.equal(manifest.length, 20);
   const count = (code) => manifest.filter((r) => r.language === code).length;
-  assert.deepEqual([count("en"), count("hi"), count("bn")], [4, 3, 3]);
-  assert.equal(new Set(manifest.map((r) => r.slug)).size, 10);
+  assert.deepEqual([count("en"), count("hi"), count("bn")], [8, 6, 6]);
+  assert.equal(new Set(manifest.map((r) => r.slug)).size, 20);
   for (const reel of manifest) {
     assert.match(reel.slug, /^(en|hi|bn)-[a-z0-9-]+$/);
     assert.ok(reel.slug.startsWith(`${reel.language}-`), reel.slug);
@@ -37,5 +37,29 @@ test("the seed reel manifest: 4 English, 3 Hindi, 3 Bengali, each valid as uploa
     // A rough guide only: Bengali words run longer. The narration step checks the real 20 to 45 seconds.
     const words = reel.transcript.split(/\s+/).length;
     assert.ok(words >= 45 && words <= 110, `${reel.slug}: ${words} words`);
+  }
+});
+
+test("every seed reel has scene data that points at sentences its script has", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { captionCues } = await import("./caption-cues.ts");
+  const manifest = JSON.parse(await readFile(new URL("../content-seed/reels/reels.json", import.meta.url), "utf8"));
+  const scenes = JSON.parse(await readFile(new URL("../content-seed/reels/compositions/beats.json", import.meta.url), "utf8"));
+  for (const reel of manifest) {
+    const scene = scenes[reel.slug];
+    assert.ok(scene, `${reel.slug}: no scene data`);
+    const sentences = captionCues(reel.transcript, 30).at(-1).sentence + 1;
+    const refs = Array.isArray(scene) ? scene.map((b) => b.sentence)
+      : scene.style === "myth" ? scene.rounds.flatMap((r) => [r.sentence, r.factSentence])
+      : scene.style === "quiz" ? [scene.askSentence, ...scene.optionSentences, scene.revealSentence, scene.takeaway.sentence]
+      : scene.style === "chat" ? [...scene.messages.map((m) => m.sentence), scene.lesson.sentence]
+      : scene.style === "steps" ? scene.steps.map((s) => s.sentence)
+      : scene.style === "kinetic" ? [0] : null;
+    assert.ok(refs, `${reel.slug}: unknown style ${scene.style}`);
+    for (const [i, ref] of refs.entries()) {
+      assert.ok(Number.isInteger(ref) && ref >= 0 && ref < sentences, `${reel.slug}: sentence ${ref} (script has ${sentences})`);
+      if (i > 0) assert.ok(ref >= refs[i - 1], `${reel.slug}: scenes out of order`);
+    }
+    if (scene.style === "quiz") assert.ok(scene.options.length === scene.optionSentences.length && scene.options[scene.answer], reel.slug);
   }
 });
