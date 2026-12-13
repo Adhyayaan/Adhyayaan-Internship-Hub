@@ -9230,3 +9230,143 @@ export const SubmitPracticeResponse = zod.object({
 })
 
 
+export const listReelsQueryPageMax = 100000;
+
+
+
+export const ListReelsQueryParams = zod.object({
+  "language": zod.enum(['all', 'en', 'hi', 'bn']).optional(),
+  "page": zod.coerce.number().int().min(1).max(listReelsQueryPageMax).optional()
+})
+
+export const ListReelsResponse = zod.object({
+  "reels": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "caption": zod.string(),
+  "transcript": zod.string(),
+  "language": zod.string(),
+  "category": zod.enum(['educational', 'motivational']),
+  "hashtags": zod.array(zod.string()),
+  "durationSeconds": zod.number().int().nullable(),
+  "videoUrl": zod.string().nullable(),
+  "posterUrl": zod.string().nullable(),
+  "source": zod.enum(['seed', 'superadmin', 'ai']),
+  "hasVideo": zod.boolean(),
+  "createdAt": zod.coerce.date()
+})),
+  "nextPage": zod.number().int().nullable()
+})
+
+
+export const GetReelVideoParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetReelVideoResponse = zod.unknown()
+
+
+export const GetReelPosterParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetReelPosterResponse = zod.unknown()
+
+
+export const listSuperadminReelsQueryPageMax = 100000;
+
+
+
+export const ListSuperadminReelsQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(listSuperadminReelsQueryPageMax).optional()
+})
+
+export const ListSuperadminReelsResponse = zod.object({
+  "reels": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "caption": zod.string(),
+  "transcript": zod.string(),
+  "language": zod.string(),
+  "category": zod.enum(['educational', 'motivational']),
+  "hashtags": zod.array(zod.string()),
+  "durationSeconds": zod.number().int().nullable(),
+  "videoUrl": zod.string().nullable(),
+  "posterUrl": zod.string().nullable(),
+  "source": zod.enum(['seed', 'superadmin', 'ai']),
+  "hasVideo": zod.boolean(),
+  "createdAt": zod.coerce.date()
+})),
+  "nextPage": zod.number().int().nullable()
+})
+
+
+export const createSuperadminReelBodyTitleMax = 80;
+
+export const createSuperadminReelBodyCaptionMax = 300;
+
+export const createSuperadminReelBodyTranscriptMax = 4000;
+
+export const createSuperadminReelBodyHashtagsItemMax = 31;
+
+export const createSuperadminReelBodyHashtagsMax = 10;
+
+
+
+export const CreateSuperadminReelBody = zod.object({
+  "title": zod.string().min(1).max(createSuperadminReelBodyTitleMax),
+  "caption": zod.string().max(createSuperadminReelBodyCaptionMax),
+  "transcript": zod.string().min(1).max(createSuperadminReelBodyTranscriptMax),
+  "language": zod.enum(['en', 'hi', 'bn']),
+  "category": zod.enum(['educational', 'motivational']),
+  "hashtags": zod.array(zod.string().max(createSuperadminReelBodyHashtagsItemMax)).max(createSuperadminReelBodyHashtagsMax)
+})
+
+export const CreateSuperadminReelResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "caption": zod.string(),
+  "transcript": zod.string(),
+  "language": zod.string(),
+  "category": zod.enum(['educational', 'motivational']),
+  "hashtags": zod.array(zod.string()),
+  "durationSeconds": zod.number().int().nullable(),
+  "videoUrl": zod.string().nullable(),
+  "posterUrl": zod.string().nullable(),
+  "source": zod.enum(['seed', 'superadmin', 'ai']),
+  "hasVideo": zod.boolean(),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const DeleteSuperadminReelParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const DeleteSuperadminReelResponse = zod.void()
+
+
+/**
+ * Raw MP4 body (Content-Type video/mp4), at most 60 MB and 90 seconds. Called with fetch, not a generated hook.
+ */
+export const UploadSuperadminReelVideoParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const UploadSuperadminReelVideoResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "caption": zod.string(),
+  "transcript": zod.string(),
+  "language": zod.string(),
+  "category": zod.enum(['educational', 'motivational']),
+  "hashtags": zod.array(zod.string()),
+  "durationSeconds": zod.number().int().nullable(),
+  "videoUrl": zod.string().nullable(),
+  "posterUrl": zod.string().nullable(),
+  "source": zod.enum(['seed', 'superadmin', 'ai']),
+  "hasVideo": zod.boolean(),
+  "createdAt": zod.coerce.date()
+})
+
+

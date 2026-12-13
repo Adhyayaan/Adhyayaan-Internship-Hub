@@ -44,7 +44,8 @@ app.use("/api", (req, res, next) => {
 });
 const isBinaryUpload = (req: Request) =>
   req.method === "PUT"
-  && /^\/api\/(?:projects\/assignments|mentorship\/threads|support-groups)\/[0-9a-f-]{36}\/upload-content\/?$/i.test(req.path);
+  && (/^\/api\/(?:projects\/assignments|mentorship\/threads|support-groups)\/[0-9a-f-]{36}\/upload-content\/?$/i.test(req.path)
+    || /^\/api\/superadmin\/reels\/[0-9a-f-]{36}\/video\/?$/i.test(req.path));
 const isGuideBookSave = (req: Request) =>
   req.method === "PATCH" && /^\/api\/guide\/study-books\/[0-9]{2}\/draft\/?$/i.test(req.path);
 const jsonParser = express.json({ limit: "100kb" });

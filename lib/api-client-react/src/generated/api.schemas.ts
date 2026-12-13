@@ -5,6 +5,87 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
+export type ReelCategory = typeof ReelCategory[keyof typeof ReelCategory];
+
+
+export const ReelCategory = {
+  educational: 'educational',
+  motivational: 'motivational',
+} as const;
+
+export type ReelSource = typeof ReelSource[keyof typeof ReelSource];
+
+
+export const ReelSource = {
+  seed: 'seed',
+  superadmin: 'superadmin',
+  ai: 'ai',
+} as const;
+
+export interface Reel {
+  id: string;
+  title: string;
+  caption: string;
+  transcript: string;
+  language: string;
+  category: ReelCategory;
+  hashtags: string[];
+  /** @nullable */
+  durationSeconds: number | null;
+  /** @nullable */
+  videoUrl: string | null;
+  /** @nullable */
+  posterUrl: string | null;
+  source: ReelSource;
+  hasVideo: boolean;
+  createdAt: string;
+}
+
+export interface ReelPage {
+  reels: Reel[];
+  /** @nullable */
+  nextPage: number | null;
+}
+
+export type CreateReelInputLanguage = typeof CreateReelInputLanguage[keyof typeof CreateReelInputLanguage];
+
+
+export const CreateReelInputLanguage = {
+  en: 'en',
+  hi: 'hi',
+  bn: 'bn',
+} as const;
+
+export type CreateReelInputCategory = typeof CreateReelInputCategory[keyof typeof CreateReelInputCategory];
+
+
+export const CreateReelInputCategory = {
+  educational: 'educational',
+  motivational: 'motivational',
+} as const;
+
+export interface CreateReelInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  title: string;
+  /** @maxLength 300 */
+  caption: string;
+  /**
+     * @minLength 1
+     * @maxLength 4000
+     */
+  transcript: string;
+  language: CreateReelInputLanguage;
+  category: CreateReelInputCategory;
+  /**
+     * @maxItems 10
+     * @items.maxLength 31
+     */
+  hashtags: string[];
+}
+
 export interface Notification {
   id: string;
   type: string;
@@ -5265,5 +5346,32 @@ courseId?: string;
 
 export type GetGuideSupportReviewParams = {
 courseId?: string;
+};
+
+export type ListReelsParams = {
+language?: ListReelsLanguage;
+/**
+ * @minimum 1
+ * @maximum 100000
+ */
+page?: number;
+};
+
+export type ListReelsLanguage = typeof ListReelsLanguage[keyof typeof ListReelsLanguage];
+
+
+export const ListReelsLanguage = {
+  all: 'all',
+  en: 'en',
+  hi: 'hi',
+  bn: 'bn',
+} as const;
+
+export type ListSuperadminReelsParams = {
+/**
+ * @minimum 1
+ * @maximum 100000
+ */
+page?: number;
 };
 
