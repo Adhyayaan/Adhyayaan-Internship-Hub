@@ -20,3 +20,22 @@ test("only an MP4 with a video stream, up to 90 seconds, is accepted", () => {
   assert.equal(checkVideoProbe(null).ok, false);
   assert.equal(checkVideoProbe({}).ok, false);
 });
+
+test("the seed reel manifest: 4 English, 3 Hindi, 3 Bengali, each valid as uploaded", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { CreateSuperadminReelBody } = await import("../../../../lib/api-zod/src/generated/api.ts");
+  const manifest = JSON.parse(await readFile(new URL("../content-seed/reels/reels.json", import.meta.url), "utf8"));
+  assert.equal(manifest.length, 10);
+  const count = (code) => manifest.filter((r) => r.language === code).length;
+  assert.deepEqual([count("en"), count("hi"), count("bn")], [4, 3, 3]);
+  assert.equal(new Set(manifest.map((r) => r.slug)).size, 10);
+  for (const reel of manifest) {
+    assert.match(reel.slug, /^(en|hi|bn)-[a-z0-9-]+$/);
+    assert.ok(reel.slug.startsWith(`${reel.language}-`), reel.slug);
+    assert.ok(CreateSuperadminReelBody.safeParse(reel).success, reel.slug);
+    assert.deepEqual(normaliseHashtags(reel.hashtags), reel.hashtags, reel.slug);
+    // A rough guide only: Bengali words run longer. The narration step checks the real 20 to 45 seconds.
+    const words = reel.transcript.split(/\s+/).length;
+    assert.ok(words >= 45 && words <= 110, `${reel.slug}: ${words} words`);
+  }
+});
