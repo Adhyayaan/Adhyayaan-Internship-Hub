@@ -9,7 +9,8 @@
     "watch:study-books": "exec tail -n 20 -F ../generated-artifacts/study-book-generation.log",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "books:import": "tsx ../artifacts/api-server/src/scripts/import-course-books.ts",
-    "content:seed": "tsx ../artifacts/api-server/src/scripts/seed-content.ts"
+    "content:seed": "tsx ../artifacts/api-server/src/scripts/seed-content.ts",
+    "reels:narrate": "tsx ../artifacts/api-server/src/scripts/narrate-reels.ts"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
