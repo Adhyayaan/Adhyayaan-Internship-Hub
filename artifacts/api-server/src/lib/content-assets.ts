@@ -21,8 +21,8 @@ function useLocalDisk() {
   return provider === "local" || (!provider && !process.env.PRIVATE_OBJECT_DIR);
 }
 
-/** Lesson videos and captions live in S3 once it is configured; images move there later. */
-export const contentOnS3 = (storageKey: string) => s3Configured() && /\.(?:mp4|vtt)$/.test(storageKey);
+/** Study-book images, lesson videos and captions all live in S3 once it is configured. */
+export const contentOnS3 = (_storageKey: string) => s3Configured();
 
 function localPath(storageKey: string) {
   const root = process.env.LOCAL_STORAGE_ROOT || (process.env.NODE_ENV === "production" ? "/var/lib/adhyayaan/storage" : resolve(".local", "storage"));
