@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
-import { access, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { objectStorageClient } from "./app-storage-client";
-import { s3Configured, s3Exists, s3Put } from "./s3-storage";
+import type { Request, Response } from "express";
+import { s3Configured, s3Delete, s3Exists, s3Put, sendS3Object } from "./s3-storage";
 
 /** Study-book image names: lower-case words and hyphens, one image extension. */
 export const CONTENT_IMAGE_NAME = /^[a-z0-9-]+\.(?:svg|webp|png|jpe?g)$/;
@@ -36,11 +37,9 @@ function bucketFile(storageKey: string) {
 }
 
 /** Stores the bytes under their hash, so a changed file never overwrites the old one mid-request. */
-export async function putContentAsset(name: string, bytes: Buffer) {
-  const contentType = contentImageType(name);
-  if (!(CONTENT_IMAGE_NAME.test(name) || CONTENT_VIDEO_NAME.test(name)) || !contentType) throw new Error(`Invalid content file name: ${name}`);
+export async function putContentBytes(ext: string, bytes: Buffer, contentType: string) {
   const sha256 = createHash("sha256").update(bytes).digest("hex");
-  const storageKey = `content/${sha256}.${name.split(".").pop()}`;
+  const storageKey = `content/${sha256}.${ext}`;
   if (contentOnS3(storageKey)) {
     await s3Put(storageKey, bytes, contentType);
   } else if (useLocalDisk()) {
@@ -51,13 +50,30 @@ export async function putContentAsset(name: string, bytes: Buffer) {
   } else {
     await bucketFile(storageKey).save(bytes, { contentType, resumable: false });
   }
-  return { name, contentType, size: bytes.length, sha256, storageKey };
+  return { contentType, size: bytes.length, sha256, storageKey };
 }
 
-export async function readContentImage(storageKey: string): Promise<Buffer> {
-  if (useLocalDisk()) return readFile(localPath(storageKey));
-  const [bytes] = await bucketFile(storageKey).download();
-  return bytes;
+/** A named study-book image, lesson video or caption file. */
+export async function putContentAsset(name: string, bytes: Buffer) {
+  const contentType = contentImageType(name);
+  if (!(CONTENT_IMAGE_NAME.test(name) || CONTENT_VIDEO_NAME.test(name)) || !contentType) throw new Error(`Invalid content file name: ${name}`);
+  return { name, ...await putContentBytes(name.split(".").pop()!, bytes, contentType) };
+}
+
+/** Deletes stored bytes; bytes that are already gone count as deleted. */
+export async function deleteContentObject(storageKey: string) {
+  if (contentOnS3(storageKey)) { await s3Delete(storageKey); return; }
+  if (useLocalDisk()) { await rm(localPath(storageKey), { force: true }); return; }
+  await bucketFile(storageKey).delete({ ignoreNotFound: true });
+  cached.delete(storageKey);
+}
+
+/** Streams stored bytes with byte-range support (video seeking). The caller has already checked access and set cache headers. */
+export async function sendContentObject(req: Request, res: Response, asset: { storageKey: string; contentType: string; size: number }) {
+  if (contentOnS3(asset.storageKey)) { await sendS3Object(req, res, asset.storageKey, asset.contentType, asset.size); return; }
+  const file = await contentFilePath(asset.storageKey);
+  // The path is ours (a content hash), and dev storage sits under .local.
+  await new Promise<void>((resolve, reject) => res.type(asset.contentType).sendFile(file, { dotfiles: "allow" }, (error) => (error ? reject(error) : resolve())));
 }
 
 /** Whether this server's storage holds the bytes (a database row may have been seeded from another machine). */

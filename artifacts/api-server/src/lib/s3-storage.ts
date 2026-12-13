@@ -1,4 +1,4 @@
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client, type GetObjectCommandOutput } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client, type GetObjectCommandOutput } from "@aws-sdk/client-s3";
 import type { Request, Response } from "express";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -31,6 +31,15 @@ const statusOf = (error: unknown) => (error as { $metadata?: { httpStatusCode?: 
 
 export async function s3Put(key: string, body: Buffer, contentType: string) {
   await s3().send(new PutObjectCommand({ Bucket: bucket(), Key: key, Body: body, ContentType: contentType, ContentLength: body.length }));
+}
+
+/** Deletes an object; one that is already gone counts as deleted. */
+export async function s3Delete(key: string) {
+  try {
+    await s3().send(new DeleteObjectCommand({ Bucket: bucket(), Key: key }));
+  } catch (error) {
+    if (statusOf(error) !== 404) throw error;
+  }
 }
 
 export async function s3Exists(key: string): Promise<boolean> {

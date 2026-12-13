@@ -1,8 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { contentAssets, db } from "@workspace/db";
-import { CONTENT_IMAGE_NAME, contentOnS3, readContentImage } from "../lib/content-assets";
-import { sendS3Object } from "../lib/s3-storage";
+import { CONTENT_IMAGE_NAME, sendContentObject } from "../lib/content-assets";
 
 const router: IRouter = Router();
 
@@ -19,8 +18,7 @@ router.get("/study-images/:name", async (req, res): Promise<void> => {
   res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox");
   if (req.get("if-none-match") === etag) { res.status(304).end(); return; }
   try {
-    if (contentOnS3(asset.storageKey)) { await sendS3Object(req, res, asset.storageKey, asset.contentType, asset.size); return; }
-    res.type(asset.contentType).send(await readContentImage(asset.storageKey));
+    await sendContentObject(req, res, asset);
   } catch (error) {
     req.log.error({ err: error, name }, "Study image could not be loaded");
     if (res.headersSent) { res.destroy(); return; }
