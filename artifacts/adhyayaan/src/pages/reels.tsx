@@ -3,7 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { getListReelsQueryKey, listReels } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
-import { CardSkeletons, Empty, ErrorPanel, PageHeader, SignInWall } from '@/components/app/bits';
+import { CardSkeletons, Empty, ErrorPanel, SignInWall } from '@/components/app/bits';
 import { ReelCard } from '@/components/reels/reel-card';
 import { useAuth, useTitle } from '@/lib/app';
 import { REEL_LANGUAGES, type ReelLanguageFilter } from '@/lib/reels';
@@ -63,13 +63,13 @@ export default function ReelsPage() {
     setActive(0);
   };
 
-  if (authLoading) return <CardSkeletons n={1} h="h-[60dvh]" />;
+  if (authLoading) return <CardSkeletons n={1} h="h-[75dvh]" />;
   if (!user) return <SignInWall what="watch Reels" />;
   if (!canWatch) return <Empty title="Reels are for students" body="Short learning videos appear here for students on their own accounts." />;
 
   return (
     <div className="rl-page">
-      <PageHeader kicker="Reels" title="Learn something in a minute" sub="Short videos to learn a new idea or keep you going. Sound is off until you turn it on." />
+      <h1 className="sr-only">Reels: learn something in a minute</h1>
       <div className="rl-chips" role="group" aria-label="Language">
         {REEL_LANGUAGES.map((l) => (
           <Button key={l.code} type="button" size="sm" variant={language === l.code ? 'default' : 'outline'} aria-pressed={language === l.code} onClick={() => chooseLanguage(l.code)} data-testid={`button-reel-language-${l.code}`}>
@@ -77,7 +77,7 @@ export default function ReelsPage() {
           </Button>
         ))}
       </div>
-      {query.isLoading ? <CardSkeletons n={1} h="h-[60dvh]" />
+      {query.isLoading ? <CardSkeletons n={1} h="h-[75dvh]" />
         : query.isError ? <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
         : reels.length === 0 ? (
           <Empty
@@ -106,8 +106,8 @@ export default function ReelsPage() {
               ))}
             </div>
             <div className="rl-nav">
-              <Button type="button" size="icon" variant="outline" onClick={() => go(active - 1)} disabled={active === 0} aria-label="Previous reel"><ChevronUp className="h-5 w-5" /></Button>
-              <Button type="button" size="icon" variant="outline" onClick={() => go(active + 1)} disabled={active >= reels.length - 1} aria-label="Next reel"><ChevronDown className="h-5 w-5" /></Button>
+              <button type="button" className="rl-nav-btn" onClick={() => go(active - 1)} disabled={active === 0} aria-label="Previous reel"><ChevronUp className="h-7 w-7" /></button>
+              <button type="button" className="rl-nav-btn" onClick={() => go(active + 1)} disabled={active >= reels.length - 1} aria-label="Next reel"><ChevronDown className="h-7 w-7" /></button>
             </div>
           </div>
         )}
