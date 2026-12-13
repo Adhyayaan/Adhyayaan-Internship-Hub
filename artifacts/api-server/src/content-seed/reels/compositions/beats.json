@@ -1,0 +1,62 @@
+{
+  "en-ask-before-you-record": [
+    { "sentence": 1, "text": "Say who you are and why" },
+    { "sentence": 2, "text": "They can say no, any time" },
+    { "sentence": 4, "text": "Note their yes and the date" },
+    { "sentence": 5, "text": "Unsure? Do not push" }
+  ],
+  "en-logbook-in-five-minutes": [
+    { "sentence": 2, "text": "Date and hours" },
+    { "sentence": 3, "text": "What you did" },
+    { "sentence": 4, "text": "One thing you learnt" },
+    { "sentence": 5, "text": "One question for your guide" }
+  ],
+  "en-one-question-at-a-time": [
+    { "sentence": 0, "text": "One thing per question" },
+    { "sentence": 4, "text": "Simple words" },
+    { "sentence": 5, "text": "Do not push an answer" },
+    { "sentence": 7, "text": "Test with 2 or 3 people" }
+  ],
+  "en-a-steady-week": [
+    { "sentence": 2, "text": "Steady, not perfect" },
+    { "sentence": 4, "text": "One small task today" },
+    { "sentence": 6, "text": "Write it in your logbook" },
+    { "sentence": 9, "text": "Stuck? Ask your guide" }
+  ],
+  "hi-galti-se-seekhiye": [
+    { "sentence": 2, "text": "देखिए, गलती कहाँ हुई" },
+    { "sentence": 3, "text": "सोचिए, क्यों हुई" },
+    { "sentence": 4, "text": "ठीक कीजिए और लिखिए" },
+    { "sentence": 6, "text": "गाइड से बात कीजिए" }
+  ],
+  "hi-har-bill-ka-saboot": [
+    { "sentence": 1, "text": "तारीख देखिए" },
+    { "sentence": 2, "text": "उसी दिन दर्ज कीजिए" },
+    { "sentence": 3, "text": "हर बिल को नंबर दीजिए" },
+    { "sentence": 4, "text": "बैंक से मिलान कीजिए" }
+  ],
+  "hi-madad-kaise-maangein": [
+    { "sentence": 3, "text": "आप क्या कर रहे थे" },
+    { "sentence": 4, "text": "अब तक क्या किया" },
+    { "sentence": 5, "text": "कहाँ अटक गए" },
+    { "sentence": 7, "text": "साफ़ सवाल, जल्दी जवाब" }
+  ],
+  "bn-protidin-ektu-ektu": [
+    { "sentence": 2, "text": "আজ একটা ছোট কাজ" },
+    { "sentence": 3, "text": "লগবুকে দু'লাইন" },
+    { "sentence": 4, "text": "কাল পরের কাজ" },
+    { "sentence": 5, "text": "আটকে গেলে গাইডকে বলো" }
+  ],
+  "bn-mathe-nirapad-thako": [
+    { "sentence": 1, "text": "কাউকে জানিয়ে যাও" },
+    { "sentence": 2, "text": "দল বেঁধে যাও" },
+    { "sentence": 5, "text": "ঢোকার আগে অনুমতি নাও" },
+    { "sentence": 6, "text": "অস্বস্তি হলে ফিরে এসো" }
+  ],
+  "bn-tothyo-surokkhito-rakho": [
+    { "sentence": 2, "text": "নাম আলাদা রাখো" },
+    { "sentence": 3, "text": "উত্তরদাতাকে কোড দাও" },
+    { "sentence": 4, "text": "তালা আর পাসওয়ার্ড" },
+    { "sentence": 5, "text": "রিপোর্টে নাম নয়" }
+  ]
+}
