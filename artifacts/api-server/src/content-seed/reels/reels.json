@@ -5,7 +5,12 @@
     "category": "educational",
     "title": "Ask before you record",
     "caption": "Consent comes first in every survey.",
-    "hashtags": ["fieldwork", "consent", "ethics", "survey"],
+    "hashtags": [
+      "fieldwork",
+      "consent",
+      "ethics",
+      "survey"
+    ],
     "transcript": "Before you record anyone, ask first. Say who you are, why you are collecting the information, and how you will use it. Tell them they can say no, and they can stop at any time. Saying no must not cause them any problem. Write down that they agreed, and the date. If someone is unsure, do not push. A good survey begins with trust. Ask, listen, and respect the answer."
   },
   {
@@ -14,7 +19,11 @@
     "category": "educational",
     "title": "Your logbook in five minutes",
     "caption": "Small, honest notes every day.",
-    "hashtags": ["logbook", "internship", "habits"],
+    "hashtags": [
+      "logbook",
+      "internship",
+      "habits"
+    ],
     "transcript": "Your logbook does not need long writing. At the end of each work session, take five minutes. Write the date and the hours you worked. Write what you did, in one or two lines. Write one thing you learnt. Write one question for your guide. That is all. Small, honest notes each day are easier than one long note at the end of the month. And they show your real progress."
   },
   {
@@ -23,7 +32,11 @@
     "category": "educational",
     "title": "One question at a time",
     "caption": "How to write a clear survey question.",
-    "hashtags": ["survey", "questions", "research"],
+    "hashtags": [
+      "survey",
+      "questions",
+      "research"
+    ],
     "transcript": "A good survey question asks one thing only. Do not ask, is the bus cheap and fast? That is two questions. Ask about cheap, then ask about fast. Use simple words that everyone understands. Do not push an answer, like, don't you agree the road is bad? Instead ask, how would you describe the road? Test your questions with two or three people first. Then fix what confused them."
   },
   {
@@ -32,7 +45,11 @@
     "category": "motivational",
     "title": "A steady week beats a perfect one",
     "caption": "Small steps add up.",
-    "hashtags": ["motivation", "progress", "internship"],
+    "hashtags": [
+      "motivation",
+      "progress",
+      "internship"
+    ],
     "transcript": "Some weeks, your internship will feel slow. That is normal. You do not need a perfect week. You need a steady one. Pick one small task you can finish today. Finish it. Write it in your logbook. Tomorrow, pick the next one. Small steps add up. When you get stuck, ask your guide. Asking is part of learning, not a sign of weakness. Keep going. You are building real skills."
   },
   {
@@ -41,7 +58,11 @@
     "category": "motivational",
     "title": "गलती से सीखिए",
     "caption": "हर सुधार आपको बेहतर बनाता है।",
-    "hashtags": ["सीखना", "motivation", "internship"],
+    "hashtags": [
+      "सीखना",
+      "motivation",
+      "internship"
+    ],
     "transcript": "गलती होना सीखने का हिस्सा है। जब आपके काम में कोई गलती मिले, तो घबराइए मत। पहले देखिए कि गलती कहाँ हुई। फिर सोचिए कि ऐसा क्यों हुआ। उसे ठीक कीजिए, और अपनी लॉगबुक में एक लाइन लिखिए कि आपने क्या सीखा। इससे अगली बार वही गलती दोहराने की संभावना कम होगी। अपने गाइड से बात करने में झिझकिए मत। हर सुधार आपको थोड़ा बेहतर बनाता है।"
   },
   {
@@ -50,7 +71,11 @@
     "category": "educational",
     "title": "हर बिल का सबूत रखिए",
     "caption": "हिसाब-किताब की एक अच्छी आदत।",
-    "hashtags": ["bookkeeping", "हिसाब", "accounting"],
+    "hashtags": [
+      "bookkeeping",
+      "हिसाब",
+      "accounting"
+    ],
     "transcript": "हिसाब-किताब में एक अच्छी आदत है: हर लेन-देन का सबूत रखिए। हर बिल और रसीद पर तारीख देखिए। उसे उसी दिन दर्ज कीजिए, बाद के लिए मत छोड़िए। हर बिल को एक नंबर दीजिए और उसी नंबर से फ़ाइल में रखिए। महीने के अंत में अपनी किताबों का बैंक स्टेटमेंट से मिलान कीजिए। अगर कोई रकम मेल नहीं खाती, तो उसे छिपाइए मत। उसे नोट कीजिए और कारण पता कीजिए।"
   },
   {
@@ -59,7 +84,11 @@
     "category": "motivational",
     "title": "मदद कैसे माँगें",
     "caption": "अच्छा सवाल पूछना भी एक हुनर है।",
-    "hashtags": ["सवाल", "mentorship", "internship"],
+    "hashtags": [
+      "सवाल",
+      "mentorship",
+      "internship"
+    ],
     "transcript": "अटक जाना ठीक है। लेकिन बहुत देर तक अकेले अटके मत रहिए। अपने गाइड से पूछने से पहले तीन बातें लिख लीजिए। आप क्या करने की कोशिश कर रहे थे। आपने अब तक क्या किया। और आप कहाँ अटक गए। जैसे: मैंने सर्वे के जवाब शीट में डाले, लेकिन कुल संख्या मेल नहीं खा रही। इससे आपका सवाल साफ़ होगा, और जवाब जल्दी मिलेगा। अच्छा सवाल पूछना भी एक हुनर है। आज ही इसे आज़माइए।"
   },
   {
@@ -68,7 +97,11 @@
     "category": "motivational",
     "title": "প্রতিদিন একটু একটু করে",
     "caption": "ছোট ছোট পা ফেলেই বড় পথ পেরোনো যায়।",
-    "hashtags": ["শেখা", "motivation", "internship"],
+    "hashtags": [
+      "শেখা",
+      "motivation",
+      "internship"
+    ],
     "transcript": "প্রতিদিন একটু একটু করে এগোও। একদিনে পুরো প্রজেক্ট শেষ করতে হবে না। আজ এমন একটা ছোট কাজ বেছে নাও, যেটা আজই শেষ করা যায়। কাজটা শেষ করো, তারপর লগবুকে দু'লাইন লিখে রাখো। কাল আবার পরের কাজটা ধরো। কোথাও আটকে গেলে গাইডকে জিজ্ঞেস করো। প্রশ্ন করা দুর্বলতা নয়, এটাই শেখার পথ। ছোট ছোট পা ফেলেই বড় পথ পেরোনো যায়।"
   },
   {
@@ -77,7 +110,11 @@
     "category": "educational",
     "title": "মাঠে নিরাপদ থাকো",
     "caption": "তোমার নিরাপত্তা সার্ভের চেয়ে বেশি জরুরি।",
-    "hashtags": ["fieldwork", "নিরাপত্তা", "survey"],
+    "hashtags": [
+      "fieldwork",
+      "নিরাপত্তা",
+      "survey"
+    ],
     "transcript": "মাঠে সার্ভে করতে যাওয়ার আগে নিরাপত্তার কথা ভাবো। কোথায় যাচ্ছ আর কখন ফিরবে, তা কাউকে জানিয়ে রাখো। সম্ভব হলে দল বেঁধে যাও। কলেজের পরিচয়পত্র সঙ্গে রাখো। ফোনে চার্জ রাখো, আর জরুরি নম্বর সঙ্গে রাখো। কারও বাড়িতে ঢোকার আগে অনুমতি নাও। কোথাও অস্বস্তি লাগলে কাজ থামিয়ে চলে এসো। তোমার নিরাপত্তা সার্ভের চেয়ে বেশি জরুরি। পরে গাইডকে জানাও কী হয়েছিল।"
   },
   {
@@ -86,7 +123,151 @@
     "category": "educational",
     "title": "তথ্য সুরক্ষিত রাখো",
     "caption": "তথ্য রক্ষা মানে মানুষের বিশ্বাস রক্ষা।",
-    "hashtags": ["ethics", "তথ্য", "survey"],
+    "hashtags": [
+      "ethics",
+      "তথ্য",
+      "survey"
+    ],
     "transcript": "সার্ভেতে মানুষ তোমাকে বিশ্বাস করে নিজেদের কথা বলে। সেই তথ্য সাবধানে রাখো। নাম, ফোন নম্বর আর ঠিকানা উত্তরের থেকে আলাদা রাখো। প্রত্যেক উত্তরদাতাকে একটা কোড দাও, যেমন আর-শূন্য-এক, আর-শূন্য-দুই। কাগজ তালাবন্ধ জায়গায় রাখো, আর ফাইল রাখো পাসওয়ার্ড দেওয়া ফোল্ডারে। রিপোর্টে কারও নাম লিখো না। তথ্য সুরক্ষিত রাখা মানে মানুষের বিশ্বাস রক্ষা করা।"
+  },
+  {
+    "slug": "en-two-project-myths",
+    "language": "en",
+    "category": "educational",
+    "title": "Two project myths",
+    "caption": "You need less than you think, and questions help.",
+    "hashtags": [
+      "projects",
+      "mindset",
+      "fieldwork",
+      "myths"
+    ],
+    "transcript": "Here are two myths about final-year projects. Myth one: a good project needs expensive tools. The truth is, a notebook, a phone and honest data are enough for most projects. What matters is a clear question and careful work. Myth two: asking questions makes you look weak. The truth is, good questions show your guide that you are thinking. So start with what you have, and ask when you are unsure."
+  },
+  {
+    "slug": "en-check-the-source",
+    "language": "en",
+    "category": "educational",
+    "title": "Can you trust that number?",
+    "caption": "A quick quiz on sources for your report.",
+    "hashtags": [
+      "quiz",
+      "sources",
+      "report",
+      "research"
+    ],
+    "transcript": "Quick question. You found a useful number online for your project report. What should you do first? A: copy it straight in. B: check who published it, and when. C: round it up so it looks neat. Think for a moment. The answer is B. Find the original source, check the date, and write the source under your table. If you cannot find who published it, do not use it. Trusted numbers make a trusted report."
+  },
+  {
+    "slug": "en-tell-your-guide-early",
+    "language": "en",
+    "category": "educational",
+    "title": "Running late? Tell early",
+    "caption": "How one message saved a deadline.",
+    "hashtags": [
+      "deadlines",
+      "guide",
+      "communication",
+      "report"
+    ],
+    "transcript": "Rahul could not finish his report by Friday. Here is what he did. He messaged his guide on Wednesday, not on Friday night. He wrote: I cannot finish the report by Friday. The data is collected, and the analysis is half done. Can I send what I have on Friday and finish by Monday? His guide replied: thank you for telling me early. Yes, send it on Friday. When you are going to be late, tell early, show what is done, and suggest a new date."
+  },
+  {
+    "slug": "en-start-before-ready",
+    "language": "en",
+    "category": "motivational",
+    "title": "Start before you feel ready",
+    "caption": "Small starts turn into finished work.",
+    "hashtags": [
+      "motivation",
+      "startsmall",
+      "writing",
+      "habits"
+    ],
+    "transcript": "You do not have to feel ready to start. Nobody writes a perfect first draft. Write one rough paragraph today. Make one table. Send one message you have been putting off. Small starts turn into finished work. Every project you admire began as a messy first page. Ready comes after you begin, not before. So start now, start small, and keep going."
+  },
+  {
+    "slug": "hi-slide-par-kam-shabd",
+    "language": "hi",
+    "category": "educational",
+    "title": "स्लाइड पर कितना लिखें?",
+    "caption": "प्रेज़ेंटेशन पर एक छोटा सवाल।",
+    "hashtags": [
+      "quiz",
+      "presentation",
+      "slides",
+      "प्रेज़ेंटेशन"
+    ],
+    "transcript": "एक छोटा सवाल। प्रेज़ेंटेशन की स्लाइड पर कितना लिखना चाहिए? ए: पूरा पैराग्राफ़। बी: छोटे पॉइंट, और बाकी आप बोलिए। सी: कुछ भी नहीं। एक पल सोचिए। सही जवाब है बी। स्लाइड पर कुछ ही शब्द रखिए, ताकि लोग आपको सुनें, पढ़ते न रहें। हर स्लाइड पर एक ही मुख्य बात रखिए। और अक्षर बड़े रखिए, ताकि पीछे बैठे लोग भी पढ़ सकें।"
+  },
+  {
+    "slug": "hi-team-mein-kaam-baantiye",
+    "language": "hi",
+    "category": "educational",
+    "title": "टीम में काम बाँटिए",
+    "caption": "नाम, काम और तारीख़: ग्रुप प्रोजेक्ट का नियम।",
+    "hashtags": [
+      "teamwork",
+      "groupproject",
+      "planning",
+      "टीम"
+    ],
+    "transcript": "चार दोस्तों का एक ग्रुप प्रोजेक्ट था। दो हफ़्ते तक किसी ने तय नहीं किया कि कौन क्या करेगा। फिर नेहा ने ग्रुप में लिखा। सर्वे मैं और अमित करेंगे, शुक्रवार तक। डेटा की टेबल प्रिया बनाएगी, सोमवार तक। रिपोर्ट का पहला ड्राफ़्ट रोहन लिखेगा, बुधवार तक। सबने जवाब दिया, ठीक है। काम बाँटिए, हर काम के साथ नाम और तारीख़ लिखिए, और हर हफ़्ते एक बार मिलकर देखिए कि काम कहाँ तक पहुँचा।"
+  },
+  {
+    "slug": "hi-report-ke-chaar-kadam",
+    "language": "hi",
+    "category": "educational",
+    "title": "रिपोर्ट के चार कदम",
+    "caption": "बड़ा काम, छोटे कदम।",
+    "hashtags": [
+      "report",
+      "writing",
+      "planning",
+      "रिपोर्ट"
+    ],
+    "transcript": "रिपोर्ट लिखना मुश्किल लगता है? इसे चार कदमों में बाँटिए। पहला, एक ढाँचा बनाइए कि कौन से हिस्से होंगे। दूसरा, अपना डेटा और नोट्स एक जगह रखिए। तीसरा, बिना रुके पहला ड्राफ़्ट लिखिए। चौथा, एक दिन बाद पढ़िए और सुधारिए। ढाँचा पहले ही अपने गाइड को दिखा दीजिए, इससे बाद में समय बचेगा। एक दिन में एक कदम काफ़ी है।"
+  },
+  {
+    "slug": "bn-dutto-bhul-dharona",
+    "language": "bn",
+    "category": "educational",
+    "title": "দুটো ভুল ধারণা",
+    "caption": "নম্বর আর ইংরেজি নিয়ে ভয় কাটাও।",
+    "hashtags": [
+      "myths",
+      "career",
+      "mindset",
+      "ধারণা"
+    ],
+    "transcript": "দুটো ভুল ধারণা ভেঙে দিই। ভুল ধারণা এক: চাকরির জন্য শুধু নম্বরই সব। আসলে, প্রজেক্টে তুমি কী শিখেছ আর কী করেছ, সেটাও খুব জরুরি। ইন্টারভিউতে নিজের কাজের কথা গুছিয়ে বলতে পারলে অনেক এগিয়ে থাকবে। ভুল ধারণা দুই: ইংরেজি ভালো না হলে কিছু হবে না। আসলে, পরিষ্কার ভাবনা যে কোনো ভাষাতেই বোঝা যায়, আর ইংরেজি রোজ একটু অভ্যাসে ভালো হয়। তাই নিজের কাজে মন দাও, আর শেখা থামিয়ো না।"
+  },
+  {
+    "slug": "bn-nijer-songe-tulona",
+    "language": "bn",
+    "category": "motivational",
+    "title": "নিজের সঙ্গে তুলনা করো",
+    "caption": "অন্যের নয়, নিজের এগোনো দেখো।",
+    "hashtags": [
+      "motivation",
+      "growth",
+      "mindset",
+      "উন্নতি"
+    ],
+    "transcript": "বন্ধুর রেজাল্ট দেখে মন খারাপ? সবাই আলাদা গতিতে এগোয়। অন্যের সঙ্গে নয়, গত মাসের নিজের সঙ্গে তুলনা করো। আগের চেয়ে একটু বেশি জানো? একটা নতুন কাজ পারো? তাহলেই তুমি এগোচ্ছ। নিজের ছোট ছোট উন্নতি একটা খাতায় লিখে রাখো। মনে রেখো, ধীরে এগোনোও এগোনো। কিছুদিন পরে খুলে দেখবে, অনেকটা পথ পেরিয়ে এসেছ।"
+  },
+  {
+    "slug": "bn-interview-er-age",
+    "language": "bn",
+    "category": "educational",
+    "title": "ইন্টারভিউয়ের আগে চারটে কাজ",
+    "caption": "প্রস্তুতি থাকলে ভয় কমে।",
+    "hashtags": [
+      "interview",
+      "jobhunt",
+      "preparation",
+      "ইন্টারভিউ"
+    ],
+    "transcript": "ইন্টারভিউয়ের আগে চারটে কাজ করে নাও। এক, প্রতিষ্ঠানটা কী কাজ করে, একটু পড়ে নাও। দুই, নিজের প্রজেক্টটা দুই মিনিটে বলতে অভ্যাস করো। তিন, ওদের জন্য দুটো প্রশ্ন তৈরি রাখো। চার, সময়ের দশ মিনিট আগে পৌঁছে যাও, আর অনলাইনে হলে লিঙ্কটা আগেই খুলে দেখে নাও। প্রস্তুতি থাকলে ভয় অনেক কমে যায়। তুমি পারবে।"
   }
 ]
