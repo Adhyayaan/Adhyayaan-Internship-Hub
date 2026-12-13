@@ -26,6 +26,7 @@ import adhyaRouter from "./adhya";
 import superadminJobhuntRouter from "./superadmin-jobhunt";
 import superadminJobhuntSourcesRouter from "./superadmin-jobhunt-sources";
 import notificationsRouter from "./notifications";
+import reelsRouter from "./reels";
 import { checkAssessment, requireTemporaryPasswordChangeComplete } from "../lib/auth";
 
 const router: IRouter = Router();
@@ -44,7 +45,7 @@ router.use(guideRouter);
 router.use(mentorshipRouter);
 router.use(supportGroupsRouter);
 router.use(projectWorkRouter);
-router.use(["/dashboard", "/enrollments", "/logs", "/ai", "/practice", "/study", "/study-books", "/jobhunt"], checkAssessment);
+router.use(["/dashboard", "/enrollments", "/logs", "/ai", "/practice", "/study", "/study-books", "/jobhunt", "/reels"], checkAssessment);
 router.use(jobhuntProfileRouter);
 router.use(jobhuntJobsRouter);
 router.use(jobhuntApplicationsRouter);
@@ -58,6 +59,7 @@ router.use(liveRouter);
 router.use(studyRouter);
 router.use(studyBooksRouter);
 router.use(studyMediaRouter);
+router.use(reelsRouter);
 router.use(studyImagesRouter);
 
 export default router;

@@ -10,8 +10,7 @@ import { getPilotMedia, type PilotFile } from "../lib/pilot-media";
 import { checkAssessment } from "../lib/auth";
 import { eq } from "drizzle-orm";
 import { contentAssets, db } from "@workspace/db";
-import { LESSON_VIDEO_SLOT, contentFilePath, contentOnS3 } from "../lib/content-assets";
-import { sendS3Object } from "../lib/s3-storage";
+import { LESSON_VIDEO_SLOT, sendContentObject } from "../lib/content-assets";
 import { requireStudyAccess } from "./study-books";
 
 const router: IRouter = Router();
@@ -95,10 +94,7 @@ router.get("/study-media/books/:courseId/:slotId/:kind", requireStudyAccess, asy
   if (!asset) { res.status(404).json({ error: "Lesson video not found." }); return; }
   try {
     res.set("Cache-Control", "private, max-age=3600").set("X-Content-Type-Options", "nosniff");
-    if (contentOnS3(asset.storageKey)) { await sendS3Object(req, res, asset.storageKey, asset.contentType, asset.size); return; }
-    const file = await contentFilePath(asset.storageKey);
-    // sendFile answers byte-range requests, which video seeking needs. The path is ours (a content hash), and dev storage sits under .local.
-    res.type(asset.contentType).sendFile(file, { dotfiles: "allow" });
+    await sendContentObject(req, res, asset);
   } catch (error) {
     req.log.error({ err: error, slotId, kind }, "Lesson video could not be loaded");
     if (res.headersSent) { res.destroy(); return; }

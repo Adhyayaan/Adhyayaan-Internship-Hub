@@ -2430,6 +2430,103 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PracticeAttempt" }
+  /reels:
+    get:
+      operationId: listReels
+      parameters:
+        - { name: language, in: query, schema: { type: string, enum: [all, en, hi, bn] } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100000 } }
+      responses:
+        "200":
+          description: Ready reels, newest first, 10 a page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReelPage" }
+        "401": { description: Sign in first }
+        "403": { description: Student or Superadmin access required }
+  /reels/{id}/video:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getReelVideo
+      responses:
+        "200": { description: "The MP4, streamed with byte-range support" }
+        "206": { description: Part of the MP4 }
+        "401": { description: Sign in first }
+        "403": { description: "Student or Superadmin access required, or not requested by a video player" }
+        "404": { description: Reel not found or its video is not uploaded }
+  /reels/{id}/poster:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getReelPoster
+      responses:
+        "200": { description: A JPEG still from the video }
+        "401": { description: Sign in first }
+        "403": { description: Student or Superadmin access required }
+        "404": { description: Reel or poster not found }
+  /superadmin/reels:
+    get:
+      operationId: listSuperadminReels
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100000 } }
+      responses:
+        "200":
+          description: All reels including those whose video is not uploaded, newest first, 20 a page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReelPage" }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
+    post:
+      operationId: createSuperadminReel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateReelInput" }
+      responses:
+        "201":
+          description: The reel, waiting for its video
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reel" }
+        "400": { description: Invalid reel details }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
+  /superadmin/reels/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: deleteSuperadminReel
+      responses:
+        "204": { description: Reel and its stored video deleted }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
+        "404": { description: Reel not found }
+  /superadmin/reels/{id}/video:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: uploadSuperadminReelVideo
+      description: Raw MP4 body (Content-Type video/mp4), at most 60 MB and 90 seconds. Called with fetch, not a generated hook.
+      requestBody:
+        required: true
+        content:
+          video/mp4:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: The reel with its video
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reel" }
+        "400": { description: Not a playable MP4 or longer than 90 seconds }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
+        "404": { description: Reel not found }
+        "409": { description: The reel already has a video }
+        "413": { description: Larger than 60 MB }
 components:
   responses:
     AssessmentRetakeWait:
@@ -2438,6 +2535,39 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/AssessmentRetakeWait" }
   schemas:
+    Reel:
+      type: object
+      required: [id, title, caption, transcript, language, category, hashtags, durationSeconds, videoUrl, posterUrl, source, hasVideo, createdAt]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        caption: { type: string }
+        transcript: { type: string }
+        language: { type: string }
+        category: { type: string, enum: [educational, motivational] }
+        hashtags: { type: array, items: { type: string } }
+        durationSeconds: { type: ["integer", "null"] }
+        videoUrl: { type: ["string", "null"] }
+        posterUrl: { type: ["string", "null"] }
+        source: { type: string, enum: [seed, superadmin, ai] }
+        hasVideo: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    ReelPage:
+      type: object
+      required: [reels, nextPage]
+      properties:
+        reels: { type: array, items: { $ref: "#/components/schemas/Reel" } }
+        nextPage: { type: ["integer", "null"] }
+    CreateReelInput:
+      type: object
+      required: [title, caption, transcript, language, category, hashtags]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 80 }
+        caption: { type: string, maxLength: 300 }
+        transcript: { type: string, minLength: 1, maxLength: 4000 }
+        language: { type: string, enum: [en, hi, bn] }
+        category: { type: string, enum: [educational, motivational] }
+        hashtags: { type: array, maxItems: 10, items: { type: string, maxLength: 31 } }
     Notification:
       type: object
       required: [id, type, title, body, href, createdAt, readAt]

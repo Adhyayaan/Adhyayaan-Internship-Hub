@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { Brain, BookOpen, BookOpenText, Compass, FolderGit2, GraduationCap, LayoutGrid, NotebookPen, Sparkles, UserRound, LogIn, MoreHorizontal, ShieldCheck, UsersRound, KeyRound, MessagesSquare, Users, BriefcaseBusiness, ChartNoAxesCombined } from 'lucide-react';
+import { Brain, BookOpen, BookOpenText, Compass, FolderGit2, GraduationCap, LayoutGrid, NotebookPen, Sparkles, UserRound, LogIn, MoreHorizontal, ShieldCheck, UsersRound, KeyRound, MessagesSquare, Users, BriefcaseBusiness, ChartNoAxesCombined, Clapperboard } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { authHref, useAuth } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
@@ -18,6 +18,7 @@ const NAV = [
   { href: '/jobhunt', label: 'JobHunt', icon: BriefcaseBusiness },
   { href: '/support-groups', label: 'Course groups', icon: Users },
   { href: '/practice', label: 'Practice', icon: Brain },
+  { href: '/reels', label: 'Reels', icon: Clapperboard },
   { href: '/projects', label: 'Projects', icon: FolderGit2 },
   { href: '/logbook', label: 'Logbook', icon: NotebookPen },
   { href: '/ai', label: 'AI studio', icon: Sparkles },
@@ -42,6 +43,7 @@ const SUPERADMIN_NAV = [
   { href: '/superadmin/enrollments', label: 'Student enrolments', icon: GraduationCap },
   { href: '/superadmin/guides', label: 'Guide overview', icon: UsersRound },
   { href: '/superadmin/courses', label: 'Course library', icon: BookOpen },
+  { href: '/superadmin/reels', label: 'Reels', icon: Clapperboard },
   { href: '/superadmin/jobhunt', label: 'JobHunt catalogue', icon: BriefcaseBusiness },
   { href: '/superadmin/jobhunt/sources', label: 'JobHunt sources', icon: ShieldCheck },
   { href: '/admin', label: 'Admin workspace', icon: ShieldCheck },
@@ -182,7 +184,7 @@ export function Shell({ children }: { children: ReactNode }) {
         {navigation.length > 4 && <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
           <SheetTrigger asChild>
             <button type="button" aria-label="More destinations" aria-expanded={moreOpen} tabIndex={showMobileNav ? 0 : -1} data-testid="button-mobile-more"
-              className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-medium leading-tight text-sidebar-foreground/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${navigation.slice(4).some((n) => active(n.href)) ? 'bg-sidebar-foreground text-sidebar' : ''}`}>
+              className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-medium leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${navigation.slice(4).some((n) => active(n.href)) ? 'bg-sidebar-foreground text-sidebar' : 'text-sidebar-foreground/75'}`}>
               <MoreHorizontal className="h-[18px] w-[18px]" /> More
             </button>
           </SheetTrigger>

@@ -8,15 +8,21 @@
  * Lesson videos are too large for git. Pass the folder that holds them (01-v01.mp4, 01-v01.vtt, ...):
  *   DATABASE_URL=... pnpm --filter @workspace/scripts run content:seed -- --videos /path/to/videos
  * A video whose bytes changed replaces the old one; identical files are skipped.
+ *
+ * Seed reels (src/content-seed/reels/reels.json) are rendered outside git too. Pass the folder holding <slug>.mp4:
+ *   DATABASE_URL=... pnpm --filter @workspace/scripts run content:seed -- --reels /path/to/reels
+ * A reel whose video is already stored (same bytes) is skipped. Without the flag, reels are left alone.
  */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { sql } from "drizzle-orm";
-import { contentAssets, contentDocuments, db, pool } from "@workspace/db";
+import { eq, sql } from "drizzle-orm";
+import { contentAssets, contentDocuments, db, pool, reels } from "@workspace/db";
 import { seedDocuments } from "../content-seed/index.ts";
 import { CONTENT_IMAGE_NAME, CONTENT_VIDEO_NAME, contentAssetStored, putContentAsset } from "../lib/content-assets";
+import { normaliseHashtags } from "../lib/reel-rules";
+import { attachReelVideo } from "../lib/reels";
 
 const force = process.argv.includes("--force");
 // In development the API server runs from artifacts/api-server, so local images belong under its .local folder.
@@ -81,5 +87,29 @@ if (videoArg !== -1) {
     videos++;
   }
   console.log(`Lesson videos and captions: uploaded ${videos}.`);
+}
+const reelsArg = process.argv.indexOf("--reels");
+if (reelsArg !== -1) {
+  const reelDir = process.argv[reelsArg + 1];
+  if (!reelDir) throw new Error("--reels needs the folder that holds the rendered reels (<slug>.mp4).");
+  const manifest = JSON.parse(readFileSync(new URL("../content-seed/reels/reels.json", import.meta.url), "utf8")) as
+    { slug: string; title: string; caption: string; transcript: string; language: string; category: string; hashtags: string[] }[];
+  let added = 0, skipped = 0;
+  for (const { slug, ...details } of manifest) {
+    const file = path.join(reelDir, `${slug}.mp4`);
+    let bytes: Buffer;
+    try { bytes = readFileSync(file); } catch { console.warn(`${slug}: no ${file}; skipped.`); skipped++; continue; }
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    const [existing] = await db.select({ id: reels.id }).from(reels).where(eq(reels.sha256, sha256)).limit(1);
+    if (existing) { skipped++; continue; }
+    const [reel] = await db.insert(reels).values({ ...details, hashtags: normaliseHashtags(details.hashtags), source: "seed" }).returning({ id: reels.id });
+    const result = await attachReelVideo(reel!.id, bytes, (error) => console.warn(`${slug}: no poster`, error));
+    if (result !== "attached") {
+      await db.delete(reels).where(eq(reels.id, reel!.id));
+      throw new Error(`${slug}: the video was not accepted (${typeof result === "object" ? result.error : result}).`);
+    }
+    added++;
+  }
+  console.log(`Reels: added ${added}, skipped ${skipped}.`);
 }
 await pool.end();

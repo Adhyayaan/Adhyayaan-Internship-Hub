@@ -1,0 +1,92 @@
+[
+  {
+    "slug": "en-ask-before-you-record",
+    "language": "en",
+    "category": "educational",
+    "title": "Ask before you record",
+    "caption": "Consent comes first in every survey.",
+    "hashtags": ["fieldwork", "consent", "ethics", "survey"],
+    "transcript": "Before you record anyone, ask first. Say who you are, why you are collecting the information, and how you will use it. Tell them they can say no, and they can stop at any time. Saying no must not cause them any problem. Write down that they agreed, and the date. If someone is unsure, do not push. A good survey begins with trust. Ask, listen, and respect the answer."
+  },
+  {
+    "slug": "en-logbook-in-five-minutes",
+    "language": "en",
+    "category": "educational",
+    "title": "Your logbook in five minutes",
+    "caption": "Small, honest notes every day.",
+    "hashtags": ["logbook", "internship", "habits"],
+    "transcript": "Your logbook does not need long writing. At the end of each work session, take five minutes. Write the date and the hours you worked. Write what you did, in one or two lines. Write one thing you learnt. Write one question for your guide. That is all. Small, honest notes each day are easier than one long note at the end of the month. And they show your real progress."
+  },
+  {
+    "slug": "en-one-question-at-a-time",
+    "language": "en",
+    "category": "educational",
+    "title": "One question at a time",
+    "caption": "How to write a clear survey question.",
+    "hashtags": ["survey", "questions", "research"],
+    "transcript": "A good survey question asks one thing only. Do not ask, is the bus cheap and fast? That is two questions. Ask about cheap, then ask about fast. Use simple words that everyone understands. Do not push an answer, like, don't you agree the road is bad? Instead ask, how would you describe the road? Test your questions with two or three people first. Then fix what confused them."
+  },
+  {
+    "slug": "en-a-steady-week",
+    "language": "en",
+    "category": "motivational",
+    "title": "A steady week beats a perfect one",
+    "caption": "Small steps add up.",
+    "hashtags": ["motivation", "progress", "internship"],
+    "transcript": "Some weeks, your internship will feel slow. That is normal. You do not need a perfect week. You need a steady one. Pick one small task you can finish today. Finish it. Write it in your logbook. Tomorrow, pick the next one. Small steps add up. When you get stuck, ask your guide. Asking is part of learning, not a sign of weakness. Keep going. You are building real skills."
+  },
+  {
+    "slug": "hi-galti-se-seekhiye",
+    "language": "hi",
+    "category": "motivational",
+    "title": "गलती से सीखिए",
+    "caption": "हर सुधार आपको बेहतर बनाता है।",
+    "hashtags": ["सीखना", "motivation", "internship"],
+    "transcript": "गलती होना सीखने का हिस्सा है। जब आपके काम में कोई गलती मिले, तो घबराइए मत। पहले देखिए कि गलती कहाँ हुई। फिर सोचिए कि ऐसा क्यों हुआ। उसे ठीक कीजिए, और अपनी लॉगबुक में एक लाइन लिखिए कि आपने क्या सीखा। इससे अगली बार वही गलती दोहराने की संभावना कम होगी। अपने गाइड से बात करने में झिझकिए मत। हर सुधार आपको थोड़ा बेहतर बनाता है।"
+  },
+  {
+    "slug": "hi-har-bill-ka-saboot",
+    "language": "hi",
+    "category": "educational",
+    "title": "हर बिल का सबूत रखिए",
+    "caption": "हिसाब-किताब की एक अच्छी आदत।",
+    "hashtags": ["bookkeeping", "हिसाब", "accounting"],
+    "transcript": "हिसाब-किताब में एक अच्छी आदत है: हर लेन-देन का सबूत रखिए। हर बिल और रसीद पर तारीख देखिए। उसे उसी दिन दर्ज कीजिए, बाद के लिए मत छोड़िए। हर बिल को एक नंबर दीजिए और उसी नंबर से फ़ाइल में रखिए। महीने के अंत में अपनी किताबों का बैंक स्टेटमेंट से मिलान कीजिए। अगर कोई रकम मेल नहीं खाती, तो उसे छिपाइए मत। उसे नोट कीजिए और कारण पता कीजिए।"
+  },
+  {
+    "slug": "hi-madad-kaise-maangein",
+    "language": "hi",
+    "category": "motivational",
+    "title": "मदद कैसे माँगें",
+    "caption": "अच्छा सवाल पूछना भी एक हुनर है।",
+    "hashtags": ["सवाल", "mentorship", "internship"],
+    "transcript": "अटक जाना ठीक है। लेकिन बहुत देर तक अकेले अटके मत रहिए। अपने गाइड से पूछने से पहले तीन बातें लिख लीजिए। आप क्या करने की कोशिश कर रहे थे। आपने अब तक क्या किया। और आप कहाँ अटक गए। जैसे: मैंने सर्वे के जवाब शीट में डाले, लेकिन कुल संख्या मेल नहीं खा रही। इससे आपका सवाल साफ़ होगा, और जवाब जल्दी मिलेगा। अच्छा सवाल पूछना भी एक हुनर है। आज ही इसे आज़माइए।"
+  },
+  {
+    "slug": "bn-protidin-ektu-ektu",
+    "language": "bn",
+    "category": "motivational",
+    "title": "প্রতিদিন একটু একটু করে",
+    "caption": "ছোট ছোট পা ফেলেই বড় পথ পেরোনো যায়।",
+    "hashtags": ["শেখা", "motivation", "internship"],
+    "transcript": "প্রতিদিন একটু একটু করে এগোও। একদিনে পুরো প্রজেক্ট শেষ করতে হবে না। আজ এমন একটা ছোট কাজ বেছে নাও, যেটা আজই শেষ করা যায়। কাজটা শেষ করো, তারপর লগবুকে দু'লাইন লিখে রাখো। কাল আবার পরের কাজটা ধরো। কোথাও আটকে গেলে গাইডকে জিজ্ঞেস করো। প্রশ্ন করা দুর্বলতা নয়, এটাই শেখার পথ। ছোট ছোট পা ফেলেই বড় পথ পেরোনো যায়।"
+  },
+  {
+    "slug": "bn-mathe-nirapad-thako",
+    "language": "bn",
+    "category": "educational",
+    "title": "মাঠে নিরাপদ থাকো",
+    "caption": "তোমার নিরাপত্তা সার্ভের চেয়ে বেশি জরুরি।",
+    "hashtags": ["fieldwork", "নিরাপত্তা", "survey"],
+    "transcript": "মাঠে সার্ভে করতে যাওয়ার আগে নিরাপত্তার কথা ভাবো। কোথায় যাচ্ছ আর কখন ফিরবে, তা কাউকে জানিয়ে রাখো। সম্ভব হলে দল বেঁধে যাও। কলেজের পরিচয়পত্র সঙ্গে রাখো। ফোনে চার্জ রাখো, আর জরুরি নম্বর সঙ্গে রাখো। কারও বাড়িতে ঢোকার আগে অনুমতি নাও। কোথাও অস্বস্তি লাগলে কাজ থামিয়ে চলে এসো। তোমার নিরাপত্তা সার্ভের চেয়ে বেশি জরুরি। পরে গাইডকে জানাও কী হয়েছিল।"
+  },
+  {
+    "slug": "bn-tothyo-surokkhito-rakho",
+    "language": "bn",
+    "category": "educational",
+    "title": "তথ্য সুরক্ষিত রাখো",
+    "caption": "তথ্য রক্ষা মানে মানুষের বিশ্বাস রক্ষা।",
+    "hashtags": ["ethics", "তথ্য", "survey"],
+    "transcript": "সার্ভেতে মানুষ তোমাকে বিশ্বাস করে নিজেদের কথা বলে। সেই তথ্য সাবধানে রাখো। নাম, ফোন নম্বর আর ঠিকানা উত্তরের থেকে আলাদা রাখো। প্রত্যেক উত্তরদাতাকে একটা কোড দাও, যেমন আর-শূন্য-এক, আর-শূন্য-দুই। কাগজ তালাবন্ধ জায়গায় রাখো, আর ফাইল রাখো পাসওয়ার্ড দেওয়া ফোল্ডারে। রিপোর্টে কারও নাম লিখো না। তথ্য সুরক্ষিত রাখা মানে মানুষের বিশ্বাস রক্ষা করা।"
+  }
+]
