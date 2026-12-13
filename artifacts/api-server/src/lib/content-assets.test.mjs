@@ -8,6 +8,8 @@ import test from "node:test";
 process.env.STORAGE_PROVIDER = "local";
 process.env.LOCAL_STORAGE_ROOT = mkdtempSync(join(tmpdir(), "content-assets-test-"));
 delete process.env.S3_BUCKET;
+// content-assets.ts imports siblings without ".ts"; register the resolver so the plain CI command can load it.
+await import("../../test/ts-resolve.mjs");
 const { putContentBytes, contentAssetStored, deleteContentObject } = await import("./content-assets.ts");
 
 test("bytes are stored under their hash, and deleting twice is fine", async () => {
