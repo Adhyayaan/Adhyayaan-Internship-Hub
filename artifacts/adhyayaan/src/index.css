@@ -1084,3 +1084,27 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
 .lp-range::-moz-range-thumb{width:.875rem;height:.875rem;border:0;border-radius:9999px;background:#fff;box-shadow:0 0 0 2px hsl(var(--primary))}
 .lp-range:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:9999px}
 @media (prefers-reduced-motion:reduce){.lp-bar,.lp-cue{transition:none}}
+
+/* Reels: one 9:16 video per screen, snap scrolling. */
+.rl-page header{margin-bottom:1rem}
+.rl-chips{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem}
+.rl-stage{display:flex;justify-content:center;gap:1rem}
+.rl-feed{height:max(26rem,calc(100dvh - 19rem));aspect-ratio:9/16;max-width:100%;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;border-radius:1.25rem;background:hsl(var(--primary));scrollbar-width:none}
+.rl-feed::-webkit-scrollbar{display:none}
+.rl-feed:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:3px}
+.rl-slot,.rl-item,.rl-frame{height:100%}
+.rl-slot{scroll-snap-align:start;scroll-snap-stop:always}
+.rl-frame{position:relative;overflow:hidden}
+.rl-video{width:100%;height:100%;object-fit:contain;background:hsl(var(--primary));cursor:pointer}
+.rl-overlay{position:absolute;inset:0;display:flex;align-items:flex-end;padding:4rem 4.25rem 1rem 1rem;color:#fff;background:linear-gradient(to top,rgb(15 20 45/.85),rgb(15 20 45/0) 45%);pointer-events:none}
+.rl-overlay>*{pointer-events:auto}
+.rl-meta{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.rl-title{margin-top:.25rem;font-size:1.15rem;font-weight:600;line-height:1.25}
+.rl-caption{margin-top:.25rem;font-size:.875rem;line-height:1.4;opacity:.92}
+.rl-tags{margin-top:.25rem;font-size:.8rem;color:hsl(var(--turmeric))}
+.rl-actions{position:absolute;right:.75rem;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:.5rem}
+.rl-btn{border-radius:9999px;background:rgb(255 255 255/.92);color:hsl(var(--primary))}
+.rl-nav{display:none;flex-direction:column;justify-content:center;gap:.5rem}
+@media (min-width:768px){.rl-nav{display:flex}}
+@media (max-width:767px){.rl-feed{width:100%;aspect-ratio:auto}}
+@media (prefers-reduced-motion:reduce){.rl-feed{scroll-behavior:auto}}

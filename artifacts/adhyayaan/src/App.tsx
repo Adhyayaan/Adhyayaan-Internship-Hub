@@ -17,6 +17,7 @@ import AiStudio from '@/pages/ai';
 import LivePractice from '@/pages/ai-live';
 import Profile from '@/pages/profile';
 import StudyPage from '@/pages/study';
+import ReelsPage from '@/pages/reels';
 import { AuthSplash, CompleteProfile, ForgotPassword, Login, Register, ResetPassword, Welcome } from '@/pages/auth';
 import { assessmentHref, authHref, useAuth } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
@@ -35,6 +36,7 @@ import SuperadminJobHuntPage from '@/pages/superadmin-jobhunt';
 import SuperadminJobHuntSourcesPage from '@/pages/superadmin-jobhunt-sources';
 import SuperadminStudentsPage from '@/pages/superadmin-students';
 import SuperadminGuidesPage from '@/pages/superadmin-guides';
+import SuperadminReelsPage from '@/pages/superadmin-reels';
 import { SuperadminCoursePage, SuperadminCoursesPage } from '@/pages/superadmin-courses';
 import ChangePasswordPage from '@/pages/change-password';
 import { MentorshipListPage } from '@/pages/mentorship';
@@ -111,6 +113,7 @@ function Router() {
           <Route path="/" component={Dashboard} />
           <Route path="/explore" component={Explore} />
           <Route path="/courses/:id" component={CoursePage} />
+          <Route path="/reels" component={ReelsPage} />
           <Route path="/study/:courseId/:lessonId" component={StudyPage} />
           <Route path="/study/:courseId" component={StudyPage} />
           <Route path="/my-learning" component={MyLearning} />
@@ -160,6 +163,7 @@ function Router() {
           <Route path="/superadmin/enrollments" component={SuperadminStudentsPage} />
           <Route path="/superadmin/guides" component={SuperadminGuidesPage} />
           <Route path="/superadmin/jobhunt/sources" component={SuperadminJobHuntSourcesPage} />
+          <Route path="/superadmin/reels" component={SuperadminReelsPage} />
           <Route path="/superadmin/jobhunt" component={SuperadminJobHuntPage} />
           <Route path="/superadmin" component={SuperadminPage} />
           <Route component={NotFound} />
