@@ -1110,6 +1110,34 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
 .rl-btn{display:grid;place-items:center;width:3.25rem;height:3.25rem;border-radius:9999px;background:hsl(var(--muted));color:hsl(var(--foreground));transition:background-color .15s}
 .rl-action:hover .rl-btn{background:hsl(var(--border))}
 .rl-action-label{font-size:.75rem;font-weight:600;color:hsl(var(--foreground))}
+/* Play and pause, in the middle of the reel: always shown while paused; while playing, shown when the pointer is over the reel. */
+.rl-center{position:absolute;left:50%;top:50%;z-index:1;display:grid;place-items:center;width:4.5rem;height:4.5rem;margin:-2.25rem 0 0 -2.25rem;border-radius:9999px;background:rgb(15 20 45/.5);color:#fff;backdrop-filter:blur(4px);transition:opacity .2s,transform .15s}
+.rl-center:hover{transform:scale(1.06)}
+.rl-center.is-playing{opacity:0}
+.rl-frame:hover .rl-center.is-playing,.rl-center:focus-visible{opacity:1}
+.rl-center:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@media (hover:none){.rl-center.is-playing{pointer-events:none}} /* On touch screens a tap on the video pauses it. */
+/* Sound, top left: a round button that opens into a volume bar on hover or keyboard focus. */
+.rl-sound{position:absolute;top:.75rem;left:.75rem;z-index:2;display:flex;align-items:center;border-radius:9999px;background:rgb(15 20 45/.5);color:#fff;backdrop-filter:blur(4px)}
+.rl-sound-btn{display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:9999px}
+.rl-sound-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.rl-volume{width:0;height:1.5rem;opacity:0;margin:0;cursor:pointer;-webkit-appearance:none;appearance:none;background:transparent;transition:width .2s,opacity .2s,margin .2s}
+.rl-sound:hover .rl-volume,.rl-sound:focus-within .rl-volume{width:6rem;opacity:1;margin-right:.9rem}
+.rl-volume::-webkit-slider-runnable-track{height:4px;border-radius:9999px;background:linear-gradient(to right,#fff var(--rl-vol),rgb(255 255 255/.35) var(--rl-vol))}
+.rl-volume::-moz-range-track{height:4px;border-radius:9999px;background:rgb(255 255 255/.35)}
+.rl-volume::-moz-range-progress{height:4px;border-radius:9999px;background:#fff}
+.rl-volume::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:9999px;background:#fff;border:0}
+.rl-volume::-moz-range-thumb{width:14px;height:14px;border-radius:9999px;background:#fff;border:0}
+.rl-volume:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:4px}
+@media (hover:none){.rl-volume{display:none}} /* Phones set the volume with their own buttons. */
+@media (prefers-reduced-motion:reduce){.rl-center,.rl-volume{transition:none}}
+/* Likes: a filled coral heart when liked, and a heart that pops over the video on a double-tap. */
+.rl-btn.is-liked{color:hsl(var(--accent))}
+.rl-btn.is-liked svg{animation:rlLike .3s ease-out}
+@keyframes rlLike{50%{transform:scale(1.25)}}
+.rl-burst{position:absolute;left:50%;top:45%;width:6.5rem;height:6.5rem;margin:-3.25rem 0 0 -3.25rem;color:#fff;filter:drop-shadow(0 4px 14px rgb(0 0 0/.35));pointer-events:none;animation:rlBurst .8s ease-out forwards}
+@keyframes rlBurst{0%{opacity:0;transform:scale(.4)}15%{opacity:1;transform:scale(1.15)}30%{transform:scale(.95)}45%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(1) translateY(-1.5rem)}}
+@media (prefers-reduced-motion:reduce){.rl-btn.is-liked svg,.rl-burst{animation:none}}
 .rl-lang{position:absolute;top:0;right:0;z-index:2}
 .rl-lang-btn{gap:.4rem;border-radius:9999px}
 .rl-nav{position:absolute;right:0;top:50%;transform:translateY(-50%);display:none;flex-direction:column;gap:1rem}
@@ -1125,7 +1153,8 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
   .rl-item{position:relative;display:block}
   .rl-frame{width:100%;aspect-ratio:auto}
   .rl-overlay{padding-right:4.5rem}
-  .rl-actions{position:absolute;right:.5rem;bottom:5.5rem;padding:0}
+  .rl-actions{position:absolute;right:.5rem;bottom:5rem;padding:0;gap:.6rem}
+  .rl-btn{width:2.85rem;height:2.85rem}
   .rl-btn{background:rgb(255 255 255/.92);color:hsl(var(--primary))}
   .rl-action-label{color:#fff;text-shadow:0 1px 3px rgb(0 0 0/.7)}
 }

@@ -41,6 +41,48 @@ export interface Reel {
   /** Hidden reels do not appear for students */
   hidden: boolean;
   createdAt: string;
+  /** @minimum 0 */
+  likeCount: number;
+  /**
+     * Comments that are not removed
+     * @minimum 0
+     */
+  commentCount: number;
+  likedByMe: boolean;
+}
+
+export interface ReelLikeState {
+  liked: boolean;
+  /** @minimum 0 */
+  likeCount: number;
+}
+
+export interface ReelComment {
+  id: string;
+  body: string;
+  createdAt: string;
+  authorName: string;
+  /** Written by the Adhyayaan team (superadmin) */
+  authorIsTeam: boolean;
+  mine: boolean;
+  canDelete: boolean;
+}
+
+export interface ReelCommentPage {
+  comments: ReelComment[];
+  /** @nullable */
+  nextPage: number | null;
+  /** @minimum 0 */
+  total: number;
+}
+
+export interface CreateReelCommentInput {
+  /**
+     * Trimmed on the server; at most 500 characters after trimming
+     * @minLength 1
+     * @maxLength 2000
+     */
+  body: string;
 }
 
 export interface ReelPage {
@@ -5372,6 +5414,14 @@ export const ListReelsLanguage = {
   hi: 'hi',
   bn: 'bn',
 } as const;
+
+export type ListReelCommentsParams = {
+/**
+ * @minimum 1
+ * @maximum 100000
+ */
+page?: number;
+};
 
 export type ListSuperadminReelsParams = {
 /**

@@ -9239,6 +9239,12 @@ export const ListReelsQueryParams = zod.object({
   "page": zod.coerce.number().int().min(1).max(listReelsQueryPageMax).optional()
 })
 
+export const listReelsResponseReelsItemLikeCountMin = 0;
+
+export const listReelsResponseReelsItemCommentCountMin = 0;
+
+
+
 export const ListReelsResponse = zod.object({
   "reels": zod.array(zod.object({
   "id": zod.string(),
@@ -9254,7 +9260,10 @@ export const ListReelsResponse = zod.object({
   "source": zod.enum(['seed', 'superadmin', 'ai']),
   "hasVideo": zod.boolean(),
   "hidden": zod.boolean().describe('Hidden reels do not appear for students'),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "likeCount": zod.number().int().min(listReelsResponseReelsItemLikeCountMin),
+  "commentCount": zod.number().int().min(listReelsResponseReelsItemCommentCountMin).describe('Comments that are not removed'),
+  "likedByMe": zod.boolean()
 })),
   "nextPage": zod.number().int().nullable()
 })
@@ -9263,6 +9272,12 @@ export const ListReelsResponse = zod.object({
 export const GetReelParams = zod.object({
   "id": zod.coerce.string()
 })
+
+export const getReelResponseLikeCountMin = 0;
+
+export const getReelResponseCommentCountMin = 0;
+
+
 
 export const GetReelResponse = zod.object({
   "id": zod.string(),
@@ -9278,7 +9293,10 @@ export const GetReelResponse = zod.object({
   "source": zod.enum(['seed', 'superadmin', 'ai']),
   "hasVideo": zod.boolean(),
   "hidden": zod.boolean().describe('Hidden reels do not appear for students'),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "likeCount": zod.number().int().min(getReelResponseLikeCountMin),
+  "commentCount": zod.number().int().min(getReelResponseCommentCountMin).describe('Comments that are not removed'),
+  "likedByMe": zod.boolean()
 })
 
 
@@ -9296,6 +9314,102 @@ export const GetReelPosterParams = zod.object({
 export const GetReelPosterResponse = zod.unknown()
 
 
+/**
+ * Likes a ready, visible reel. Liking twice is the same as liking once.
+ */
+export const LikeReelParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const likeReelResponseLikeCountMin = 0;
+
+
+
+export const LikeReelResponse = zod.object({
+  "liked": zod.boolean(),
+  "likeCount": zod.number().int().min(likeReelResponseLikeCountMin)
+})
+
+
+export const UnlikeReelParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const unlikeReelResponseLikeCountMin = 0;
+
+
+
+export const UnlikeReelResponse = zod.object({
+  "liked": zod.boolean(),
+  "likeCount": zod.number().int().min(unlikeReelResponseLikeCountMin)
+})
+
+
+export const ListReelCommentsParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const listReelCommentsQueryPageMax = 100000;
+
+
+
+export const ListReelCommentsQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(listReelCommentsQueryPageMax).optional()
+})
+
+export const listReelCommentsResponseTotalMin = 0;
+
+
+
+export const ListReelCommentsResponse = zod.object({
+  "comments": zod.array(zod.object({
+  "id": zod.string(),
+  "body": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "authorName": zod.string(),
+  "authorIsTeam": zod.boolean().describe('Written by the Adhyayaan team (superadmin)'),
+  "mine": zod.boolean(),
+  "canDelete": zod.boolean()
+})),
+  "nextPage": zod.number().int().nullable(),
+  "total": zod.number().int().min(listReelCommentsResponseTotalMin)
+})
+
+
+export const CreateReelCommentParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const createReelCommentBodyBodyMax = 2000;
+
+
+
+export const CreateReelCommentBody = zod.object({
+  "body": zod.string().min(1).max(createReelCommentBodyBodyMax).describe('Trimmed on the server; at most 500 characters after trimming')
+})
+
+export const CreateReelCommentResponse = zod.object({
+  "id": zod.string(),
+  "body": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "authorName": zod.string(),
+  "authorIsTeam": zod.boolean().describe('Written by the Adhyayaan team (superadmin)'),
+  "mine": zod.boolean(),
+  "canDelete": zod.boolean()
+})
+
+
+/**
+ * Removes a comment. Students can remove their own; the superadmin can remove any.
+ */
+export const DeleteReelCommentParams = zod.object({
+  "id": zod.coerce.string(),
+  "commentId": zod.coerce.string()
+})
+
+export const DeleteReelCommentResponse = zod.void()
+
+
 export const listSuperadminReelsQueryPageMax = 100000;
 
 
@@ -9303,6 +9417,12 @@ export const listSuperadminReelsQueryPageMax = 100000;
 export const ListSuperadminReelsQueryParams = zod.object({
   "page": zod.coerce.number().int().min(1).max(listSuperadminReelsQueryPageMax).optional()
 })
+
+export const listSuperadminReelsResponseReelsItemLikeCountMin = 0;
+
+export const listSuperadminReelsResponseReelsItemCommentCountMin = 0;
+
+
 
 export const ListSuperadminReelsResponse = zod.object({
   "reels": zod.array(zod.object({
@@ -9319,7 +9439,10 @@ export const ListSuperadminReelsResponse = zod.object({
   "source": zod.enum(['seed', 'superadmin', 'ai']),
   "hasVideo": zod.boolean(),
   "hidden": zod.boolean().describe('Hidden reels do not appear for students'),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "likeCount": zod.number().int().min(listSuperadminReelsResponseReelsItemLikeCountMin),
+  "commentCount": zod.number().int().min(listSuperadminReelsResponseReelsItemCommentCountMin).describe('Comments that are not removed'),
+  "likedByMe": zod.boolean()
 })),
   "nextPage": zod.number().int().nullable()
 })
@@ -9346,6 +9469,12 @@ export const CreateSuperadminReelBody = zod.object({
   "hashtags": zod.array(zod.string().max(createSuperadminReelBodyHashtagsItemMax)).max(createSuperadminReelBodyHashtagsMax)
 })
 
+export const createSuperadminReelResponseLikeCountMin = 0;
+
+export const createSuperadminReelResponseCommentCountMin = 0;
+
+
+
 export const CreateSuperadminReelResponse = zod.object({
   "id": zod.string(),
   "title": zod.string(),
@@ -9360,7 +9489,10 @@ export const CreateSuperadminReelResponse = zod.object({
   "source": zod.enum(['seed', 'superadmin', 'ai']),
   "hasVideo": zod.boolean(),
   "hidden": zod.boolean().describe('Hidden reels do not appear for students'),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "likeCount": zod.number().int().min(createSuperadminReelResponseLikeCountMin),
+  "commentCount": zod.number().int().min(createSuperadminReelResponseCommentCountMin).describe('Comments that are not removed'),
+  "likedByMe": zod.boolean()
 })
 
 
@@ -9374,6 +9506,12 @@ export const UpdateSuperadminReelParams = zod.object({
 export const UpdateSuperadminReelBody = zod.object({
   "hidden": zod.boolean()
 })
+
+export const updateSuperadminReelResponseLikeCountMin = 0;
+
+export const updateSuperadminReelResponseCommentCountMin = 0;
+
+
 
 export const UpdateSuperadminReelResponse = zod.object({
   "id": zod.string(),
@@ -9389,7 +9527,10 @@ export const UpdateSuperadminReelResponse = zod.object({
   "source": zod.enum(['seed', 'superadmin', 'ai']),
   "hasVideo": zod.boolean(),
   "hidden": zod.boolean().describe('Hidden reels do not appear for students'),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "likeCount": zod.number().int().min(updateSuperadminReelResponseLikeCountMin),
+  "commentCount": zod.number().int().min(updateSuperadminReelResponseCommentCountMin).describe('Comments that are not removed'),
+  "likedByMe": zod.boolean()
 })
 
 
@@ -9399,6 +9540,12 @@ export const UpdateSuperadminReelResponse = zod.object({
 export const UploadSuperadminReelVideoParams = zod.object({
   "id": zod.coerce.string()
 })
+
+export const uploadSuperadminReelVideoResponseLikeCountMin = 0;
+
+export const uploadSuperadminReelVideoResponseCommentCountMin = 0;
+
+
 
 export const UploadSuperadminReelVideoResponse = zod.object({
   "id": zod.string(),
@@ -9414,7 +9561,10 @@ export const UploadSuperadminReelVideoResponse = zod.object({
   "source": zod.enum(['seed', 'superadmin', 'ai']),
   "hasVideo": zod.boolean(),
   "hidden": zod.boolean().describe('Hidden reels do not appear for students'),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "likeCount": zod.number().int().min(uploadSuperadminReelVideoResponseLikeCountMin),
+  "commentCount": zod.number().int().min(uploadSuperadminReelVideoResponseCommentCountMin).describe('Comments that are not removed'),
+  "likedByMe": zod.boolean()
 })
 
 

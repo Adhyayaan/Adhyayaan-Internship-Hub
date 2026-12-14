@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Heart, MessageCircle } from 'lucide-react';
 import { getListReelsQueryKey, getListSuperadminReelsQueryKey, useListSuperadminReels, useUpdateSuperadminReel, type Reel } from '@workspace/api-client-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -9,7 +9,7 @@ import { CardSkeletons, Empty, ErrorPanel, PageHeader } from '@/components/app/b
 import { UploadReelDialog } from '@/components/reels/upload-reel-dialog';
 import { toast } from '@/hooks/use-toast';
 import { errMsg, useAuth, useTitle } from '@/lib/app';
-import { apiAsset, formatReelDuration, hashtagText, reelLanguageLabel } from '@/lib/reels';
+import { apiAsset, formatCount, formatReelDuration, hashtagText, reelLanguageLabel } from '@/lib/reels';
 
 export default function SuperadminReelsPage() {
   useTitle('Reels');
@@ -63,6 +63,10 @@ export default function SuperadminReelsPage() {
                       <Badge variant="outline">{reel.category === 'educational' ? 'Educational' : 'Motivational'}</Badge>
                       <Badge variant="outline">{reel.source === 'ai' ? 'AI' : reel.source === 'seed' ? 'Starter' : 'Uploaded'}</Badge>
                       {reel.hasVideo ? <Badge variant="outline">{formatReelDuration(reel.durationSeconds)}</Badge> : <Badge variant="destructive">Video missing</Badge>}
+                      <span className="inline-flex items-center gap-1 self-center text-muted-foreground" data-testid={`text-reel-stats-${reel.id}`}>
+                        <Heart className="h-3.5 w-3.5" aria-hidden="true" />{formatCount(reel.likeCount)}<span className="sr-only"> likes,</span>
+                        <MessageCircle className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />{formatCount(reel.commentCount)}<span className="sr-only"> comments</span>
+                      </span>
                       <span className="self-center text-muted-foreground">{new Date(reel.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</span>
                     </div>
                   </div>

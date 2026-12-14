@@ -27,6 +27,10 @@ export default function ReelsPage() {
   const [language, setLanguage] = useState<ReelLanguageFilter>('all');
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(true);
+  const [volume, setVolume] = useState(1);
+  // Dragging the volume up turns the sound on; dragging it to zero mutes. Unmuting at zero brings the volume back up.
+  const changeVolume = (next: number) => { setVolume(next); setMuted(next === 0); };
+  const toggleMute = () => { if (muted && volume === 0) setVolume(0.5); setMuted((m) => !m); };
   const reducedMotion = useReducedMotion();
   const feed = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -143,7 +147,7 @@ export default function ReelsPage() {
             >
               {reels.map((reel, index) => (
                 <div key={reel.id} data-index={index} className="rl-slot">
-                  <ReelCard reel={reel} active={index === active} autoplay={!reducedMotion} muted={muted} onToggleMute={() => setMuted((m) => !m)} />
+                  <ReelCard reel={reel} active={index === active} autoplay={!reducedMotion} muted={muted} volume={volume} onToggleMute={toggleMute} onVolumeChange={changeVolume} />
                 </div>
               ))}
             </div>

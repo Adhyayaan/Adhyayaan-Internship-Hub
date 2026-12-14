@@ -66,6 +66,7 @@ import type {
   Course,
   CourseStudyBook,
   CourseStudyBookPreview,
+  CreateReelCommentInput,
   CreateReelInput,
   Dashboard,
   Enrollment,
@@ -109,6 +110,7 @@ import type {
   ListAdminLearnersParams,
   ListJobhuntExamsParams,
   ListJobhuntJobsParams,
+  ListReelCommentsParams,
   ListReelsParams,
   ListSuperadminAccountsParams,
   ListSuperadminEnrollmentsParams,
@@ -165,6 +167,9 @@ import type {
   ProjectUploadInput,
   ProjectUploadResponse,
   Reel,
+  ReelComment,
+  ReelCommentPage,
+  ReelLikeState,
   ReelPage,
   RegistrationCodeInput,
   RegistrationCodeSent,
@@ -14703,6 +14708,411 @@ export function useGetReelPoster<TData = Awaited<ReturnType<typeof getReelPoster
 
 
 
+
+export const getLikeReelUrl = (id: string,) => {
+
+
+
+
+  return `/api/reels/${id}/like`
+}
+
+/**
+ * Likes a ready, visible reel. Liking twice is the same as liking once.
+ */
+export const likeReel = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<ReelLikeState> => {
+
+  return customFetch<ReelLikeState>(getLikeReelUrl(id),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+);}
+
+
+
+
+
+export const getLikeReelMutationKey = () => ['likeReel'] as const;
+
+export const getLikeReelMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof likeReel>>, TError,LikeReelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof likeReel>>, TError,LikeReelMutationVariables, TContext> => {
+
+const mutationKey = getLikeReelMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof likeReel>>, LikeReelMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  likeReel(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LikeReelMutationResult = NonNullable<Awaited<ReturnType<typeof likeReel>>>
+
+    export type LikeReelMutationError = ErrorType<void>
+    export type LikeReelMutationVariables = {id: string}
+
+    export const useLikeReel = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof likeReel>>, TError,LikeReelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof likeReel>>,
+        TError,
+        LikeReelMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLikeReelMutationOptions(options), queryClient);
+    }
+
+export const getUnlikeReelUrl = (id: string,) => {
+
+
+
+
+  return `/api/reels/${id}/like`
+}
+
+export const unlikeReel = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<ReelLikeState> => {
+
+  return customFetch<ReelLikeState>(getUnlikeReelUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnlikeReelMutationKey = () => ['unlikeReel'] as const;
+
+export const getUnlikeReelMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlikeReel>>, TError,UnlikeReelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unlikeReel>>, TError,UnlikeReelMutationVariables, TContext> => {
+
+const mutationKey = getUnlikeReelMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unlikeReel>>, UnlikeReelMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  unlikeReel(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnlikeReelMutationResult = NonNullable<Awaited<ReturnType<typeof unlikeReel>>>
+
+    export type UnlikeReelMutationError = ErrorType<void>
+    export type UnlikeReelMutationVariables = {id: string}
+
+    export const useUnlikeReel = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlikeReel>>, TError,UnlikeReelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unlikeReel>>,
+        TError,
+        UnlikeReelMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnlikeReelMutationOptions(options), queryClient);
+    }
+
+export const getListReelCommentsUrl = (id: string,
+    params?: ListReelCommentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/reels/${id}/comments?${stringifiedParams}` : `/api/reels/${id}/comments`
+}
+
+export const listReelComments = async (id: string,
+    params?: ListReelCommentsParams, options?: Parameters<typeof customFetch>[1]): Promise<ReelCommentPage> => {
+
+  return customFetch<ReelCommentPage>(getListReelCommentsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListReelCommentsQueryKey = (id: string,
+    params?: ListReelCommentsParams,) => {
+    return [
+    `/api/reels/${id}/comments`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListReelCommentsQueryOptions = <TData = Awaited<ReturnType<typeof listReelComments>>, TError = ErrorType<void>>(id: string,
+    params?: ListReelCommentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReelComments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReelCommentsQueryKey(id,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReelComments>>> = ({ signal }) => listReelComments(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReelComments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListReelCommentsQueryResult = NonNullable<Awaited<ReturnType<typeof listReelComments>>>
+export type ListReelCommentsQueryError = ErrorType<void>
+
+
+export function useListReelComments<TData = Awaited<ReturnType<typeof listReelComments>>, TError = ErrorType<void>>(
+ id: string,
+    params: undefined |  ListReelCommentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReelComments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReelComments>>,
+          TError,
+          Awaited<ReturnType<typeof listReelComments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListReelComments<TData = Awaited<ReturnType<typeof listReelComments>>, TError = ErrorType<void>>(
+ id: string,
+    params?: ListReelCommentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReelComments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReelComments>>,
+          TError,
+          Awaited<ReturnType<typeof listReelComments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListReelComments<TData = Awaited<ReturnType<typeof listReelComments>>, TError = ErrorType<void>>(
+ id: string,
+    params?: ListReelCommentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReelComments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListReelComments<TData = Awaited<ReturnType<typeof listReelComments>>, TError = ErrorType<void>>(
+ id: string,
+    params?: ListReelCommentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReelComments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListReelCommentsQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateReelCommentUrl = (id: string,) => {
+
+
+
+
+  return `/api/reels/${id}/comments`
+}
+
+export const createReelComment = async (id: string,
+    createReelCommentInput: CreateReelCommentInput, options?: Parameters<typeof customFetch>[1]): Promise<ReelComment> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ReelComment>(getCreateReelCommentUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createReelCommentInput)
+  }
+);}
+
+
+
+
+
+export const getCreateReelCommentMutationKey = () => ['createReelComment'] as const;
+
+export const getCreateReelCommentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createReelComment>>, TError,CreateReelCommentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createReelComment>>, TError,CreateReelCommentMutationVariables, TContext> => {
+
+const mutationKey = getCreateReelCommentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createReelComment>>, CreateReelCommentMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createReelComment(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateReelCommentMutationResult = NonNullable<Awaited<ReturnType<typeof createReelComment>>>
+    export type CreateReelCommentMutationBody = BodyType<CreateReelCommentInput>
+    export type CreateReelCommentMutationError = ErrorType<void>
+    export type CreateReelCommentMutationVariables = {id: string;data: BodyType<CreateReelCommentInput>}
+
+    export const useCreateReelComment = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createReelComment>>, TError,CreateReelCommentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createReelComment>>,
+        TError,
+        CreateReelCommentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateReelCommentMutationOptions(options), queryClient);
+    }
+
+export const getDeleteReelCommentUrl = (id: string,
+    commentId: string,) => {
+
+
+
+
+  return `/api/reels/${id}/comments/${commentId}`
+}
+
+/**
+ * Removes a comment. Students can remove their own; the superadmin can remove any.
+ */
+export const deleteReelComment = async (id: string,
+    commentId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteReelCommentUrl(id,commentId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteReelCommentMutationKey = () => ['deleteReelComment'] as const;
+
+export const getDeleteReelCommentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteReelComment>>, TError,DeleteReelCommentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteReelComment>>, TError,DeleteReelCommentMutationVariables, TContext> => {
+
+const mutationKey = getDeleteReelCommentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteReelComment>>, DeleteReelCommentMutationVariables> = (props) => {
+          const {id,commentId} = props ?? {};
+
+          return  deleteReelComment(id,commentId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteReelCommentMutationResult = NonNullable<Awaited<ReturnType<typeof deleteReelComment>>>
+
+    export type DeleteReelCommentMutationError = ErrorType<void>
+    export type DeleteReelCommentMutationVariables = {id: string;commentId: string}
+
+    export const useDeleteReelComment = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteReelComment>>, TError,DeleteReelCommentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteReelComment>>,
+        TError,
+        DeleteReelCommentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteReelCommentMutationOptions(options), queryClient);
+    }
 
 export const getListSuperadminReelsUrl = (params?: ListSuperadminReelsParams,) => {
   const normalizedParams = new URLSearchParams();

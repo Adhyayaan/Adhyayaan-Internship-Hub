@@ -21,10 +21,10 @@ process.env.AI_INTEGRATIONS_OPENAI_API_KEY = "test-config";
 delete process.env.S3_BUCKET; // Stored files use the temporary local folder below, never a real bucket.
 
 await (await import("../src/lib/content-loader")).loadContentFromDatabase();
-const [{ default: app }, schema, { hashPassword, createSession }, { inArray }] = await Promise.all([
+const [{ default: app }, schema, { hashPassword, createSession }, { eq, inArray }] = await Promise.all([
   import("../src/app"), import("@workspace/db"), import("../src/lib/auth"), import("drizzle-orm"),
 ]);
-const { db, pool, learners, reels } = schema;
+const { db, pool, learners, reels, reelComments } = schema;
 
 const hasFfmpeg = (() => { try { execFileSync("ffprobe", ["-version"]); execFileSync("ffmpeg", ["-version"]); return true; } catch { return false; } })();
 
@@ -134,5 +134,62 @@ test("reels: students watch ready reels, the superadmin uploads and deletes", { 
     await expected(await call(`/superadmin/reels/${first.id}`, superadmin, { method: "PATCH", json: { hidden: false } }), 200);
     assert.ok((await feedIds()).includes(first.id));
     await expected(await video(first.id), 200);
+  });
+
+  await t.test("students like reels and comment; only the writer or the superadmin removes a comment", async () => {
+    type FeedReel = { id: string; likeCount: number; commentCount: number; likedByMe: boolean };
+    type Comment = { id: string; body: string; authorName: string; authorIsTeam: boolean; mine: boolean; canDelete: boolean };
+    const reel = await create();
+    await db.update(reels).set({ storageKey: `test/${reel.id}.mp4`, contentType: "video/mp4", size: 1, durationSeconds: 1 }).where(eq(reels.id, reel.id)); // Ready, without needing ffmpeg.
+    const other = await account("student");
+    const feedReel = async (cookie: string) => ((await (await expected(await call("/reels", cookie), 200)).json()) as { reels: FeedReel[] }).reels.find((r) => r.id === reel.id)!;
+    const like = (cookie: string, method: "PUT" | "DELETE") => call(`/reels/${reel.id}/like`, cookie, { method });
+
+    const fresh = await feedReel(student);
+    assert.deepEqual([fresh.likeCount, fresh.commentCount, fresh.likedByMe], [0, 0, false]);
+    assert.deepEqual(await (await expected(await like(student, "PUT"), 200)).json(), { liked: true, likeCount: 1 });
+    assert.deepEqual(await (await expected(await like(student, "PUT"), 200)).json(), { liked: true, likeCount: 1 }); // Liking twice counts once.
+    assert.deepEqual(await (await expected(await like(other, "PUT"), 200)).json(), { liked: true, likeCount: 2 });
+    assert.equal((await feedReel(student)).likedByMe, true);
+    assert.deepEqual(await (await expected(await like(student, "DELETE"), 200)).json(), { liked: false, likeCount: 1 });
+    const seen = await feedReel(student);
+    assert.equal(seen.likedByMe, false);
+    assert.equal(seen.likeCount, 1);
+    await expected(await like(guide, "PUT"), 403);
+    await expected(await call("/reels/no-such-reel/like", student, { method: "PUT" }), 404);
+
+    const comments = (cookie: string) => call(`/reels/${reel.id}/comments`, cookie);
+    const post = (cookie: string, body: unknown) => call(`/reels/${reel.id}/comments`, cookie, { method: "POST", json: { body } });
+    await expected(await post(student, "   "), 400);
+    await expected(await post(student, "a".repeat(501)), 400);
+    await expected(await post(guide, "Hello"), 403);
+    const mine = (await (await expected(await post(student, "  Very useful, thank you!  "), 201)).json()) as Comment;
+    assert.equal(mine.body, "Very useful, thank you!");
+    assert.equal(mine.mine, true);
+    const theirs = (await (await expected(await post(other, "Can you make one on sampling?"), 201)).json()) as Comment;
+    const team = (await (await expected(await post(superadmin, "Coming next week."), 201)).json()) as Comment;
+    assert.equal(team.authorIsTeam, true);
+
+    const page = (await (await expected(await comments(student), 200)).json()) as { comments: Comment[]; total: number; nextPage: number | null };
+    assert.equal(page.total, 3);
+    assert.deepEqual(page.comments.map((c) => c.id), [team.id, theirs.id, mine.id]); // Newest first.
+    assert.deepEqual(page.comments.map((c) => c.canDelete), [false, false, true]);
+    assert.equal((await feedReel(student)).commentCount, 3);
+
+    await expected(await call(`/reels/${reel.id}/comments/${theirs.id}`, student, { method: "DELETE" }), 403);
+    await expected(await call(`/reels/${reel.id}/comments/${mine.id}`, student, { method: "DELETE" }), 204);
+    await expected(await call(`/reels/${reel.id}/comments/${mine.id}`, student, { method: "DELETE" }), 404);
+    await expected(await call(`/reels/${reel.id}/comments/${theirs.id}`, superadmin, { method: "DELETE" }), 204); // The superadmin moderates.
+    const after = (await (await expected(await comments(other), 200)).json()) as { comments: Comment[]; total: number };
+    assert.deepEqual(after.comments.map((c) => c.id), [team.id]);
+    assert.equal(after.total, 1);
+    assert.equal((await feedReel(other)).commentCount, 1);
+    const kept = await db.select({ removedBy: reelComments.removedBy }).from(reelComments).where(eq(reelComments.id, theirs.id));
+    assert.equal(kept[0]?.removedBy, accounts[2]); // Kept, with who removed it (the superadmin account).
+
+    await db.update(reels).set({ hiddenAt: new Date() }).where(eq(reels.id, reel.id));
+    await expected(await comments(student), 404);
+    await expected(await post(student, "Hidden?"), 404);
+    await expected(await like(student, "PUT"), 404);
   });
 });
