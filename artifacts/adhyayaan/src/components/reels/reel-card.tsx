@@ -20,7 +20,10 @@ type Props = {
 export function ReelCard({ reel, active, autoplay, muted, volume, onToggleMute, onVolumeChange, speed, onSpeedChange }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
+  const [buffering, setBuffering] = useState(false);
+  const [playbackError, setPlaybackError] = useState(false);
   const [progress, setProgress] = useState(0);
+  const resumeAt = useRef(0);
   const [liked, setLiked] = useState(reel.likedByMe);
   const [likeCount, setLikeCount] = useState(reel.likeCount);
   const [commentCount, setCommentCount] = useState(reel.commentCount);
@@ -98,8 +101,17 @@ export function ReelCard({ reel, active, autoplay, muted, volume, onToggleMute, 
   useEffect(() => {
     const el = video.current;
     if (!el) return;
-    if (active && autoplay) el.play().catch(() => setPlaying(false)); // A browser may still refuse; the play button remains.
-    if (!active) el.pause();
+    if (!active) {
+      window.clearTimeout(tapTimer.current);
+      lastTap.current = 0;
+      el.pause();
+      if (el.currentSrc) el.load(); // Release the stream when this reel leaves view.
+      setPlaying(false);
+      setBuffering(false);
+      setPlaybackError(false);
+    } else if (autoplay) {
+      void el.play().catch(() => {}); // Some browsers require a tap. Media events drive the playback UI.
+    }
   }, [active, autoplay]);
 
   useEffect(() => { if (video.current) video.current.volume = volume; }, [volume]);
@@ -110,8 +122,12 @@ export function ReelCard({ reel, active, autoplay, muted, volume, onToggleMute, 
 
   const togglePlay = () => {
     const el = video.current;
-    if (!el) return;
-    if (el.paused) el.play().catch(() => setPlaying(false));
+    if (!el || !active) return;
+    if (el.error) {
+      setPlaybackError(false);
+      el.load();
+    }
+    if (el.paused) void el.play().catch(() => {});
     else el.pause();
   };
 
@@ -137,19 +153,32 @@ export function ReelCard({ reel, active, autoplay, muted, volume, onToggleMute, 
           <video
             ref={video}
             className="rl-video"
-            src={apiAsset(reel.videoUrl)}
+            src={active ? apiAsset(reel.videoUrl) : undefined}
             poster={reel.posterUrl ? apiAsset(reel.posterUrl) : undefined}
             muted={muted}
             loop
             playsInline
-            preload={active ? 'auto' : 'metadata'}
+            preload={active ? 'auto' : 'none'}
             controlsList="nodownload"
             disablePictureInPicture
             onContextMenu={(e) => e.preventDefault()}
-            onLoadedMetadata={(e) => { e.currentTarget.playbackRate = speed; e.currentTarget.volume = volume; }}
+            onLoadedMetadata={(e) => {
+              const el = e.currentTarget;
+              el.playbackRate = speed;
+              el.volume = volume;
+              if (resumeAt.current > 0 && resumeAt.current < el.duration) el.currentTime = resumeAt.current;
+            }}
             onPlay={() => setPlaying(true)}
-            onPause={() => setPlaying(false)}
-            onTimeUpdate={(e) => { const v = e.currentTarget; setProgress(v.duration ? v.currentTime / v.duration : 0); }}
+            onPlaying={() => { setBuffering(false); setPlaybackError(false); }}
+            onWaiting={(e) => { if (active && !e.currentTarget.paused) setBuffering(true); }}
+            onPause={() => { setPlaying(false); setBuffering(false); }}
+            onError={() => { if (active) { setPlaybackError(true); setPlaying(false); setBuffering(false); } }}
+            onTimeUpdate={(e) => {
+              const v = e.currentTarget;
+              if (!active || !Number.isFinite(v.duration) || v.duration <= 0) return;
+              resumeAt.current = v.currentTime;
+              setProgress(v.currentTime / v.duration);
+            }}
             onClick={tapVideo}
             aria-label={`${reel.title} video. Tap to play or pause, double-tap to like.`}
           />
@@ -157,6 +186,11 @@ export function ReelCard({ reel, active, autoplay, muted, volume, onToggleMute, 
         <button type="button" className={`rl-center ${playing ? 'is-playing' : ''}`} onClick={togglePlay} aria-label={playing ? 'Pause' : 'Play'} data-testid="button-reel-play">
           {playing ? <Pause className="h-8 w-8" fill="currentColor" /> : <Play className="ml-1 h-8 w-8" fill="currentColor" />}
         </button>
+        {active && (buffering || playbackError) && (
+          <p role="status" className="pointer-events-none absolute inset-x-4 top-[65%] z-10 mx-auto w-fit rounded-lg bg-black/75 px-3 py-2 text-center text-sm text-white">
+            {playbackError ? 'Video could not load. Press Play to retry.' : 'Loading video…'}
+          </p>
+        )}
         {/* Top left: sound (the button mutes; pointing at it opens a volume bar), then playback speed. */}
         <div className="rl-controls">
         <div className="rl-sound" data-testid="reel-sound">

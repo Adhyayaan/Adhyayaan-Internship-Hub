@@ -61,8 +61,8 @@ export async function putContentAsset(name: string, bytes: Buffer) {
 }
 
 /** Streams stored bytes with byte-range support (video seeking). The caller has already checked access and set cache headers. */
-export async function sendContentObject(req: Request, res: Response, asset: { storageKey: string; contentType: string; size: number }) {
-  if (contentOnS3(asset.storageKey)) { await sendS3Object(req, res, asset.storageKey, asset.contentType, asset.size); return; }
+export async function sendContentObject(req: Request, res: Response, asset: { storageKey: string; contentType: string; size: number }, options?: { limitOpenEndedRange?: boolean }) {
+  if (contentOnS3(asset.storageKey)) { await sendS3Object(req, res, asset.storageKey, asset.contentType, asset.size, options); return; }
   const file = await contentFilePath(asset.storageKey);
   // The path is ours (a content hash), and dev storage sits under .local.
   await new Promise<void>((resolve, reject) => res.type(asset.contentType).sendFile(file, { dotfiles: "allow" }, (error) => (error ? reject(error) : resolve())));

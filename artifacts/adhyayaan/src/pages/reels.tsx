@@ -67,7 +67,11 @@ export default function ReelsPage() {
     const root = feed.current;
     if (!root) return;
     const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) if (entry.isIntersecting) setActive(Number((entry.target as HTMLElement).dataset.index));
+      for (const entry of entries) {
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+          setActive(Number((entry.target as HTMLElement).dataset.index));
+        }
+      }
     }, { root, threshold: 0.6 });
     root.querySelectorAll<HTMLElement>('[data-index]').forEach((el) => observer.observe(el));
     return () => observer.disconnect();
