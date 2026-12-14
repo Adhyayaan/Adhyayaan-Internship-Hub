@@ -204,7 +204,7 @@ router.get("/reels/:id/:file", requireReelViewer, async (req, res): Promise<void
     res.set("Cache-Control", "private, max-age=3600").set("X-Content-Type-Options", "nosniff");
     await sendContentObject(req, res, file === "video"
       ? { storageKey, contentType: reel.contentType ?? "video/mp4", size: reel.size ?? 0 }
-      : { storageKey, contentType: "image/jpeg", size: 0 });
+      : { storageKey, contentType: "image/jpeg", size: 0 }, { limitOpenEndedRange: file !== "video" });
   } catch (error) {
     req.log.error({ err: error, reelId: reel.id, file }, "Reel could not be loaded");
     if (res.headersSent) { res.destroy(); return; }

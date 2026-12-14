@@ -71,15 +71,16 @@ export function boundedRange(value: string | undefined, chunk = VIDEO_CHUNK_BYTE
 }
 
 /** Streams an object to the response, honouring Range and If-None-Match. The caller has already checked access. */
-export async function sendS3Object(req: Request, res: Response, key: string, contentType: string, size: number) {
+export async function sendS3Object(req: Request, res: Response, key: string, contentType: string, size: number, { limitOpenEndedRange = true } = {}) {
   const controller = new AbortController();
   // Bound the wait for S3 to answer; once bytes flow, only socket inactivity ends the request.
   const firstByte = setTimeout(() => controller.abort(), 15_000);
   res.on("close", () => controller.abort());
   let out: GetObjectCommandOutput;
   try {
+    const range = req.get("range");
     out = await s3().send(new GetObjectCommand({
-      Bucket: bucket(), Key: key, Range: boundedRange(req.get("range")), IfNoneMatch: req.get("if-none-match") || undefined,
+      Bucket: bucket(), Key: key, Range: limitOpenEndedRange ? boundedRange(range) : singleRange(range), IfNoneMatch: req.get("if-none-match") || undefined,
     }), { abortSignal: controller.signal });
   } catch (error) {
     const status = statusOf(error);
