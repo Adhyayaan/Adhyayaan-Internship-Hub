@@ -3,8 +3,8 @@ import { Link, useParams } from 'wouter';
 import { useForm } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BookOpenCheck, ClipboardList, ExternalLink, GraduationCap, ListChecks,
-  Search, SlidersHorizontal, Trash2,
+  ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BookOpenCheck, Check, ClipboardList, ExternalLink, GraduationCap, ListChecks,
+  Search, SlidersHorizontal, Trash2, X,
 } from 'lucide-react';
 import {
   getGetJobhuntExamQueryKey, getGetJobhuntInsightsQueryKey, getGetJobhuntJobQueryKey, getGetJobhuntJobSyllabusQueryKey,
@@ -23,7 +23,7 @@ import { ErrorPanel } from '@/components/app/bits';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { KpiCard, Panel } from '@/components/dashboard/parts';
 import {
-  BarList, ColumnChart, DeadlineChip, EmptyNotice, JobCard, LoadingRows, MatchBadge, PageFrame, PHASES, SectionTitle,
+  BarList, ColumnChart, DeadlineChip, EligibilityChip, EmptyNotice, JobCard, LoadingRows, MatchBadge, PageFrame, PHASES, SectionHeading, SectionTitle,
   STATUS_LABELS, VerificationChip, dateFor, eligibilityLabel, labelFor, lifecycleLabel, shortDate, textOr,
 } from '@/components/jobhunt/ui';
 import { NoticeSyllabusView } from '@/components/jobhunt/syllabus';
@@ -81,75 +81,96 @@ export function JobHuntHome() {
   const applied = data?.pipeline.filter((stage) => !['interested', 'planning', 'started', 'withdrawn'].includes(stage.status)).reduce((sum, stage) => sum + stage.count, 0) ?? 0;
   const tracked = data?.pipeline.reduce((sum, stage) => sum + stage.count, 0) ?? 0;
 
-  return <PageFrame>
-    <SectionTitle kicker="JobHunt · Overview" title={<>Welcome{firstName ? `, ${firstName}` : ''}.</>}
-      sub="Your public-service job search at a glance: what fits you, what closes soon and what to study."
-      aside={<><Button asChild variant="outline"><Link href="/jobhunt/syllabus" data-testid="link-overview-syllabus"><BookOpenCheck className="mr-2 h-4 w-4" />Study map</Link></Button><Button asChild><Link href="/jobhunt/jobs" data-testid="link-browse-jobs"><Search className="mr-2 h-4 w-4" />Discover notices</Link></Button></>} />
+  const savedCount = saved.data?.savedJobs.length ?? 0;
+  const profileHref = profile.data?.qualifications.length ? '/jobhunt/profile' : '/jobhunt/onboarding';
+  const steps = profile.data && saved.data && data ? [
+    { done: completeness >= 80, title: completeness >= 80 ? 'Your profile is ready' : `Complete your profile (${completeness}% done)`, body: 'Your qualifications, category and preferences decide which notices match you.', href: profileHref, action: profile.data.qualifications.length ? 'Complete your profile' : 'Set up your profile', testId: 'link-complete-career-profile' },
+    { done: savedCount > 0, title: savedCount ? `${savedCount} notice${savedCount === 1 ? '' : 's'} saved` : 'Save the notices you plan to apply for', body: 'Each saved notice gets a syllabus, and they combine into one study map.', href: '/jobhunt/jobs', action: 'Discover notices', testId: 'link-step-discover' },
+    { done: tracked > 0, title: tracked ? `${tracked} application${tracked === 1 ? '' : 's'} tracked` : 'Track an application', body: 'Record your form date, reference number and each stage after you apply.', href: tracked ? '/jobhunt/applications' : '/jobhunt/saved', action: tracked ? 'Open tracker' : 'Open saved notices', testId: 'link-step-track' },
+  ] : null;
+  const stepsDone = steps?.filter((s) => s.done).length ?? 0;
+  const nextStep = steps?.findIndex((s) => !s.done) ?? -1;
+  const hasDeadlineChart = !!data?.deadlineWeeks.some((week) => week.count);
 
-    {profile.data && completeness < 80 && <section className="jobhunt-panel mb-6 flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5" data-testid="panel-career-profile">
-      <div className="min-w-0 flex-1">
-        <p className="font-semibold text-primary">Your profile is {completeness}% complete</p>
-        <p className="mt-0.5 text-sm text-muted-foreground">Matches and eligibility checks get sharper with your qualifications, category and preferences.</p>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-label="Profile completeness" aria-valuenow={completeness} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-accent" style={{ width: `${completeness}%` }} /></div>
+  return <PageFrame>
+    <SectionTitle kicker="JobHunt" title={<>Welcome{firstName ? `, ${firstName}` : ''}</>}
+      sub="Government jobs that fit you, the last dates to watch and what to study next."
+      aside={<><Button asChild variant="outline" className="min-h-11"><Link href="/jobhunt/syllabus" data-testid="link-overview-syllabus"><BookOpenCheck className="mr-2 h-4 w-4" />Study map</Link></Button><Button asChild className="min-h-11"><Link href="/jobhunt/jobs" data-testid="link-browse-jobs"><Search className="mr-2 h-4 w-4" />Find jobs</Link></Button></>} />
+
+    {steps && stepsDone < steps.length && <section className="jobhunt-panel mb-6 overflow-hidden" aria-labelledby="getting-started" data-testid="panel-career-profile">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
+        <div><h2 id="getting-started" className="font-display text-lg font-bold text-primary">Get started with JobHunt</h2><p className="text-sm text-muted-foreground">{stepsDone} of {steps.length} steps done</p></div>
+        <div className="flex gap-1" aria-hidden>{steps.map((s, i) => <span key={i} className={`h-1.5 w-8 rounded-full ${s.done ? 'bg-[hsl(var(--ledger))]' : 'bg-secondary'}`} />)}</div>
       </div>
-      <Button asChild className="shrink-0"><Link href={profile.data.qualifications.length ? '/jobhunt/profile' : '/jobhunt/onboarding'} data-testid="link-complete-career-profile">{profile.data.qualifications.length ? 'Complete your profile' : 'Set up your profile'}<ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
+      <ol className="divide-y divide-border">{steps.map((step, i) => <li key={step.testId} className={`flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-5 ${i === nextStep ? 'bg-accent/[0.04]' : ''}`}>
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold ${step.done ? 'bg-[hsl(var(--ledger))] text-white' : i === nextStep ? 'bg-primary text-primary-foreground' : 'border border-border text-muted-foreground'}`}>{step.done ? <Check className="h-4 w-4" aria-label="Done" /> : i + 1}</span>
+          <div className="min-w-0"><p className={`font-semibold ${step.done ? 'text-foreground/70' : 'text-primary'}`}>{step.title}</p><p className="mt-0.5 text-sm text-muted-foreground">{step.body}</p>
+            {i === 0 && !step.done && <div className="mt-2 h-1.5 max-w-xs overflow-hidden rounded-full bg-secondary" role="progressbar" aria-label="Profile completeness" aria-valuenow={completeness} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-accent" style={{ width: `${completeness}%` }} /></div>}
+          </div>
+        </div>
+        {!step.done && <Button asChild variant={i === nextStep ? 'default' : 'outline'} className="min-h-11 shrink-0 sm:ml-4"><Link href={step.href} data-testid={step.testId}>{step.action}<ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
+      </li>)}</ol>
     </section>}
 
     {insights.error ? <ErrorPanel error={insights.error} onRetry={() => insights.refetch()} /> : <>
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5" data-testid="panel-jobhunt-kpis">
+      <div className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 md:[&>*:last-child]:col-span-1" data-testid="panel-jobhunt-kpis">
         <KpiCard testId="kpi-recommended" label="Recommended for you" value={data?.recommendedCount ?? '—'} context={data ? `of ${data.actionableCount.toLocaleString('en-IN')} open notices` : undefined} />
         <KpiCard testId="kpi-closing" label="Closing this week" value={data?.closingThisWeekCount ?? '—'} context="recommended notices" valueClass={data?.closingThisWeekCount ? 'text-[hsl(12_70%_38%)]' : 'text-primary'} />
         <KpiCard testId="kpi-new" label="New this week" value={data?.newThisWeekCount ?? '—'} context="recommended notices" />
-        <KpiCard testId="kpi-saved" label="Saved notices" value={saved.data?.savedJobs.length ?? '—'} context={<Link href="/jobhunt/saved" className="font-semibold text-primary hover:underline">Open list</Link>} />
+        <KpiCard testId="kpi-saved" label="Saved notices" value={saved.data ? savedCount : '—'} context={<Link href="/jobhunt/saved" className="font-semibold text-primary hover:underline">Open list</Link>} />
         <KpiCard testId="kpi-applied" label="Applications sent" value={applied} context={`${tracked} in your tracker`} />
       </div>
 
-      <div className="mb-6 grid gap-4 lg:grid-cols-[1.25fr_1fr]">
-        <Panel title="Recommended notices closing" sub="Last dates in each of the next 8 weeks" testId="panel-deadline-weeks">
-          {data ? data.deadlineWeeks.some((week) => week.count)
-            ? <ColumnChart label="Recommended notices closing per week" data={data.deadlineWeeks.map((week) => ({ key: week.weekStart, label: shortDate(week.weekStart), value: week.count, detail: `${week.count} notice${week.count === 1 ? '' : 's'} closing from ${shortDate(week.weekStart)}` }))} />
-            : <p className="py-10 text-center text-sm text-muted-foreground">No recommended notice has a last date in the next 8 weeks.</p>
-            : <LoadingRows count={1} />}
-        </Panel>
-        <Panel title="How open notices match you" sub="Every notice you can still act on, by profile match" testId="panel-match-bands">
-          {data ? <BarList label="Open notices by match" total={Math.max(1, data.actionableCount)} rows={data.matchBands.map((band) => ({ key: band.label, label: band.label, value: band.count, detail: `${band.count} notices` }))} /> : <LoadingRows count={1} />}
-        </Panel>
+      <div className="mb-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <section className="min-w-0" aria-labelledby="best-matches">
+          <SectionHeading id="best-matches" title="Best matches for you" sub="Open notices, closest to your profile first"
+            aside={<Button variant="ghost" asChild className="min-h-10"><Link href="/jobhunt/recommended" data-testid="link-all-recommendations">See all<ArrowRight className="ml-1.5 h-4 w-4" /></Link></Button>} />
+          {top.isLoading ? <LoadingRows /> : top.error ? <ErrorPanel error={top.error} onRetry={() => top.refetch()} /> : top.data?.jobs.length
+            ? <div className="space-y-3">{top.data.jobs.slice(0, 5).map((job) => <JobCard key={job.id} job={job} onSave={() => toggle(job)} saving={pending === job.id} />)}</div>
+            : <EmptyNotice title="Your matches will appear here" body="No open notice matches your profile closely yet. Add your qualifications and preferences, or look through every notice." href="/jobhunt/jobs" action="Find jobs" />}
+        </section>
+
+        <div className="min-w-0 space-y-4">
+          <Panel title="Your next last dates" sub="Saved and tracked notices" testId="panel-my-deadlines">
+            {data?.upcomingDeadlines.length ? <ul className="-mx-1 divide-y divide-border">{data.upcomingDeadlines.map((entry) => <li key={entry.jobId}>
+              <Link href={`/jobhunt/jobs/${entry.jobId}`} className="block rounded-md px-1 py-2.5 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="line-clamp-2 text-sm font-semibold text-primary">{entry.title}</span>
+                <span className="mt-0.5 block truncate text-xs text-muted-foreground">{entry.authority}{entry.applicationStatus ? ` · ${STATUS_LABELS[entry.applicationStatus] ?? labelFor(entry.applicationStatus)}` : ''}</span>
+                <span className="mt-1.5 block"><DeadlineChip date={entry.closeDate} /></span>
+              </Link>
+            </li>)}</ul> : <p className="text-sm leading-6 text-muted-foreground">{data ? 'Save or track notices and their last dates will be listed here, nearest first.' : 'Loading…'}</p>}
+          </Panel>
+          <Panel title="Application journey" sub="Your own updates in the tracker" aside={<Button asChild size="sm" variant="ghost"><Link href="/jobhunt/applications">Open<ArrowRight className="ml-1 h-4 w-4" /></Link></Button>} testId="panel-pipeline">
+            <ol className="grid grid-cols-4 gap-1.5">{PHASES.map((phase) => {
+              const count = data?.pipeline.filter((stage) => (phase.statuses as readonly string[]).includes(stage.status)).reduce((sum, stage) => sum + stage.count, 0) ?? 0;
+              return <li key={phase.id} className="min-w-0 rounded-lg bg-secondary/60 px-1.5 py-2.5 text-center"><p className="font-display text-xl font-bold tabular-nums text-primary">{count}</p><p className="truncate text-[11px] font-semibold text-muted-foreground">{phase.label}</p></li>;
+            })}</ol>
+          </Panel>
+          <Panel title="Your study map" sub="One syllabus for every saved notice" aside={<Button asChild size="sm" variant="ghost"><Link href="/jobhunt/syllabus" data-testid="link-study-map">Open<ArrowRight className="ml-1 h-4 w-4" /></Link></Button>} testId="panel-study-map">
+            {syllabus.data?.items.length ? <div className="grid grid-cols-3 gap-1.5 text-center">
+              {[['Notices', syllabus.data.items.length], ['Topics', syllabus.data.topicCount], ['Shared', syllabus.data.sharedTopicCount]].map(([label, value]) => <div key={label} className="rounded-lg bg-secondary/60 px-1.5 py-2.5"><p className="font-display text-xl font-bold tabular-nums text-primary">{value}</p><p className="text-[11px] font-semibold text-muted-foreground">{label}</p></div>)}
+              <p className="col-span-3 mt-1 text-left text-xs text-muted-foreground">“Shared” topics appear in two or more of your exams.{syllabus.data.preparingCount > 0 ? ` Preparing ${syllabus.data.preparingCount} more syllabus${syllabus.data.preparingCount === 1 ? '' : 'es'}…` : ''}</p>
+            </div> : <p className="text-sm leading-6 text-muted-foreground">Save notices you want to apply for. Their syllabi combine here into one study plan, with the topics most exams share first.</p>}
+          </Panel>
+        </div>
       </div>
 
-      <div className="mb-6 grid gap-4 lg:grid-cols-3">
-        <Panel title="Your next deadlines" sub="Saved and tracked notices" className="lg:col-span-2" testId="panel-my-deadlines">
-          {data?.upcomingDeadlines.length ? <ul className="divide-y divide-border">{data.upcomingDeadlines.map((entry) => <li key={entry.jobId}>
-            <Link href={`/jobhunt/jobs/${entry.jobId}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-1 py-2.5 hover:bg-secondary/60">
-              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-primary">{entry.title}</span><span className="block truncate text-xs text-muted-foreground">{entry.authority}{entry.applicationStatus ? ` · ${STATUS_LABELS[entry.applicationStatus] ?? labelFor(entry.applicationStatus)}` : ''}</span></span>
-              <DeadlineChip date={entry.closeDate} />
-            </Link>
-          </li>)}</ul> : <p className="py-6 text-center text-sm text-muted-foreground">{data ? 'Save or track notices to see their last dates here.' : 'Loading…'}</p>}
-        </Panel>
-        <Panel title="Top sectors for you" sub="Among recommended notices" testId="panel-top-sectors">
-          {data?.topSectors.length ? <BarList label="Recommended notices by sector" rows={data.topSectors.map((row) => ({ key: row.sector, label: labelFor(row.sector), value: row.count, detail: `${row.count} notices` }))} /> : <p className="py-6 text-center text-sm text-muted-foreground">{data ? 'Complete your profile to see where you fit best.' : 'Loading…'}</p>}
-        </Panel>
-      </div>
-
-      <div className="mb-8 grid gap-4 lg:grid-cols-2">
-        <Panel title="Application journey" sub="Your own updates in the tracker" aside={<Button asChild size="sm" variant="ghost"><Link href="/jobhunt/applications">Open tracker<ArrowRight className="ml-1 h-4 w-4" /></Link></Button>} testId="panel-pipeline">
-          <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">{PHASES.map((phase, i) => {
-            const count = data?.pipeline.filter((stage) => (phase.statuses as readonly string[]).includes(stage.status)).reduce((sum, stage) => sum + stage.count, 0) ?? 0;
-            return <li key={phase.id} className="rounded-lg bg-secondary/60 p-3"><p className="font-mono text-[10px] uppercase tracking-wider text-accent">Step {i + 1}</p><p className="mt-0.5 text-sm font-semibold">{phase.label}</p><p className="mt-1 font-display text-2xl font-bold tabular-nums text-primary">{count}</p></li>;
-          })}</ol>
-        </Panel>
-        <Panel title="Your study map" sub="One syllabus across every saved notice" aside={<Button asChild size="sm" variant="ghost"><Link href="/jobhunt/syllabus" data-testid="link-study-map">Open<ArrowRight className="ml-1 h-4 w-4" /></Link></Button>} testId="panel-study-map">
-          {syllabus.data?.items.length ? <div className="grid grid-cols-3 gap-2 text-center">
-            {[['Saved notices', syllabus.data.items.length], ['Topics to study', syllabus.data.topicCount], ['Shared by 2+ exams', syllabus.data.sharedTopicCount]].map(([label, value]) => <div key={label} className="rounded-lg bg-secondary/60 p-3"><p className="font-display text-2xl font-bold tabular-nums text-primary">{value}</p><p className="text-xs text-muted-foreground">{label}</p></div>)}
-            {syllabus.data.preparingCount > 0 && <p className="col-span-3 text-xs text-muted-foreground">Preparing {syllabus.data.preparingCount} more syllabus{syllabus.data.preparingCount === 1 ? '' : 'es'}…</p>}
-          </div> : <p className="py-4 text-sm text-muted-foreground">Save notices you want to apply for. Their syllabi combine here into one study plan, with the topics most exams share first.</p>}
-        </Panel>
-      </div>
+      {data && data.actionableCount > 0 && <section aria-labelledby="jobhunt-insights">
+        <SectionHeading id="jobhunt-insights" title="Where you stand" sub="Built from the open notices and your profile" />
+        <div className={`grid gap-4 ${hasDeadlineChart || data.topSectors.length ? 'lg:grid-cols-2' : ''}`}>
+          {hasDeadlineChart && <Panel title="Recommended notices closing" sub="Last dates in each of the next 8 weeks" testId="panel-deadline-weeks">
+            <ColumnChart label="Recommended notices closing per week" data={data.deadlineWeeks.map((week) => ({ key: week.weekStart, label: shortDate(week.weekStart), value: week.count, detail: `${week.count} notice${week.count === 1 ? '' : 's'} closing from ${shortDate(week.weekStart)}` }))} />
+          </Panel>}
+          <Panel title="How open notices match you" sub="Every notice you can still act on, by profile match" testId="panel-match-bands">
+            <BarList label="Open notices by match" total={Math.max(1, data.actionableCount)} rows={data.matchBands.map((band) => ({ key: band.label, label: band.label, value: band.count, detail: `${band.count} notices` }))} />
+          </Panel>
+          {data.topSectors.length > 0 && <Panel title="Top sectors for you" sub="Among recommended notices" testId="panel-top-sectors">
+            <BarList label="Recommended notices by sector" rows={data.topSectors.map((row) => ({ key: row.sector, label: labelFor(row.sector), value: row.count, detail: `${row.count} notices` }))} />
+          </Panel>}
+        </div>
+      </section>}
     </>}
-
-    <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><h2 className="font-display text-2xl font-bold text-primary">Best matches right now</h2><Button variant="outline" asChild><Link href="/jobhunt/recommended" data-testid="link-all-recommendations">All recommendations<ArrowRight className="ml-2 h-4 w-4" /></Link></Button></div>
-    {top.isLoading ? <LoadingRows /> : top.error ? <ErrorPanel error={top.error} onRetry={() => top.refetch()} /> : top.data?.jobs.length
-      ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{top.data.jobs.slice(0, 6).map((job) => <JobCard key={job.id} job={job} onSave={() => toggle(job)} saving={pending === job.id} />)}</div>
-      : <EmptyNotice title="Matches will appear here" body="No open notice matches your profile closely yet. Add your qualifications and preferences, or browse every notice." href="/jobhunt/jobs" action="Discover notices" />}
   </PageFrame>;
 }
 
@@ -163,6 +184,11 @@ const VIEWS: { value: View; label: string }[] = [
   { value: 'recommended', label: 'Recommended' }, { value: 'eligible', label: 'You can apply' }, { value: 'potential', label: 'Needs a check' },
   { value: 'upcoming', label: 'Opening soon' }, { value: 'future', label: 'After your course' }, { value: 'all', label: 'All notices' },
 ];
+const LIFECYCLE_OPTIONS: { value: Exclude<LifecycleFilter, ''>; label: string }[] = [
+  { value: 'upcoming', label: 'Opening soon' }, { value: 'open', label: 'Applications open' }, { value: 'unknown', label: 'Dates not confirmed' },
+  { value: 'closed', label: 'Closed' }, { value: 'exam_announced', label: 'Exam announced' }, { value: 'completed', label: 'Completed' },
+  { value: 'cancelled', label: 'Cancelled' }, { value: 'archived', label: 'Archived' },
+];
 
 export function JobHuntJobs({ recommended = false }: { recommended?: boolean }) {
   useTitle(recommended ? 'Recommended · JobHunt' : 'Discover · JobHunt');
@@ -172,7 +198,7 @@ export function JobHuntJobs({ recommended = false }: { recommended?: boolean }) 
   const [sector, setSector] = useState('');
   const [view, setView] = useState<View>(recommended ? 'recommended' : 'all');
   const [page, setPage] = useState(1);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
   const params = useMemo(() => ({ page, view, ...(search ? { search } : {}), ...(state ? { state } : {}), ...(sector ? { sector } : {}), ...(lifecycle ? { lifecycle } : {}) }), [page, view, search, state, sector, lifecycle]);
   const query = useListJobhuntJobs(params, { query: { queryKey: getListJobhuntJobsQueryKey(params), placeholderData: (previous) => previous } });
   const profile = useGetJobhuntProfile({ query: { queryKey: getGetJobhuntProfileQueryKey() } });
@@ -181,32 +207,57 @@ export function JobHuntJobs({ recommended = false }: { recommended?: boolean }) 
   const activeFilters = [state, sector, lifecycle].filter(Boolean).length;
   const reset = (apply: () => void) => { apply(); setPage(1); };
   const pages = query.data ? Math.max(1, Math.ceil(query.data.matchCount / query.data.pageSize)) : 1;
+  const goTo = (next: number) => { setPage(next); window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+  const first = query.data ? (page - 1) * query.data.pageSize + 1 : 0;
+  const last = query.data ? Math.min(query.data.matchCount, page * query.data.pageSize) : 0;
+  const chips = [
+    state && { key: 'state', label: state, clear: () => setState('') },
+    sector && { key: 'sector', label: `Sector: ${sector}`, clear: () => setSector('') },
+    lifecycle && { key: 'lifecycle', label: LIFECYCLE_OPTIONS.find((o) => o.value === lifecycle)?.label ?? lifecycle, clear: () => setLifecycle('') },
+  ].filter(Boolean) as { key: string; label: string; clear: () => void }[];
 
   return <PageFrame>
-    <SectionTitle kicker="JobHunt · Discover" title="Find notices that fit you" sub="Official central, state and Union Territory notices, ordered by how well they match your profile." />
-    <section className="jobhunt-panel mb-5 p-3 sm:p-4" aria-label="Search notices">
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <label className="relative min-w-0 flex-1"><span className="sr-only">Search notices</span><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" aria-hidden /><Input className="min-h-10 pl-9" value={search} onChange={(e) => reset(() => setSearch(e.target.value))} placeholder="Role, authority or notice number" data-testid="input-job-search" /></label>
-        <Button type="button" variant={filtersOpen || activeFilters ? 'secondary' : 'outline'} className="min-h-10" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} data-testid="button-toggle-filters"><SlidersHorizontal className="mr-2 h-4 w-4" />Filters{activeFilters ? ` · ${activeFilters}` : ''}</Button>
+    <SectionTitle kicker="JobHunt · Discover" title="Find government jobs" sub="Official central, state and Union Territory notices, with the ones that best fit your profile first." />
+    <section className="jobhunt-panel mb-4 p-3 sm:p-4" aria-label="Search and filter notices">
+      <div className="flex gap-2">
+        <label className="relative min-w-0 flex-1"><span className="sr-only">Search notices</span><Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input type="search" className="min-h-11 bg-white pl-10 text-[15px]" value={search} onChange={(e) => reset(() => setSearch(e.target.value))} placeholder="Post, authority or notice no." data-testid="input-job-search" /></label>
+        <Button type="button" variant={filtersOpen || activeFilters ? 'secondary' : 'outline'} className="min-h-11 shrink-0 px-3 sm:px-4" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} aria-controls="job-filters" data-testid="button-toggle-filters">
+          <SlidersHorizontal className="h-4 w-4 sm:mr-2" aria-hidden /><span className="sr-only sm:not-sr-only">Filters</span>{activeFilters ? <span className="ml-1.5 rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground">{activeFilters}</span> : null}
+        </Button>
       </div>
-      <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1" role="radiogroup" aria-label="Show">
-        {VIEWS.map((option) => <button key={option.value} type="button" role="radio" aria-checked={view === option.value} onClick={() => reset(() => setView(option.value))} data-testid={`chip-view-${option.value}`}
-          className={`min-h-9 shrink-0 rounded-full border px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${view === option.value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:text-primary'}`}>{option.label}</button>)}
-      </div>
-      {filtersOpen && <div className="mt-3 grid gap-3 border-t border-border pt-3 md:grid-cols-3">
+      {filtersOpen && <div id="job-filters" className="mt-3 grid gap-3 border-t border-border pt-3 sm:grid-cols-3">
         <label className="jobhunt-label">State or Union Territory<div className="jobhunt-field"><select value={state} onChange={(e) => reset(() => setState(e.target.value))} className={selectClass} data-testid="select-job-state"><option value="">All India</option>{indiaStates.map((place) => <option key={place} value={place}>{place}</option>)}</select></div></label>
-        <label className="jobhunt-label">Sector<div className="jobhunt-field"><Input value={sector} onChange={(e) => reset(() => setSector(e.target.value))} placeholder="For example, education" data-testid="input-job-sector" /></div></label>
-        <label className="jobhunt-label">Application stage<div className="jobhunt-field"><select value={lifecycle} onChange={(e) => reset(() => setLifecycle(e.target.value as LifecycleFilter))} className={selectClass} data-testid="select-job-lifecycle"><option value="">Any stage</option><option value="upcoming">Opening soon</option><option value="open">Applications open</option><option value="unknown">Dates not confirmed</option><option value="closed">Closed</option><option value="exam_announced">Exam announced</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="archived">Archived</option></select></div></label>
-        {activeFilters > 0 && <Button type="button" variant="ghost" className="w-fit md:col-span-3" onClick={() => reset(() => { setState(''); setSector(''); setLifecycle(''); })}>Clear filters</Button>}
+        <label className="jobhunt-label">Application stage<div className="jobhunt-field"><select value={lifecycle} onChange={(e) => reset(() => setLifecycle(e.target.value as LifecycleFilter))} className={selectClass} data-testid="select-job-lifecycle"><option value="">Any stage</option>{LIFECYCLE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div></label>
+        <label className="jobhunt-label">Sector<div className="jobhunt-field"><Input className="min-h-10" value={sector} onChange={(e) => reset(() => setSector(e.target.value))} placeholder="For example, education" data-testid="input-job-sector" /></div></label>
       </div>}
     </section>
-    {missing.length > 0 && <div className="mb-4 flex flex-col gap-3 rounded-xl border border-accent/30 bg-accent/5 p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="panel-profile-nudge"><p className="text-sm leading-6"><strong className="text-primary">Sharpen your matches.</strong> Add your {missing.join(', ')} so reserved posts are matched correctly.</p><Button asChild variant="outline" className="min-h-10 shrink-0"><Link href={`/jobhunt/profile?step=${missing.includes('qualifications') && missing.length === 1 ? 'qualifications' : 'eligibility'}`} data-testid="link-profile-nudge">Complete profile<ArrowRight className="ml-2 h-4 w-4" /></Link></Button></div>}
-    <p className="mb-3 text-sm text-muted-foreground" data-testid="text-job-result-count" aria-live="polite">{query.data ? <><strong className="text-foreground">{query.data.matchCount.toLocaleString('en-IN')}</strong> notices · best matches first</> : 'Searching…'}</p>
+
+    <div className="-mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="radiogroup" aria-label="Show">
+      <div className="flex w-max gap-1.5">{VIEWS.map((option) => <button key={option.value} type="button" role="radio" aria-checked={view === option.value} onClick={() => reset(() => setView(option.value))} data-testid={`chip-view-${option.value}`}
+        className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${view === option.value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground/75 hover:border-primary/40 hover:text-primary'}`}>
+        {view === option.value && <Check className="h-3.5 w-3.5" aria-hidden />}{option.label}</button>)}</div>
+    </div>
+
+    {missing.length > 0 && <div className="mb-4 flex flex-col gap-3 rounded-xl border border-accent/30 bg-accent/5 p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="panel-profile-nudge"><p className="text-sm leading-6"><strong className="text-primary">Get better matches.</strong> Add your {missing.join(', ')} so posts reserved for you are matched correctly.</p><Button asChild variant="outline" className="min-h-10 shrink-0 bg-card"><Link href={`/jobhunt/profile?step=${missing.includes('qualifications') && missing.length === 1 ? 'qualifications' : 'eligibility'}`} data-testid="link-profile-nudge">Complete profile<ArrowRight className="ml-2 h-4 w-4" /></Link></Button></div>}
+
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <p className="text-sm text-muted-foreground" data-testid="text-job-result-count" aria-live="polite">{query.data ? query.data.matchCount ? <>Showing <strong className="text-foreground">{first.toLocaleString('en-IN')}–{last.toLocaleString('en-IN')}</strong> of <strong className="text-foreground">{query.data.matchCount.toLocaleString('en-IN')}</strong> notices · best match first</> : 'No notices found' : 'Searching…'}</p>
+      {chips.length > 0 && <ul className="flex flex-wrap gap-1.5" aria-label="Active filters">
+        {chips.map((chip) => <li key={chip.key}><button type="button" onClick={() => reset(chip.clear)} className="inline-flex min-h-8 items-center gap-1 rounded-full bg-primary/[0.07] px-3 text-xs font-semibold text-primary hover:bg-primary/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Remove filter ${chip.label}`}>{chip.label}<X className="h-3.5 w-3.5" aria-hidden /></button></li>)}
+        <li><button type="button" onClick={() => reset(() => { setState(''); setSector(''); setLifecycle(''); })} className="min-h-8 px-2 text-xs font-semibold text-muted-foreground underline-offset-4 hover:text-primary hover:underline">Clear all</button></li>
+      </ul>}
+    </div>
+
     {query.isLoading ? <LoadingRows /> : query.error ? <ErrorPanel error={query.error} onRetry={() => query.refetch()} /> : query.data?.jobs.length
-      ? <div className={`grid gap-4 md:grid-cols-2 xl:grid-cols-3 ${query.isFetching ? 'opacity-70' : ''}`}>{query.data.jobs.map((job) => <JobCard key={job.id} job={job} onSave={() => toggle(job)} saving={pending === job.id} />)}</div>
+      ? <div className={`space-y-3 transition-opacity ${query.isFetching ? 'opacity-60' : ''}`} aria-busy={query.isFetching}>{query.data.jobs.map((job) => <JobCard key={job.id} job={job} onSave={() => toggle(job)} saving={pending === job.id} />)}</div>
       : query.data && !query.data.verifiedCatalogueReady ? <EmptyNotice title="No official notices indexed yet" body="No approved source has returned a notice yet. We do not fill results with sample vacancies." />
-      : <EmptyNotice title="No notices match this view" body="Try another view, clear a filter or search with a shorter keyword." href="/jobhunt/profile" action="Review your profile" />}
-    {query.data && pages > 1 && <div className="mt-6 flex items-center justify-between gap-3"><Button variant="outline" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page <= 1} data-testid="button-jobs-previous">Previous</Button><span className="text-sm text-muted-foreground" data-testid="text-jobs-page">Page {page} of {pages}</span><Button variant="outline" onClick={() => setPage((value) => Math.min(pages, value + 1))} disabled={page >= pages} data-testid="button-jobs-next">Next</Button></div>}
+      : <EmptyNotice title="No notices match this view" body="Try another view, remove a filter or search with a shorter word." href="/jobhunt/profile" action="Review your profile" />}
+    {query.data && pages > 1 && <nav aria-label="Result pages" className="mt-6 flex items-center justify-between gap-3">
+      <Button variant="outline" className="min-h-11" onClick={() => goTo(Math.max(1, page - 1))} disabled={page <= 1} data-testid="button-jobs-previous"><ArrowLeft className="h-4 w-4 sm:mr-2" aria-hidden /><span className="sr-only sm:not-sr-only">Previous</span></Button>
+      <span className="text-sm text-muted-foreground" data-testid="text-jobs-page">Page <strong className="text-foreground">{page}</strong> of {pages}</span>
+      <Button variant="outline" className="min-h-11" onClick={() => goTo(Math.min(pages, page + 1))} disabled={page >= pages} data-testid="button-jobs-next"><span className="sr-only sm:not-sr-only">Next</span><ArrowRight className="h-4 w-4 sm:ml-2" aria-hidden /></Button>
+    </nav>}
   </PageFrame>;
 }
 
@@ -241,22 +292,24 @@ export function JobHuntJobDetail() {
   const saving = pending === job.id;
 
   return <PageFrame>
-    <Link href="/jobhunt/jobs" className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline" data-testid="link-back-jobs"><ArrowLeft className="h-4 w-4" />Discover</Link>
-    <header className="jobhunt-panel mb-5 p-5 sm:p-7">
-      <p className="break-words font-mono text-[11px] uppercase tracking-wider text-accent">{job.authority} · {job.state || 'All India'}</p>
-      <h1 className="mt-2 break-words font-display text-2xl font-bold text-primary sm:text-3xl">{job.title}</h1>
-      <p className="mt-1 break-words text-muted-foreground">{job.department || job.sector}</p>
-      <div className="mt-3 flex flex-wrap gap-1.5"><DeadlineChip date={job.lifecycle === 'upcoming' ? job.openDate : job.closeDate} lifecycle={job.lifecycle} /><span className="rounded-full border border-border px-2.5 py-1 text-xs font-semibold text-muted-foreground" data-testid="status-job-detail-lifecycle">{lifecycleLabel(job.lifecycle)}</span><VerificationChip job={job} /></div>
-      <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-border pt-4 sm:grid-cols-4">{[['Last date', dateFor(job.closeDate)], ['Vacancies', job.vacancies?.toLocaleString('en-IN') || 'Not stated'], ['Pay', textOr(job.payRange)], ['Application fee', job.applicationFee === null ? 'See notice' : `₹${job.applicationFee}`]].map(([k, v]) => <div key={k} className="min-w-0"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-0.5 break-words font-semibold">{v}</dd></div>)}</dl>
+    <Link href="/jobhunt/jobs" className="mb-4 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-primary hover:underline" data-testid="link-back-jobs"><ArrowLeft className="h-4 w-4" />Back to notices</Link>
+    <header className="jobhunt-panel mb-5 overflow-hidden">
+      <div className="p-5 sm:p-7">
+        <p className="break-words text-sm font-semibold text-accent">{job.authority}<span className="font-normal text-muted-foreground"> · {job.state || 'All India'}</span></p>
+        <h1 className={`mt-2 break-words font-display font-bold leading-tight text-primary ${job.title.length > 90 ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl'}`}>{job.title}</h1>
+        {(job.department || job.sector) && <p className="mt-1.5 break-words text-muted-foreground">{job.department || labelFor(job.sector)}</p>}
+        <div className="mt-4 flex flex-wrap gap-1.5">{(job.lifecycle === 'upcoming' ? job.openDate : job.closeDate) || job.lifecycle === 'open' || job.lifecycle === 'upcoming' ? <DeadlineChip date={job.lifecycle === 'upcoming' ? job.openDate : job.closeDate} lifecycle={job.lifecycle} /> : null}<span className="rounded-full border border-border px-2.5 py-1 text-xs font-semibold text-muted-foreground" data-testid="status-job-detail-lifecycle">{lifecycleLabel(job.lifecycle)}</span><EligibilityChip status={eligibility.status} /><VerificationChip job={job} /></div>
+      </div>
+      <dl className="grid grid-cols-2 divide-border border-t border-border bg-secondary/35 sm:grid-cols-4 sm:divide-x">{[['Last date', dateFor(job.closeDate)], ['Vacancies', job.vacancies?.toLocaleString('en-IN') || 'Not stated'], ['Pay', textOr(job.payRange)], ['Application fee', job.applicationFee === null ? 'See notice' : `₹${job.applicationFee}`]].map(([k, v]) => <div key={k} className="min-w-0 px-5 py-3.5 sm:px-6"><dt className="text-xs font-medium text-muted-foreground">{k}</dt><dd className="mt-0.5 break-words font-semibold text-foreground">{v}</dd></div>)}</dl>
     </header>
 
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <Tabs defaultValue="summary" className="min-w-0">
-        <TabsList className="mb-3 h-auto w-full justify-start overflow-x-auto bg-secondary/70 p-1">
-          <TabsTrigger value="summary" className="min-h-9" data-testid="tab-summary">Summary</TabsTrigger>
-          <TabsTrigger value="eligibility" className="min-h-9" data-testid="tab-eligibility">Who can apply</TabsTrigger>
-          <TabsTrigger value="syllabus" className="min-h-9" data-testid="tab-syllabus">Syllabus</TabsTrigger>
-          <TabsTrigger value="dates" className="min-h-9" data-testid="tab-dates">Dates and links</TabsTrigger>
+      <Tabs defaultValue="summary" className="order-2 min-w-0 lg:order-1">
+        <TabsList className="mb-3 grid h-auto w-full grid-cols-2 gap-1 bg-secondary/70 p-1 sm:flex sm:justify-start">
+          <TabsTrigger value="summary" className="min-h-10" data-testid="tab-summary">Summary</TabsTrigger>
+          <TabsTrigger value="eligibility" className="min-h-10" data-testid="tab-eligibility">Who can apply</TabsTrigger>
+          <TabsTrigger value="syllabus" className="min-h-10" data-testid="tab-syllabus">Syllabus</TabsTrigger>
+          <TabsTrigger value="dates" className="min-h-10" data-testid="tab-dates">Dates and links</TabsTrigger>
         </TabsList>
         <TabsContent value="summary" className="jobhunt-panel mt-0 p-5 sm:p-6">
           <h2 className="font-display text-xl font-bold text-primary">What the role involves</h2>
@@ -289,16 +342,17 @@ export function JobHuntJobDetail() {
         </TabsContent>
       </Tabs>
 
-      <aside className="min-w-0 space-y-4 lg:sticky lg:top-20 lg:self-start">
+      <aside className="order-1 min-w-0 space-y-3 lg:sticky lg:top-24 lg:order-2 lg:self-start">
         <div className="jobhunt-panel p-4">
+          <p className="mb-3 text-xs font-semibold text-muted-foreground">How this notice fits you</p>
           <MatchBadge match={job.match} size="lg" />
-          {job.match.highlights.length > 0 && <ul className="mt-3 space-y-1 text-xs text-muted-foreground">{job.match.highlights.map((h) => <li key={h}>· {h}</li>)}</ul>}
+          {job.match.highlights.length > 0 && <ul className="mt-3 space-y-1.5 text-sm text-foreground/80">{job.match.highlights.map((h) => <li key={h} className="flex gap-2"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary/50" aria-hidden />{h}</li>)}</ul>}
           <p className="mt-3 rounded-lg bg-secondary/70 px-3 py-2 text-sm font-semibold" data-testid="text-eligibility-status">{eligibilityLabel(eligibility.status)}</p>
         </div>
-        <div className="jobhunt-panel grid gap-2 p-4">
-          <Button type="button" variant={job.saved ? 'secondary' : 'default'} className="min-h-11" onClick={() => toggle(job)} disabled={saving} aria-pressed={job.saved} data-testid="button-detail-save">{job.saved ? <BookmarkCheck className="mr-2 h-4 w-4" /> : <Bookmark className="mr-2 h-4 w-4" />}{saving ? 'Saving…' : job.saved ? 'Saved' : 'Save notice'}</Button>
-          <Button type="button" variant="outline" className="min-h-11" onClick={startTracking} disabled={addApplication.isPending || Boolean(job.applicationStatus)} data-testid="button-track-application"><ClipboardList className="mr-2 h-4 w-4" />{job.applicationStatus ? `In tracker · ${STATUS_LABELS[job.applicationStatus] ?? labelFor(job.applicationStatus)}` : 'Track application'}</Button>
-          <Button asChild variant="outline" className="min-h-11"><a href={job.officialNoticeUrl} target="_blank" rel="noreferrer">Official notice<ExternalLink className="ml-2 h-4 w-4" /></a></Button>
+        <div className="jobhunt-panel grid grid-cols-2 gap-2 p-3 lg:grid-cols-1 lg:p-4">
+          <Button type="button" variant={job.saved ? 'secondary' : 'default'} className="h-auto min-h-11 whitespace-normal" onClick={() => toggle(job)} disabled={saving} aria-pressed={job.saved} data-testid="button-detail-save">{job.saved ? <BookmarkCheck className="mr-2 h-4 w-4" /> : <Bookmark className="mr-2 h-4 w-4" />}{saving ? 'Saving…' : job.saved ? 'Saved' : 'Save notice'}</Button>
+          <Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal" onClick={startTracking} disabled={addApplication.isPending || Boolean(job.applicationStatus)} data-testid="button-track-application"><ClipboardList className="mr-2 h-4 w-4" />{job.applicationStatus ? `In tracker · ${STATUS_LABELS[job.applicationStatus] ?? labelFor(job.applicationStatus)}` : 'Track application'}</Button>
+          <Button asChild variant="outline" className="col-span-2 min-h-11 lg:col-span-1"><a href={job.officialNoticeUrl} target="_blank" rel="noreferrer">Official notice<ExternalLink className="ml-2 h-4 w-4" /><span className="sr-only"> (opens in a new tab)</span></a></Button>
         </div>
       </aside>
     </div>
@@ -353,13 +407,13 @@ export function JobHuntSaved() {
 
   return <PageFrame>
     <SectionTitle kicker="JobHunt · Saved" title="Saved notices" sub="Your short list. Each saved notice gets its own syllabus, and together they make your study map."
-      aside={saved.length ? <Button asChild><Link href="/jobhunt/syllabus" data-testid="link-saved-syllabus"><BookOpenCheck className="mr-2 h-4 w-4" />Study map</Link></Button> : undefined} />
+      aside={saved.length ? <Button asChild className="min-h-11"><Link href="/jobhunt/syllabus" data-testid="link-saved-syllabus"><BookOpenCheck className="mr-2 h-4 w-4" />Study map</Link></Button> : undefined} />
     {query.isLoading ? <LoadingRows /> : query.error ? <ErrorPanel error={query.error} onRetry={() => query.refetch()} /> : saved.length ? <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">{saved.length} saved · {saved.filter(({ job }) => job.closeDate && job.closeDate >= new Date().toISOString().slice(0, 10)).length} still open for applications</p>
         <label className="flex items-center gap-2 text-sm text-muted-foreground">Sort by<select value={sort} onChange={(e) => setSort(e.target.value as SavedSort)} className="min-h-9 rounded-md border border-input bg-card px-2 text-sm text-foreground" data-testid="select-saved-sort"><option value="deadline">Last date</option><option value="recent">Recently saved</option><option value="match">Best match</option></select></label>
       </div>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{saved.map(({ job }) => {
+      <div className="space-y-3">{saved.map(({ job }) => {
         const status = syllabusByJob.get(job.id)?.status;
         return <JobCard key={job.id} job={job} onSave={() => toggle(job)} saving={pending === job.id} footer={
           <Link href={`/jobhunt/syllabus?notice=${job.id}`} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-semibold text-primary hover:bg-secondary" data-testid={`link-saved-syllabus-${job.id}`}>
@@ -405,10 +459,10 @@ export function JobHuntApplications() {
       {PHASES.map((phase) => {
         const items = apps.filter((app) => (phase.statuses as readonly string[]).includes(app.status));
         return <section key={phase.id} className="min-w-0 rounded-2xl bg-secondary/50 p-2.5" aria-labelledby={`phase-${phase.id}`}>
-          <h2 id={`phase-${phase.id}`} className="mb-2 flex items-center justify-between px-1.5 text-sm font-semibold text-primary">{phase.label}<span className="rounded-full bg-card px-2 text-xs tabular-nums text-muted-foreground">{items.length}</span></h2>
+          <h2 id={`phase-${phase.id}`} className="mb-2.5 flex items-center justify-between px-1.5 pt-0.5 text-sm font-semibold text-primary">{phase.label}<span className="rounded-full bg-card px-2 text-xs tabular-nums text-muted-foreground">{items.length}</span></h2>
           <div className="space-y-2.5">{items.length ? items.map((app) => <article key={app.id} className="min-w-0 rounded-xl border border-border bg-card p-3.5 shadow-sm" data-testid={`card-application-${app.id}`}>
             <div className="flex items-start gap-2">
-              <div className="min-w-0 flex-1"><p className="truncate text-[11px] uppercase tracking-wider text-accent">{app.job.authority}</p><h3 className="mt-0.5 break-words text-sm font-semibold leading-snug text-primary"><Link href={`/jobhunt/jobs/${app.job.id}`} className="hover:underline">{app.job.title}</Link></h3></div>
+              <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-accent">{app.job.authority}</p><h3 className="mt-0.5 line-clamp-3 break-words text-sm font-semibold leading-snug text-primary" title={app.job.title}><Link href={`/jobhunt/jobs/${app.job.id}`} className="hover:underline">{app.job.title}</Link></h3></div>
               <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={`Remove ${app.job.title} from tracker`} onClick={() => drop(app)} disabled={pending === app.id} data-testid={`button-delete-application-${app.id}`}><Trash2 className="h-4 w-4" /></Button>
             </div>
             <div className="mt-2"><DeadlineChip date={app.job.closeDate} lifecycle={app.job.lifecycle} /></div>
@@ -419,7 +473,7 @@ export function JobHuntApplications() {
               {(app.applicationDate || app.referenceNumber || app.notes) && <div className="mt-2 rounded-lg bg-secondary/70 p-2 text-xs leading-5">{app.applicationDate && <p>Applied {dateFor(app.applicationDate)}</p>}{app.referenceNumber && <p>Ref. {app.referenceNumber}</p>}{app.notes && <p className="line-clamp-3 whitespace-pre-line text-muted-foreground">{app.notes}</p>}</div>}
               <Button variant="ghost" size="sm" className="mt-1 h-8 px-2 text-xs" onClick={() => setEditing(app)} data-testid={`button-edit-application-${app.id}`}>{app.applicationDate || app.referenceNumber || app.notes ? 'Edit details' : 'Add date, reference or notes'}</Button>
             </>}
-          </article>) : <p className="px-1.5 py-4 text-xs text-muted-foreground">Nothing here yet.</p>}</div>
+          </article>) : <p className="rounded-xl border border-dashed border-border px-3 py-5 text-center text-xs leading-5 text-muted-foreground">Nothing here yet. Change an application's status to move it here.</p>}</div>
         </section>;
       })}
     </div> : <EmptyNotice title="Nothing to track yet" body="Open a notice and choose “Track application”. You can then record your dates, reference number and progress." href="/jobhunt/saved" action="Open saved notices" />}

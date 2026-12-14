@@ -628,6 +628,13 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;op
 .jobhunt-label{font-size:.8rem;font-weight:700;color:hsl(var(--foreground))}
 .jobhunt-field{margin-top:.4rem}
 .jobhunt-link{color:hsl(var(--primary));text-decoration:underline;text-underline-offset:3px}
+/* JobHunt: notice rows and the section tabs. */
+.jh-card{transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
+.jh-card:hover{border-color:hsl(var(--primary)/.35);box-shadow:0 16px 34px -24px hsl(var(--primary)/.5)}
+.jh-card:has(a[data-testid^="link-job-details"]:active){transform:translateY(1px)}
+.jh-nav ul{scrollbar-width:none}
+.jh-nav ul::-webkit-scrollbar{display:none}
+@media (prefers-reduced-motion:reduce){.jh-card{transition:none}.jh-card:has(a:active){transform:none}}
 
 /* Responsive layout safeguards shared by the complete application. */
 html, body, #root {

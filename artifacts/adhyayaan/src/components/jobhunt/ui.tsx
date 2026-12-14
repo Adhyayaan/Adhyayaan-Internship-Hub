@@ -1,6 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
-import { ArrowRight, Bookmark, BookmarkCheck, CalendarClock, Check, ExternalLink, FileCheck2, ShieldCheck, X } from 'lucide-react';
+import {
+  ArrowRight, Bookmark, BookmarkCheck, BookOpenCheck, CalendarClock, Check, ClipboardList, ExternalLink, FileCheck2, GraduationCap,
+  IndianRupee, LayoutDashboard, MapPin, Search, ShieldCheck, UserRound, Users, X, type LucideIcon,
+} from 'lucide-react';
 import {
   getListJobhuntApplicationsQueryKey, getListJobhuntSavedJobsQueryKey, useListJobhuntApplications, useListJobhuntSavedJobs,
 } from '@workspace/api-client-react';
@@ -51,13 +54,13 @@ export const PHASES = [
 /* Frame and navigation                                                 */
 /* ------------------------------------------------------------------ */
 
-const NAV = [
-  { href: '/jobhunt', label: 'Overview', match: (loc: string) => loc === '/jobhunt' },
-  { href: '/jobhunt/jobs', label: 'Discover', match: (loc: string) => loc.startsWith('/jobhunt/jobs') || loc === '/jobhunt/recommended' },
-  { href: '/jobhunt/saved', label: 'Saved', match: (loc: string) => loc === '/jobhunt/saved', count: 'saved' as const },
-  { href: '/jobhunt/syllabus', label: 'Syllabus', match: (loc: string) => loc.startsWith('/jobhunt/syllabus') || loc.startsWith('/jobhunt/exams') },
-  { href: '/jobhunt/applications', label: 'Tracker', match: (loc: string) => loc === '/jobhunt/applications', count: 'tracked' as const },
-  { href: '/jobhunt/profile', label: 'Profile', match: (loc: string) => loc.startsWith('/jobhunt/profile') || loc === '/jobhunt/onboarding' },
+const NAV: { href: string; label: string; icon: LucideIcon; match: (loc: string) => boolean; count?: 'saved' | 'tracked' }[] = [
+  { href: '/jobhunt', label: 'Overview', icon: LayoutDashboard, match: (loc) => loc === '/jobhunt' },
+  { href: '/jobhunt/jobs', label: 'Discover', icon: Search, match: (loc) => loc.startsWith('/jobhunt/jobs') || loc === '/jobhunt/recommended' },
+  { href: '/jobhunt/saved', label: 'Saved', icon: Bookmark, match: (loc) => loc === '/jobhunt/saved', count: 'saved' },
+  { href: '/jobhunt/syllabus', label: 'Syllabus', icon: BookOpenCheck, match: (loc) => loc.startsWith('/jobhunt/syllabus') || loc.startsWith('/jobhunt/exams') },
+  { href: '/jobhunt/applications', label: 'Tracker', icon: ClipboardList, match: (loc) => loc === '/jobhunt/applications', count: 'tracked' },
+  { href: '/jobhunt/profile', label: 'Profile', icon: UserRound, match: (loc) => loc.startsWith('/jobhunt/profile') || loc === '/jobhunt/onboarding' },
 ];
 
 /** JobHunt's own section navigation, so every page is one tap from the others. */
@@ -66,16 +69,21 @@ export function JobHuntNav() {
   const saved = useListJobhuntSavedJobs({ query: { queryKey: getListJobhuntSavedJobsQueryKey(), staleTime: 30_000 } });
   const tracked = useListJobhuntApplications({ query: { queryKey: getListJobhuntApplicationsQueryKey(), staleTime: 30_000 } });
   const counts = { saved: saved.data?.savedJobs.length, tracked: tracked.data?.applications.length };
-  return <nav aria-label="JobHunt sections" className="sticky top-0 z-20 -mx-1 mb-6 overflow-x-auto bg-background/90 px-1 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/75" data-testid="nav-jobhunt">
-    <ul className="flex w-max min-w-full gap-1 rounded-xl border border-border bg-card p-1">
+  return <nav aria-label="JobHunt sections" className="jh-nav sticky top-0 z-20 -mx-4 mb-6 bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:mx-0 sm:px-0" data-testid="nav-jobhunt">
+    <ul className="grid grid-cols-6 border-b border-border sm:flex sm:gap-1">
       {NAV.map((item) => {
         const active = item.match(loc);
         const count = item.count ? counts[item.count] : undefined;
-        return <li key={item.href}>
+        const Icon = item.icon;
+        return <li key={item.href} className="min-w-0 sm:shrink-0">
           <Link href={item.href} aria-current={active ? 'page' : undefined} data-testid={`nav-jobhunt-${item.label.toLowerCase()}`}
-            className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-secondary hover:text-primary'}`}>
-            {item.label}
-            {!!count && <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${active ? 'bg-primary-foreground/20' : 'bg-secondary text-primary'}`}>{count}</span>}
+            className={`relative flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-t-md px-0.5 text-[10px] font-semibold min-[360px]:text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-12 sm:flex-row sm:gap-2 sm:px-4 sm:text-sm ${active ? 'text-primary after:absolute after:inset-x-1.5 after:bottom-0 after:h-[3px] after:rounded-full after:bg-accent sm:after:inset-x-3' : 'text-muted-foreground hover:bg-secondary/70 hover:text-primary'}`}>
+            <span className="relative">
+              <Icon className="h-[18px] w-[18px] shrink-0 sm:h-4 sm:w-4" aria-hidden />
+              {!!count && <span className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-bold leading-4 tabular-nums text-white sm:hidden">{count}</span>}
+            </span>
+            <span className="max-w-full truncate">{item.label}</span>
+            {!!count && <span className={`hidden rounded-full px-1.5 text-[11px] font-bold tabular-nums sm:inline ${active ? 'bg-primary text-primary-foreground' : 'bg-secondary text-primary'}`}>{count}</span>}
           </Link>
         </li>;
       })}
@@ -87,16 +95,24 @@ export function PageFrame({ children, nav = true }: { children: ReactNode; nav?:
   return <div className="mx-auto min-w-0 max-w-6xl pb-10">{nav && <JobHuntNav />}{children}</div>;
 }
 
-/** A compact page title: JobHunt pages put the work first, not a hero. */
+/** A compact page title: JobHunt pages put the work first, not a hero. The kicker is the section's place in JobHunt. */
 export function SectionTitle({ kicker, title, sub, aside }: { kicker: string; title: ReactNode; sub?: ReactNode; aside?: ReactNode }) {
-  return <header className="mb-6 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+  return <header className="mb-6 flex min-w-0 flex-col gap-4 md:flex-row md:items-end md:justify-between">
     <div className="min-w-0 max-w-2xl">
-      <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-accent">{kicker}</p>
-      <h1 className="mt-1 font-display text-3xl font-bold leading-tight text-primary sm:text-4xl">{title}</h1>
-      {sub && <p className="mt-2 text-sm leading-6 text-muted-foreground">{sub}</p>}
+      <p className="text-xs font-semibold text-accent">{kicker}</p>
+      <h1 className="mt-1 font-display text-[1.75rem] font-bold leading-tight text-primary sm:text-3xl">{title}</h1>
+      {sub && <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{sub}</p>}
     </div>
     {aside && <div className="flex shrink-0 flex-wrap gap-2">{aside}</div>}
   </header>;
+}
+
+/** A labelled section inside a JobHunt page. */
+export function SectionHeading({ title, sub, aside, id }: { title: ReactNode; sub?: ReactNode; aside?: ReactNode; id?: string }) {
+  return <div className="mb-3 flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-2">
+    <div className="min-w-0"><h2 id={id} className="font-display text-xl font-bold text-primary">{title}</h2>{sub && <p className="mt-0.5 text-sm text-muted-foreground">{sub}</p>}</div>
+    {aside}
+  </div>;
 }
 
 export function LoadingRows({ count = 3 }: { count?: number }) {
@@ -161,35 +177,76 @@ export function VerificationChip({ job }: { job: CareerJob }) {
 /* Notice card                                                          */
 /* ------------------------------------------------------------------ */
 
-/** One notice in a list: the facts a student scans for, with the whole card leading to the summary. */
+/** Up to two letters standing for the recruiting authority, taken from its own name. */
+export function authorityInitials(authority: string) {
+  const words = authority.replace(/[^\p{L}\s]/gu, ' ').split(/\s+/).filter((w) => w.length > 2 || /^[A-Z]{2,}$/.test(w));
+  const skip = new Set(['and', 'the', 'for', 'of']);
+  const letters = words.filter((w) => !skip.has(w.toLowerCase())).map((w) => w[0]!.toUpperCase());
+  return (letters.slice(0, 2).join('') || authority.slice(0, 2)).toUpperCase();
+}
+
+const ELIGIBILITY_TONE: Record<string, string> = {
+  eligible: 'bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]',
+  not_eligible: 'bg-destructive/10 text-destructive',
+};
+
+/** The student's eligibility for a notice, in words and an icon. */
+export function EligibilityChip({ status }: { status: CareerJob['eligibility']['status'] }) {
+  return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${ELIGIBILITY_TONE[status] ?? 'bg-secondary text-foreground'}`}>
+    {status === 'not_eligible' ? <X className="h-3.5 w-3.5" aria-hidden /> : status === 'eligible' ? <Check className="h-3.5 w-3.5" aria-hidden /> : null}
+    {eligibilityLabel(status)}
+  </span>;
+}
+
+function Fact({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+  return <li className="inline-flex min-w-0 items-center gap-1.5"><Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden /><span className="min-w-0 truncate">{children}</span></li>;
+}
+
+/**
+ * One notice in a list, laid out like a job-board row: who is hiring, the post, the facts a student
+ * scans for, then the actions. The title leads to the full notice; the actions sit above that link.
+ */
 export function JobCard({ job, onSave, saving = false, footer }: { job: CareerJob; onSave?: () => void; saving?: boolean; footer?: ReactNode }) {
   const date = job.lifecycle === 'upcoming' ? job.openDate : job.closeDate;
-  return <article className="jobhunt-panel group relative flex min-w-0 flex-col p-4 transition-shadow hover:shadow-md sm:p-5" data-testid={`card-job-${job.id}`}>
-    <div className="flex min-w-0 items-start gap-3">
+  const place = job.locations.length ? job.locations.slice(0, 2).join(', ') + (job.locations.length > 2 ? ` +${job.locations.length - 2}` : '') : job.state || 'All India';
+  const qualification = job.requiredQualificationLevels.length ? job.requiredQualificationLevels.map(labelFor).join(' or ') : '';
+  return <article className="jobhunt-panel jh-card group relative min-w-0 p-4 sm:px-5" data-testid={`card-job-${job.id}`}>
+    <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+      <span className="hidden h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/[0.07] font-display text-sm font-bold text-primary min-[400px]:grid" aria-hidden>{authorityInitials(job.authority)}</span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-accent">{job.authority} · {job.state || 'All India'}</p>
-        <h3 className="mt-1 break-words font-display text-lg font-bold leading-snug text-primary">
-          <Link href={`/jobhunt/jobs/${job.id}`} className="after:absolute after:inset-0 after:rounded-[1.15rem] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring" data-testid={`link-job-details-${job.id}`}>{job.title}</Link>
+        <h3 className="line-clamp-2 break-words font-display text-[1.05rem] font-bold leading-snug text-primary sm:text-lg" title={job.title}>
+          <Link href={`/jobhunt/jobs/${job.id}`} className="after:absolute after:inset-0 after:rounded-[1.15rem] hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring" data-testid={`link-job-details-${job.id}`}>{job.title}</Link>
         </h3>
-        <p className="mt-0.5 line-clamp-1 text-sm text-muted-foreground">{job.department || job.sector}{job.vacancies ? ` · ${job.vacancies.toLocaleString('en-IN')} vacancies` : ''}</p>
+        <p className="mt-0.5 truncate text-sm font-medium text-foreground/80">{job.authority}</p>
       </div>
-      <MatchBadge match={job.match} size="sm" showCaption={false} />
+      <div className="flex shrink-0 flex-col items-center">
+        <MatchBadge match={job.match} size="sm" showCaption={false} />
+        <p className="mt-1 max-w-[4.5rem] text-center text-[11px] font-semibold leading-tight text-muted-foreground" aria-hidden>{job.match.label}</p>
+      </div>
     </div>
-    <div className="mt-3 flex flex-wrap items-center gap-1.5">
-      <DeadlineChip date={date} lifecycle={job.lifecycle} />
-      <span className="rounded-full border border-border px-2.5 py-1 text-xs font-semibold text-muted-foreground" data-testid={`status-job-lifecycle-${job.id}`}>{lifecycleLabel(job.lifecycle)}</span>
-      <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${job.eligibility.status === 'not_eligible' ? 'bg-destructive/10 text-destructive' : job.eligibility.status === 'eligible' ? 'bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]' : 'bg-secondary text-foreground'}`}>
-        {job.eligibility.status === 'not_eligible' ? <X className="h-3.5 w-3.5" aria-hidden /> : job.eligibility.status === 'eligible' ? <Check className="h-3.5 w-3.5" aria-hidden /> : null}
-        {eligibilityLabel(job.eligibility.status)}
-      </span>
-      <VerificationChip job={job} />
+
+    <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 min-[400px]:pl-14 sm:pl-[3.75rem]">
+      <ul className="flex min-w-0 flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-foreground/80" aria-label="Key facts">
+        <Fact icon={MapPin}>{place}</Fact>
+        {job.vacancies ? <Fact icon={Users}>{job.vacancies.toLocaleString('en-IN')} {job.vacancies === 1 ? 'vacancy' : 'vacancies'}</Fact> : null}
+        {qualification ? <Fact icon={GraduationCap}>{qualification}</Fact> : null}
+        {job.payRange ? <Fact icon={IndianRupee}>{job.payRange.replace(/^₹\s*/, '')}</Fact> : null}
+      </ul>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {date || job.lifecycle === 'open' || job.lifecycle === 'upcoming' ? <DeadlineChip date={date} lifecycle={job.lifecycle} /> : null}
+        <span className="rounded-full border border-border px-2.5 py-1 text-xs font-semibold text-muted-foreground" data-testid={`status-job-lifecycle-${job.id}`}>{lifecycleLabel(job.lifecycle)}</span>
+        <EligibilityChip status={job.eligibility.status} />
+      </div>
     </div>
-    {job.qualificationSummary && <p className="mt-3 line-clamp-2 text-xs leading-5 text-muted-foreground"><span className="font-semibold text-foreground">Qualification: </span>{job.qualificationSummary}</p>}
-    <div className="relative z-10 mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
-      <a href={job.officialNoticeUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-primary underline-offset-4 hover:underline" data-testid={`link-job-official-notice-${job.id}`}>Official notice<ExternalLink className="h-3.5 w-3.5" aria-hidden /></a>
+
+    <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border/70 pt-2.5 min-[400px]:ml-14 sm:ml-[3.75rem]">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1">{job.verificationState === 'verified' ? <><ShieldCheck className="h-3.5 w-3.5 text-[hsl(var(--ledger))]" aria-hidden />Reviewed by our team</> : job.noticeReading ? 'Details read by AI' : 'Details not checked yet'}</span>
+        <a href={job.officialNoticeUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center gap-1 font-semibold text-primary underline-offset-4 hover:underline" data-testid={`link-job-official-notice-${job.id}`}>Official notice<ExternalLink className="h-3.5 w-3.5" aria-hidden /><span className="sr-only"> (opens in a new tab)</span></a>
+      </div>
       <div className="flex items-center gap-2">
         {footer}
-        {onSave && <Button type="button" variant={job.saved ? 'secondary' : 'outline'} size="sm" className="min-h-9" onClick={onSave} disabled={saving} aria-pressed={job.saved} data-testid={`button-save-job-${job.id}`}>
+        {onSave && <Button type="button" variant={job.saved ? 'secondary' : 'outline'} size="sm" className="min-h-10 px-3.5" onClick={onSave} disabled={saving} aria-pressed={job.saved} aria-label={job.saved ? `Remove ${job.title} from saved` : `Save ${job.title}`} data-testid={`button-save-job-${job.id}`}>
           {job.saved ? <BookmarkCheck className="mr-1.5 h-4 w-4" /> : <Bookmark className="mr-1.5 h-4 w-4" />}{saving ? 'Saving…' : job.saved ? 'Saved' : 'Save'}
         </Button>}
       </div>
