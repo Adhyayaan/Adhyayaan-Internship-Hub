@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { Brain, BookOpen, BookOpenText, Compass, FolderGit2, GraduationCap, LayoutGrid, NotebookPen, Sparkles, UserRound, LogIn, MoreHorizontal, ShieldCheck, UsersRound, KeyRound, MessagesSquare, Users, BriefcaseBusiness, ChartNoAxesCombined, Clapperboard } from 'lucide-react';
+import { Brain, BookOpen, BookOpenText, Compass, FolderGit2, GraduationCap, LayoutGrid, NotebookPen, Sparkles, UserRound, LogIn, MoreHorizontal, ShieldCheck, UsersRound, KeyRound, MessagesSquare, Users, BriefcaseBusiness, ChartNoAxesCombined, Clapperboard, Gamepad2 } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { authHref, useAuth } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
@@ -19,6 +19,7 @@ const NAV = [
   { href: '/support-groups', label: 'Course groups', icon: Users },
   { href: '/practice', label: 'Practice', icon: Brain },
   { href: '/reels', label: 'Reels', icon: Clapperboard },
+  { href: '/games', label: 'Games', icon: Gamepad2 },
   { href: '/projects', label: 'Projects', icon: FolderGit2 },
   { href: '/logbook', label: 'Logbook', icon: NotebookPen },
   { href: '/ai', label: 'AI studio', icon: Sparkles },
