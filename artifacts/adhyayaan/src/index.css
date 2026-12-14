@@ -1175,3 +1175,27 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
   .rl-action-label{color:#fff;text-shadow:0 1px 3px rgb(0 0 0/.7)}
 }
 @media (prefers-reduced-motion:reduce){.rl-feed{scroll-behavior:auto}.rl-progress span,.rl-btn{transition:none}}
+
+/* Today dashboard — "Golden Chapter" study book banner. Waves are static; only the book, leaves and stars move, and never under reduced motion. */
+.gc-feature{--gc-ease:cubic-bezier(.2,.75,.25,1);position:relative;display:flex;align-items:center;gap:20px;overflow:hidden;isolation:isolate;border:1px solid #EEDCBD;border-radius:16px;background:linear-gradient(110deg,#FFF3DD 0%,#FFF8ED 48%,#FFE3B5 100%);padding:22px 24px}
+.gc-waves{position:absolute;inset:auto 0 0 0;width:100%;height:70%;pointer-events:none;z-index:-1}
+.gc-art{position:relative;flex-shrink:0;width:260px;height:170px;margin:-18px -8px -18px 0;pointer-events:none}
+.gc-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:1px solid #EEB34E;border-radius:11px;background:#FFBD4E;color:#20245E;font-size:14px;font-weight:700;box-shadow:0 2px 8px -2px rgb(204 105 51 / .35);transition:background-color 200ms var(--gc-ease),transform 200ms var(--gc-ease)}
+.gc-btn:hover{background:#FFCC70;transform:translateY(-2px)}
+.gc-btn:active{transform:scale(.97);transition-duration:110ms}
+.gc-btn:focus-visible{outline:2px solid #20245E;outline-offset:3px}
+.gc-arrow,.gc-btn-book{transition:transform 200ms var(--gc-ease)}
+.gc-btn:hover .gc-arrow{transform:translateX(4px)}
+.gc-btn:hover .gc-btn-book{transform:rotate(-6deg)}
+.gc-book{animation:gc-float 4.5s ease-in-out infinite}
+.gc-leaf{transform-box:fill-box;transform-origin:20% 100%;animation:gc-sway 5.5s ease-in-out infinite}
+.gc-star{animation:gc-twinkle 3.5s ease-in-out infinite}
+.gc-page{transform-box:fill-box;transform-origin:0% 50%}
+.gc-feature:has(.gc-btn:hover) .gc-page,.gc-feature:has(.gc-btn:focus-visible) .gc-page{animation:gc-turn 560ms var(--gc-ease)}
+@keyframes gc-float{50%{transform:translateY(-3px)}}
+@keyframes gc-sway{50%{transform:rotate(2.5deg)}}
+@keyframes gc-twinkle{50%{opacity:.35}}
+@keyframes gc-turn{40%{transform:scaleX(.8) skewY(-3deg)}}
+@media (max-width:1023px){.gc-art{width:210px;height:137px}}
+@media (max-width:639px){.gc-feature{flex-direction:column;align-items:stretch;gap:4px;padding:18px}.gc-art{order:-1;align-self:center;width:190px;height:124px;margin:-10px 0 -4px}}
+@media (prefers-reduced-motion:reduce){.gc-feature *{animation:none!important;transition:none!important}.gc-btn:hover{transform:none}}

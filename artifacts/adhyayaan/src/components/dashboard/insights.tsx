@@ -237,12 +237,13 @@ export function AssignmentList({ items, today, showCourse }: { items: StudentPro
 
 /* ---------- Compact recommendations ---------- */
 
-export function RecommendationList({ courses }: { courses: Course[] }) {
+/** `fill`: rows share the parent's spare height evenly (for an equal-height card). */
+export function RecommendationList({ courses, limit, fill = false }: { courses: Course[]; limit?: number; fill?: boolean }) {
   return (
-    <ul className="divide-y divide-border/70">
-      {courses.map((c) => (
-        <li key={c.id}>
-          <Link href={`/courses/${c.id}`} className="group flex items-center gap-3 rounded-md py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`card-course-${c.id}`}>
+    <ul className={`divide-y divide-border/70 ${fill ? 'flex flex-1 flex-col' : ''}`}>
+      {courses.slice(0, limit).map((c) => (
+        <li key={c.id} className={fill ? 'flex flex-1' : undefined}>
+          <Link href={`/courses/${c.id}`} className="group flex min-w-0 flex-1 items-center gap-3 rounded-md py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`card-course-${c.id}`}>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium text-foreground group-hover:text-primary">{c.title}</span>
               <span className="block truncate text-xs text-muted-foreground">{c.category} · {c.hours} h · {c.mode}</span>
