@@ -2,6 +2,15 @@ export const REEL_MAX_BYTES = 60 * 1024 * 1024;
 export const REEL_MAX_SECONDS = 90;
 export const REEL_LANGUAGES = ["en", "hi", "bn"] as const;
 export const REEL_CATEGORIES = ["educational", "motivational"] as const;
+export const REEL_COMMENT_MAX = 500;
+
+/** A comment as stored: trimmed, no trailing spaces on a line, at most one blank line in a row, 1 to 500 characters. */
+export function cleanReelComment(raw: string): { ok: true; body: string } | { ok: false; error: string } {
+  const body = raw.replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  if (!body) return { ok: false, error: "Write a comment first." };
+  if (body.length > REEL_COMMENT_MAX) return { ok: false, error: `Comments can be at most ${REEL_COMMENT_MAX} characters.` };
+  return { ok: true, body };
+}
 
 const HASHTAG = /^[\p{L}\p{M}\p{N}_]{1,30}$/u;
 

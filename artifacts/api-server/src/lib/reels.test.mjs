@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkVideoProbe, normaliseHashtags } from "./reel-rules.ts";
+import { checkVideoProbe, cleanReelComment, normaliseHashtags } from "./reel-rules.ts";
+
+test("comments are trimmed, keep at most one blank line, and are 1 to 500 characters", () => {
+  assert.deepEqual(cleanReelComment("  Great tip!  "), { ok: true, body: "Great tip!" });
+  assert.deepEqual(cleanReelComment("Line one   \r\n\r\n\r\n\r\nLine two"), { ok: true, body: "Line one\n\nLine two" });
+  assert.deepEqual(cleanReelComment("খুব ভালো"), { ok: true, body: "খুব ভালো" });
+  assert.equal(cleanReelComment("   \n  ").ok, false);
+  assert.equal(cleanReelComment("a".repeat(500)).ok, true);
+  assert.equal(cleanReelComment("a".repeat(501)).ok, false);
+});
 
 test("hashtags lose their #, are lower-cased, deduplicated and checked", () => {
   assert.deepEqual(normaliseHashtags(["#Fieldwork", "fieldwork", " ethics ", "", "#মাঠকর্ম", "bad tag!"]), ["fieldwork", "ethics", "মাঠকর্ম"]);

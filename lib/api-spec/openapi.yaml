@@ -2479,6 +2479,80 @@ paths:
         "401": { description: Sign in first }
         "403": { description: Student or Superadmin access required }
         "404": { description: Reel or poster not found }
+  /reels/{id}/like:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: likeReel
+      description: Likes a ready, visible reel. Liking twice is the same as liking once.
+      responses:
+        "200":
+          description: The like state and the new count
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReelLikeState" }
+        "401": { description: Sign in first }
+        "403": { description: Student or Superadmin access required }
+        "404": { description: Reel not found or hidden }
+        "429": { description: Too many likes in a short time }
+    delete:
+      operationId: unlikeReel
+      responses:
+        "200":
+          description: The like state and the new count
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReelLikeState" }
+        "401": { description: Sign in first }
+        "403": { description: Student or Superadmin access required }
+        "404": { description: Reel not found or hidden }
+        "429": { description: Too many likes in a short time }
+  /reels/{id}/comments:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listReelComments
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100000 } }
+      responses:
+        "200":
+          description: Comments that are not removed, newest first, 20 a page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReelCommentPage" }
+        "401": { description: Sign in first }
+        "403": { description: Student or Superadmin access required }
+        "404": { description: Reel not found or hidden }
+    post:
+      operationId: createReelComment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateReelCommentInput" }
+      responses:
+        "201":
+          description: The new comment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReelComment" }
+        "400": { description: Empty or longer than 500 characters }
+        "401": { description: Sign in first }
+        "403": { description: Student or Superadmin access required }
+        "404": { description: Reel not found or hidden }
+        "429": { description: Too many comments in a short time }
+  /reels/{id}/comments/{commentId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: commentId, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: deleteReelComment
+      description: Removes a comment. Students can remove their own; the superadmin can remove any.
+      responses:
+        "204": { description: Removed }
+        "401": { description: Sign in first }
+        "403": { description: "Student or Superadmin access required, or not your comment" }
+        "404": { description: Comment not found }
   /superadmin/reels:
     get:
       operationId: listSuperadminReels
@@ -2562,7 +2636,7 @@ components:
   schemas:
     Reel:
       type: object
-      required: [id, title, caption, transcript, language, category, hashtags, durationSeconds, videoUrl, posterUrl, source, hasVideo, hidden, createdAt]
+      required: [id, title, caption, transcript, language, category, hashtags, durationSeconds, videoUrl, posterUrl, source, hasVideo, hidden, createdAt, likeCount, commentCount, likedByMe]
       properties:
         id: { type: string }
         title: { type: string }
@@ -2578,6 +2652,39 @@ components:
         hasVideo: { type: boolean }
         hidden: { type: boolean, description: "Hidden reels do not appear for students" }
         createdAt: { type: string, format: date-time }
+        likeCount: { type: integer, minimum: 0 }
+        commentCount: { type: integer, minimum: 0, description: "Comments that are not removed" }
+        likedByMe: { type: boolean }
+    ReelLikeState:
+      type: object
+      required: [liked, likeCount]
+      properties:
+        liked: { type: boolean }
+        likeCount: { type: integer, minimum: 0 }
+    ReelComment:
+      type: object
+      required: [id, body, createdAt, authorName, authorIsTeam, mine, canDelete]
+      properties:
+        id: { type: string }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+        authorName: { type: string }
+        authorIsTeam: { type: boolean, description: "Written by the Adhyayaan team (superadmin)" }
+        mine: { type: boolean }
+        canDelete: { type: boolean }
+    ReelCommentPage:
+      type: object
+      required: [comments, nextPage, total]
+      properties:
+        comments: { type: array, items: { $ref: "#/components/schemas/ReelComment" } }
+        nextPage: { type: ["integer", "null"] }
+        total: { type: integer, minimum: 0 }
+    CreateReelCommentInput:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 2000, description: "Trimmed on the server; at most 500 characters after trimming" }
     ReelPage:
       type: object
       required: [reels, nextPage]

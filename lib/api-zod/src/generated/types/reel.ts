@@ -27,4 +27,12 @@ export interface Reel {
   /** Hidden reels do not appear for students */
   hidden: boolean;
   createdAt: Date;
+  /** @minimum 0 */
+  likeCount: number;
+  /**
+     * Comments that are not removed
+     * @minimum 0
+     */
+  commentCount: number;
+  likedByMe: boolean;
 }
