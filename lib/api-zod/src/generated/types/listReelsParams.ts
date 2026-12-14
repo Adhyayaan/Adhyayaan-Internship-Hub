@@ -14,4 +14,8 @@ language?: ListReelsLanguage;
  * @maximum 100000
  */
 page?: number;
+/**
+ * Only the reels this student saved, most recently saved first
+ */
+saved?: boolean;
 };

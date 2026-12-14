@@ -1,12 +1,12 @@
 import { raw, Router, type IRouter, type NextFunction, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import { and, count, desc, eq, inArray, isNotNull, isNull, type SQL } from "drizzle-orm";
-import { db, learners, reelComments, reelLikes, reels, type Reel } from "@workspace/db";
+import { db, learners, reelComments, reelLikes, reelSaves, reels, type Reel } from "@workspace/db";
 import {
   CreateSuperadminReelBody, CreateSuperadminReelResponse, ListReelsQueryParams, ListReelsResponse,
   ListSuperadminReelsQueryParams, ListSuperadminReelsResponse, UploadSuperadminReelVideoResponse,
   GetReelResponse, UpdateSuperadminReelBody, UpdateSuperadminReelResponse,
-  LikeReelResponse, UnlikeReelResponse, ListReelCommentsQueryParams, ListReelCommentsResponse,
+  LikeReelResponse, UnlikeReelResponse, SaveReelResponse, UnsaveReelResponse, ListReelCommentsQueryParams, ListReelCommentsResponse,
   CreateReelCommentBody, CreateReelCommentResponse,
 } from "@workspace/api-zod";
 import { requireLearner, requireSuperadmin } from "../lib/auth";
@@ -28,21 +28,23 @@ function requireReelViewer(req: Request, res: Response, next: NextFunction) {
   });
 }
 
-type ReelStats = { likeCount: number; commentCount: number; likedByMe: boolean };
-const noStats: ReelStats = { likeCount: 0, commentCount: 0, likedByMe: false };
+type ReelStats = { likeCount: number; commentCount: number; likedByMe: boolean; savedByMe: boolean };
+const noStats: ReelStats = { likeCount: 0, commentCount: 0, likedByMe: false, savedByMe: false };
 
-/** Like and comment counts for these reels, and whether this viewer liked each one. */
+/** Like and comment counts for these reels, and whether this viewer liked and saved each one. */
 async function reelStats(ids: string[], viewerId: string): Promise<Map<string, ReelStats>> {
   const stats = new Map(ids.map((id) => [id, { ...noStats }]));
   if (!ids.length) return stats;
-  const [likes, comments, mine] = await Promise.all([
+  const [likes, comments, mine, saved] = await Promise.all([
     db.select({ reelId: reelLikes.reelId, n: count() }).from(reelLikes).where(inArray(reelLikes.reelId, ids)).groupBy(reelLikes.reelId),
     db.select({ reelId: reelComments.reelId, n: count() }).from(reelComments).where(and(inArray(reelComments.reelId, ids), isNull(reelComments.removedAt))).groupBy(reelComments.reelId),
     db.select({ reelId: reelLikes.reelId }).from(reelLikes).where(and(inArray(reelLikes.reelId, ids), eq(reelLikes.userId, viewerId))),
+    db.select({ reelId: reelSaves.reelId }).from(reelSaves).where(and(inArray(reelSaves.reelId, ids), eq(reelSaves.userId, viewerId))),
   ]);
   for (const row of likes) stats.get(row.reelId)!.likeCount = row.n;
   for (const row of comments) stats.get(row.reelId)!.commentCount = row.n;
   for (const row of mine) stats.get(row.reelId)!.likedByMe = true;
+  for (const row of saved) stats.get(row.reelId)!.savedByMe = true;
   return stats;
 }
 
@@ -72,9 +74,12 @@ function reelView(reel: Reel, stats: ReelStats = noStats) {
   };
 }
 
-async function reelPage(where: SQL | undefined, page: number, size: number, viewerId: string) {
-  // One extra row says whether there is a next page.
-  const rows = await db.select().from(reels).where(where).orderBy(desc(reels.createdAt), desc(reels.id)).limit(size + 1).offset((page - 1) * size);
+async function reelPage(where: SQL | undefined, page: number, size: number, viewerId: string, savedOnly = false) {
+  // One extra row says whether there is a next page. Saved reels come most recently saved first.
+  const rows = savedOnly
+    ? (await db.select({ reel: reels }).from(reelSaves).innerJoin(reels, eq(reels.id, reelSaves.reelId))
+      .where(and(eq(reelSaves.userId, viewerId), where)).orderBy(desc(reelSaves.createdAt), desc(reels.id)).limit(size + 1).offset((page - 1) * size)).map((row) => row.reel)
+    : await db.select().from(reels).where(where).orderBy(desc(reels.createdAt), desc(reels.id)).limit(size + 1).offset((page - 1) * size);
   const shown = rows.slice(0, size);
   const stats = await reelStats(shown.map((reel) => reel.id), viewerId);
   return { reels: shown.map((reel) => reelView(reel, stats.get(reel.id))), nextPage: rows.length > size ? page + 1 : null };
@@ -86,7 +91,9 @@ router.get("/reels", requireReelViewer, async (req, res): Promise<void> => {
   const language = query.data.language ?? "all";
   const where = and(isNotNull(reels.storageKey), isNull(reels.hiddenAt), language === "all" ? undefined : eq(reels.language, language));
   res.set("Cache-Control", "private, no-store");
-  res.json(ListReelsResponse.parse(await reelPage(where, query.data.page ?? 1, STUDENT_PAGE, req.learner!.id)));
+  // Read the flag as written: a generic boolean parse would take "false" as true.
+  const savedOnly = req.query.saved === "true";
+  res.json(ListReelsResponse.parse(await reelPage(where, query.data.page ?? 1, STUDENT_PAGE, req.learner!.id, savedOnly)));
 });
 
 // One reel, for a shared link: only a ready reel that is not hidden.
@@ -110,6 +117,21 @@ router.delete("/reels/:id/like", requireReelViewer, likeLimit, async (req, res):
   if (!reel) { res.status(404).json({ error: "This reel is not available." }); return; }
   await db.delete(reelLikes).where(and(eq(reelLikes.reelId, reel.id), eq(reelLikes.userId, req.learner!.id)));
   res.json(UnlikeReelResponse.parse({ liked: false, likeCount: await likeCountOf(reel.id) }));
+});
+
+// Saves: a student's own list of reels to watch again. Saving twice, or unsaving a reel you have not saved, changes nothing.
+router.put("/reels/:id/save", requireReelViewer, likeLimit, async (req, res): Promise<void> => {
+  const reel = await visibleReel(String(req.params.id));
+  if (!reel) { res.status(404).json({ error: "This reel is not available." }); return; }
+  await db.insert(reelSaves).values({ reelId: reel.id, userId: req.learner!.id }).onConflictDoNothing();
+  res.json(SaveReelResponse.parse({ saved: true }));
+});
+
+router.delete("/reels/:id/save", requireReelViewer, likeLimit, async (req, res): Promise<void> => {
+  const reel = await visibleReel(String(req.params.id));
+  if (!reel) { res.status(404).json({ error: "This reel is not available." }); return; }
+  await db.delete(reelSaves).where(and(eq(reelSaves.reelId, reel.id), eq(reelSaves.userId, req.learner!.id)));
+  res.json(UnsaveReelResponse.parse({ saved: false }));
 });
 
 type CommentRow = { id: string; body: string; createdAt: Date; userId: string; authorName: string; authorRole: string };

@@ -35,4 +35,5 @@ export interface Reel {
      */
   commentCount: number;
   likedByMe: boolean;
+  savedByMe: boolean;
 }

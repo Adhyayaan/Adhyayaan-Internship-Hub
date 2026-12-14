@@ -171,6 +171,7 @@ import type {
   ReelCommentPage,
   ReelLikeState,
   ReelPage,
+  ReelSaveState,
   RegistrationCodeInput,
   RegistrationCodeSent,
   RegistrationInput,
@@ -14846,6 +14847,145 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUnlikeReelMutationOptions(options), queryClient);
+    }
+
+export const getSaveReelUrl = (id: string,) => {
+
+
+
+
+  return `/api/reels/${id}/save`
+}
+
+/**
+ * Saves a ready, visible reel for this student. Saving twice is the same as saving once.
+ */
+export const saveReel = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<ReelSaveState> => {
+
+  return customFetch<ReelSaveState>(getSaveReelUrl(id),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+);}
+
+
+
+
+
+export const getSaveReelMutationKey = () => ['saveReel'] as const;
+
+export const getSaveReelMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveReel>>, TError,SaveReelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveReel>>, TError,SaveReelMutationVariables, TContext> => {
+
+const mutationKey = getSaveReelMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveReel>>, SaveReelMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  saveReel(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveReelMutationResult = NonNullable<Awaited<ReturnType<typeof saveReel>>>
+
+    export type SaveReelMutationError = ErrorType<void>
+    export type SaveReelMutationVariables = {id: string}
+
+    export const useSaveReel = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveReel>>, TError,SaveReelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveReel>>,
+        TError,
+        SaveReelMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveReelMutationOptions(options), queryClient);
+    }
+
+export const getUnsaveReelUrl = (id: string,) => {
+
+
+
+
+  return `/api/reels/${id}/save`
+}
+
+export const unsaveReel = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<ReelSaveState> => {
+
+  return customFetch<ReelSaveState>(getUnsaveReelUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnsaveReelMutationKey = () => ['unsaveReel'] as const;
+
+export const getUnsaveReelMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unsaveReel>>, TError,UnsaveReelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unsaveReel>>, TError,UnsaveReelMutationVariables, TContext> => {
+
+const mutationKey = getUnsaveReelMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unsaveReel>>, UnsaveReelMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  unsaveReel(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnsaveReelMutationResult = NonNullable<Awaited<ReturnType<typeof unsaveReel>>>
+
+    export type UnsaveReelMutationError = ErrorType<void>
+    export type UnsaveReelMutationVariables = {id: string}
+
+    export const useUnsaveReel = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unsaveReel>>, TError,UnsaveReelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unsaveReel>>,
+        TError,
+        UnsaveReelMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnsaveReelMutationOptions(options), queryClient);
     }
 
 export const getListReelCommentsUrl = (id: string,

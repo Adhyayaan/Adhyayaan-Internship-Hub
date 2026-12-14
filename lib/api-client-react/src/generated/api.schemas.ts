@@ -49,6 +49,11 @@ export interface Reel {
      */
   commentCount: number;
   likedByMe: boolean;
+  savedByMe: boolean;
+}
+
+export interface ReelSaveState {
+  saved: boolean;
 }
 
 export interface ReelLikeState {
@@ -5403,6 +5408,10 @@ language?: ListReelsLanguage;
  * @maximum 100000
  */
 page?: number;
+/**
+ * Only the reels this student saved, most recently saved first
+ */
+saved?: boolean;
 };
 
 export type ListReelsLanguage = typeof ListReelsLanguage[keyof typeof ListReelsLanguage];

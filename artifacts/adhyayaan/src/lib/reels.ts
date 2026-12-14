@@ -46,3 +46,10 @@ export function timeAgo(iso: string, now = Date.now()): string {
   if (days < 35) return `${Math.floor(days / 7)}w`;
   return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(then);
 }
+
+/** Playback speeds, from normal up to twice as fast. */
+export const REEL_SPEEDS = [1, 1.25, 1.5, 1.75, 2] as const;
+export type ReelSpeed = (typeof REEL_SPEEDS)[number];
+
+/** "Normal" for 1, otherwise the speed with a times sign: 1.25×, 2×. */
+export const speedLabel = (speed: number) => (speed === 1 ? 'Normal' : `${speed}×`);

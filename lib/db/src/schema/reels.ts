@@ -31,6 +31,13 @@ export const reelLikes = pgTable("reel_likes", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.reelId, t.userId] }), index("reel_likes_user").on(t.userId)]);
 
+/** A reel a student saved to watch again. Unsaving deletes the row. */
+export const reelSaves = pgTable("reel_saves", {
+  reelId: text("reel_id").notNull().references(() => reels.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.reelId, t.userId] }), index("reel_saves_user_created").on(t.userId, t.createdAt.desc())]);
+
 /** A comment on a reel. A removed comment (by its writer or the superadmin) is kept with removedAt set and is no longer shown. */
 export const reelComments = pgTable("reel_comments", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
