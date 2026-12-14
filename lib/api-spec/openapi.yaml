@@ -2438,12 +2438,26 @@ paths:
         - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100000 } }
       responses:
         "200":
-          description: Ready reels, newest first, 10 a page
+          description: Ready, visible reels, newest first, 10 a page
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ReelPage" }
         "401": { description: Sign in first }
         "403": { description: Student or Superadmin access required }
+  /reels/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getReel
+      responses:
+        "200":
+          description: One ready, visible reel, for a shared link
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reel" }
+        "401": { description: Sign in first }
+        "403": { description: Student or Superadmin access required }
+        "404": { description: "Reel not found, hidden, or its video is not uploaded" }
   /reels/{id}/video:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -2472,7 +2486,7 @@ paths:
         - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100000 } }
       responses:
         "200":
-          description: All reels including those whose video is not uploaded, newest first, 20 a page
+          description: All reels including hidden ones and those whose video is not uploaded, newest first, 20 a page
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ReelPage" }
@@ -2497,10 +2511,21 @@ paths:
   /superadmin/reels/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
-    delete:
-      operationId: deleteSuperadminReel
+    patch:
+      operationId: updateSuperadminReel
+      description: Hides a reel from students or shows it again. Reels are never deleted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateReelInput" }
       responses:
-        "204": { description: Reel and its stored video deleted }
+        "200":
+          description: The reel
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reel" }
+        "400": { description: Invalid input }
         "401": { description: Sign in first }
         "403": { description: Superadmin access required }
         "404": { description: Reel not found }
@@ -2537,7 +2562,7 @@ components:
   schemas:
     Reel:
       type: object
-      required: [id, title, caption, transcript, language, category, hashtags, durationSeconds, videoUrl, posterUrl, source, hasVideo, createdAt]
+      required: [id, title, caption, transcript, language, category, hashtags, durationSeconds, videoUrl, posterUrl, source, hasVideo, hidden, createdAt]
       properties:
         id: { type: string }
         title: { type: string }
@@ -2551,6 +2576,7 @@ components:
         posterUrl: { type: ["string", "null"] }
         source: { type: string, enum: [seed, superadmin, ai] }
         hasVideo: { type: boolean }
+        hidden: { type: boolean, description: "Hidden reels do not appear for students" }
         createdAt: { type: string, format: date-time }
     ReelPage:
       type: object
@@ -2558,6 +2584,12 @@ components:
       properties:
         reels: { type: array, items: { $ref: "#/components/schemas/Reel" } }
         nextPage: { type: ["integer", "null"] }
+    UpdateReelInput:
+      type: object
+      additionalProperties: false
+      required: [hidden]
+      properties:
+        hidden: { type: boolean }
     CreateReelInput:
       type: object
       required: [title, caption, transcript, language, category, hashtags]

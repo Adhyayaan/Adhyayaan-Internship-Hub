@@ -24,5 +24,7 @@ export interface Reel {
   posterUrl: string | null;
   source: ReelSource;
   hasVideo: boolean;
+  /** Hidden reels do not appear for students */
+  hidden: boolean;
   createdAt: Date;
 }

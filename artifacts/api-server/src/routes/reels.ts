@@ -1,14 +1,15 @@
 import { raw, Router, type IRouter, type NextFunction, type Request, type Response } from "express";
-import { and, desc, eq, isNotNull, type SQL } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
 import { db, reels, type Reel } from "@workspace/db";
 import {
   CreateSuperadminReelBody, CreateSuperadminReelResponse, ListReelsQueryParams, ListReelsResponse,
   ListSuperadminReelsQueryParams, ListSuperadminReelsResponse, UploadSuperadminReelVideoResponse,
+  GetReelResponse, UpdateSuperadminReelBody, UpdateSuperadminReelResponse,
 } from "@workspace/api-zod";
 import { requireLearner, requireSuperadmin } from "../lib/auth";
 import { sendContentObject } from "../lib/content-assets";
 import { REEL_MAX_BYTES, normaliseHashtags } from "../lib/reel-rules";
-import { attachReelVideo, deleteReel } from "../lib/reels";
+import { attachReelVideo } from "../lib/reels";
 
 const router: IRouter = Router();
 const STUDENT_PAGE = 10;
@@ -25,7 +26,7 @@ function reelView(reel: Reel) {
   const hasVideo = !!reel.storageKey;
   return {
     id: reel.id, title: reel.title, caption: reel.caption, transcript: reel.transcript, language: reel.language,
-    category: reel.category, hashtags: reel.hashtags, durationSeconds: reel.durationSeconds, source: reel.source, hasVideo, createdAt: reel.createdAt,
+    category: reel.category, hashtags: reel.hashtags, durationSeconds: reel.durationSeconds, source: reel.source, hasVideo, hidden: !!reel.hiddenAt, createdAt: reel.createdAt,
     videoUrl: hasVideo ? `/api/reels/${reel.id}/video` : null,
     posterUrl: hasVideo && reel.posterKey ? `/api/reels/${reel.id}/poster` : null,
   };
@@ -41,9 +42,17 @@ router.get("/reels", requireReelViewer, async (req, res): Promise<void> => {
   const query = ListReelsQueryParams.safeParse(req.query);
   if (!query.success) { res.status(400).json({ error: "Choose a supported language." }); return; }
   const language = query.data.language ?? "all";
-  const where = and(isNotNull(reels.storageKey), language === "all" ? undefined : eq(reels.language, language));
+  const where = and(isNotNull(reels.storageKey), isNull(reels.hiddenAt), language === "all" ? undefined : eq(reels.language, language));
   res.set("Cache-Control", "private, no-store");
   res.json(ListReelsResponse.parse(await reelPage(where, query.data.page ?? 1, STUDENT_PAGE)));
+});
+
+// One reel, for a shared link: only a ready reel that is not hidden.
+router.get("/reels/:id", requireReelViewer, async (req, res): Promise<void> => {
+  const [reel] = await db.select().from(reels).where(and(eq(reels.id, String(req.params.id)), isNotNull(reels.storageKey), isNull(reels.hiddenAt))).limit(1);
+  if (!reel) { res.status(404).json({ error: "This reel is not available." }); return; }
+  res.set("Cache-Control", "private, no-store");
+  res.json(GetReelResponse.parse(reelView(reel)));
 });
 
 router.get("/reels/:id/:file", requireReelViewer, async (req, res): Promise<void> => {
@@ -54,7 +63,8 @@ router.get("/reels/:id/:file", requireReelViewer, async (req, res): Promise<void
   if (file === "video" && dest && dest !== "video" && dest !== "audio") { res.status(403).json({ error: "Reels play only inside Adhyayaan." }); return; }
   const [reel] = await db.select().from(reels).where(eq(reels.id, String(req.params.id))).limit(1);
   const storageKey = file === "video" ? reel?.storageKey : reel?.storageKey && reel.posterKey;
-  if (!reel || !storageKey) { res.status(404).json({ error: "Reel not found." }); return; }
+  // Students cannot load a hidden reel; the superadmin still can, to preview it.
+  if (!reel || !storageKey || (reel.hiddenAt && req.learner?.role !== "superadmin")) { res.status(404).json({ error: "Reel not found." }); return; }
   try {
     res.set("Cache-Control", "private, max-age=3600").set("X-Content-Type-Options", "nosniff");
     await sendContentObject(req, res, file === "video"
@@ -103,11 +113,16 @@ router.put("/superadmin/reels/:id/video", requireSuperadmin, (req, res, next) =>
   }
 });
 
-router.delete("/superadmin/reels/:id", requireSuperadmin, async (req, res): Promise<void> => {
+router.patch("/superadmin/reels/:id", requireSuperadmin, async (req, res): Promise<void> => {
+  const body = UpdateSuperadminReelBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: "Say whether the reel is hidden." }); return; }
   const id = String(req.params.id);
-  const deleted = await deleteReel(id, (error) => req.log.warn({ err: error, reelId: id }, "Reel bytes could not be deleted"));
-  if (!deleted) { res.status(404).json({ error: "Reel not found." }); return; }
-  res.status(204).end();
+  // Reels are never deleted: hiding keeps the reel and its video, and showing it again brings it back as it was.
+  const [current] = await db.select({ hiddenAt: reels.hiddenAt }).from(reels).where(eq(reels.id, id)).limit(1);
+  if (!current) { res.status(404).json({ error: "Reel not found." }); return; }
+  const hiddenAt = body.data.hidden ? (current.hiddenAt ?? new Date()) : null;
+  const [reel] = await db.update(reels).set({ hiddenAt }).where(eq(reels.id, id)).returning();
+  res.json(UpdateSuperadminReelResponse.parse(reelView(reel!)));
 });
 
 export default router;

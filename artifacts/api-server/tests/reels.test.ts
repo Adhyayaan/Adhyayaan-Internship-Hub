@@ -21,10 +21,10 @@ process.env.AI_INTEGRATIONS_OPENAI_API_KEY = "test-config";
 delete process.env.S3_BUCKET; // Stored files use the temporary local folder below, never a real bucket.
 
 await (await import("../src/lib/content-loader")).loadContentFromDatabase();
-const [{ default: app }, schema, { hashPassword, createSession }, { inArray }, { putContentAsset, contentAssetStored }] = await Promise.all([
-  import("../src/app"), import("@workspace/db"), import("../src/lib/auth"), import("drizzle-orm"), import("../src/lib/content-assets"),
+const [{ default: app }, schema, { hashPassword, createSession }, { inArray }] = await Promise.all([
+  import("../src/app"), import("@workspace/db"), import("../src/lib/auth"), import("drizzle-orm"),
 ]);
-const { db, pool, learners, reels, contentAssets } = schema;
+const { db, pool, learners, reels } = schema;
 
 const hasFfmpeg = (() => { try { execFileSync("ffprobe", ["-version"]); execFileSync("ffmpeg", ["-version"]); return true; } catch { return false; } })();
 
@@ -95,42 +95,44 @@ test("reels: students watch ready reels, the superadmin uploads and deletes", { 
     await expected(await upload(pending.id, Buffer.alloc(61 * 1024 * 1024)), 413);
     const listed = (await (await expected(await call("/superadmin/reels", superadmin), 200)).json()) as { reels: { id: string; hasVideo: boolean }[] };
     assert.equal(listed.reels.find((r) => r.id === pending.id)?.hasVideo, false);
-    await expected(await call(`/superadmin/reels/${pending.id}`, superadmin, { method: "DELETE" }), 204);
-    await expected(await call(`/superadmin/reels/${pending.id}`, superadmin, { method: "DELETE" }), 404);
+    await expected(await call(`/reels/${pending.id}`, student), 404);
+    await expected(await call(`/superadmin/reels/${pending.id}`, superadmin, { method: "DELETE" }), 404); // Reels are never deleted.
+    await expected(await call(`/superadmin/reels/${pending.id}`, student, { method: "PATCH", json: { hidden: true } }), 403);
+    await expected(await call(`/superadmin/reels/${pending.id}`, superadmin, { method: "PATCH", json: { hidden: "yes" } }), 400);
+    await expected(await call("/superadmin/reels/no-such-reel", superadmin, { method: "PATCH", json: { hidden: true } }), 404);
   });
 
-  await t.test("upload, stream, refuse a second upload, and delete without breaking a reel that shares the file", { skip: !hasFfmpeg && "ffmpeg is not installed" }, async () => {
+  await t.test("upload, stream, refuse a second upload, then hide and show again", { skip: !hasFfmpeg && "ffmpeg is not installed" }, async () => {
     const file = join(storageRoot, "fixture.mp4");
     execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc=duration=2:size=108x192:rate=10", "-pix_fmt", "yuv420p", "-y", file]);
     const bytes = await readFile(file);
-    const [first, second] = [await create(), await create()];
-    const attached = (await (await expected(await upload(first.id, bytes), 200)).json()) as { hasVideo: boolean; durationSeconds: number; posterUrl: string | null };
+    const first = await create();
+    const attached = (await (await expected(await upload(first.id, bytes), 200)).json()) as { hasVideo: boolean; hidden: boolean; durationSeconds: number; posterUrl: string | null };
     assert.equal(attached.hasVideo, true);
+    assert.equal(attached.hidden, false);
     assert.equal(attached.durationSeconds, 2);
     assert.ok(attached.posterUrl);
     await expected(await upload(first.id, bytes), 409);
     assert.ok((await feedIds()).includes(first.id));
+    const shared = (await (await expected(await call(`/reels/${first.id}`, student), 200)).json()) as { id: string; videoUrl: string };
+    assert.equal(shared.id, first.id);
     const ranged = await expected(await video(first.id, { Range: "bytes=0-9" }), 206);
     assert.equal((await ranged.arrayBuffer()).byteLength, 10);
     await expected(await call(`/reels/${first.id}/video`, student, { headers: { "Sec-Fetch-Dest": "document" } }), 403);
     await expected(await call(`/reels/${first.id}/poster`, student), 200);
-    await expected(await upload(second.id, bytes), 200);
-    await expected(await call(`/superadmin/reels/${first.id}`, superadmin, { method: "DELETE" }), 204);
-    await expected(await video(first.id), 404);
-    await expected(await video(second.id), 200);
-    await expected(await call(`/reels/${second.id}/poster`, student), 200);
-  });
 
-  await t.test("deleting a reel keeps a lesson video that has the same bytes", { skip: !hasFfmpeg && "ffmpeg is not installed" }, async (t) => {
-    const file = join(storageRoot, "lesson.mp4");
-    execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc=duration=2:size=96x160:rate=10", "-pix_fmt", "yuv420p", "-y", file]);
-    const bytes = await readFile(file);
-    const lesson = await putContentAsset("01-v97.mp4", bytes);
-    await db.insert(contentAssets).values(lesson);
-    t.after(() => db.delete(contentAssets).where(inArray(contentAssets.name, ["01-v97.mp4"])));
-    const reel = await create();
-    await expected(await upload(reel.id, bytes), 200);
-    await expected(await call(`/superadmin/reels/${reel.id}`, superadmin, { method: "DELETE" }), 204);
-    assert.equal(await contentAssetStored(lesson.storageKey), true);
+    const hidden = (await (await expected(await call(`/superadmin/reels/${first.id}`, superadmin, { method: "PATCH", json: { hidden: true } }), 200)).json()) as { hidden: boolean };
+    assert.equal(hidden.hidden, true);
+    assert.ok(!(await feedIds()).includes(first.id));
+    await expected(await call(`/reels/${first.id}`, student), 404);
+    await expected(await video(first.id), 404);
+    await expected(await call(`/reels/${first.id}/poster`, student), 404);
+    await expected(await call(`/reels/${first.id}/video`, superadmin, { headers: { "Sec-Fetch-Dest": "video" } }), 200); // The superadmin can still preview it.
+    const listed = (await (await expected(await call("/superadmin/reels", superadmin), 200)).json()) as { reels: { id: string; hidden: boolean }[] };
+    assert.equal(listed.reels.find((r) => r.id === first.id)?.hidden, true);
+
+    await expected(await call(`/superadmin/reels/${first.id}`, superadmin, { method: "PATCH", json: { hidden: false } }), 200);
+    assert.ok((await feedIds()).includes(first.id));
+    await expected(await video(first.id), 200);
   });
 });
