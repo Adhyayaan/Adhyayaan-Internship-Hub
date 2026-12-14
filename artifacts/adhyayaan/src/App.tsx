@@ -18,6 +18,11 @@ import LivePractice from '@/pages/ai-live';
 import Profile from '@/pages/profile';
 import StudyPage from '@/pages/study';
 import ReelsPage from '@/pages/reels';
+import GamesPage from '@/pages/games';
+import StroopPage from '@/pages/games-stroop';
+import ChessPage from '@/pages/games-chess';
+import SudokuPage from '@/pages/games-sudoku';
+import NBackPage from '@/pages/games-nback';
 import { AuthSplash, CompleteProfile, ForgotPassword, Login, Register, ResetPassword, Welcome } from '@/pages/auth';
 import { assessmentHref, authHref, useAuth } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
@@ -114,6 +119,11 @@ function Router() {
           <Route path="/explore" component={Explore} />
           <Route path="/courses/:id" component={CoursePage} />
           <Route path="/reels" component={ReelsPage} />
+          <Route path="/games/chess" component={ChessPage} />
+          <Route path="/games/sudoku" component={SudokuPage} />
+          <Route path="/games/n-back" component={NBackPage} />
+          <Route path="/games/stroop" component={StroopPage} />
+          <Route path="/games" component={GamesPage} />
           <Route path="/study/:courseId/:lessonId" component={StudyPage} />
           <Route path="/study/:courseId" component={StudyPage} />
           <Route path="/my-learning" component={MyLearning} />

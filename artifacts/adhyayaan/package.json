@@ -78,6 +78,7 @@
     "zod": "catalog:"
   },
   "dependencies": {
+    "chess.js": "^1.4.0",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1"
   }
