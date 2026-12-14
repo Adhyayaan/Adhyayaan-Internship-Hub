@@ -1118,7 +1118,12 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
 .rl-center:focus-visible{outline:2px solid #fff;outline-offset:3px}
 @media (hover:none){.rl-center.is-playing{pointer-events:none}} /* On touch screens a tap on the video pauses it. */
 /* Sound, top left: a round button that opens into a volume bar on hover or keyboard focus. */
-.rl-sound{position:absolute;top:.75rem;left:.75rem;z-index:2;display:flex;align-items:center;border-radius:9999px;background:rgb(15 20 45/.5);color:#fff;backdrop-filter:blur(4px)}
+.rl-controls{position:absolute;top:.75rem;left:.75rem;z-index:2;display:flex;align-items:center;gap:.5rem}
+.rl-sound{display:flex;align-items:center;border-radius:9999px;background:rgb(15 20 45/.5);color:#fff;backdrop-filter:blur(4px)}
+/* Playback speed: a small pill beside the sound button; coral when not at normal speed. */
+.rl-speed{display:inline-flex;align-items:center;gap:.3rem;height:2.75rem;padding:0 .85rem;border-radius:9999px;background:rgb(15 20 45/.5);color:#fff;font-size:.8rem;font-weight:700;font-variant-numeric:tabular-nums;backdrop-filter:blur(4px)}
+.rl-speed.is-changed{background:hsl(var(--accent))}
+.rl-speed:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .rl-sound-btn{display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:9999px}
 .rl-sound-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .rl-volume{width:0;height:1.5rem;opacity:0;margin:0;cursor:pointer;-webkit-appearance:none;appearance:none;background:transparent;transition:width .2s,opacity .2s,margin .2s}
@@ -1131,14 +1136,17 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
 .rl-volume:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:4px}
 @media (hover:none){.rl-volume{display:none}} /* Phones set the volume with their own buttons. */
 @media (prefers-reduced-motion:reduce){.rl-center,.rl-volume{transition:none}}
+/* Narrow phones: the Saved button shows only its bookmark, so the top of the reel fits. */
+@media (max-width:420px){.rl-saved-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 /* Likes: a filled coral heart when liked, and a heart that pops over the video on a double-tap. */
 .rl-btn.is-liked{color:hsl(var(--accent))}
+.rl-btn.is-saved{color:hsl(var(--primary))}
 .rl-btn.is-liked svg{animation:rlLike .3s ease-out}
 @keyframes rlLike{50%{transform:scale(1.25)}}
 .rl-burst{position:absolute;left:50%;top:45%;width:6.5rem;height:6.5rem;margin:-3.25rem 0 0 -3.25rem;color:#fff;filter:drop-shadow(0 4px 14px rgb(0 0 0/.35));pointer-events:none;animation:rlBurst .8s ease-out forwards}
 @keyframes rlBurst{0%{opacity:0;transform:scale(.4)}15%{opacity:1;transform:scale(1.15)}30%{transform:scale(.95)}45%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(1) translateY(-1.5rem)}}
 @media (prefers-reduced-motion:reduce){.rl-btn.is-liked svg,.rl-burst{animation:none}}
-.rl-lang{position:absolute;top:0;right:0;z-index:2}
+.rl-lang{position:absolute;top:0;right:0;z-index:2;display:flex;gap:.5rem}
 .rl-lang-btn{gap:.4rem;border-radius:9999px}
 .rl-nav{position:absolute;right:0;top:50%;transform:translateY(-50%);display:none;flex-direction:column;gap:1rem}
 .rl-nav-btn{display:grid;place-items:center;width:3.5rem;height:3.5rem;border-radius:9999px;background:hsl(var(--muted));color:hsl(var(--foreground))}
@@ -1150,6 +1158,7 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
   .rl-feed{width:100%;border-radius:1rem}
   .rl-lang{top:.75rem;right:.75rem}
   .rl-lang-btn{background:rgb(255 255 255/.92);color:hsl(var(--primary))}
+  .rl-lang-btn[aria-pressed="true"]{background:hsl(var(--primary));color:hsl(var(--primary-foreground))}
   .rl-item{position:relative;display:block}
   .rl-frame{width:100%;aspect-ratio:auto}
   .rl-overlay{padding-right:4.5rem}

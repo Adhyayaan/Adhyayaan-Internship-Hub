@@ -2436,9 +2436,10 @@ paths:
       parameters:
         - { name: language, in: query, schema: { type: string, enum: [all, en, hi, bn] } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100000 } }
+        - { name: saved, in: query, description: "Only the reels this student saved, most recently saved first", schema: { type: boolean } }
       responses:
         "200":
-          description: Ready, visible reels, newest first, 10 a page
+          description: Ready, visible reels, newest first (or most recently saved first), 10 a page
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ReelPage" }
@@ -2507,6 +2508,34 @@ paths:
         "403": { description: Student or Superadmin access required }
         "404": { description: Reel not found or hidden }
         "429": { description: Too many likes in a short time }
+  /reels/{id}/save:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: saveReel
+      description: Saves a ready, visible reel for this student. Saving twice is the same as saving once.
+      responses:
+        "200":
+          description: The save state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReelSaveState" }
+        "401": { description: Sign in first }
+        "403": { description: Student or Superadmin access required }
+        "404": { description: Reel not found or hidden }
+        "429": { description: Too many changes in a short time }
+    delete:
+      operationId: unsaveReel
+      responses:
+        "200":
+          description: The save state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReelSaveState" }
+        "401": { description: Sign in first }
+        "403": { description: Student or Superadmin access required }
+        "404": { description: Reel not found or hidden }
+        "429": { description: Too many changes in a short time }
   /reels/{id}/comments:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -2636,7 +2665,7 @@ components:
   schemas:
     Reel:
       type: object
-      required: [id, title, caption, transcript, language, category, hashtags, durationSeconds, videoUrl, posterUrl, source, hasVideo, hidden, createdAt, likeCount, commentCount, likedByMe]
+      required: [id, title, caption, transcript, language, category, hashtags, durationSeconds, videoUrl, posterUrl, source, hasVideo, hidden, createdAt, likeCount, commentCount, likedByMe, savedByMe]
       properties:
         id: { type: string }
         title: { type: string }
@@ -2655,6 +2684,12 @@ components:
         likeCount: { type: integer, minimum: 0 }
         commentCount: { type: integer, minimum: 0, description: "Comments that are not removed" }
         likedByMe: { type: boolean }
+        savedByMe: { type: boolean }
+    ReelSaveState:
+      type: object
+      required: [saved]
+      properties:
+        saved: { type: boolean }
     ReelLikeState:
       type: object
       required: [liked, likeCount]

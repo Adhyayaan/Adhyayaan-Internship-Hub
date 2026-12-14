@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Check, ChevronDown, ChevronUp, Languages } from 'lucide-react';
+import { Bookmark, Check, ChevronDown, ChevronUp, Languages } from 'lucide-react';
 import { getGetReelQueryKey, getListReelsQueryKey, getReel, listReels } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { CardSkeletons, Empty, ErrorPanel, SignInWall } from '@/components/app/bits';
 import { ReelCard } from '@/components/reels/reel-card';
 import { useAuth, useTitle } from '@/lib/app';
-import { REEL_LANGUAGES, reelLanguageLabel, sharedReelId, type ReelLanguageFilter } from '@/lib/reels';
+import { REEL_LANGUAGES, reelLanguageLabel, sharedReelId, type ReelLanguageFilter, type ReelSpeed } from '@/lib/reels';
 import { toast } from '@/hooks/use-toast';
 
 function useReducedMotion() {
@@ -28,6 +28,8 @@ export default function ReelsPage() {
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(true);
   const [volume, setVolume] = useState(1);
+  const [speed, setSpeed] = useState<ReelSpeed>(1);
+  const [savedOnly, setSavedOnly] = useState(false);
   // Dragging the volume up turns the sound on; dragging it to zero mutes. Unmuting at zero brings the volume back up.
   const changeVolume = (next: number) => { setVolume(next); setMuted(next === 0); };
   const toggleMute = () => { if (muted && volume === 0) setVolume(0.5); setMuted((m) => !m); };
@@ -36,7 +38,8 @@ export default function ReelsPage() {
   const page = useRef<HTMLDivElement>(null);
   const canWatch = !!user && !user.isGuide && !user.isAdmin;
 
-  const params = { language };
+  // The flag is sent only when it is on; the server treats anything but "true" as the normal feed.
+  const params = savedOnly ? { language, saved: true } : { language };
   const query = useInfiniteQuery({
     queryKey: [...getListReelsQueryKey(params), 'feed'],
     queryFn: ({ pageParam, signal }) => listReels({ ...params, page: pageParam }, { signal }),
@@ -56,7 +59,7 @@ export default function ReelsPage() {
     if (shared.isError) toast({ title: 'This reel is not available', description: 'It may have been taken down. Here are the latest reels.' });
   }, [shared.isError]);
   const feedReels = query.data?.pages.flatMap((p) => p.reels) ?? [];
-  const first = language === 'all' && shared.data ? shared.data : null;
+  const first = language === 'all' && !savedOnly && shared.data ? shared.data : null;
   const reels = first ? [first, ...feedReels.filter((r) => r.id !== first.id)] : feedReels;
 
   // The reel mostly on screen is the active one: it plays, the others pause.
@@ -68,7 +71,7 @@ export default function ReelsPage() {
     }, { root, threshold: 0.6 });
     root.querySelectorAll<HTMLElement>('[data-index]').forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [reels.length, language]);
+  }, [reels.length, language, savedOnly]);
 
   useEffect(() => {
     if (active >= reels.length - 2 && query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
@@ -97,6 +100,15 @@ export default function ReelsPage() {
     setLanguage(code);
     setActive(0);
   };
+  const toggleSaved = () => {
+    setSavedOnly((on) => !on);
+    setActive(0);
+  };
+  const savedButton = (
+    <Button type="button" size="sm" variant={savedOnly ? 'default' : 'secondary'} className="rl-lang-btn" aria-pressed={savedOnly} onClick={toggleSaved} data-testid="button-reel-saved">
+      <Bookmark className="h-4 w-4" aria-hidden="true" fill={savedOnly ? 'currentColor' : 'none'} /><span className="rl-saved-text">Saved</span>
+    </Button>
+  );
 
   if (authLoading) return <CardSkeletons n={1} h="h-[75dvh]" />;
   if (!user) return <SignInWall what="watch Reels" />;
@@ -107,15 +119,23 @@ export default function ReelsPage() {
       <h1 className="sr-only">Reels: learn something in a minute</h1>
       {query.isLoading || (shared.isLoading && !!sharedId) ? <CardSkeletons n={1} h="h-[75dvh]" />
         : query.isError ? <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
-        : reels.length === 0 ? (
+        : reels.length === 0 ? (savedOnly ? (
+          <Empty
+            title={language === 'all' ? 'No saved reels yet' : 'No saved reels in this language'}
+            body="Tap Save on any reel to keep it here and watch it again later."
+            action={<Button type="button" onClick={toggleSaved} data-testid="button-reel-back-to-all">Back to all reels</Button>}
+          />
+        ) : (
           <Empty
             title={language === 'all' ? 'No reels yet' : 'No reels in this language yet'}
             body={language === 'all' ? 'New reels will appear here soon.' : 'Try another language, or watch reels in every language.'}
             action={language !== 'all' && <Button type="button" onClick={() => chooseLanguage('all')} data-testid="button-reel-show-all">Show all languages</Button>}
           />
+        )
         ) : (
           <div className="rl-stage">
             <div className="rl-lang">
+              {savedButton}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button type="button" size="sm" variant="secondary" className="rl-lang-btn" aria-label={`Language: ${reelLanguageLabel(language)}. Change language`} data-testid="button-reel-language">
@@ -134,7 +154,7 @@ export default function ReelsPage() {
               </DropdownMenu>
             </div>
             <div
-              key={language} // A new feed per language starts at the top, in step with the active reel.
+              key={`${language}-${savedOnly}`} // A new feed per language (or the saved list) starts at the top, in step with the active reel.
               ref={feed}
               className="rl-feed"
               tabIndex={0}
@@ -147,7 +167,7 @@ export default function ReelsPage() {
             >
               {reels.map((reel, index) => (
                 <div key={reel.id} data-index={index} className="rl-slot">
-                  <ReelCard reel={reel} active={index === active} autoplay={!reducedMotion} muted={muted} volume={volume} onToggleMute={toggleMute} onVolumeChange={changeVolume} />
+                  <ReelCard reel={reel} active={index === active} autoplay={!reducedMotion} muted={muted} volume={volume} onToggleMute={toggleMute} onVolumeChange={changeVolume} speed={speed} onSpeedChange={setSpeed} />
                 </div>
               ))}
             </div>

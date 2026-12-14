@@ -9236,7 +9236,8 @@ export const listReelsQueryPageMax = 100000;
 
 export const ListReelsQueryParams = zod.object({
   "language": zod.enum(['all', 'en', 'hi', 'bn']).optional(),
-  "page": zod.coerce.number().int().min(1).max(listReelsQueryPageMax).optional()
+  "page": zod.coerce.number().int().min(1).max(listReelsQueryPageMax).optional(),
+  "saved": zod.coerce.boolean().optional().describe('Only the reels this student saved, most recently saved first')
 })
 
 export const listReelsResponseReelsItemLikeCountMin = 0;
@@ -9263,7 +9264,8 @@ export const ListReelsResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "likeCount": zod.number().int().min(listReelsResponseReelsItemLikeCountMin),
   "commentCount": zod.number().int().min(listReelsResponseReelsItemCommentCountMin).describe('Comments that are not removed'),
-  "likedByMe": zod.boolean()
+  "likedByMe": zod.boolean(),
+  "savedByMe": zod.boolean()
 })),
   "nextPage": zod.number().int().nullable()
 })
@@ -9296,7 +9298,8 @@ export const GetReelResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "likeCount": zod.number().int().min(getReelResponseLikeCountMin),
   "commentCount": zod.number().int().min(getReelResponseCommentCountMin).describe('Comments that are not removed'),
-  "likedByMe": zod.boolean()
+  "likedByMe": zod.boolean(),
+  "savedByMe": zod.boolean()
 })
 
 
@@ -9342,6 +9345,27 @@ export const unlikeReelResponseLikeCountMin = 0;
 export const UnlikeReelResponse = zod.object({
   "liked": zod.boolean(),
   "likeCount": zod.number().int().min(unlikeReelResponseLikeCountMin)
+})
+
+
+/**
+ * Saves a ready, visible reel for this student. Saving twice is the same as saving once.
+ */
+export const SaveReelParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const SaveReelResponse = zod.object({
+  "saved": zod.boolean()
+})
+
+
+export const UnsaveReelParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const UnsaveReelResponse = zod.object({
+  "saved": zod.boolean()
 })
 
 
@@ -9442,7 +9466,8 @@ export const ListSuperadminReelsResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "likeCount": zod.number().int().min(listSuperadminReelsResponseReelsItemLikeCountMin),
   "commentCount": zod.number().int().min(listSuperadminReelsResponseReelsItemCommentCountMin).describe('Comments that are not removed'),
-  "likedByMe": zod.boolean()
+  "likedByMe": zod.boolean(),
+  "savedByMe": zod.boolean()
 })),
   "nextPage": zod.number().int().nullable()
 })
@@ -9492,7 +9517,8 @@ export const CreateSuperadminReelResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "likeCount": zod.number().int().min(createSuperadminReelResponseLikeCountMin),
   "commentCount": zod.number().int().min(createSuperadminReelResponseCommentCountMin).describe('Comments that are not removed'),
-  "likedByMe": zod.boolean()
+  "likedByMe": zod.boolean(),
+  "savedByMe": zod.boolean()
 })
 
 
@@ -9530,7 +9556,8 @@ export const UpdateSuperadminReelResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "likeCount": zod.number().int().min(updateSuperadminReelResponseLikeCountMin),
   "commentCount": zod.number().int().min(updateSuperadminReelResponseCommentCountMin).describe('Comments that are not removed'),
-  "likedByMe": zod.boolean()
+  "likedByMe": zod.boolean(),
+  "savedByMe": zod.boolean()
 })
 
 
@@ -9564,7 +9591,8 @@ export const UploadSuperadminReelVideoResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "likeCount": zod.number().int().min(uploadSuperadminReelVideoResponseLikeCountMin),
   "commentCount": zod.number().int().min(uploadSuperadminReelVideoResponseCommentCountMin).describe('Comments that are not removed'),
-  "likedByMe": zod.boolean()
+  "likedByMe": zod.boolean(),
+  "savedByMe": zod.boolean()
 })
 
 

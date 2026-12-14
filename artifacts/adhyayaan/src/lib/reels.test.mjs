@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { REEL_LANGUAGES, formatCount, formatReelDuration, timeAgo, hashtagText, reelLanguageLabel, reelShareUrl, sharedReelId } from "./reels.ts";
+import { REEL_LANGUAGES, REEL_SPEEDS, formatCount, formatReelDuration, speedLabel, timeAgo, hashtagText, reelLanguageLabel, reelShareUrl, sharedReelId } from "./reels.ts";
 
 test("reel durations read as minutes and seconds", () => {
   assert.equal(formatReelDuration(32), "0:32");
@@ -47,4 +47,9 @@ test("comment times read as just now, minutes, hours, days, weeks, then a date",
   assert.equal(timeAgo(ago(15 * 86_400_000), now), "2w");
   assert.equal(timeAgo("2026-01-05T10:00:00Z", now), "5 Jan 2026");
   assert.equal(timeAgo("not a date", now), "");
+});
+
+test("speeds run from normal to 2x and read clearly", () => {
+  assert.deepEqual([...REEL_SPEEDS], [1, 1.25, 1.5, 1.75, 2]);
+  assert.deepEqual(REEL_SPEEDS.map(speedLabel), ["Normal", "1.25×", "1.5×", "1.75×", "2×"]);
 });

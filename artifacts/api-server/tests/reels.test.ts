@@ -136,7 +136,7 @@ test("reels: students watch ready reels, the superadmin uploads and deletes", { 
     await expected(await video(first.id), 200);
   });
 
-  await t.test("students like reels and comment; only the writer or the superadmin removes a comment", async () => {
+  await t.test("students like, save and comment on reels; only the writer or the superadmin removes a comment", async () => {
     type FeedReel = { id: string; likeCount: number; commentCount: number; likedByMe: boolean };
     type Comment = { id: string; body: string; authorName: string; authorIsTeam: boolean; mine: boolean; canDelete: boolean };
     const reel = await create();
@@ -187,9 +187,29 @@ test("reels: students watch ready reels, the superadmin uploads and deletes", { 
     const kept = await db.select({ removedBy: reelComments.removedBy }).from(reelComments).where(eq(reelComments.id, theirs.id));
     assert.equal(kept[0]?.removedBy, accounts[2]); // Kept, with who removed it (the superadmin account).
 
+    // Saves: private to each student, listed most recently saved first, and only visible reels.
+    const older = await create();
+    await db.update(reels).set({ storageKey: `test/${older.id}.mp4`, contentType: "video/mp4", size: 1, durationSeconds: 1 }).where(eq(reels.id, older.id));
+    const save = (id: string, cookie: string, method: "PUT" | "DELETE") => call(`/reels/${id}/save`, cookie, { method });
+    const savedIds = async (cookie: string, query = "?saved=true") => ((await (await expected(await call(`/reels${query}`, cookie), 200)).json()) as { reels: { id: string; savedByMe: boolean }[] }).reels;
+    assert.deepEqual(await savedIds(student), []);
+    assert.deepEqual(await (await expected(await save(reel.id, student, "PUT"), 200)).json(), { saved: true });
+    assert.deepEqual(await (await expected(await save(reel.id, student, "PUT"), 200)).json(), { saved: true }); // Saving twice keeps one save.
+    await expected(await save(older.id, student, "PUT"), 200);
+    assert.deepEqual((await savedIds(student)).map((r) => r.id), [older.id, reel.id]); // Most recently saved first.
+    assert.ok((await savedIds(student)).every((r) => r.savedByMe));
+    assert.deepEqual(await savedIds(other), []); // Another student's saves are private.
+    assert.equal((await savedIds(student, "")).find((r) => r.id === reel.id)?.savedByMe, true);
+    assert.deepEqual((await savedIds(student, "?saved=false")).map((r) => r.id), (await savedIds(student, "")).map((r) => r.id)); // "false" is the normal feed.
+    assert.deepEqual(await (await expected(await save(older.id, student, "DELETE"), 200)).json(), { saved: false });
+    assert.deepEqual((await savedIds(student)).map((r) => r.id), [reel.id]);
+    await expected(await save(reel.id, guide, "PUT"), 403);
+
     await db.update(reels).set({ hiddenAt: new Date() }).where(eq(reels.id, reel.id));
     await expected(await comments(student), 404);
     await expected(await post(student, "Hidden?"), 404);
     await expected(await like(student, "PUT"), 404);
+    await expected(await save(reel.id, student, "PUT"), 404);
+    assert.deepEqual(await savedIds(student), []); // A hidden reel leaves the saved list too.
   });
 });
