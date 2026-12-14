@@ -133,9 +133,10 @@ export function BlockError({ what, onRetry }: { what: string; onRetry: () => voi
   );
 }
 
-export function EmptyBlock({ children, action }: { children: ReactNode; action?: ReactNode }) {
+export function EmptyBlock({ children, action, icon, compact = false }: { children: ReactNode; action?: ReactNode; icon?: ReactNode; compact?: boolean }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-lg bg-secondary/50 px-4 py-8 text-center text-sm text-muted-foreground">
+    <div className={`flex flex-col items-center justify-center rounded-lg bg-secondary/50 px-4 text-center text-sm text-muted-foreground ${compact ? 'flex-1 gap-2 py-5' : 'gap-3 py-8'}`}>
+      {icon && <span className="grid h-9 w-9 place-items-center rounded-full bg-white text-muted-foreground ring-1 ring-border" aria-hidden>{icon}</span>}
       <p className="max-w-xs">{children}</p>
       {action}
     </div>

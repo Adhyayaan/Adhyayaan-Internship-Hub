@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { Coach, CoachMark, CoachToggle, type CoachMove } from '@/components/app/coach';
 import type { Dashboard as DashboardData, Enrollment } from '@workspace/api-client-react';
-import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Clock, RotateCw, TrendingUp, UserRound } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Clock, FolderOpen, RotateCw, TrendingUp, UserRound } from 'lucide-react';
 import {
   getListLogsQueryKey, getListPracticeQueryKey, useGetDashboard, useListLogs, useListPractice, useListStudentProjectAssignments,
 } from '@workspace/api-client-react';
@@ -15,6 +15,7 @@ import { lifeStageLabel } from '@/lib/life-stage';
 import { BlockError, Delta, EmptyBlock, KpiCard, KpiSkeleton, Panel, Segmented, Sparkline, TargetBar } from '@/components/dashboard/parts';
 import { PaceChart, PeriodHoursChart, PlanDonut } from '@/components/dashboard/charts';
 import { WelcomeBanner } from '@/components/dashboard/welcome';
+import { StudyBookFeature } from '@/components/dashboard/study-feature';
 import { ProfileNudge } from '@/components/learning-profile/nudge';
 import { CourseMatches } from '@/components/learning-profile/course-matches';
 import { ActivityHeatmap, AssignmentList, ConceptList, ModuleScheduleTable, RecommendationList, moduleRows } from '@/components/dashboard/insights';
@@ -84,7 +85,6 @@ function Header({ d, e, today, range, onRange, onFocus }: { d?: DashboardData; e
             </Select>
           )}
           <div className="ml-auto flex gap-2 lg:ml-0">
-            {e && <Button asChild size="sm" variant="outline" className="h-9 bg-white" data-testid="button-progress-study"><Link href={`/study/${e.course.id}`}>Open study book</Link></Button>}
             <Button asChild size="sm" className="h-9 bg-accent hover:bg-accent/90" data-testid="button-hero-log"><Link href="/logbook">Log hours</Link></Button>
           </div>
         </div>
@@ -128,9 +128,12 @@ function Body({ d, e, today, period }: { d: DashboardData; e?: Enrollment; today
 
   const logsBlock = (node: ReactNode, h: string) => logsQ.isLoading ? <Skeleton className={`${h} rounded-lg bg-secondary`} /> : logsQ.isError ? <BlockError what="your work logs" onRetry={() => logsQ.refetch()} /> : node;
 
+  const upNext = rows.find((r) => r.next);
+
   return (
     <>
       {assessment}
+      <StudyBookFeature courseId={e.course.id} courseTitle={e.course.title} upNext={upNext ? `Module ${upNext.n} · ${upNext.title}` : undefined} />
       <section aria-label="Key numbers" data-testid="section-progress">
         <Kpis e={e} logs={logs} logsState={logsQ} scored={scored} practiceLoading={practiceQ.isLoading} today={today} period={period} />
       </section>
@@ -150,39 +153,38 @@ function Body({ d, e, today, period }: { d: DashboardData; e?: Enrollment; today
       {d.user && coachOpen && <CoachWizard d={d} e={e} onClose={() => setCoachOpen(false)} />}
 
       <div className="grid gap-4 lg:grid-cols-12">
-        <Panel className="lg:col-span-7" title={period.days <= 31 ? 'Hours per day' : 'Hours per week'} sub={`${many ? 'All pathways' : e.course.title} · ${rangeLong(period)}`} testId="section-weekly" labelledBy="weekly-heading">
+        <Panel className="lg:col-span-8" title={period.days <= 31 ? 'Hours per day' : 'Hours per week'} sub={`${many ? 'All pathways' : e.course.title} · ${rangeLong(period)}`} testId="section-weekly" labelledBy="weekly-heading">
           {logsBlock(<PeriodHoursChart logs={logs} period={period} focusId={e.id} planPerDay={e.hours / (e.pacing.durationWeeks * 7)} hasOthers={many} />, 'h-[240px]')}
         </Panel>
-        <Panel className="lg:col-span-5" title="Logging consistency" sub={`${many ? 'All pathways · ' : ''}last 12 weeks`} testId="section-activity" labelledBy="activity-heading" aside={link('/logbook', 'Logbook', 'link-logbook')}>
+        <Panel className="lg:col-span-4" title="Logging consistency" sub={`${many ? 'All pathways · ' : ''}last 12 weeks`} testId="section-activity" labelledBy="activity-heading" aside={link('/logbook', 'Logbook', 'link-logbook')}>
           {logsBlock(<ActivityHeatmap logs={logs} today={today} />, 'h-[240px]')}
         </Panel>
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-12">
-        <Panel className="lg:col-span-8" title="Module schedule" sub={`${rows.length} modules · planned window and status`} testId="section-modules" labelledBy="modules-heading" aside={link('/my-learning', 'My learning', 'link-all-learning')}>
-          <ModuleScheduleTable rows={rows} />
+      <Panel title="Module schedule" sub={`${rows.length} modules · planned window and status`} testId="section-modules" labelledBy="modules-heading" aside={link('/my-learning', 'My learning', 'link-all-learning')}>
+        <ModuleScheduleTable rows={rows} />
+      </Panel>
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <Panel className="flex flex-col" title="Practice by concept" sub="Accuracy, weakest first" testId="section-concepts" labelledBy="concepts-heading" aside={link('/practice', 'Practice')}>
+          {practiceQ.isLoading ? <Skeleton className="h-40 rounded-lg bg-secondary" />
+            : practiceQ.isError ? <BlockError what="practice results" onRetry={() => practiceQ.refetch()} />
+              : (() => {
+                const concepts = conceptAccuracy(scored);
+                return concepts.length ? <ConceptList concepts={concepts} /> : <EmptyBlock action={<Button asChild size="sm" variant="outline"><Link href="/practice">Start a practice check</Link></Button>}>Finish a practice check to see which concepts need more work.</EmptyBlock>;
+              })()}
         </Panel>
-        <div className="grid gap-4 lg:col-span-4">
-          <Panel title="Practice by concept" sub="Accuracy, weakest first" testId="section-concepts" labelledBy="concepts-heading" aside={link('/practice', 'Practice')}>
-            {practiceQ.isLoading ? <Skeleton className="h-40 rounded-lg bg-secondary" />
-              : practiceQ.isError ? <BlockError what="practice results" onRetry={() => practiceQ.refetch()} />
-                : (() => {
-                  const concepts = conceptAccuracy(scored);
-                  return concepts.length ? <ConceptList concepts={concepts} /> : <EmptyBlock action={<Button asChild size="sm" variant="outline"><Link href="/practice">Start a practice check</Link></Button>}>Finish a practice check to see which concepts need more work.</EmptyBlock>;
-                })()}
+        <Panel className="flex flex-col" title="Project briefs" sub="Assigned by your guide" testId="section-assignments" labelledBy="assignments-heading" aside={link('/projects', 'Projects')}>
+          {projectsQ.isLoading ? <Skeleton className="h-24 rounded-lg bg-secondary" />
+            : projectsQ.isError ? <BlockError what="project briefs" onRetry={() => projectsQ.refetch()} />
+              : projectsQ.data?.length ? <AssignmentList items={projectsQ.data} today={today} showCourse={many} />
+                : <EmptyBlock compact icon={<FolderOpen className="h-5 w-5" strokeWidth={1.6} />}>No project briefs from your guide yet.</EmptyBlock>}
+        </Panel>
+        {d.recommendations.length > 0 && (
+          <Panel className="flex flex-col" title="Worth a look" aside={link('/explore', 'All internships', 'link-explore-more')}>
+            <RecommendationList courses={d.recommendations} limit={3} fill />
           </Panel>
-          <Panel title="Project briefs" sub="Assigned by your guide" testId="section-assignments" labelledBy="assignments-heading" aside={link('/projects', 'Projects')}>
-            {projectsQ.isLoading ? <Skeleton className="h-24 rounded-lg bg-secondary" />
-              : projectsQ.isError ? <BlockError what="project briefs" onRetry={() => projectsQ.refetch()} />
-                : projectsQ.data?.length ? <AssignmentList items={projectsQ.data} today={today} showCourse={many} />
-                  : <EmptyBlock>No project briefs from your guide yet.</EmptyBlock>}
-          </Panel>
-          {d.recommendations.length > 0 && (
-            <Panel title="Worth a look" aside={link('/explore', 'All internships', 'link-explore-more')}>
-              <RecommendationList courses={d.recommendations} />
-            </Panel>
-          )}
-        </div>
+        )}
       </div>
     </>
   );
