@@ -17,3 +17,9 @@ export const hashtagText = (tags: string[]) => tags.map((t) => `#${t}`).join(' '
 
 /** API paths start with /api; the app may be served under a base path. */
 export const apiAsset = (path: string) => `${import.meta.env?.BASE_URL ?? '/'}${path.replace(/^\//, '')}`;
+
+/** The link that opens Reels at this reel. */
+export const reelShareUrl = (origin: string, id: string) => `${origin}/reels?reel=${encodeURIComponent(id)}`;
+
+/** The reel id a shared link asks for, if any. */
+export const sharedReelId = (search: string) => new URLSearchParams(search).get('reel') || null;

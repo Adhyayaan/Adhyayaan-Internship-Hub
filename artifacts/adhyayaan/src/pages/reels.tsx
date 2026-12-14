@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Check, ChevronDown, ChevronUp, Languages } from 'lucide-react';
-import { getListReelsQueryKey, listReels } from '@workspace/api-client-react';
+import { getGetReelQueryKey, getListReelsQueryKey, getReel, listReels } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { CardSkeletons, Empty, ErrorPanel, SignInWall } from '@/components/app/bits';
 import { ReelCard } from '@/components/reels/reel-card';
 import { useAuth, useTitle } from '@/lib/app';
-import { REEL_LANGUAGES, reelLanguageLabel, type ReelLanguageFilter } from '@/lib/reels';
+import { REEL_LANGUAGES, reelLanguageLabel, sharedReelId, type ReelLanguageFilter } from '@/lib/reels';
+import { toast } from '@/hooks/use-toast';
 
 function useReducedMotion() {
   const [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -39,7 +40,20 @@ export default function ReelsPage() {
     getNextPageParam: (last) => last.nextPage ?? undefined,
     enabled: canWatch,
   });
-  const reels = query.data?.pages.flatMap((p) => p.reels) ?? [];
+  // A shared link (/reels?reel=<id>) plays that reel first, then the usual feed.
+  const [sharedId] = useState(() => sharedReelId(window.location.search));
+  const shared = useQuery({
+    queryKey: getGetReelQueryKey(sharedId ?? ''),
+    queryFn: ({ signal }) => getReel(sharedId!, { signal }),
+    enabled: canWatch && !!sharedId,
+    retry: false,
+  });
+  useEffect(() => {
+    if (shared.isError) toast({ title: 'This reel is not available', description: 'It may have been taken down. Here are the latest reels.' });
+  }, [shared.isError]);
+  const feedReels = query.data?.pages.flatMap((p) => p.reels) ?? [];
+  const first = language === 'all' && shared.data ? shared.data : null;
+  const reels = first ? [first, ...feedReels.filter((r) => r.id !== first.id)] : feedReels;
 
   // The reel mostly on screen is the active one: it plays, the others pause.
   useEffect(() => {
@@ -87,7 +101,7 @@ export default function ReelsPage() {
   return (
     <div className="rl-page" ref={page}>
       <h1 className="sr-only">Reels: learn something in a minute</h1>
-      {query.isLoading ? <CardSkeletons n={1} h="h-[75dvh]" />
+      {query.isLoading || (shared.isLoading && !!sharedId) ? <CardSkeletons n={1} h="h-[75dvh]" />
         : query.isError ? <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
         : reels.length === 0 ? (
           <Empty

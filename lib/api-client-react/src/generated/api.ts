@@ -201,6 +201,7 @@ import type {
   SupportGroupMessage,
   SupportGroupMessageInput,
   SupportGroupMessagesResponse,
+  UpdateReelInput,
   WorkLog
 } from './api.schemas';
 
@@ -14418,6 +14419,101 @@ export function useListReels<TData = Awaited<ReturnType<typeof listReels>>, TErr
 
 
 
+export const getGetReelUrl = (id: string,) => {
+
+
+
+
+  return `/api/reels/${id}`
+}
+
+export const getReel = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Reel> => {
+
+  return customFetch<Reel>(getGetReelUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetReelQueryKey = (id: string,) => {
+    return [
+    `/api/reels/${id}`
+    ] as const;
+    }
+
+
+export const getGetReelQueryOptions = <TData = Awaited<ReturnType<typeof getReel>>, TError = ErrorType<void>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReel>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReelQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReel>>> = ({ signal }) => getReel(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReel>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReelQueryResult = NonNullable<Awaited<ReturnType<typeof getReel>>>
+export type GetReelQueryError = ErrorType<void>
+
+
+export function useGetReel<TData = Awaited<ReturnType<typeof getReel>>, TError = ErrorType<void>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReel>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReel>>,
+          TError,
+          Awaited<ReturnType<typeof getReel>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReel<TData = Awaited<ReturnType<typeof getReel>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReel>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReel>>,
+          TError,
+          Awaited<ReturnType<typeof getReel>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReel<TData = Awaited<ReturnType<typeof getReel>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReel>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetReel<TData = Awaited<ReturnType<typeof getReel>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReel>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReelQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetReelVideoUrl = (id: string,) => {
 
 
@@ -14792,7 +14888,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getCreateSuperadminReelMutationOptions(options), queryClient);
     }
 
-export const getDeleteSuperadminReelUrl = (id: string,) => {
+export const getUpdateSuperadminReelUrl = (id: string,) => {
 
 
 
@@ -14800,14 +14896,32 @@ export const getDeleteSuperadminReelUrl = (id: string,) => {
   return `/api/superadmin/reels/${id}`
 }
 
-export const deleteSuperadminReel = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+/**
+ * Hides a reel from students or shows it again. Reels are never deleted.
+ */
+export const updateSuperadminReel = async (id: string,
+    updateReelInput: UpdateReelInput, options?: Parameters<typeof customFetch>[1]): Promise<Reel> => {
 
-  return customFetch<void>(getDeleteSuperadminReelUrl(id),
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Reel>(getUpdateSuperadminReelUrl(id),
   {
     ...options,
-    method: 'DELETE'
-
-
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateReelInput)
   }
 );}
 
@@ -14815,13 +14929,13 @@ export const deleteSuperadminReel = async (id: string, options?: Parameters<type
 
 
 
-export const getDeleteSuperadminReelMutationKey = () => ['deleteSuperadminReel'] as const;
+export const getUpdateSuperadminReelMutationKey = () => ['updateSuperadminReel'] as const;
 
-export const getDeleteSuperadminReelMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSuperadminReel>>, TError,DeleteSuperadminReelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof deleteSuperadminReel>>, TError,DeleteSuperadminReelMutationVariables, TContext> => {
+export const getUpdateSuperadminReelMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSuperadminReel>>, TError,UpdateSuperadminReelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSuperadminReel>>, TError,UpdateSuperadminReelMutationVariables, TContext> => {
 
-const mutationKey = getDeleteSuperadminReelMutationKey();
+const mutationKey = getUpdateSuperadminReelMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -14831,10 +14945,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSuperadminReel>>, DeleteSuperadminReelMutationVariables> = (props) => {
-          const {id} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSuperadminReel>>, UpdateSuperadminReelMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  deleteSuperadminReel(id,requestOptions)
+          return  updateSuperadminReel(id,data,requestOptions)
         }
 
 
@@ -14844,20 +14958,20 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type DeleteSuperadminReelMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSuperadminReel>>>
+    export type UpdateSuperadminReelMutationResult = NonNullable<Awaited<ReturnType<typeof updateSuperadminReel>>>
+    export type UpdateSuperadminReelMutationBody = BodyType<UpdateReelInput>
+    export type UpdateSuperadminReelMutationError = ErrorType<void>
+    export type UpdateSuperadminReelMutationVariables = {id: string;data: BodyType<UpdateReelInput>}
 
-    export type DeleteSuperadminReelMutationError = ErrorType<void>
-    export type DeleteSuperadminReelMutationVariables = {id: string}
-
-    export const useDeleteSuperadminReel = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSuperadminReel>>, TError,DeleteSuperadminReelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+    export const useUpdateSuperadminReel = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSuperadminReel>>, TError,UpdateSuperadminReelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof deleteSuperadminReel>>,
+        Awaited<ReturnType<typeof updateSuperadminReel>>,
         TError,
-        DeleteSuperadminReelMutationVariables,
+        UpdateSuperadminReelMutationVariables,
         TContext
       > => {
-      return useMutation(getDeleteSuperadminReelMutationOptions(options), queryClient);
+      return useMutation(getUpdateSuperadminReelMutationOptions(options), queryClient);
     }
 
 export const getUploadSuperadminReelVideoUrl = (id: string,) => {

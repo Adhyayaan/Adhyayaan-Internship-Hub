@@ -9253,9 +9253,32 @@ export const ListReelsResponse = zod.object({
   "posterUrl": zod.string().nullable(),
   "source": zod.enum(['seed', 'superadmin', 'ai']),
   "hasVideo": zod.boolean(),
+  "hidden": zod.boolean().describe('Hidden reels do not appear for students'),
   "createdAt": zod.coerce.date()
 })),
   "nextPage": zod.number().int().nullable()
+})
+
+
+export const GetReelParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetReelResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "caption": zod.string(),
+  "transcript": zod.string(),
+  "language": zod.string(),
+  "category": zod.enum(['educational', 'motivational']),
+  "hashtags": zod.array(zod.string()),
+  "durationSeconds": zod.number().int().nullable(),
+  "videoUrl": zod.string().nullable(),
+  "posterUrl": zod.string().nullable(),
+  "source": zod.enum(['seed', 'superadmin', 'ai']),
+  "hasVideo": zod.boolean(),
+  "hidden": zod.boolean().describe('Hidden reels do not appear for students'),
+  "createdAt": zod.coerce.date()
 })
 
 
@@ -9295,6 +9318,7 @@ export const ListSuperadminReelsResponse = zod.object({
   "posterUrl": zod.string().nullable(),
   "source": zod.enum(['seed', 'superadmin', 'ai']),
   "hasVideo": zod.boolean(),
+  "hidden": zod.boolean().describe('Hidden reels do not appear for students'),
   "createdAt": zod.coerce.date()
 })),
   "nextPage": zod.number().int().nullable()
@@ -9335,15 +9359,38 @@ export const CreateSuperadminReelResponse = zod.object({
   "posterUrl": zod.string().nullable(),
   "source": zod.enum(['seed', 'superadmin', 'ai']),
   "hasVideo": zod.boolean(),
+  "hidden": zod.boolean().describe('Hidden reels do not appear for students'),
   "createdAt": zod.coerce.date()
 })
 
 
-export const DeleteSuperadminReelParams = zod.object({
+/**
+ * Hides a reel from students or shows it again. Reels are never deleted.
+ */
+export const UpdateSuperadminReelParams = zod.object({
   "id": zod.coerce.string()
 })
 
-export const DeleteSuperadminReelResponse = zod.void()
+export const UpdateSuperadminReelBody = zod.object({
+  "hidden": zod.boolean()
+})
+
+export const UpdateSuperadminReelResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "caption": zod.string(),
+  "transcript": zod.string(),
+  "language": zod.string(),
+  "category": zod.enum(['educational', 'motivational']),
+  "hashtags": zod.array(zod.string()),
+  "durationSeconds": zod.number().int().nullable(),
+  "videoUrl": zod.string().nullable(),
+  "posterUrl": zod.string().nullable(),
+  "source": zod.enum(['seed', 'superadmin', 'ai']),
+  "hasVideo": zod.boolean(),
+  "hidden": zod.boolean().describe('Hidden reels do not appear for students'),
+  "createdAt": zod.coerce.date()
+})
 
 
 /**
@@ -9366,6 +9413,7 @@ export const UploadSuperadminReelVideoResponse = zod.object({
   "posterUrl": zod.string().nullable(),
   "source": zod.enum(['seed', 'superadmin', 'ai']),
   "hasVideo": zod.boolean(),
+  "hidden": zod.boolean().describe('Hidden reels do not appear for students'),
   "createdAt": zod.coerce.date()
 })
 

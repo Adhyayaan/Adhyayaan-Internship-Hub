@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { FileText, Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { Pause, Play, Share2, Volume2, VolumeX } from 'lucide-react';
 import type { Reel } from '@workspace/api-client-react';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { apiAsset, formatReelDuration, hashtagText, reelLanguageLabel } from '@/lib/reels';
+import { toast } from '@/hooks/use-toast';
+import { apiAsset, formatReelDuration, hashtagText, reelLanguageLabel, reelShareUrl } from '@/lib/reels';
 
 type Props = { reel: Reel; active: boolean; autoplay: boolean; muted: boolean; onToggleMute: () => void };
 
 export function ReelCard({ reel, active, autoplay, muted, onToggleMute }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
-  const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
@@ -24,6 +23,21 @@ export function ReelCard({ reel, active, autoplay, muted, onToggleMute }: Props)
     if (!el) return;
     if (el.paused) el.play().catch(() => setPlaying(false));
     else el.pause();
+  };
+
+  // The phone's own share sheet where there is one; otherwise copy the link.
+  const share = async () => {
+    const url = reelShareUrl(window.location.origin, reel.id);
+    if (navigator.share) {
+      try { await navigator.share({ title: reel.title, text: reel.caption || reel.title, url }); } catch { /* Closed the share sheet. */ }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast({ title: 'Link copied', description: 'Anyone with a student account can open this reel.' });
+    } catch {
+      toast({ title: 'Could not copy the link', description: url, variant: 'destructive' });
+    }
   };
 
   return (
@@ -66,20 +80,11 @@ export function ReelCard({ reel, active, autoplay, muted, onToggleMute }: Props)
           <span className="rl-btn">{muted ? <VolumeX className="h-6 w-6" /> : <Volume2 className="h-6 w-6" />}</span>
           <span className="rl-action-label" aria-hidden="true">{muted ? 'Sound off' : 'Sound on'}</span>
         </button>
-        <button type="button" className="rl-action" onClick={() => setTranscriptOpen(true)} aria-label="Read the transcript" data-testid="button-reel-transcript">
-          <span className="rl-btn"><FileText className="h-6 w-6" /></span>
-          <span className="rl-action-label" aria-hidden="true">Transcript</span>
+        <button type="button" className="rl-action" onClick={() => void share()} aria-label={`Share ${reel.title}`} data-testid="button-reel-share">
+          <span className="rl-btn"><Share2 className="h-6 w-6" /></span>
+          <span className="rl-action-label" aria-hidden="true">Share</span>
         </button>
       </div>
-      <Sheet open={transcriptOpen} onOpenChange={setTranscriptOpen}>
-        <SheetContent side="bottom" className="max-h-[70dvh] overflow-y-auto">
-          <SheetHeader>
-            <SheetTitle>{reel.title}</SheetTitle>
-            <SheetDescription>Transcript · {reelLanguageLabel(reel.language)}</SheetDescription>
-          </SheetHeader>
-          <p className="mt-4 whitespace-pre-line text-base leading-relaxed text-foreground" lang={reel.language}>{reel.transcript}</p>
-        </SheetContent>
-      </Sheet>
     </article>
   );
 }

@@ -451,6 +451,7 @@ export * from './supportLearningEvidenceRequiredSecurePercent';
 export * from './supportPaceEvidence';
 export * from './supportPaceEvidenceStatus';
 export * from './supportPaceEvidenceThresholdDays';
+export * from './updateReelInput';
 export * from './user';
 export * from './userLifeStage';
 export * from './videoAnswer';

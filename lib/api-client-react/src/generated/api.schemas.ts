@@ -38,6 +38,8 @@ export interface Reel {
   posterUrl: string | null;
   source: ReelSource;
   hasVideo: boolean;
+  /** Hidden reels do not appear for students */
+  hidden: boolean;
   createdAt: string;
 }
 
@@ -45,6 +47,10 @@ export interface ReelPage {
   reels: Reel[];
   /** @nullable */
   nextPage: number | null;
+}
+
+export interface UpdateReelInput {
+  hidden: boolean;
 }
 
 export type CreateReelInputLanguage = typeof CreateReelInputLanguage[keyof typeof CreateReelInputLanguage];

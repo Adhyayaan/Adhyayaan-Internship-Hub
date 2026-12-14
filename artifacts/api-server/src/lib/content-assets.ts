@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { objectStorageClient } from "./app-storage-client";
 import type { Request, Response } from "express";
-import { s3Configured, s3Delete, s3Exists, s3Put, sendS3Object } from "./s3-storage";
+import { s3Configured, s3Exists, s3Put, sendS3Object } from "./s3-storage";
 
 /** Study-book image names: lower-case words and hyphens, one image extension. */
 export const CONTENT_IMAGE_NAME = /^[a-z0-9-]+\.(?:svg|webp|png|jpe?g)$/;
@@ -58,14 +58,6 @@ export async function putContentAsset(name: string, bytes: Buffer) {
   const contentType = contentImageType(name);
   if (!(CONTENT_IMAGE_NAME.test(name) || CONTENT_VIDEO_NAME.test(name)) || !contentType) throw new Error(`Invalid content file name: ${name}`);
   return { name, ...await putContentBytes(name.split(".").pop()!, bytes, contentType) };
-}
-
-/** Deletes stored bytes; bytes that are already gone count as deleted. */
-export async function deleteContentObject(storageKey: string) {
-  if (contentOnS3(storageKey)) { await s3Delete(storageKey); return; }
-  if (useLocalDisk()) { await rm(localPath(storageKey), { force: true }); return; }
-  await bucketFile(storageKey).delete({ ignoreNotFound: true });
-  cached.delete(storageKey);
 }
 
 /** Streams stored bytes with byte-range support (video seeking). The caller has already checked access and set cache headers. */

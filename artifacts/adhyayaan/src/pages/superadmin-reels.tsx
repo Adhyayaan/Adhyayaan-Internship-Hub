@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Trash2 } from 'lucide-react';
-import { getListReelsQueryKey, getListSuperadminReelsQueryKey, useDeleteSuperadminReel, useListSuperadminReels, type Reel } from '@workspace/api-client-react';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Eye, EyeOff } from 'lucide-react';
+import { getListReelsQueryKey, getListSuperadminReelsQueryKey, useListSuperadminReels, useUpdateSuperadminReel, type Reel } from '@workspace/api-client-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { CardSkeletons, Empty, ErrorPanel, PageHeader } from '@/components/app/bits';
 import { UploadReelDialog } from '@/components/reels/upload-reel-dialog';
+import { toast } from '@/hooks/use-toast';
 import { errMsg, useAuth, useTitle } from '@/lib/app';
 import { apiAsset, formatReelDuration, hashtagText, reelLanguageLabel } from '@/lib/reels';
 
@@ -15,26 +15,23 @@ export default function SuperadminReelsPage() {
   useTitle('Reels');
   const [page, setPage] = useState(1);
   const [preview, setPreview] = useState<Reel | null>(null);
-  const [toDelete, setToDelete] = useState<Reel | null>(null);
-  const [deleteError, setDeleteError] = useState('');
   const queryClient = useQueryClient();
   const { user, isLoading: authLoading } = useAuth();
   const allowed = !!user?.isSuperadmin;
   const list = useListSuperadminReels({ page }, { query: { enabled: allowed, queryKey: getListSuperadminReelsQueryKey({ page }) } });
-  const remove = useDeleteSuperadminReel();
+  const update = useUpdateSuperadminReel();
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: getListSuperadminReelsQueryKey() });
     void queryClient.invalidateQueries({ queryKey: getListReelsQueryKey() });
   };
-  const confirmDelete = async () => {
-    if (!toDelete) return;
-    setDeleteError('');
+  // Reels are never deleted: hiding takes one off the students' feed and keeps it here, ready to show again.
+  const setHidden = async (reel: Reel, hidden: boolean) => {
     try {
-      await remove.mutateAsync({ id: toDelete.id });
-      setToDelete(null);
+      await update.mutateAsync({ id: reel.id, data: { hidden } });
       refresh();
+      toast({ title: hidden ? 'Reel hidden' : 'Reel visible again', description: hidden ? `Students no longer see “${reel.title}”.` : `Students can watch “${reel.title}” again.` });
     } catch (err) {
-      setDeleteError(errMsg(err));
+      toast({ title: hidden ? 'Could not hide the reel' : 'Could not show the reel', description: errMsg(err), variant: 'destructive' });
     }
   };
 
@@ -43,7 +40,7 @@ export default function SuperadminReelsPage() {
 
   return (
     <div>
-      <PageHeader kicker="Superadmin" title="Reels" sub="Short learning videos students see in Reels. Upload new ones or delete old ones.">
+      <PageHeader kicker="Superadmin" title="Reels" sub="Short learning videos students see in Reels. Upload new ones, or hide any you no longer want students to see. Hidden reels stay here and can be shown again.">
         <UploadReelDialog onDone={refresh} />
       </PageHeader>
       {list.isLoading ? <CardSkeletons n={3} h="h-24" />
@@ -53,14 +50,15 @@ export default function SuperadminReelsPage() {
           <>
             <ul className="grid gap-3" data-testid="superadmin-reels">
               {list.data.reels.map((reel) => (
-                <li key={reel.id} className="ink-card flex items-center gap-4 p-3">
+                <li key={reel.id} className={`ink-card flex items-center gap-4 p-3 ${reel.hidden ? 'bg-muted/60' : ''}`}>
                   <button type="button" className="h-24 w-[54px] flex-none overflow-hidden rounded-md bg-primary disabled:cursor-default" onClick={() => setPreview(reel)} disabled={!reel.hasVideo} aria-label={`Preview ${reel.title}`}>
-                    {reel.posterUrl && <img src={apiAsset(reel.posterUrl)} alt="" className="h-full w-full object-cover" />}
+                    {reel.posterUrl && <img src={apiAsset(reel.posterUrl)} alt="" className={`h-full w-full object-cover ${reel.hidden ? 'opacity-40 grayscale' : ''}`} />}
                   </button>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-primary">{reel.title}</p>
                     <p className="truncate text-sm text-muted-foreground">{hashtagText(reel.hashtags)}</p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
+                      {reel.hidden && <Badge variant="secondary"><EyeOff className="mr-1 h-3 w-3" aria-hidden="true" />Hidden from students</Badge>}
                       <Badge variant="outline">{reelLanguageLabel(reel.language)}</Badge>
                       <Badge variant="outline">{reel.category === 'educational' ? 'Educational' : 'Motivational'}</Badge>
                       <Badge variant="outline">{reel.source === 'ai' ? 'AI' : reel.source === 'seed' ? 'Starter' : 'Uploaded'}</Badge>
@@ -68,8 +66,9 @@ export default function SuperadminReelsPage() {
                       <span className="self-center text-muted-foreground">{new Date(reel.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</span>
                     </div>
                   </div>
-                  <Button type="button" variant="outline" size="icon" onClick={() => { setDeleteError(''); setToDelete(reel); }} aria-label={`Delete ${reel.title}`} data-testid={`button-delete-reel-${reel.id}`}>
-                    <Trash2 className="h-4 w-4" />
+                  <Button type="button" variant="outline" size="sm" className="flex-none" onClick={() => void setHidden(reel, !reel.hidden)} disabled={update.isPending && update.variables?.id === reel.id} aria-label={`${reel.hidden ? 'Show' : 'Hide'} ${reel.title}`} data-testid={`button-${reel.hidden ? 'show' : 'hide'}-reel-${reel.id}`}>
+                    {reel.hidden ? <Eye className="h-4 w-4" aria-hidden="true" /> : <EyeOff className="h-4 w-4" aria-hidden="true" />}
+                    <span className="ml-1.5">{reel.hidden ? 'Show' : 'Hide'}</span>
                   </Button>
                 </li>
               ))}
@@ -91,19 +90,6 @@ export default function SuperadminReelsPage() {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete this reel?</AlertDialogTitle>
-            <AlertDialogDescription>“{toDelete?.title}”. Students will no longer see it. This cannot be undone.</AlertDialogDescription>
-          </AlertDialogHeader>
-          {deleteError && <p className="text-sm text-destructive" role="alert">{deleteError}</p>}
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={(e) => { e.preventDefault(); void confirmDelete(); }} disabled={remove.isPending} data-testid="button-confirm-delete-reel">Delete reel</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }
