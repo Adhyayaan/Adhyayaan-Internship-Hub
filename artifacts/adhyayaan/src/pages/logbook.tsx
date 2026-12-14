@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'wouter';
+import { Link, useSearch } from 'wouter';
 import { useDeleteLog, useListEnrollments, useListLogs, getListEnrollmentsQueryKey, getListLogsQueryKey } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -10,6 +10,7 @@ import { LogbookEntryForm, type EntryFormHandle } from '@/components/logbook/ent
 import { JournalEmptyState, JournalSkeleton, JournalTimeline } from '@/components/logbook/timeline';
 import { LearningActivityChart } from '@/components/logbook/activity-chart';
 import { journalSummary, localToday, sortNewestFirst } from '@/components/logbook/journal';
+import { entryFromSearch } from '@/lib/logbook-notes';
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -25,6 +26,9 @@ export default function Logbook() {
   const timelineHeading = useRef<HTMLHeadingElement>(null);
   const [freshId, setFreshId] = useState<string | null>(null);
   const [leavingId, setLeavingId] = useState<string | null>(null);
+  const search = useSearch();
+  const [focusId, setFocusId] = useState<string | null>(null);
+  useEffect(() => { setFocusId(entryFromSearch(search)); }, [search]);
 
   const titles = useMemo(() => Object.fromEntries((enr.data ?? []).map((e) => [e.id, e.course.title])), [enr.data]);
   const sorted = useMemo(() => sortNewestFirst(logs.data ?? []), [logs.data]);
@@ -32,6 +36,15 @@ export default function Logbook() {
   const today = localToday();
 
   useEffect(() => { if (!freshId) return; const t = setTimeout(() => setFreshId(null), 2600); return () => clearTimeout(t); }, [freshId]);
+  // Opened from a guide-note notification: bring that entry into view once the journal has loaded.
+  const focusReady = !!focusId && sorted.some((l) => l.id === focusId);
+  useEffect(() => {
+    if (!focusReady || !focusId) return;
+    const el = document.getElementById(`entry-${focusId}`);
+    el?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    const t = setTimeout(() => setFocusId(null), 4000);
+    return () => clearTimeout(t);
+  }, [focusReady, focusId]);
 
   /** Runs only after the user confirms. The card collapses only once the server has deleted it. */
   const remove = async (id: string) => {
@@ -73,7 +86,7 @@ export default function Logbook() {
                     <JournalEmptyState onStart={() => formRef.current?.focusActivity()} />
                   </section>
                 ) : (
-                  <JournalTimeline ref={timelineHeading} logs={sorted} titles={titles} freshId={freshId} leavingId={leavingId} onDelete={remove} />
+                  <JournalTimeline ref={timelineHeading} logs={sorted} titles={titles} freshId={freshId} leavingId={leavingId} focusId={focusId} onDelete={remove} />
                 )}
               </>
             )}

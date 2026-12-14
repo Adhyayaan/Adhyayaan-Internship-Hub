@@ -935,6 +935,7 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
 }
 .lj-enter{animation:lj-rise 320ms cubic-bezier(.2,.75,.25,1) both}
 .lj-new{animation:lj-rise 380ms cubic-bezier(.2,.75,.25,1) both,lj-glow 1.8s 200ms ease-out both}
+.lj-focus{border-color:hsl(var(--accent)/.6)!important;box-shadow:0 0 0 3px hsl(var(--accent)/.18),0 12px 26px -16px rgba(32,36,94,.3)!important;transition:box-shadow .6s ease,border-color .6s ease}
 @keyframes lj-glow{0%{border-color:hsl(var(--ledger));box-shadow:0 0 0 3px hsl(var(--ledger) / .18)}100%{border-color:#E2DFD5;box-shadow:0 1px 2px rgba(32,36,94,.04)}}
 .lj-row{display:grid;grid-template-rows:1fr;transition:grid-template-rows 260ms cubic-bezier(.2,.75,.25,1),opacity 200ms ease}
 .lj-row.lj-leaving{grid-template-rows:0fr;opacity:0;overflow:hidden;pointer-events:none}

@@ -1323,12 +1323,26 @@ export interface GuideReportSummary {
   completedAt: string;
 }
 
+export interface WorkLogNote {
+  id: string;
+  body: string;
+  createdAt: string;
+  /**
+     * The guide who wrote it; null if that account was removed
+     * @nullable
+     */
+  authorId: string | null;
+  authorName: string;
+}
+
 export interface GuidePracticalLog {
   id: string;
   date: string;
   hours: number;
   activity: string;
   learning: string;
+  /** Guide notes on this entry, oldest first */
+  notes: WorkLogNote[];
 }
 
 export type GuideCourseProgressHours = typeof GuideCourseProgressHours[keyof typeof GuideCourseProgressHours];
@@ -3093,6 +3107,17 @@ export interface WorkLog {
   hours: number;
   activity: string;
   learning: string;
+  /** Guide notes on this entry, oldest first */
+  notes: WorkLogNote[];
+}
+
+export interface WorkLogNoteInput {
+  /**
+     * Trimmed on the server; at most 500 characters after trimming
+     * @minLength 1
+     * @maxLength 2000
+     */
+  body: string;
 }
 
 export type CareerQualificationLevel = typeof CareerQualificationLevel[keyof typeof CareerQualificationLevel];

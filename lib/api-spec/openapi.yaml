@@ -2257,6 +2257,44 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Success" }
+  /guide/logs/{id}/notes:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: createGuideLogNote
+      description: Adds a note to a logbook entry of a learner currently assigned to the signed-in guide, and notifies the learner.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkLogNoteInput" }
+      responses:
+        "201":
+          description: The new note
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkLogNote" }
+        "400": { description: "Empty, longer than 500 characters, or the entry already has the most notes allowed" }
+        "401": { description: Sign in first }
+        "403": { description: Guide access required }
+        "404": { description: "Entry not found, or its learner is not assigned to this guide" }
+        "429": { description: Too many notes in a short time }
+  /guide/logs/{id}/notes/{noteId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: noteId, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: deleteGuideLogNote
+      description: Deletes one of the signed-in guide's own notes, while the learner is still assigned to them.
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Success" }
+        "401": { description: Sign in first }
+        "403": { description: Guide access required }
+        "404": { description: Note not found }
   /ai/messages:
     get:
       operationId: listAiMessages
@@ -3536,13 +3574,14 @@ components:
         completedAt: { type: string }
     GuidePracticalLog:
       type: object
-      required: [id, date, hours, activity, learning]
+      required: [id, date, hours, activity, learning, notes]
       properties:
         id: { type: string }
         date: { type: string, format: date }
         hours: { type: number }
         activity: { type: string }
         learning: { type: string }
+        notes: { type: array, description: "Guide notes on this entry, oldest first", items: { $ref: "#/components/schemas/WorkLogNote" } }
     GuideCourseProgress:
       type: object
       required: [enrollmentId, courseId, courseTitle, hours, completedModules, totalModules, loggedHours, status, pacing, practiceCount, practiceAverage, lessonsRead, studyChecks, secureChecks, practicalLogs, projectUrl, reflection, portfolioFiles]
@@ -4826,7 +4865,7 @@ components:
         learning: { type: string, minLength: 5, maxLength: 3000 }
     WorkLog:
       type: object
-      required: [id, enrollmentId, date, hours, activity, learning]
+      required: [id, enrollmentId, date, hours, activity, learning, notes]
       properties:
         id: { type: string }
         enrollmentId: { type: string }
@@ -4834,6 +4873,22 @@ components:
         hours: { type: number }
         activity: { type: string }
         learning: { type: string }
+        notes: { type: array, description: "Guide notes on this entry, oldest first", items: { $ref: "#/components/schemas/WorkLogNote" } }
+    WorkLogNote:
+      type: object
+      required: [id, body, createdAt, authorId, authorName]
+      properties:
+        id: { type: string }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+        authorId: { type: ["string", "null"], description: "The guide who wrote it; null if that account was removed" }
+        authorName: { type: string }
+    WorkLogNoteInput:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 2000, description: "Trimmed on the server; at most 500 characters after trimming" }
     CareerQualificationLevel:
       type: string
       enum: [below_class10, class10, class12, iti, vocational, diploma, undergraduate, engineering, postgraduate, teaching, professional, other]

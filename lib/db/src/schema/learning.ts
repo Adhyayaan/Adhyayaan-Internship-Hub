@@ -69,6 +69,17 @@ export const workLogs = pgTable("learning_work_logs", {
   activity: text("activity").notNull(),
   learning: text("learning").notNull(),
 });
+/**
+ * A guide's short note on a learner's logbook entry. Deleted with the entry. If the guide's account is
+ * removed the note stays, without an author.
+ */
+export const workLogNotes = pgTable("learning_work_log_notes", {
+  id: text("id").primaryKey(),
+  logId: text("log_id").notNull().references(() => workLogs.id, { onDelete: "cascade" }),
+  authorId: text("author_id").references(() => learners.id, { onDelete: "set null" }),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("learning_work_log_notes_log_created").on(t.logId, t.createdAt)]);
 /** A chat with the AI mentor: up to five questions and their answers. */
 export const aiConversations = pgTable("learning_ai_conversations", {
   id: text("id").primaryKey(),

@@ -463,3 +463,5 @@ export * from './userLifeStage';
 export * from './videoAnswer';
 export * from './videoCheckpoint';
 export * from './workLog';
+export * from './workLogNote';
+export * from './workLogNoteInput';

@@ -11,7 +11,7 @@ import {
 import { courses, findCourse } from "../lib/catalog";
 import { requireLearner, requireStudent, publicUser } from "../lib/auth";
 import { assignNextGuide, lockGuideAssignmentPool } from "../lib/guide-assignment";
-import { userEnrollments, userLogs, enrollmentViewWithPacing } from "../lib/learning";
+import { userEnrollments, userLogs, userLogsWithNotes, enrollmentViewWithPacing } from "../lib/learning";
 import { pathwayModuleWeights } from "../lib/pacing";
 import { notifyUser, notifyUsers } from "../lib/notifications";
 import {
@@ -255,7 +255,8 @@ router.get("/projects/portfolio-files/:fileId", requireLearner, async (req, res)
 });
 
 router.get("/logs", requireStudent, async (req, res): Promise<void> => {
-  res.json(ListLogsResponse.parse(await userLogs(req.learner!.id)));
+  res.set("Cache-Control", "private, no-store");
+  res.json(ListLogsResponse.parse(await userLogsWithNotes(req.learner!.id)));
 });
 router.post("/logs", requireStudent, async (req, res): Promise<void> => {
   const parsed = CreateLogBody.safeParse(req.body);
@@ -292,16 +293,18 @@ router.post("/logs", requireStudent, async (req, res): Promise<void> => {
       dedupeKey: `logbook-entry:${created.enrollmentId}:${created.date}:${enrollment.guideId}`,
     });
   }
-  res.status(201).json(CreateLogResponse.parse(created));
+  res.status(201).json(CreateLogResponse.parse({ ...created, notes: [] }));
 });
 router.delete("/logs/:id", requireStudent, async (req, res): Promise<void> => {
   const params = DeleteLogParams.safeParse(req.params);
   if (!params.success) { res.status(400).json({ error: "Invalid log." }); return; }
-  await db.transaction(async (tx) => {
-    const [deleted] = await tx.delete(workLogs).where(and(eq(workLogs.id, params.data.id), eq(workLogs.userId, req.learner!.id))).returning();
-    if (!deleted) { res.status(404).json({ error: "Work log not found." }); return; }
-    await tx.update(enrollments).set({ status: "in_progress" }).where(eq(enrollments.id, deleted.enrollmentId));
-    res.json({ success: true });
+  // Answer only after the transaction commits, so a client that reloads straight away sees the entry gone.
+  const deleted = await db.transaction(async (tx) => {
+    const [row] = await tx.delete(workLogs).where(and(eq(workLogs.id, params.data.id), eq(workLogs.userId, req.learner!.id))).returning();
+    if (row) await tx.update(enrollments).set({ status: "in_progress" }).where(eq(enrollments.id, row.enrollmentId));
+    return row;
   });
+  if (!deleted) { res.status(404).json({ error: "Work log not found." }); return; }
+  res.json({ success: true });
 });
 export default router;
