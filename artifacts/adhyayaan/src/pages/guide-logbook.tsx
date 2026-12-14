@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'wouter';
-import { ArrowLeft, Clock3, FileText, Search, X } from 'lucide-react';
+import { ArrowLeft, Clock3, FileText, MessageSquareText, Search, X } from 'lucide-react';
 import {
   getGetGuideDashboardQueryKey,
   type GetGuideDashboardParams,
+  type WorkLogNote,
   useGetGuideDashboard,
 } from '@workspace/api-client-react';
+import { GuideNoteThread } from '@/components/logbook/entry-notes';
 import { Button } from '@/components/ui/button';
 import { EmptyPanel, ErrorPanel, PageSkeleton } from '@/components/assessment/parts';
 import { errMsg, formatHours, formatIndiaDate, useAuth, useTitle } from '@/lib/app';
@@ -16,6 +18,7 @@ type LogbookRow = {
   hours: number;
   activity: string;
   learning: string;
+  notes: WorkLogNote[];
   learnerId: string;
   learnerName: string;
   email: string;
@@ -69,7 +72,7 @@ export default function GuideLogbookPage() {
       const matchesCourse = !courseId || entry.courseId === courseId;
       const matchesSearch = !term || [
         entry.learnerName, entry.email, entry.college, entry.discipline,
-        entry.courseTitle, entry.activity, entry.learning,
+        entry.courseTitle, entry.activity, entry.learning, ...entry.notes.map((note) => note.body),
       ].some((value) => value.toLocaleLowerCase().includes(term));
       return matchesCourse && matchesSearch;
     });
@@ -126,11 +129,12 @@ export default function GuideLogbookPage() {
                       <span className="min-w-0"><span className="block truncate text-sm font-bold text-primary">{entry.learnerName}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{entry.college || entry.discipline || entry.email}</span></span>
                     </span>
                     <span className="col-span-2 min-w-0 pl-[3.25rem] sm:col-span-1 sm:pl-0"><span className="block truncate text-xs font-semibold text-primary">{entry.courseTitle}</span><span className="mt-0.5 block text-xs text-muted-foreground">{formatIndiaDate(entry.date, true)}</span></span>
-                    <span className="flex items-center gap-2 justify-self-end"><span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-bold tabular-nums text-primary">{formatHours(entry.hours)} {entry.hours === 1 ? 'hour' : 'hours'}</span><span className="hidden text-xs font-semibold text-[hsl(var(--ledger))] sm:inline group-open:hidden">Read entry</span><span className="hidden text-xs font-semibold text-[hsl(var(--ledger))] group-open:inline">Hide</span></span>
+                    <span className="flex items-center gap-2 justify-self-end">{entry.notes.length > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-primary/[0.07] px-2.5 py-1.5 text-xs font-bold tabular-nums text-primary" title={`${entry.notes.length} ${entry.notes.length === 1 ? 'note' : 'notes'}`} data-testid={`text-guide-note-count-${entry.id}`}><MessageSquareText className="h-3.5 w-3.5" aria-hidden />{entry.notes.length}<span className="sr-only"> {entry.notes.length === 1 ? 'note' : 'notes'}</span></span>}<span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-bold tabular-nums text-primary">{formatHours(entry.hours)} {entry.hours === 1 ? 'hour' : 'hours'}</span><span className="hidden text-xs font-semibold text-[hsl(var(--ledger))] sm:inline group-open:hidden">Read entry</span><span className="hidden text-xs font-semibold text-[hsl(var(--ledger))] group-open:inline">Hide</span></span>
                   </summary>
                   <div className="grid min-w-0 gap-3 border-t border-border bg-secondary/15 p-3.5 sm:grid-cols-2 sm:p-4">
                     <div className="min-w-0 rounded-xl border border-border bg-card p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Activity</p><p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{entry.activity}</p></div>
                     <div className="min-w-0 rounded-xl border border-border bg-card p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">What the learner learned</p><p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{entry.learning}</p></div>
+                    <GuideNoteThread logId={entry.id} learnerName={entry.learnerName} notes={entry.notes} currentUserId={user.id} />
                     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:col-span-2">
                       <span className="min-w-0 truncate text-xs text-muted-foreground">{entry.discipline || entry.email}</span>
                       <Button asChild size="sm" variant="outline" className="min-h-10 shrink-0" data-testid={`button-guide-logbook-chat-${entry.id}`}><Link href={`/mentorship/${entry.enrollmentId}`}>Open conversation</Link></Button>

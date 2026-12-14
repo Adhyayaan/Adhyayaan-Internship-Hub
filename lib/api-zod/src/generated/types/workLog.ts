@@ -5,6 +5,7 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
+import type { WorkLogNote } from './workLogNote';
 
 export interface WorkLog {
   id: string;
@@ -13,4 +14,6 @@ export interface WorkLog {
   hours: number;
   activity: string;
   learning: string;
+  /** Guide notes on this entry, oldest first */
+  notes: WorkLogNote[];
 }

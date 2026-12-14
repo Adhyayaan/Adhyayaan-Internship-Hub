@@ -1,20 +1,26 @@
 import { randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
+import { rateLimit } from "express-rate-limit";
 import { and, avg, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import {
   db, enrollments, guideReportAccess, internshipGuides, learners,
-  practiceAttempts, studyProgress, studyTeaching, workLogs,
+  practiceAttempts, studyProgress, studyTeaching, userNotifications, workLogNotes, workLogs,
 } from "@workspace/db";
 import {
   GetGuideDashboardQueryParams, GetGuideDashboardResponse,
   GetGuideLearningReportParams, GetGuideLearningReportResponse,
+  CreateGuideLogNoteParams, CreateGuideLogNoteBody, CreateGuideLogNoteResponse,
+  DeleteGuideLogNoteParams, DeleteGuideLogNoteResponse,
 } from "@workspace/api-zod";
 import { requireGuide } from "../lib/auth";
 import { reportSummariesForUsers, savedReport } from "../lib/assessment";
-import { enrollmentViews } from "../lib/learning";
+import { enrollmentViews, notesForLogs, type LogNoteView } from "../lib/learning";
+import { cleanLogNote, LOG_NOTES_PER_ENTRY, logNoteNotification } from "../lib/logbook-note-rules";
+import { notifyUser } from "../lib/notifications";
 import { courses, findCourse } from "../lib/catalog";
 
 const router: IRouter = Router();
+const noteLimit = rateLimit({ windowMs: 60_000, limit: 10, keyGenerator: (req) => req.learner!.id, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Please wait a minute before adding another note." } });
 
 router.get("/guide/dashboard", requireGuide, async (req, res): Promise<void> => {
   const query = GetGuideDashboardQueryParams.safeParse(req.query);
@@ -80,7 +86,7 @@ router.get("/guide/dashboard", requireGuide, async (req, res): Promise<void> => 
       .groupBy(studyTeaching.userId, studyTeaching.courseId),
     reportSummariesForUsers(learnerIds),
   ]);
-  const pacedAssignments = await enrollmentViews(assignments, logs);
+  const [pacedAssignments, logNotes] = await Promise.all([enrollmentViews(assignments, logs), notesForLogs(logs.map((log) => log.id))]);
   const learnerMap = new Map(learnerRows.map((row) => [row.id, {
     ...row,
     reports: [] as { id: string; version: number; completedAt: string }[],
@@ -90,7 +96,7 @@ router.get("/guide/dashboard", requireGuide, async (req, res): Promise<void> => 
       pacing: (typeof pacedAssignments)[number]["pacing"];
       practiceCount: number; practiceAverage: number | null; lessonsRead: number;
       studyChecks: number; secureChecks: number;
-      practicalLogs: { id: string; date: string; hours: number; activity: string; learning: string }[];
+      practicalLogs: { id: string; date: string; hours: number; activity: string; learning: string; notes: LogNoteView[] }[];
       projectUrl: string;
       reflection: string;
       portfolioFiles: (typeof pacedAssignments)[number]["portfolioFiles"];
@@ -130,7 +136,7 @@ router.get("/guide/dashboard", requireGuide, async (req, res): Promise<void> => 
       secureChecks: teaching?.secure ?? 0,
       practicalLogs: logs.filter((log) => log.enrollmentId === enrollment.id)
         .sort((a, b) => b.date.localeCompare(a.date))
-        .map(({ id, date, hours, activity, learning }) => ({ id, date, hours, activity, learning })),
+        .map(({ id, date, hours, activity, learning }) => ({ id, date, hours, activity, learning, notes: logNotes.get(id) ?? [] })),
       projectUrl: enrollment.projectUrl,
       reflection: enrollment.reflection,
       portfolioFiles: view.portfolioFiles,
@@ -160,6 +166,62 @@ router.get("/guide/learners/:learnerId/reports/:reportId", requireGuide, async (
   });
   res.set("Cache-Control", "private, no-store");
   res.json(GetGuideLearningReportResponse.parse(report));
+});
+
+/** The logbook entry, if its learner is currently assigned to this guide. */
+async function assignedLog(logId: string, guideId: string) {
+  const [row] = await db.select({ log: workLogs, courseId: enrollments.courseId })
+    .from(workLogs).innerJoin(enrollments, eq(enrollments.id, workLogs.enrollmentId))
+    .where(and(eq(workLogs.id, logId), eq(enrollments.guideId, guideId))).limit(1);
+  return row ?? null;
+}
+
+router.post("/guide/logs/:id/notes", requireGuide, noteLimit, async (req, res): Promise<void> => {
+  const params = CreateGuideLogNoteParams.safeParse(req.params);
+  const body = CreateGuideLogNoteBody.safeParse(req.body);
+  if (!params.success || !body.success) { res.status(400).json({ error: "Write a note of up to 500 characters." }); return; }
+  const cleaned = cleanLogNote(body.data.body);
+  if (!cleaned.ok) { res.status(400).json({ error: cleaned.error }); return; }
+  const guide = req.learner!;
+  const found = await assignedLog(params.data.id, guide.id);
+  if (!found) { res.status(404).json({ error: "This entry is not from a learner assigned to you." }); return; }
+
+  let created: typeof workLogNotes.$inferSelect | undefined;
+  await db.transaction(async (tx) => {
+    // One writer per entry at a time, so the per-entry limit holds.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"log-note:" + found.log.id}))`);
+    const [{ total }] = await tx.select({ total: count() }).from(workLogNotes).where(eq(workLogNotes.logId, found.log.id));
+    if (total >= LOG_NOTES_PER_ENTRY) return;
+    [created] = await tx.insert(workLogNotes).values({ id: randomUUID(), logId: found.log.id, authorId: guide.id, body: cleaned.body }).returning();
+  });
+  if (!created) { res.status(400).json({ error: `An entry can have at most ${LOG_NOTES_PER_ENTRY} notes. Use the conversation for longer discussion.` }); return; }
+
+  const copy = logNoteNotification(guide.name, findCourse(found.courseId)?.title ?? "Your internship", found.log.date, created.body);
+  void notifyUser({
+    recipientId: found.log.userId,
+    actorId: guide.id,
+    type: "logbook_note",
+    ...copy,
+    href: `/logbook?entry=${encodeURIComponent(found.log.id)}`,
+    dedupeKey: `logbook-note:${created.id}`,
+  });
+  res.status(201).json(CreateGuideLogNoteResponse.parse({
+    id: created.id, body: created.body, createdAt: created.createdAt, authorId: guide.id, authorName: guide.name,
+  }));
+});
+
+router.delete("/guide/logs/:id/notes/:noteId", requireGuide, async (req, res): Promise<void> => {
+  const params = DeleteGuideLogNoteParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: "Invalid note." }); return; }
+  const found = await assignedLog(params.data.id, req.learner!.id);
+  if (!found) { res.status(404).json({ error: "Note not found." }); return; }
+  const [deleted] = await db.delete(workLogNotes).where(and(
+    eq(workLogNotes.id, params.data.noteId), eq(workLogNotes.logId, found.log.id), eq(workLogNotes.authorId, req.learner!.id),
+  )).returning({ id: workLogNotes.id });
+  if (!deleted) { res.status(404).json({ error: "Note not found." }); return; }
+  // The learner's inbox should not keep the text of a note that no longer exists.
+  await db.delete(userNotifications).where(and(eq(userNotifications.recipientId, found.log.userId), eq(userNotifications.dedupeKey, `logbook-note:${deleted.id}`)));
+  res.json(DeleteGuideLogNoteResponse.parse({ success: true }));
 });
 
 export default router;

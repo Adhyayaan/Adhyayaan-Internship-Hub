@@ -8,6 +8,7 @@ import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescript
 import { errMsg } from '@/lib/app';
 import { fmtHours, groupByMonth } from './journal';
 import { NotebookMark } from './hero';
+import { EntryNotes } from './entry-notes';
 
 const asDate = (key: string) => new Date(`${key}T00:00:00`);
 const LONG = 280;
@@ -21,11 +22,13 @@ type Props = {
   freshId: string | null;
   /** Entry confirmed deleted on the server, collapsing out. */
   leavingId: string | null;
+  /** Entry opened from a notification: scrolled to and highlighted. */
+  focusId?: string | null;
   onDelete: (id: string) => Promise<void>;
 };
 
 /** Month-grouped journal. Only the first few cards animate, once, when the journal first loads. */
-export const JournalTimeline = forwardRef<HTMLHeadingElement, Props>(function JournalTimeline({ logs, titles, freshId, leavingId, onDelete }, headingRef) {
+export const JournalTimeline = forwardRef<HTMLHeadingElement, Props>(function JournalTimeline({ logs, titles, freshId, leavingId, focusId, onDelete }, headingRef) {
   const [introDone, setIntroDone] = useState(false);
   const [target, setTarget] = useState<WorkLog | null>(null);
   useEffect(() => { const t = setTimeout(() => setIntroDone(true), 700); return () => clearTimeout(t); }, []);
@@ -50,9 +53,9 @@ export const JournalTimeline = forwardRef<HTMLHeadingElement, Props>(function Jo
                 const i = index++;
                 const enter = l.id === freshId ? 'lj-new' : !introDone && i < INTRO ? 'lj-enter' : '';
                 return (
-                  <li key={l.id} className={`lj-row ${l.id === leavingId ? 'lj-leaving' : ''}`} data-testid={`log-${l.id}`}>
+                  <li key={l.id} id={`entry-${l.id}`} className={`lj-row scroll-mt-24 ${l.id === leavingId ? 'lj-leaving' : ''}`} data-testid={`log-${l.id}`}>
                     <div className="min-h-0">
-                      <JournalEntryCard log={l} pathway={titles[l.enrollmentId] ?? 'Pathway'} className={enter} style={enter === 'lj-enter' ? { animationDelay: `${i * 50}ms` } : undefined} onDelete={() => setTarget(l)} />
+                      <JournalEntryCard log={l} pathway={titles[l.enrollmentId] ?? 'Pathway'} className={`${enter} ${l.id === focusId ? 'lj-focus' : ''}`} style={enter === 'lj-enter' ? { animationDelay: `${i * 50}ms` } : undefined} onDelete={() => setTarget(l)} />
                     </div>
                   </li>
                 );
@@ -101,6 +104,7 @@ function JournalEntryCard({ log, pathway, className, style, onDelete }: { log: W
           {open ? 'Show less' : 'Read full entry'}
         </button>
       )}
+      <EntryNotes notes={log.notes} enrollmentId={log.enrollmentId} />
     </article>
   );
 }
@@ -158,7 +162,7 @@ function DeleteEntryConfirmation({ log, onClose, onConfirm }: { log: WorkLog | n
       <AlertDialogContent className="lj-dialog rounded-[16px]">
         <AlertDialogHeader>
           <AlertDialogTitle>Delete this entry?</AlertDialogTitle>
-          <AlertDialogDescription>{log ? `${log.hours} hours on ${log.date} will be removed from your pathway total.` : ''}</AlertDialogDescription>
+          <AlertDialogDescription>{log ? `${log.hours} hours on ${log.date} will be removed from your pathway total.${log.notes.length ? ` Your guide's ${log.notes.length === 1 ? 'note' : `${log.notes.length} notes`} on it will be deleted too.` : ''}` : ''}</AlertDialogDescription>
         </AlertDialogHeader>
         {error && <p role="alert" className="rounded-lg bg-destructive/10 p-2.5 text-sm text-destructive">{error}</p>}
         <AlertDialogFooter>

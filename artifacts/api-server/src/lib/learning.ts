@@ -1,5 +1,5 @@
-import { db, enrollmentPortfolioFiles, enrollments, learners, workLogs, type LearningEnrollment } from "@workspace/db";
-import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
+import { db, enrollmentPortfolioFiles, enrollments, learners, workLogNotes, workLogs, type LearningEnrollment } from "@workspace/db";
+import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { findCourse } from "./catalog";
 import { getProjectFileExtension } from "./project-rules";
 import {
@@ -12,6 +12,34 @@ import {
 
 export async function userLogs(userId: string) {
   return db.select().from(workLogs).where(eq(workLogs.userId, userId)).orderBy(desc(workLogs.date));
+}
+
+export type LogNoteView = { id: string; body: string; createdAt: Date; authorId: string | null; authorName: string };
+
+/** Guide notes for these logbook entries, oldest first, keyed by entry. */
+export async function notesForLogs(logIds: string[]): Promise<Map<string, LogNoteView[]>> {
+  const byLog = new Map<string, LogNoteView[]>();
+  if (!logIds.length) return byLog;
+  const rows = await db.select({
+    id: workLogNotes.id, logId: workLogNotes.logId, body: workLogNotes.body, createdAt: workLogNotes.createdAt,
+    authorId: workLogNotes.authorId, authorName: learners.name,
+  }).from(workLogNotes)
+    .leftJoin(learners, eq(learners.id, workLogNotes.authorId))
+    .where(inArray(workLogNotes.logId, logIds))
+    .orderBy(asc(workLogNotes.createdAt), asc(workLogNotes.id));
+  for (const { logId, authorName, ...note } of rows) {
+    const list = byLog.get(logId) ?? [];
+    list.push({ ...note, authorName: authorName ?? "Former guide" });
+    byLog.set(logId, list);
+  }
+  return byLog;
+}
+
+/** A learner's own logbook, newest first, each entry with its guide notes. */
+export async function userLogsWithNotes(userId: string) {
+  const logs = await userLogs(userId);
+  const notes = await notesForLogs(logs.map((log) => log.id));
+  return logs.map((log) => ({ ...log, notes: notes.get(log.id) ?? [] }));
 }
 export function enrollmentView(
   row: LearningEnrollment,

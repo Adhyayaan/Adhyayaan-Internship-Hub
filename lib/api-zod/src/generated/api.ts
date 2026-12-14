@@ -3846,7 +3846,14 @@ export const GetGuideDashboardResponse = zod.object({
   "date": zod.coerce.date(),
   "hours": zod.number(),
   "activity": zod.string(),
-  "learning": zod.string()
+  "learning": zod.string(),
+  "notes": zod.array(zod.object({
+  "id": zod.string(),
+  "body": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "authorId": zod.string().nullable().describe('The guide who wrote it; null if that account was removed'),
+  "authorName": zod.string()
+})).describe('Guide notes on this entry, oldest first')
 })),
   "projectUrl": zod.string(),
   "reflection": zod.string(),
@@ -8841,7 +8848,14 @@ export const ListLogsResponseItem = zod.object({
   "date": zod.string(),
   "hours": zod.number(),
   "activity": zod.string(),
-  "learning": zod.string()
+  "learning": zod.string(),
+  "notes": zod.array(zod.object({
+  "id": zod.string(),
+  "body": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "authorId": zod.string().nullable().describe('The guide who wrote it; null if that account was removed'),
+  "authorName": zod.string()
+})).describe('Guide notes on this entry, oldest first')
 })
 export const ListLogsResponse = zod.array(ListLogsResponseItem)
 
@@ -8872,7 +8886,14 @@ export const CreateLogResponse = zod.object({
   "date": zod.string(),
   "hours": zod.number(),
   "activity": zod.string(),
-  "learning": zod.string()
+  "learning": zod.string(),
+  "notes": zod.array(zod.object({
+  "id": zod.string(),
+  "body": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "authorId": zod.string().nullable().describe('The guide who wrote it; null if that account was removed'),
+  "authorName": zod.string()
+})).describe('Guide notes on this entry, oldest first')
 })
 
 
@@ -8881,6 +8902,43 @@ export const DeleteLogParams = zod.object({
 })
 
 export const DeleteLogResponse = zod.object({
+  "success": zod.boolean()
+})
+
+
+/**
+ * Adds a note to a logbook entry of a learner currently assigned to the signed-in guide, and notifies the learner.
+ */
+export const CreateGuideLogNoteParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const createGuideLogNoteBodyBodyMax = 2000;
+
+
+
+export const CreateGuideLogNoteBody = zod.object({
+  "body": zod.string().min(1).max(createGuideLogNoteBodyBodyMax).describe('Trimmed on the server; at most 500 characters after trimming')
+})
+
+export const CreateGuideLogNoteResponse = zod.object({
+  "id": zod.string(),
+  "body": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "authorId": zod.string().nullable().describe('The guide who wrote it; null if that account was removed'),
+  "authorName": zod.string()
+})
+
+
+/**
+ * Deletes one of the signed-in guide's own notes, while the learner is still assigned to them.
+ */
+export const DeleteGuideLogNoteParams = zod.object({
+  "id": zod.coerce.string(),
+  "noteId": zod.coerce.string()
+})
+
+export const DeleteGuideLogNoteResponse = zod.object({
   "success": zod.boolean()
 })
 
