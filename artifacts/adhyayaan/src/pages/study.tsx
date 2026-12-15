@@ -78,7 +78,7 @@ function isAccessError(error: unknown) {
 
 function PublishedReader({ reader, courseId, lessonId, accountId, enrollment, baseHref, backHref, editHref, previewMode = false }: StudyBookReaderProps & { reader: StudyReader }) {
   const [language, setLanguage] = useState(() => savedLanguage(courseId, reader.availableLanguages));
-  const [slideId, setSlideId] = useState<string | null>(null);
+  const [deckLessonId, setDeckLessonId] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const client = useQueryClient();
   const { toast } = useToast();
@@ -101,7 +101,7 @@ function PublishedReader({ reader, courseId, lessonId, accountId, enrollment, ba
     }
   }, [error, client, courseId, accountId, enrollment?.assignedGuide?.id]);
 
-  useEffect(() => { setSlideId(null); }, [lessonId]);
+  useEffect(() => { setDeckLessonId(null); }, [lessonId]);
 
   // Keep the current translation mounted until the outline, reader and visible slide are ready.
   // Ignore a late response after navigation or a different selection.
@@ -110,7 +110,7 @@ function PublishedReader({ reader, courseId, lessonId, accountId, enrollment, ba
     let active = true;
     void Promise.all([
       client.fetchQuery(outlineOptions(reader, accountId, pending)),
-      slideId && slideId !== lessonId ? client.fetchQuery(lessonOptions(reader, accountId, pending, slideId)) : null,
+      deckLessonId && deckLessonId !== lessonId ? client.fetchQuery(lessonOptions(reader, accountId, pending, deckLessonId)) : null,
       lessonId ? client.fetchQuery(lessonOptions(reader, accountId, pending, lessonId)) : null,
     ]).then(() => {
       if (!active) return;
@@ -127,7 +127,7 @@ function PublishedReader({ reader, courseId, lessonId, accountId, enrollment, ba
       toast({ title: studyText(language).languageFailed, description: errMsg(reason), variant: 'destructive' });
     });
     return () => { active = false; };
-  }, [pending, client, reader, slideId, lessonId, courseId, accountId, language, toast]);
+  }, [pending, client, reader, deckLessonId, lessonId, courseId, accountId, language, toast]);
 
   useLayoutEffect(() => {
     if (scroll.current !== null) {
@@ -137,19 +137,18 @@ function PublishedReader({ reader, courseId, lessonId, accountId, enrollment, ba
   }, [language]);
 
   useEffect(() => {
-    const position = slideId ?? lessonId;
-    if (!book || !position || (!slideId && !lesson.data) || pending || error) return;
+    if (!book || !lesson.data || deckLessonId || pending || error) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (connection?.saveData || connection?.effectiveType?.includes('2g')) return;
     const items = orderedLessons(book);
-    const index = items.findIndex((item) => item.lesson.id === position);
+    const index = items.findIndex((item) => item.lesson.id === lessonId);
     const next = index >= 0 && items[index + 1];
     if (!next) return;
     const timer = window.setTimeout(() => {
       void client.prefetchQuery(lessonOptions(reader, accountId, language, next.lesson.id));
     }, 1000);
     return () => window.clearTimeout(timer);
-  }, [accountId, book, client, error, language, lesson.data, lessonId, pending, reader, slideId]);
+  }, [accountId, book, client, error, language, lesson.data, lessonId, pending, reader, deckLessonId]);
 
   const missing = lesson.error && 'status' in lesson.error && lesson.error.status === 404;
   if (outline.error || (lesson.error && !missing)) {
@@ -162,7 +161,7 @@ function PublishedReader({ reader, courseId, lessonId, accountId, enrollment, ba
   if (!book.modules.length) return <EmptyBook courseId={courseId} />;
   const select = (value: string) => setPending(value === language ? null : value);
   const slides = <StudySlides book={book} accountId={accountId} baseHref={baseHref} lessonId={lessonId}
-    slideId={slideId} selectSlide={setSlideId} translating={!!pending}
+    deckLessonId={deckLessonId} selectLesson={setDeckLessonId} translating={!!pending}
     languageControl={<LanguageSelect languages={book.availableLanguages} language={language} onChange={select} />} />;
   return <StudyLangContext.Provider value={language}><LanguagePending.Provider value={pending}>{lessonId
     ? <LessonReader slides={slides} book={book} activeLesson={lesson.data} lessonId={lessonId} language={language} setLanguage={select} userId={previewMode ? null : accountId} enrollment={enrollment} baseHref={baseHref} editHref={editHref} previewMode={previewMode} />

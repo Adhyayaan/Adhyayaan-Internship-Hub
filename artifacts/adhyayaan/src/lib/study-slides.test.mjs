@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildStudySlide, orderedLessons } from './study-slides.ts';
+import { buildLessonDeck, orderedLessons } from './study-slides.ts';
 
 const lesson = {
   id: 'a',
   title: 'Ask a clear question',
-  questions: { understand: 'What makes a question clear?' },
+  questions: { understand: 'What makes a question clear?', apply: 'Draft a question.', analyze: 'How would you check it?' },
   blocks: [],
 };
 
-test('slide navigation follows the reader across chapters, including repeated titles', () => {
+test('the lesson picker follows the reader across chapters, including repeated titles', () => {
   const order = orderedLessons({ modules: [
     { title: 'Start', lessons: [lesson, { ...lesson, id: 'b' }] },
     { title: 'Empty', lessons: [] },
@@ -21,7 +21,7 @@ test('slide navigation follows the reader across chapters, including repeated ti
 
 test('keeps localised diagram labels and one complete thought from a long caption', () => {
   const first = 'প্রশ্নটি সহজ রাখো।';
-  const slide = buildStudySlide({ ...lesson, title: 'প্রশ্ন তৈরি', blocks: [
+  const [slide] = buildLessonDeck({ ...lesson, title: 'প্রশ্ন তৈরি', blocks: [
     { type: 'visual', heading: 'ধাপ', visualKind: 'process', labels: ['ভাবো', 'লেখো', 'যাচাই করো'],
       caption: first + ' আরও কিছু কথা।'.repeat(30) },
   ] });
@@ -35,20 +35,62 @@ test('limits key points to three distinct ideas, preferring concise definitions'
   const terms = ['A', 'A', 'Long', 'B', 'C', 'D'].map(term => ({
     term, definition: term === 'Long' ? 'Long '.repeat(60) : 'Meaning of ' + term,
   }));
-  const slide = buildStudySlide({ ...lesson, blocks: [{ type: 'glossary', terms }] });
+  const [slide] = buildLessonDeck({ ...lesson, blocks: [{ type: 'glossary', terms }] });
   assert.deepEqual(slide.points.map(point => point.title), ['A', 'B', 'C']);
   assert.equal(slide.takeaway, lesson.questions.understand);
 });
 
 test('uses the protected study image path, rejecting invalid header filenames', () => {
-  const slide = buildStudySlide({ ...lesson, headerImage: { name: 'survey-1.webp', alt: 'Questionnaire' } }, '/app/');
+  const [slide] = buildLessonDeck({ ...lesson, headerImage: { name: 'survey-1.webp', alt: 'Questionnaire' } }, '/app/');
   assert.deepEqual(slide.image, { src: '/app/api/study-images/survey-1.webp', alt: 'Questionnaire' });
-  assert.equal(buildStudySlide({ ...lesson, headerImage: { name: '../secret.png' } }).image, undefined);
+  assert.equal(buildLessonDeck({ ...lesson, headerImage: { name: '../secret.png' } })[0].image, undefined);
 });
 
 test('quick check skips unsuitable questions and preserves zero-based answers', () => {
   const question = { prompt: 'Which comes first?', options: ['Plan', 'Collect'], answer: 0, explanation: 'Plan first.' };
   const questions = [{ ...question, answer: 4 }, { ...question, prompt: 'word '.repeat(60) }, question];
-  assert.deepEqual(buildStudySlide({ ...lesson, blocks: [{ type: 'quiz', questions }] }).quiz, question);
-  assert.equal(buildStudySlide(lesson).quiz, undefined);
+  assert.deepEqual(buildLessonDeck({ ...lesson, blocks: [{ type: 'quiz', questions }] }).at(-1).quiz, question);
+  assert.equal(buildLessonDeck(lesson).at(-1).quiz, undefined);
+});
+
+test('one lesson produces a sequence of distinct slides from its own content', () => {
+  const deck = buildLessonDeck({ ...lesson, headerImage: { name: 'start.webp' }, blocks: [
+    { type: 'visual', heading: 'Plan', labels: ['Ask', 'Check'] },
+    { type: 'visual', heading: 'Review', labels: ['Edit', 'Share'] },
+    { type: 'worked_example', heading: 'An example', steps: [{ title: 'Pick a topic', body: 'Start with one idea.' }] },
+    { type: 'glossary', heading: 'Vocabulary', terms: Array.from('abcdef', term => ({ term, definition: 'Meaning of ' + term })) },
+    { type: 'checklist', heading: 'Review your draft', items: ['I chose a topic.', 'I checked the wording.'] },
+    { type: 'quiz', questions: [{ prompt: 'Ready?', options: ['Yes', 'No'], answer: 0, explanation: 'Good.' }] },
+  ] });
+  assert.deepEqual(deck.map(s => s.id), ['overview', 'visual-0', 'visual-1', 'example-0', 'concepts', 'practice', 'quiz']);
+  assert.deepEqual(deck[1].diagram.labels, ['Ask', 'Check']);
+  assert.deepEqual(deck[2].diagram.labels, ['Edit', 'Share']);
+  assert.deepEqual(deck[4].points.map(p => p.title), ['d', 'e', 'f']);
+  assert.equal(deck[5].items.length, 2);
+  assert.equal(buildLessonDeck(lesson).some(s => s.title === 'Plan'), false);
+});
+
+test('topic IDs match across translations even when wording changes', () => {
+  const deck = (heading, items) => buildLessonDeck({ ...lesson, blocks: [{ type: 'checklist', heading, items }] });
+  const en = deck('Review', ['Check the wording.']);
+  const bn = deck('যাচাই করো', ['প্রশ্নটি পড়ো।']);
+  assert.deepEqual(en.map(s => s.id), bn.map(s => s.id));
+  assert.deepEqual(bn.at(-1).items, ['প্রশ্নটি পড়ো।']);
+});
+
+test('plain lessons have a separate reflection slide without repeating the opening prompt', () => {
+  const deck = buildLessonDeck(lesson);
+  assert.deepEqual(deck.map(s => s.id), ['overview', 'reflect']);
+  assert.deepEqual(deck[1].items, [lesson.questions.apply, lesson.questions.analyze]);
+});
+
+test('long worked examples keep every step in order and end with the conclusion', () => {
+  const steps = Array.from({ length: 7 }, (_, i) => ({ title: String(i + 1), body: 'Explanation' }));
+  const deck = buildLessonDeck({ ...lesson, blocks: [
+    { type: 'worked_example', heading: 'Example', steps, takeaway: 'Conclusion' },
+  ] });
+  const pages = deck.filter(s => s.kind === 'example');
+  assert.deepEqual(pages.map(s => s.start), [0, 3, 5]);
+  assert.deepEqual(pages.flatMap(s => s.points.map(p => p.title)), steps.map(step => step.title));
+  assert.equal(pages.at(-1).takeaway, 'Conclusion');
 });

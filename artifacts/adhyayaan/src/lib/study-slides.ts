@@ -40,9 +40,28 @@ function fieldbook(blocks: StudyBookBlock[], baseUrl: string) {
   const template = document.createElement('template');
   template.innerHTML = html;
   const root = template.content;
-  const figure = root.querySelector('figure.fieldbook-illustration') ?? root.querySelector('figure img')?.closest('figure');
-  const image = figure?.querySelector('img');
-  const name = image?.getAttribute('src')?.match(/^\/(?:study|api\/study-images)\/([^/]+)$/)?.[1];
+  const figures = root.querySelectorAll('figure.fieldbook-illustration img');
+  const pictures = Array.from(figures.length ? figures : root.querySelectorAll('figure img')).flatMap((img) => {
+    const name = img.getAttribute('src')?.match(/^\/(?:study|api\/study-images)\/([^/]+)$/)?.[1];
+    const image = localPicture(name, img.getAttribute('alt') ?? '', baseUrl);
+    const caption = clean(img.closest('figure')?.querySelector('figcaption')?.textContent);
+    const title = clean(img.closest('section')?.querySelector('h2, h3')?.textContent);
+    return image ? [{ image, title, caption }] : [];
+  });
+  const example = root.querySelector('.fieldbook-example');
+  // A case study can also contain a chart whose numeric labels are list items.
+  const steps = Array.from(example?.querySelectorAll('.fieldbook-checks > li, .fieldbook-stages > li') ?? []).flatMap((item) => {
+    const title = clean(item.querySelector('strong')?.textContent);
+    const text = clean(item.textContent);
+    if (!title || !text.startsWith(title)) return [];
+    const detail = text.slice(title.length).trim();
+    return detail ? [{ title, detail }] : [];
+  });
+  const mistakes = Array.from(root.querySelectorAll('.fieldbook-mistakes li')).flatMap((item) => {
+    const title = clean(item.querySelector('.fieldbook-wrong, strong')?.textContent);
+    const detail = clean(item.querySelector('.fieldbook-right')?.textContent) || clean(item.textContent).slice(title.length).trim();
+    return title && detail ? [{ title: short(title, 70), detail: short(detail, 145) }] : [];
+  }).slice(0, 3);
   const facts = Array.from(root.querySelectorAll('.fieldbook-deliverable'), (node) => ({
     value: clean(node.querySelector('.fieldbook-big')?.textContent),
     title: clean(node.querySelector('strong')?.textContent),
@@ -50,8 +69,10 @@ function fieldbook(blocks: StudyBookBlock[], baseUrl: string) {
   })).filter((point) => point.value && point.title && point.detail);
   return {
     title: clean(root.querySelector('.fieldbook-brief h2')?.textContent),
-    caption: clean(figure?.querySelector('figcaption')?.textContent),
-    image: localPicture(name, image?.getAttribute('alt') ?? '', baseUrl),
+    pictures,
+    example: { title: clean(example?.querySelector('h2')?.textContent), steps },
+    mistakes,
+    mistakesTitle: short(root.querySelector('.fieldbook-mistakes-box h2')?.textContent, 90),
     brief: clean(root.querySelector('.fieldbook-brief h2 + p')?.textContent),
     headings: Array.from(root.querySelectorAll('h2, h3'), (node) => ({
       title: clean(node.textContent),
@@ -77,38 +98,122 @@ function keyPoints(blocks: StudyBookBlock[], headings: Point[]): Point[] {
   return (concise.length >= 3 ? concise : unique).slice(0, 3);
 }
 
-export function buildStudySlide(lesson: CourseStudyBookLesson, baseUrl = '/') {
-  const { blocks } = lesson;
-  const page = fieldbook(blocks, baseUrl);
-  const visual = blocks.find((block) => block.type === 'visual');
-  const header = lesson.headerImage;
-  const image = page?.image ?? (visual?.imageUrl && /^(?:\/api\/|https:\/\/)/.test(visual.imageUrl)
-    ? { src: visual.imageUrl, alt: visual.altText ?? '' }
-    : localPicture(header?.name, header?.alt ?? '', baseUrl));
-  const facts = (page?.facts ?? []).map((point) => ({
-    ...point,
-    // Labels sometimes repeat their callout (e.g. “Charts” and “Charts and tables”).
-    value: point.title.startsWith(point.value) ? '' : point.value,
-  }));
-  const points: Point[] = facts.length >= 2 ? facts.slice(0, 3) : keyPoints(blocks, page?.headings ?? []);
-  const labels = visual?.labels?.length ? visual.labels : blocks.flatMap((b) => b.items ?? []).slice(0, 4);
-  const takeaway = page?.caption || visual?.caption || blocks.find((b) => b.takeaway)?.takeaway ||
-    page?.brief || visual?.description || blocks.find((b) => b.type === 'paragraph')?.body || blocks.find((b) => b.prompt)?.prompt ||
-    page?.headings.find((h) => h.detail)?.detail || lesson.questions.understand;
-  const quiz = blocks.flatMap((block) => block.questions ?? [])
-    .find((q) => q.prompt.length <= 200 && q.options.length >= 2 && q.options.length <= 4 && q.options[q.answer] && q.options.every((o) => o.length <= 125));
+// A stable section ID keeps the same topic selected across translations.
+type Diagram = { title: string; flow: boolean; labels: string[] };
+export type VisualSlide = {
+  kind: 'overview' | 'visual'; id: string; title: string; takeaway: string;
+  image?: Picture; diagram: Diagram; points: Point[];
+};
+export type StudySlide = VisualSlide
+  | { kind: 'concepts' | 'mistakes' | 'example'; id: string; title: string; points: Point[]; takeaway?: string; start?: number }
+  | { kind: 'practice'; id: string; title: string; items: string[] }
+  | { kind: 'quiz'; id: string; title: string; quiz: NonNullable<StudyBookBlock['questions']>[number] };
+
+function diagramFor(visual: StudyBookBlock | undefined): Diagram {
   return {
-    title: short(page?.title || lesson.title, 100),
-    takeaway: short(takeaway, 175),
-    image,
-    diagram: {
-      title: short(visual?.heading || blocks.find((b) => b.items?.length)?.heading, 75),
-      flow: visual?.visualKind === 'process' || visual?.visualKind === 'flow',
-      labels: labels.slice(0, 8).map((label) => short(label, 58)).filter(Boolean),
-    },
-    points,
-    quiz: quiz && { ...quiz, explanation: short(quiz.explanation) },
+    title: short(visual?.heading, 90),
+    flow: visual?.visualKind === 'process' || visual?.visualKind === 'flow',
+    labels: (visual?.labels ?? visual?.items ?? []).slice(0, 8).map((label) => short(label, 58)).filter(Boolean),
   };
 }
 
-export type StudySlide = ReturnType<typeof buildStudySlide>;
+function pictureFor(visual?: StudyBookBlock): Picture | undefined {
+  if (visual?.imageUrl && /^(?:\/api\/|https:\/\/)/.test(visual.imageUrl)) {
+    return { src: visual.imageUrl, alt: visual.altText ?? '' };
+  }
+  return undefined;
+}
+
+// Derive a presentation entirely from the selected lesson. Only the visible
+// slide mounts its image, and moving between topics never fetches a lesson.
+export function buildLessonDeck(lesson: CourseStudyBookLesson, baseUrl = '/') {
+  const { blocks } = lesson;
+  const page = fieldbook(blocks, baseUrl);
+  const visuals = blocks.filter((block) => block.type === 'visual' && (block.labels?.length || pictureFor(block)));
+  const visual = visuals[0];
+  const header = lesson.headerImage;
+  const image = page?.pictures[0]?.image ?? localPicture(header?.name, header?.alt ?? '', baseUrl) ?? pictureFor(visual);
+  const facts = (page?.facts ?? []).map((point) => ({
+    ...point,
+    value: point.title.startsWith(point.value) ? '' : point.value,
+  }));
+  const points = facts.length >= 2 ? facts.slice(0, 3) : keyPoints(blocks, page?.headings ?? []);
+  const takeaway = page?.pictures[0]?.caption || page?.brief || visual?.caption ||
+    blocks.find((b) => b.takeaway)?.takeaway || visual?.description || blocks.find((b) => b.type === 'paragraph')?.body ||
+    blocks.find((b) => b.prompt)?.prompt || page?.headings.find((h) => h.detail)?.detail || lesson.questions.understand;
+  const slides: StudySlide[] = [{
+    id: 'overview', kind: 'overview', title: short(page?.title || lesson.title, 100),
+    takeaway: short(takeaway, 175), image, points,
+    diagram: diagramFor(visual ?? blocks.find((b) => b.items?.length)),
+  }];
+
+  visuals.forEach((block, i) => {
+    const picture = pictureFor(block);
+    if (i === 0 && (!image || image.src === picture?.src)) return;
+    const diagram = diagramFor(block);
+    slides.push({
+      id: 'visual-' + i, kind: 'visual', title: diagram.title || lesson.title,
+      takeaway: short(block.caption || lesson.questions.understand), image: picture,
+      diagram: { ...diagram, title: '' }, points: [],
+    });
+  });
+  page?.pictures.slice(1).forEach(({ image, title, caption }, i) => {
+    slides.push({
+      id: 'picture-' + i, kind: 'visual', title: short(title || lesson.title, 100),
+      takeaway: short(caption || image.alt, 175), image, diagram: diagramFor(undefined), points: [],
+    });
+  });
+
+  const example = blocks.find((b) => b.type === 'worked_example' && b.steps?.length);
+  const steps = example?.steps?.map((step) => ({ title: step.title, detail: step.body || step.description })) ??
+    page?.example.steps ?? [];
+  // Balance long examples across slides, keeping the conclusion and numbering.
+  for (let start = 0; start < steps.length;) {
+    const remaining = steps.length - start;
+    const end = start + (remaining === 4 ? 2 : Math.min(3, remaining));
+    slides.push({
+      id: 'example-' + start, kind: 'example', start,
+      title: short(example?.heading || page?.example.title, 90),
+      takeaway: end === steps.length ? short(example?.takeaway) : undefined,
+      points: steps.slice(start, end).map((step) => ({
+        title: short(step.title, 64), detail: short(step.detail, 150),
+      })),
+    });
+    start = end;
+  }
+
+  const glossary = blocks.find((b) => b.terms?.length);
+  const extra = (glossary?.terms ?? []).map(({ term, definition }) => ({
+    title: clean(term), detail: short(definition, 145),
+  }));
+  const concepts = (extra.length ? extra : page?.headings ?? blocks.map((block) => ({
+    title: clean(block.heading), detail: short(block.body || block.takeaway),
+  }))).filter((p) => p.title && p.detail && !points.some((used) => used.title === p.title));
+  if (concepts.length >= 2) {
+    slides.push({ id: 'concepts', kind: 'concepts', title: short(glossary?.heading, 85), points: concepts.slice(0, 3) });
+  }
+
+  if (page?.mistakes.length) {
+    slides.push({ id: 'mistakes', kind: 'mistakes', title: page.mistakesTitle, points: page.mistakes });
+  }
+  const checklist = blocks.find((block) => block.type === 'checklist' && block.items?.length);
+  if (checklist?.items) {
+    slides.push({
+      id: 'practice', kind: 'practice', title: short(checklist.heading, 90),
+      items: checklist.items.slice(0, 4).map((item) => short(item, 145)),
+    });
+  }
+  const quiz = blocks.flatMap((block) => block.questions ?? [])
+    .find((q) => q.prompt.length <= 220 && q.options.length >= 2 && q.options.length <= 4 && q.options[q.answer] && q.options.every((o) => o.length <= 135));
+  if (quiz) {
+    slides.push({ id: 'quiz', kind: 'quiz', title: quiz.prompt, quiz: { ...quiz, explanation: short(quiz.explanation) } });
+  }
+  // Guide-written text lessons can have no structured blocks. Use their own
+  // reflection prompts instead of inventing content or repeating the intro.
+  if (slides.length === 1) {
+    const { understand, apply, analyze } = lesson.questions;
+    const prompts = [understand, apply, analyze].filter((q) => q && q !== takeaway);
+    slides.push({ id: 'reflect', kind: 'practice', title: short(lesson.title, 90), items: prompts.map((q) => short(q)) });
+  }
+  return slides;
+}
