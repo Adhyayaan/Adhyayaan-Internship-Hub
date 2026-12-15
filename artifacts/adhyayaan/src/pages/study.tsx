@@ -2,7 +2,7 @@ import { createContext, Fragment, useContext, useLayoutEffect, useRef, useEffect
 import { Link, useLocation, useParams } from 'wouter';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BookOpen, CalendarDays, Check, ChevronDown, ChevronRight, Circle, Clock3, Info, Languages, LoaderCircle, ListTree, Lock, Pencil, Send, Target } from 'lucide-react';
-import { getListEnrollmentsQueryKey, useListEnrollments, useSaveStudyProgress, useTeachStudy, type CourseStudyBookLesson, type Enrollment, type StudyBookBlock, type StudyProgress, type StudyReader, type StudyOutline, type StudyOutlineModule, type StudyLessonSummary } from '@workspace/api-client-react';
+import { getListEnrollmentsQueryKey, useListEnrollments, useSaveStudyProgress, useTeachStudy, type CourseStudyBookLesson, type Enrollment, type StudyBookBlock, type StudyProgress, type StudyReader, type StudyOutline, type StudyOutlineModule } from '@workspace/api-client-react';
 import { ShareStudy } from '@/lib/study-context';
 import { mergeProgress, readerKey, savedLanguage } from '@/lib/study-cache';
 import { lessonOptions, outlineOptions, readerOptions } from '@/lib/study-queries';
@@ -19,12 +19,12 @@ import { FrontMatter } from '@/components/study/front-matter';
 import { AuthoredStudySection, SurveyConsentPractice } from '@/components/study/survey-html';
 import { designFor, useDesignFonts, type BookDesign } from '@/components/study/designs';
 import { SurveyLessonHero } from '@/components/study/designs/survey-fieldbook';
+import { orderedLessons, type FlatLesson } from '@/lib/study-slides';
+import { StudySlides } from '@/components/study/study-slides';
 import { ReadAlong } from '@/components/study/read-along';
 import { StudyLangContext, localizeDesign, studyText, useStudyText } from '@/lib/study-i18n';
 
 type ReaderBook = StudyReader & StudyOutline;
-type FlatLesson = { module: StudyOutlineModule; lesson: StudyLessonSummary; moduleIndex: number; lessonIndex: number; index: number };
-const flatten = (book: ReaderBook): FlatLesson[] => book.modules.flatMap((module, moduleIndex) => module.lessons.map((lesson, lessonIndex) => ({ module, lesson, moduleIndex, lessonIndex, index: 0 }))).map((item, index) => ({ ...item, index }));
 
 export default function StudyPage() {
   const { courseId = '', lessonId } = useParams<{ courseId: string; lessonId?: string }>();
@@ -78,6 +78,7 @@ function isAccessError(error: unknown) {
 
 function PublishedReader({ reader, courseId, lessonId, accountId, enrollment, baseHref, backHref, editHref, previewMode = false }: StudyBookReaderProps & { reader: StudyReader }) {
   const [language, setLanguage] = useState(() => savedLanguage(courseId, reader.availableLanguages));
+  const [slideId, setSlideId] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const client = useQueryClient();
   const { toast } = useToast();
@@ -100,13 +101,16 @@ function PublishedReader({ reader, courseId, lessonId, accountId, enrollment, ba
     }
   }, [error, client, courseId, accountId, enrollment?.assignedGuide?.id]);
 
-  // Leave the displayed translation mounted until both requests succeed.
+  useEffect(() => { setSlideId(null); }, [lessonId]);
+
+  // Keep the current translation mounted until the outline, reader and visible slide are ready.
   // Ignore a late response after navigation or a different selection.
   useEffect(() => {
     if (!pending) return;
     let active = true;
     void Promise.all([
       client.fetchQuery(outlineOptions(reader, accountId, pending)),
+      slideId && slideId !== lessonId ? client.fetchQuery(lessonOptions(reader, accountId, pending, slideId)) : null,
       lessonId ? client.fetchQuery(lessonOptions(reader, accountId, pending, lessonId)) : null,
     ]).then(() => {
       if (!active) return;
@@ -123,7 +127,7 @@ function PublishedReader({ reader, courseId, lessonId, accountId, enrollment, ba
       toast({ title: studyText(language).languageFailed, description: errMsg(reason), variant: 'destructive' });
     });
     return () => { active = false; };
-  }, [pending, client, reader, lessonId, courseId, accountId, language, toast]);
+  }, [pending, client, reader, slideId, lessonId, courseId, accountId, language, toast]);
 
   useLayoutEffect(() => {
     if (scroll.current !== null) {
@@ -133,18 +137,19 @@ function PublishedReader({ reader, courseId, lessonId, accountId, enrollment, ba
   }, [language]);
 
   useEffect(() => {
-    if (!book || !lesson.data || pending || error) return;
+    const position = slideId ?? lessonId;
+    if (!book || !position || (!slideId && !lesson.data) || pending || error) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (connection?.saveData || connection?.effectiveType?.includes('2g')) return;
-    const items = flatten(book);
-    const index = items.findIndex((item) => item.lesson.id === lessonId);
+    const items = orderedLessons(book);
+    const index = items.findIndex((item) => item.lesson.id === position);
     const next = index >= 0 && items[index + 1];
     if (!next) return;
     const timer = window.setTimeout(() => {
       void client.prefetchQuery(lessonOptions(reader, accountId, language, next.lesson.id));
     }, 1000);
     return () => window.clearTimeout(timer);
-  }, [accountId, book, client, error, language, lesson.data, lessonId, pending, reader]);
+  }, [accountId, book, client, error, language, lesson.data, lessonId, pending, reader, slideId]);
 
   const missing = lesson.error && 'status' in lesson.error && lesson.error.status === 404;
   if (outline.error || (lesson.error && !missing)) {
@@ -156,17 +161,20 @@ function PublishedReader({ reader, courseId, lessonId, accountId, enrollment, ba
   if (!book || (lessonId && !lesson.data && !missing)) return <ReaderSkeleton />;
   if (!book.modules.length) return <EmptyBook courseId={courseId} />;
   const select = (value: string) => setPending(value === language ? null : value);
+  const slides = <StudySlides book={book} accountId={accountId} baseHref={baseHref} lessonId={lessonId}
+    slideId={slideId} selectSlide={setSlideId} translating={!!pending}
+    languageControl={<LanguageSelect languages={book.availableLanguages} language={language} onChange={select} />} />;
   return <StudyLangContext.Provider value={language}><LanguagePending.Provider value={pending}>{lessonId
-    ? <LessonReader book={book} activeLesson={lesson.data} lessonId={lessonId} language={language} setLanguage={select} userId={previewMode ? null : accountId} enrollment={enrollment} baseHref={baseHref} editHref={editHref} previewMode={previewMode} />
-    : <BookCover book={book} language={language} setLanguage={select} isSignedIn enrollment={enrollment} guideCurated={book.scope === 'guide'} baseHref={baseHref} backHref={backHref} editHref={editHref} previewMode={previewMode} />}</LanguagePending.Provider></StudyLangContext.Provider>;
+    ? <LessonReader slides={slides} book={book} activeLesson={lesson.data} lessonId={lessonId} language={language} setLanguage={select} userId={previewMode ? null : accountId} enrollment={enrollment} baseHref={baseHref} editHref={editHref} previewMode={previewMode} />
+    : <BookCover slides={slides} book={book} language={language} setLanguage={select} isSignedIn enrollment={enrollment} guideCurated={book.scope === 'guide'} baseHref={baseHref} backHref={backHref} editHref={editHref} previewMode={previewMode} />}</LanguagePending.Provider></StudyLangContext.Provider>;
 }
 
-function BookCover({ book, language, setLanguage, isSignedIn, enrollment, guideCurated, baseHref, backHref, editHref, previewMode }: { book: ReaderBook; language: string; setLanguage: (value: string) => void; isSignedIn: boolean; enrollment?: Enrollment; guideCurated: boolean; baseHref: string; backHref: string; editHref?: string; previewMode: boolean }) {
+function BookCover({ slides, book, language, setLanguage, isSignedIn, enrollment, guideCurated, baseHref, backHref, editHref, previewMode }: { slides: ReactNode; book: ReaderBook; language: string; setLanguage: (value: string) => void; isSignedIn: boolean; enrollment?: Enrollment; guideCurated: boolean; baseHref: string; backHref: string; editHref?: string; previewMode: boolean }) {
   const here = useHere();
   const t = useStudyText();
   const design = localizeDesign(designFor(book.presentation.layoutId), t);
   useDesignFonts(design);
-  const items = useMemo(() => flatten(book), [book]);
+  const items = useMemo(() => orderedLessons(book), [book]);
   const progress = useMemo(() => new Map<string, StudyProgress>(book.progress.map((entry) => [entry.lessonId, entry])), [book.progress]);
   const latest = [...book.progress].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).find((entry) => items.some((item) => item.lesson.id === entry.lessonId));
   const resume = latest ? items.find((item) => item.lesson.id === latest.lessonId) : items[0];
@@ -194,6 +202,7 @@ function BookCover({ book, language, setLanguage, isSignedIn, enrollment, guideC
         <Link href={backHref} className="inline-flex min-h-11 min-w-0 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-primary" data-testid="link-back-course"><ArrowLeft className="h-4 w-4 shrink-0" /><span className="truncate">{previewMode ? t.allCourseBooks : t.internshipOverview}</span></Link>
         <div className="flex max-w-full flex-wrap items-center gap-2">
           {editHref && <Button asChild type="button" variant="outline" className="min-h-11" data-testid="button-open-book-editor"><Link href={editHref}><Pencil className="mr-2 h-4 w-4" />{t.editBook}</Link></Button>}
+          {slides}
           <LanguageSelect languages={book.availableLanguages} language={language} onChange={setLanguage} />
         </div>
       </div>
@@ -317,8 +326,8 @@ function ReadingBar() {
   return <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px]" aria-hidden><div className="study-reading-fill h-full origin-left bg-accent" style={{ transform: `scaleX(${pct / 100})` }} /></div>;
 }
 
-function LessonReader({ book, activeLesson, lessonId, language, setLanguage, userId, enrollment, baseHref, editHref, previewMode }: { book: ReaderBook; activeLesson?: CourseStudyBookLesson; lessonId: string; language: string; setLanguage: (value: string) => void; userId: string | null; enrollment?: Enrollment; baseHref: string; editHref?: string; previewMode: boolean }) {
-  const lessons = useMemo(() => flatten(book), [book]);
+function LessonReader({ slides, book, activeLesson, lessonId, language, setLanguage, userId, enrollment, baseHref, editHref, previewMode }: { slides: ReactNode; book: ReaderBook; activeLesson?: CourseStudyBookLesson; lessonId: string; language: string; setLanguage: (value: string) => void; userId: string | null; enrollment?: Enrollment; baseHref: string; editHref?: string; previewMode: boolean }) {
+  const lessons = useMemo(() => orderedLessons(book), [book]);
   const current = lessons.find((item) => item.lesson.id === lessonId);
   const t = useStudyText();
   const design = localizeDesign(designFor(book.presentation.layoutId), t);
@@ -342,7 +351,7 @@ function LessonReader({ book, activeLesson, lessonId, language, setLanguage, use
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
-      if (target.closest('input,textarea,select,[contenteditable],button') || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (target.closest('[role=dialog],input,textarea,select,[contenteditable],button') || event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === 'ArrowLeft' && prev) navigate(`${baseHref}/${prev.lesson.id}`);
       if (event.key === 'ArrowRight' && next) navigate(`${baseHref}/${next.lesson.id}`);
     };
@@ -384,8 +393,9 @@ function LessonReader({ book, activeLesson, lessonId, language, setLanguage, use
         </nav>
         <div className="flex max-w-full flex-wrap items-center gap-2">
           {editHref && <Button asChild type="button" variant="outline" className="min-h-11" data-testid="button-open-book-editor"><Link href={editHref}><Pencil className="mr-2 h-4 w-4" />{t.editBook}</Link></Button>}
+          {slides}
           <LanguageSelect languages={book.availableLanguages} language={language} onChange={setLanguage} />
-          <Sheet open={tocOpen} onOpenChange={setTocOpen}><SheetTrigger asChild><Button variant="outline" className="min-h-11 lg:hidden"><ListTree className="mr-2 h-4 w-4" />{t.contents}</Button></SheetTrigger><SheetContent side="left" lang={language} className="study-sheet w-[90vw] max-w-sm overflow-y-auto"><SheetHeader className="sr-only"><SheetTitle>{book.title}</SheetTitle></SheetHeader><div className="mt-6"><Contents design={design} book={book} lessons={lessons} current={lesson.id} progress={progress} enrollment={enrollment} baseHref={baseHref} onPick={() => setTocOpen(false)} /></div></SheetContent></Sheet>
+          <Sheet open={tocOpen} onOpenChange={setTocOpen}><SheetTrigger asChild><Button variant="outline" aria-label={t.contents} className="min-h-11 max-sm:w-11 max-sm:px-0 lg:hidden"><ListTree className="h-4 w-4" /><span className="max-sm:sr-only">{t.contents}</span></Button></SheetTrigger><SheetContent side="left" lang={language} className="study-sheet w-[90vw] max-w-sm overflow-y-auto"><SheetHeader className="sr-only"><SheetTitle>{book.title}</SheetTitle></SheetHeader><div className="mt-6"><Contents design={design} book={book} lessons={lessons} current={lesson.id} progress={progress} enrollment={enrollment} baseHref={baseHref} onPick={() => setTocOpen(false)} /></div></SheetContent></Sheet>
         </div>
       </div>
       <article lang={language} className="mx-auto max-w-[52rem]" aria-labelledby="lesson-heading">
@@ -567,7 +577,7 @@ function LanguageSelect({ languages, language, onChange }: { languages: string[]
   const pending = useContext(LanguagePending);
   const labels: Record<string, string> = { en: 'English', hi: 'हिन्दी', bn: 'বাংলা' };
   if (languages.length < 2) return null;
-  return <label className="relative inline-flex min-h-11 w-36 shrink-0 items-center gap-2 rounded-xl border bg-card px-3 text-sm font-semibold text-primary focus-within:ring-2 focus-within:ring-ring">
+  return <label className="relative inline-flex min-h-11 w-32 shrink-0 items-center gap-2 rounded-xl border bg-card px-2 sm:w-36 sm:px-3 text-sm font-semibold text-primary focus-within:ring-2 focus-within:ring-ring">
     {pending ? <LoaderCircle className="h-4 w-4 shrink-0 motion-safe:animate-spin" aria-hidden /> : <Languages className="h-4 w-4 shrink-0 text-accent" aria-hidden />}
     <span role="status" className="sr-only">{pending ? t.languageLoading : ''}</span>
     <select aria-busy={!!pending} aria-label={t.language} data-testid="select-study-language"

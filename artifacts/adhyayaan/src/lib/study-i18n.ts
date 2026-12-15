@@ -13,6 +13,15 @@ const letter = (index: number) => String.fromCharCode(65 + (index % 26));
 const hours = (minutes: number) => { const h = minutes / 60; return Number.isInteger(h) ? String(h) : h.toFixed(1); };
 
 const en = {
+  slides: 'Slides',
+  openLesson: 'Open lesson',
+  closeSlides: 'Close slides',
+  chooseLesson: 'Choose a lesson',
+  quickCheck: 'Quick check',
+  backToSlide: 'Back to slide',
+  explore: 'Explore',
+  slideFailed: 'Could not load this slide',
+  slide: 'Slide',
   resumeReading: 'Resume reading',
   startReading: 'Start reading',
   pacingEnrolled: (h: number) => `Your ${h}-hour pathway sets a target week for each chapter.`,
@@ -166,6 +175,15 @@ const en = {
 export type StudyText = typeof en;
 
 const hi: StudyText = {
+  slides: 'स्लाइड',
+  openLesson: 'पाठ खोलें',
+  closeSlides: 'स्लाइड बंद करें',
+  chooseLesson: 'पाठ चुनें',
+  quickCheck: 'खुद को परखें',
+  backToSlide: 'स्लाइड पर लौटें',
+  explore: 'समझें',
+  slideFailed: 'स्लाइड लोड नहीं हो सकी',
+  slide: 'स्लाइड',
   resumeReading: 'पढ़ना जारी रखें',
   startReading: 'पढ़ना शुरू करें',
   pacingEnrolled: (h) => `आपका ${h} घंटे वाला रास्ता हर अध्याय के लिए एक लक्ष्य हफ़्ता तय करता है।`,
@@ -358,6 +376,15 @@ const hi: StudyText = {
 };
 
 const bn: StudyText = {
+  slides: 'স্লাইড',
+  openLesson: 'পাঠ খোলো',
+  closeSlides: 'স্লাইড বন্ধ করো',
+  chooseLesson: 'পাঠ বেছে নাও',
+  quickCheck: 'নিজেকে যাচাই করো',
+  backToSlide: 'স্লাইডে ফেরো',
+  explore: 'জেনে নাও',
+  slideFailed: 'স্লাইড লোড করা গেল না',
+  slide: 'স্লাইড',
   resumeReading: 'পড়া চালিয়ে যাও',
   startReading: 'পড়া শুরু করো',
   pacingEnrolled: (h) => `তোমার ${h} ঘণ্টার পথ প্রত্যেক অধ্যায়ের জন্য একটা লক্ষ্য-সপ্তাহ ঠিক করে দেয়।`,
