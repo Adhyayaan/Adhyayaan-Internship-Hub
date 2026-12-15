@@ -1,8 +1,11 @@
-import { Fragment, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, Fragment, useContext, useLayoutEffect, useRef, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
-import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BookOpen, CalendarDays, Check, ChevronDown, ChevronRight, Circle, Clock3, Info, Languages, ListTree, Lock, Pencil, Send, Target } from 'lucide-react';
-import { getGetCourseStudyBookLocaleQueryKey, getGetCourseStudyBookQueryKey, getListEnrollmentsQueryKey, useGetCourseStudyBook, useGetCourseStudyBookLocale, useListEnrollments, useSaveStudyProgress, useTeachStudy, type CourseStudyBook, type CourseStudyBookLesson, type CourseStudyBookModule, type Enrollment, type StudyBookBlock, type StudyProgress } from '@workspace/api-client-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BookOpen, CalendarDays, Check, ChevronDown, ChevronRight, Circle, Clock3, Info, Languages, LoaderCircle, ListTree, Lock, Pencil, Send, Target } from 'lucide-react';
+import { getListEnrollmentsQueryKey, useListEnrollments, useSaveStudyProgress, useTeachStudy, type CourseStudyBookLesson, type Enrollment, type StudyBookBlock, type StudyProgress, type StudyReader, type StudyOutline, type StudyOutlineModule, type StudyLessonSummary } from '@workspace/api-client-react';
+import { ShareStudy } from '@/lib/study-context';
+import { mergeProgress, readerKey, savedLanguage } from '@/lib/study-cache';
+import { lessonOptions, outlineOptions, readerOptions } from '@/lib/study-queries';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -16,51 +19,32 @@ import { AuthoredStudySection, SurveyConsentPractice } from '@/components/study/
 import { designFor, useDesignFonts, type BookDesign } from '@/components/study/designs';
 import { SurveyLessonHero } from '@/components/study/designs/survey-fieldbook';
 import { ReadAlong } from '@/components/study/read-along';
-import { StudyLangContext, localizeDesign, useStudyText } from '@/lib/study-i18n';
+import { StudyLangContext, localizeDesign, studyText, useStudyText } from '@/lib/study-i18n';
 
-type FlatLesson = { module: CourseStudyBookModule; lesson: CourseStudyBook['modules'][number]['lessons'][number]; moduleIndex: number; lessonIndex: number; index: number };
-const flatten = (book: CourseStudyBook): FlatLesson[] => book.modules.flatMap((module, moduleIndex) => module.lessons.map((lesson, lessonIndex) => ({ module, lesson, moduleIndex, lessonIndex, index: 0 }))).map((item, index) => ({ ...item, index }));
+type ReaderBook = StudyReader & StudyOutline;
+type FlatLesson = { module: StudyOutlineModule; lesson: StudyLessonSummary; moduleIndex: number; lessonIndex: number; index: number };
+const flatten = (book: ReaderBook): FlatLesson[] => book.modules.flatMap((module, moduleIndex) => module.lessons.map((lesson, lessonIndex) => ({ module, lesson, moduleIndex, lessonIndex, index: 0 }))).map((item, index) => ({ ...item, index }));
 
 export default function StudyPage() {
   const { courseId = '', lessonId } = useParams<{ courseId: string; lessonId?: string }>();
-  const { user, isLoading: sessionLoading } = useAuth();
-  const [language, setLanguage] = useState(() => {
-    try { return localStorage.getItem(`adhyayaan-study-language-${courseId}`) ?? 'en'; } catch { return 'en'; }
-  });
-  useEffect(() => {
-    try { localStorage.setItem(`adhyayaan-study-language-${courseId}`, language); } catch { /* Keep the selected language for this visit. */ }
-  }, [courseId, language]);
+  const { user, isLoading } = useAuth();
   const enrollments = useListEnrollments({ query: { queryKey: getListEnrollmentsQueryKey(), enabled: !!user && !user.isGuide && !user.isAdmin } });
   const enrollment = enrollments.data?.find((entry) => entry.course.id === courseId);
-  // Mirrors the server rule: lessons open to Superadmins, and to students enrolled here once a guide is assigned.
-  const access = sessionLoading ? 'loading' : !user ? 'signin' : user.isSuperadmin || user.isGuide || user.isAdmin ? 'open'
-    : enrollments.isLoading ? 'loading' : !enrollment ? 'enroll' : !enrollment.assignedGuide ? 'guide' : 'open';
-  const canRead = !!courseId && access === 'open';
-  const base = useGetCourseStudyBook(courseId, { query: { queryKey: getGetCourseStudyBookQueryKey(courseId), enabled: canRead } });
-  const localized = useGetCourseStudyBookLocale(courseId, language, { query: { queryKey: getGetCourseStudyBookLocaleQueryKey(courseId, language), enabled: canRead && language !== 'en' } });
-  const book = language === 'en' ? base.data : localized.data;
-  const query = language === 'en' ? base : localized;
-  useTitle(book?.title ?? 'Study book');
-  if (access === 'loading') return <ReaderSkeleton />;
-  if (access === 'signin') return <SignInWall what="read the study book" />;
-  if (access === 'enroll' || access === 'guide') return <StudyLocked courseId={courseId} reason={access} />;
-  if (query.isLoading || (language !== 'en' && base.isLoading)) return <ReaderSkeleton />;
-  if (query.error) return <ErrorPanel error={query.error} onRetry={() => query.refetch()} />;
-  if (!book) return <EmptyBook courseId={courseId} />;
-  return <>
-    <StudyBookReader book={book} lessonId={lessonId} language={language} setLanguage={setLanguage}
-      userId={user?.id ?? null} isSignedIn={!!user} enrollment={enrollment}
-      baseHref={`/study/${courseId}`} backHref={`/courses/${courseId}`} />
-  </>;
+  if (isLoading || enrollments.isLoading) return <ReaderSkeleton />;
+  if (!user) return <SignInWall what="read the study book" />;
+  if (!user.isAdmin && !user.isGuide) {
+    if (enrollments.error) return <ErrorPanel error={enrollments.error} onRetry={() => enrollments.refetch()} />;
+    if (!enrollment?.assignedGuide) return <StudyLocked courseId={courseId} reason={enrollment ? 'guide' : 'enroll'} />;
+  }
+  return <StudyBookReader courseId={courseId} lessonId={lessonId} accountId={user.id}
+    previewMode={user.isAdmin || user.isGuide} enrollment={enrollment}
+    baseHref={`/study/${courseId}`} backHref={`/courses/${courseId}`} />;
 }
 
 type StudyBookReaderProps = {
-  book: CourseStudyBook;
+  courseId: string;
   lessonId?: string;
-  language: string;
-  setLanguage: (value: string) => void;
-  userId: string | null;
-  isSignedIn: boolean;
+  accountId: string;
   enrollment?: Enrollment;
   baseHref: string;
   backHref: string;
@@ -68,13 +52,112 @@ type StudyBookReaderProps = {
   previewMode?: boolean;
 };
 
-export function StudyBookReader({ book, lessonId, language, setLanguage, userId, isSignedIn, enrollment, baseHref, backHref, editHref, previewMode = false }: StudyBookReaderProps) {
-  return <StudyLangContext.Provider value={language}>{lessonId
-    ? <LessonReader book={book} lessonId={lessonId} language={language} setLanguage={setLanguage} userId={userId} enrollment={enrollment} baseHref={baseHref} editHref={editHref} previewMode={previewMode} />
-    : <BookCover book={book} language={language} setLanguage={setLanguage} isSignedIn={isSignedIn} enrollment={enrollment} guideCurated={book.scope === 'guide' || book.guideCurated} baseHref={baseHref} backHref={backHref} editHref={editHref} previewMode={previewMode} />}</StudyLangContext.Provider>;
+const LanguagePending = createContext<string | null>(null);
+
+export function StudyBookReader(props: StudyBookReaderProps) {
+  const { courseId, accountId, enrollment } = props;
+  const reader = useQuery({
+    ...readerOptions(courseId, accountId, enrollment?.assignedGuide?.id),
+    // Only recheck publication and progress, never poll the lesson body.
+    refetchInterval: 60_000,
+  });
+  if (reader.error && (!reader.data || isAccessError(reader.error))) {
+    return <ErrorPanel error={reader.error} onRetry={() => reader.refetch()} />;
+  }
+  if (!reader.data) return <ReaderSkeleton />;
+  return <PublishedReader key={`${accountId}:${reader.data.editionId}`} {...props} reader={reader.data} />;
 }
 
-function BookCover({ book, language, setLanguage, isSignedIn, enrollment, guideCurated, baseHref, backHref, editHref, previewMode }: { book: CourseStudyBook; language: string; setLanguage: (value: string) => void; isSignedIn: boolean; enrollment?: Enrollment; guideCurated: boolean; baseHref: string; backHref: string; editHref?: string; previewMode: boolean }) {
+function isAccessError(error: unknown) {
+  return [401, 403, 404].includes((error as { status?: number })?.status ?? 0);
+}
+
+function PublishedReader({ reader, courseId, lessonId, accountId, enrollment, baseHref, backHref, editHref, previewMode = false }: StudyBookReaderProps & { reader: StudyReader }) {
+  const [language, setLanguage] = useState(() => savedLanguage(courseId, reader.availableLanguages));
+  const [pending, setPending] = useState<string | null>(null);
+  const client = useQueryClient();
+  const { toast } = useToast();
+  const outline = useQuery(outlineOptions(reader, accountId, language));
+  const lesson = useQuery(lessonOptions(reader, accountId, language, lessonId ?? ''));
+  const book = useMemo(() => outline.data && { ...reader, ...outline.data }, [reader, outline.data]);
+  const error = outline.error ?? lesson.error;
+  const scroll = useRef<number | null>(null);
+  useTitle(book?.title ?? 'Study book');
+  const shareStudy = useContext(ShareStudy);
+  useEffect(() => {
+    if (previewMode || !outline.data || (lessonId && !lesson.data) || error) return;
+    shareStudy({ courseId, outline: outline.data, lesson: lesson.data });
+    return () => shareStudy(null);
+  }, [shareStudy, courseId, previewMode, outline.data, lessonId, lesson.data, error]);
+
+  useEffect(() => {
+    if (error && 'status' in error && error.status === 409) {
+      void client.invalidateQueries({ queryKey: readerKey(courseId, accountId, enrollment?.assignedGuide?.id) });
+    }
+  }, [error, client, courseId, accountId, enrollment?.assignedGuide?.id]);
+
+  // Leave the displayed translation mounted until both requests succeed.
+  // Ignore a late response after navigation or a different selection.
+  useEffect(() => {
+    if (!pending) return;
+    let active = true;
+    void Promise.all([
+      client.fetchQuery(outlineOptions(reader, accountId, pending)),
+      lessonId ? client.fetchQuery(lessonOptions(reader, accountId, pending, lessonId)) : null,
+    ]).then(() => {
+      if (!active) return;
+      scroll.current = window.scrollY;
+      try { localStorage.setItem(`adhyayaan-study-language-${courseId}`, pending); } catch { /* Session only. */ }
+      setLanguage(pending);
+      setPending(null);
+    }, (reason) => {
+      if (!active) return;
+      setPending(null);
+      if (reason?.status === 409 || isAccessError(reason)) {
+        void client.invalidateQueries({ queryKey: ['study-reader', courseId, accountId] });
+      }
+      toast({ title: studyText(language).languageFailed, description: errMsg(reason), variant: 'destructive' });
+    });
+    return () => { active = false; };
+  }, [pending, client, reader, lessonId, courseId, accountId, language, toast]);
+
+  useLayoutEffect(() => {
+    if (scroll.current !== null) {
+      window.scrollTo({ top: scroll.current, behavior: 'instant' });
+      scroll.current = null;
+    }
+  }, [language]);
+
+  useEffect(() => {
+    if (!book || !lesson.data || pending || error) return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (connection?.saveData || connection?.effectiveType?.includes('2g')) return;
+    const items = flatten(book);
+    const index = items.findIndex((item) => item.lesson.id === lessonId);
+    const next = index >= 0 && items[index + 1];
+    if (!next) return;
+    const timer = window.setTimeout(() => {
+      void client.prefetchQuery(lessonOptions(reader, accountId, language, next.lesson.id));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [accountId, book, client, error, language, lesson.data, lessonId, pending, reader]);
+
+  const missing = lesson.error && 'status' in lesson.error && lesson.error.status === 404;
+  if (outline.error || (lesson.error && !missing)) {
+    return <ErrorPanel error={error} onRetry={() => {
+      if (outline.error) void outline.refetch();
+      if (lesson.error) void lesson.refetch();
+    }} />;
+  }
+  if (!book || (lessonId && !lesson.data && !missing)) return <ReaderSkeleton />;
+  if (!book.modules.length) return <EmptyBook courseId={courseId} />;
+  const select = (value: string) => setPending(value === language ? null : value);
+  return <StudyLangContext.Provider value={language}><LanguagePending.Provider value={pending}>{lessonId
+    ? <LessonReader book={book} activeLesson={lesson.data} lessonId={lessonId} language={language} setLanguage={select} userId={previewMode ? null : accountId} enrollment={enrollment} baseHref={baseHref} editHref={editHref} previewMode={previewMode} />
+    : <BookCover book={book} language={language} setLanguage={select} isSignedIn enrollment={enrollment} guideCurated={book.scope === 'guide'} baseHref={baseHref} backHref={backHref} editHref={editHref} previewMode={previewMode} />}</LanguagePending.Provider></StudyLangContext.Provider>;
+}
+
+function BookCover({ book, language, setLanguage, isSignedIn, enrollment, guideCurated, baseHref, backHref, editHref, previewMode }: { book: ReaderBook; language: string; setLanguage: (value: string) => void; isSignedIn: boolean; enrollment?: Enrollment; guideCurated: boolean; baseHref: string; backHref: string; editHref?: string; previewMode: boolean }) {
   const here = useHere();
   const t = useStudyText();
   const design = localizeDesign(designFor(book.presentation.layoutId), t);
@@ -94,9 +177,8 @@ function BookCover({ book, language, setLanguage, isSignedIn, enrollment, guideC
     minutes: items.reduce((sum, item) => sum + item.lesson.minutes, 0),
     minutesLeft: items.filter((item) => !progress.get(item.lesson.id)?.read).reduce((sum, item) => sum + item.lesson.minutes, 0),
     bookmarks: items.filter((item) => progress.get(item.lesson.id)?.bookmarked).length,
-    videos: items.reduce((sum, item) => sum + videoCount(item.lesson), 0),
+    videos: items.reduce((sum, item) => sum + item.lesson.videoCount, 0),
   };
-  const availableLanguages = Array.from(new Set(['en', ...book.availableLanguages]));
   const primaryAction = resume && <Button asChild size="lg" className="study-primary min-h-12 rounded-xl font-bold" data-testid="button-open-study-book"><Link href={`${baseHref}/${resume.lesson.id}`}>{latest ? t.resumeReading : t.startReading}<ArrowRight className="ml-2 h-4 w-4" /></Link></Button>;
   const pacingNote = previewMode ? null : enrollment
     ? <span>{t.pacingEnrolled(enrollment.hours)}</span>
@@ -104,11 +186,11 @@ function BookCover({ book, language, setLanguage, isSignedIn, enrollment, guideC
   const Cover = design.Cover;
   return (
     <main lang={language} className="study-book min-w-0" style={themeVars(book)} data-design={design.id} data-layout-id={book.presentation.layoutId} data-navigation-style={book.presentation.navigationStyle} data-display-style={book.presentation.theme.display}>
-      <div className="mb-4 flex items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Link href={backHref} className="inline-flex min-h-11 min-w-0 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-primary" data-testid="link-back-course"><ArrowLeft className="h-4 w-4 shrink-0" /><span className="truncate">{previewMode ? t.allCourseBooks : t.internshipOverview}</span></Link>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex max-w-full flex-wrap items-center gap-2">
           {editHref && <Button asChild type="button" variant="outline" className="min-h-11" data-testid="button-open-book-editor"><Link href={editHref}><Pencil className="mr-2 h-4 w-4" />{t.editBook}</Link></Button>}
-          <LanguageSelect languages={availableLanguages} language={language} onChange={setLanguage} />
+          <LanguageSelect languages={book.availableLanguages} language={language} onChange={setLanguage} />
         </div>
       </div>
 
@@ -143,7 +225,7 @@ function BookCover({ book, language, setLanguage, isSignedIn, enrollment, guideC
   );
 }
 
-function ChapterCard({ design, module, index, progress, enrollment, baseHref, upNext }: { design: BookDesign; module: CourseStudyBookModule; index: number; progress: Map<string, StudyProgress>; enrollment?: Enrollment; baseHref: string; upNext: boolean }) {
+function ChapterCard({ design, module, index, progress, enrollment, baseHref, upNext }: { design: BookDesign; module: StudyOutlineModule; index: number; progress: Map<string, StudyProgress>; enrollment?: Enrollment; baseHref: string; upNext: boolean }) {
   const t = useStudyText();
   const schedule = enrollment?.pacing.moduleSchedule.find((item) => item.moduleId === module.id);
   const total = module.lessons.length;
@@ -188,7 +270,7 @@ function ChapterCard({ design, module, index, progress, enrollment, baseHref, up
                 <span className="min-w-0 flex-1">
                   {design.lessonName && <span className="study-lesson-file block truncate font-mono text-[11px] text-muted-foreground">{design.lessonName(lesson.title, index, lessonIndex)}</span>}
                   <span className="block text-sm font-semibold leading-snug text-primary group-hover:text-accent">{lesson.title}</span>
-                  <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground"><Clock3 className="h-3 w-3" aria-hidden />{t.minutes(lesson.minutes)}{videoCount(lesson) > 0 && ` · ${t.videoCount(videoCount(lesson))}`}</span>
+                  <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground"><Clock3 className="h-3 w-3" aria-hidden />{t.minutes(lesson.minutes)}{lesson.videoCount > 0 && ` · ${t.videoCount(lesson.videoCount)}`}</span>
                 </span>
                 <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
               </Link>
@@ -231,7 +313,7 @@ function ReadingBar() {
   return <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px]" aria-hidden><div className="study-reading-fill h-full origin-left bg-accent" style={{ transform: `scaleX(${pct / 100})` }} /></div>;
 }
 
-function LessonReader({ book, lessonId, language, setLanguage, userId, enrollment, baseHref, editHref, previewMode }: { book: CourseStudyBook; lessonId: string; language: string; setLanguage: (value: string) => void; userId: string | null; enrollment?: Enrollment; baseHref: string; editHref?: string; previewMode: boolean }) {
+function LessonReader({ book, activeLesson, lessonId, language, setLanguage, userId, enrollment, baseHref, editHref, previewMode }: { book: ReaderBook; activeLesson?: CourseStudyBookLesson; lessonId: string; language: string; setLanguage: (value: string) => void; userId: string | null; enrollment?: Enrollment; baseHref: string; editHref?: string; previewMode: boolean }) {
   const lessons = useMemo(() => flatten(book), [book]);
   const current = lessons.find((item) => item.lesson.id === lessonId);
   const t = useStudyText();
@@ -241,7 +323,14 @@ function LessonReader({ book, lessonId, language, setLanguage, userId, enrollmen
   const [location, navigate] = useLocation();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const saveProgress = useSaveStudyProgress();
+  const saveProgress = useSaveStudyProgress({ mutation: {
+    onSuccess: async (saved) => {
+      if (!userId) return;
+      const key = readerKey(book.courseId, userId, enrollment?.assignedGuide?.id);
+      await queryClient.cancelQueries({ queryKey: key });
+      queryClient.setQueryData<StudyReader>(key, (reader) => reader && mergeProgress(reader, saved));
+    },
+  } });
   const progress = useMemo(() => new Map<string, StudyProgress>(book.progress.map((entry) => [entry.lessonId, entry])), [book.progress]);
   const prev = current ? lessons[current.index - 1] : undefined;
   const next = current ? lessons[current.index + 1] : undefined;
@@ -257,24 +346,18 @@ function LessonReader({ book, lessonId, language, setLanguage, userId, enrollmen
     return () => window.removeEventListener('keydown', onKey);
   }, [prev, next, baseHref, navigate]);
   useEffect(() => {
-    if (!userId || !current) return;
-    saveProgress.mutate({ courseId: book.courseId, data: { lessonId } }, { onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: getGetCourseStudyBookQueryKey(book.courseId) });
-      queryClient.invalidateQueries({ queryKey: getGetCourseStudyBookLocaleQueryKey(book.courseId, language) });
-    } });
-    // Saving position is intentionally one touch per visited lesson.
+    if (!userId || !activeLesson || !current) return;
+    saveProgress.mutate({ courseId: book.courseId, data: { lessonId } });
+    // A translation change keeps the same position and must not write again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, lessonId, book.courseId]);
-  if (!current) return <div className="mx-auto max-w-xl py-16 text-center"><BookOpen className="mx-auto h-8 w-8 text-accent" /><h1 className="mt-4 font-display text-3xl font-bold text-primary">{t.lessonNotFound}</h1><p className="mt-2 text-muted-foreground">{t.notInEdition}</p><Button asChild className="mt-5"><Link href={baseHref}>{t.viewContents}</Link></Button></div>;
-  const { module, lesson, moduleIndex, lessonIndex } = current;
+  if (!current || !activeLesson) return <div className="mx-auto max-w-xl py-16 text-center"><BookOpen className="mx-auto h-8 w-8 text-accent" /><h1 className="mt-4 font-display text-3xl font-bold text-primary">{t.lessonNotFound}</h1><p className="mt-2 text-muted-foreground">{t.notInEdition}</p><Button asChild className="mt-5"><Link href={baseHref}>{t.viewContents}</Link></Button></div>;
+  const { module, moduleIndex, lessonIndex } = current;
+  const lesson = activeLesson;
   const marked = progress.get(lesson.id);
   const schedule = enrollment?.pacing.moduleSchedule.find((item) => item.moduleId === module.id);
   const applySave = (payload: { read?: boolean; bookmarked?: boolean }, then?: () => void) => saveProgress.mutate({ courseId: book.courseId, data: { lessonId: lesson.id, ...payload } }, {
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: getGetCourseStudyBookQueryKey(book.courseId) });
-      queryClient.invalidateQueries({ queryKey: getGetCourseStudyBookLocaleQueryKey(book.courseId, language) });
-      then?.();
-    },
+    onSuccess: () => then?.(),
     onError: (error) => toast({ title: t.saveFailed, description: errMsg(error), variant: 'destructive' }),
   });
   const canSave = !previewMode && !!userId;
@@ -289,22 +372,22 @@ function LessonReader({ book, lessonId, language, setLanguage, userId, enrollmen
     <ReadingBar />
     <aside className="hidden lg:block"><div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain pb-4 pr-1"><Contents design={design} book={book} lessons={lessons} current={lesson.id} progress={progress} enrollment={enrollment} baseHref={baseHref} /></div></aside>
     <div className="min-w-0">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <nav aria-label={t.breadcrumb} className="flex min-w-0 flex-1 items-center gap-1.5 text-sm text-muted-foreground">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <nav aria-label={t.breadcrumb} className="flex min-w-0 basis-full items-center gap-1.5 text-sm text-muted-foreground sm:flex-1">
           <Link href={baseHref} className="truncate hover:text-primary">{book.title}</Link>
           <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
           <span className="shrink-0 text-primary">{design.chapterLabel(moduleIndex)}</span>
         </nav>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex max-w-full flex-wrap items-center gap-2">
           {editHref && <Button asChild type="button" variant="outline" className="min-h-11" data-testid="button-open-book-editor"><Link href={editHref}><Pencil className="mr-2 h-4 w-4" />{t.editBook}</Link></Button>}
-          <LanguageSelect languages={Array.from(new Set(['en', ...book.availableLanguages]))} language={language} onChange={setLanguage} />
+          <LanguageSelect languages={book.availableLanguages} language={language} onChange={setLanguage} />
           <Sheet open={tocOpen} onOpenChange={setTocOpen}><SheetTrigger asChild><Button variant="outline" className="min-h-11 lg:hidden"><ListTree className="mr-2 h-4 w-4" />{t.contents}</Button></SheetTrigger><SheetContent side="left" lang={language} className="study-sheet w-[90vw] max-w-sm overflow-y-auto"><SheetHeader className="sr-only"><SheetTitle>{book.title}</SheetTitle></SheetHeader><div className="mt-6"><Contents design={design} book={book} lessons={lessons} current={lesson.id} progress={progress} enrollment={enrollment} baseHref={baseHref} onPick={() => setTocOpen(false)} /></div></SheetContent></Sheet>
         </div>
       </div>
       <article lang={language} className="mx-auto max-w-[52rem]" aria-labelledby="lesson-heading">
         {surveyLesson ? <>
           <SurveyLessonHero lesson={lesson} lessons={module.lessons} baseHref={baseHref} sectionLabel={design.chapterLabel(moduleIndex)} chapterTitle={module.title}
-            objectives={lessonIndex === 0 ? module.objectives : undefined} actions={lessonActions} listen={<ReadAlong key={lesson.id} rootId="lesson-brief" titleId="lesson-heading" />} practiceLabel={consentPractice ? t.consentRehearsal : quizIndex >= 0 ? t.selfCheck : undefined}
+            objectives={lessonIndex === 0 ? module.objectives : undefined} actions={lessonActions} listen={<ReadAlong key={`${lesson.id}-${language}`} rootId="lesson-brief" titleId="lesson-heading" />} practiceLabel={consentPractice ? t.consentRehearsal : quizIndex >= 0 ? t.selfCheck : undefined}
             targetWeeks={schedule ? weekSpan(schedule) : undefined} />
         </> : <header className="study-lesson-head reader-paper study-surface px-5 py-6 sm:px-9 sm:py-8" data-cover-style={book.presentation.coverStyle}>
           <p className="study-lesson-kicker flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-accent">
@@ -326,7 +409,7 @@ function LessonReader({ book, lessonId, language, setLanguage, userId, enrollmen
         <div id={surveyLesson ? 'lesson-brief' : undefined} className="reader-prose mt-7 scroll-mt-24 space-y-7 px-1 sm:px-3">
           {lesson.blocks.map((block, index) => {
             const content = <ContentBlock block={block} index={index} labels={design.blockLabels} storageKey={`adhyayaan-check-${book.courseId}-${lesson.id}-${index}`} />;
-            const key = `${lesson.id}-${index}`;
+            const key = `${lesson.id}-${language}-${index}`;
             if (consentPractice && index === 0) return <Fragment key={key}>{content}<div id="lesson-practice" className="scroll-mt-24"><SurveyConsentPractice /></div></Fragment>;
             if (surveyLesson && !consentPractice && index === quizIndex) return <div key={key} id="lesson-practice" className="scroll-mt-24">{content}</div>;
             return <Fragment key={key}>{content}</Fragment>;
@@ -354,7 +437,7 @@ function LessonReader({ book, lessonId, language, setLanguage, userId, enrollmen
   </main>;
 }
 
-function Contents({ design, book, lessons, current, progress, enrollment, baseHref, onPick }: { design: BookDesign; book: CourseStudyBook; lessons: FlatLesson[]; current: string; progress: Map<string, StudyProgress>; enrollment?: Enrollment; baseHref: string; onPick?: () => void }) {
+function Contents({ design, book, lessons, current, progress, enrollment, baseHref, onPick }: { design: BookDesign; book: ReaderBook; lessons: FlatLesson[]; current: string; progress: Map<string, StudyProgress>; enrollment?: Enrollment; baseHref: string; onPick?: () => void }) {
   const t = useStudyText();
   const count = lessons.filter((item) => progress.get(item.lesson.id)?.read).length;
   return <nav aria-label={t.bookContents} data-navigation-style={book.presentation.navigationStyle} data-testid="nav-contents">
@@ -451,7 +534,7 @@ function AnimatedExplainer({ block, heading, index }: { block: StudyBookBlock; h
   </section>;
 }
 
-function TeachBack({ courseId, module, questions, language, userId, previewMode }: { courseId: string; module: CourseStudyBookModule; questions: CourseStudyBookLesson['questions']; language: string; userId: string | null; previewMode: boolean }) {
+function TeachBack({ courseId, module, questions, language, userId, previewMode }: { courseId: string; module: StudyOutlineModule; questions: CourseStudyBookLesson['questions']; language: string; userId: string | null; previewMode: boolean }) {
   const t = useStudyText();
   const here = useHere();
   const [level, setLevel] = useState<'understand' | 'apply' | 'analyze'>('understand');
@@ -459,13 +542,12 @@ function TeachBack({ courseId, module, questions, language, userId, previewMode 
   const [feedback, setFeedback] = useState('');
   const [verdict, setVerdict] = useState('');
   const teach = useTeachStudy();
-  const qc = useQueryClient();
   const { toast } = useToast();
   const prompt = questions[level];
   const submit = () => {
     if (answer.trim().length < 15 || teach.isPending) return;
     teach.mutate({ courseId, data: { moduleId: module.id, level, answer: answer.trim(), language } }, {
-      onSuccess: (result) => { setFeedback(result.feedback); setVerdict(result.verdict); setAnswer(''); qc.invalidateQueries({ queryKey: getGetCourseStudyBookQueryKey(courseId) }); qc.invalidateQueries({ queryKey: getGetCourseStudyBookLocaleQueryKey(courseId, language) }); },
+      onSuccess: (result) => { setFeedback(result.feedback); setVerdict(result.verdict); setAnswer(''); },
       onError: (error) => toast({ title: t.teachFailed, description: errMsg(error), variant: 'destructive' }),
     });
   };
@@ -478,9 +560,19 @@ function TeachBack({ courseId, module, questions, language, userId, previewMode 
 
 function LanguageSelect({ languages, language, onChange }: { languages: string[]; language: string; onChange: (language: string) => void }) {
   const t = useStudyText();
+  const pending = useContext(LanguagePending);
   const labels: Record<string, string> = { en: 'English', hi: 'हिन्दी', bn: 'বাংলা' };
   if (languages.length < 2) return null;
-  return <label className="relative inline-flex min-h-11 w-36 shrink-0 items-center gap-2 rounded-xl border bg-card px-3 text-sm font-semibold text-primary focus-within:ring-2 focus-within:ring-ring"><Languages className="h-4 w-4 shrink-0 text-accent" aria-hidden /><span className="sr-only">{t.language}</span><select aria-label={t.language} className="min-w-0 flex-1 cursor-pointer appearance-none bg-transparent py-2 pr-5 focus-visible:outline-none" value={language} onChange={(event) => onChange(event.target.value)} data-testid="select-study-language">{languages.map((code) => <option key={code} value={code}>{labels[code] ?? code.toUpperCase()}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-muted-foreground" aria-hidden /></label>;
+  return <label className="relative inline-flex min-h-11 w-36 shrink-0 items-center gap-2 rounded-xl border bg-card px-3 text-sm font-semibold text-primary focus-within:ring-2 focus-within:ring-ring">
+    {pending ? <LoaderCircle className="h-4 w-4 shrink-0 motion-safe:animate-spin" aria-hidden /> : <Languages className="h-4 w-4 shrink-0 text-accent" aria-hidden />}
+    <span role="status" className="sr-only">{pending ? t.languageLoading : ''}</span>
+    <select aria-busy={!!pending} aria-label={t.language} data-testid="select-study-language"
+      className="min-w-0 flex-1 cursor-pointer appearance-none bg-transparent py-2 pr-5 focus-visible:outline-none"
+      value={pending ?? language} onChange={(event) => onChange(event.target.value)}>
+      {languages.map((code) => <option key={code} value={code}>{labels[code] ?? code.toUpperCase()}</option>)}
+    </select>
+    <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-muted-foreground" aria-hidden />
+  </label>;
 }
 
 function StudyLocked({ courseId, reason }: { courseId: string; reason: 'enroll' | 'guide' }) {
@@ -502,7 +594,7 @@ function ReaderSkeleton() {
   return <div className="mx-auto max-w-5xl space-y-5" aria-label="Loading study book"><Skeleton className="h-10 w-52" /><Skeleton className="h-64 rounded-2xl" /><div className="grid gap-4 sm:grid-cols-2"><Skeleton className="h-28" /><Skeleton className="h-28" /></div><Skeleton className="h-12" /><Skeleton className="h-52 rounded-2xl" /></div>;
 }
 
-function themeVars(book: CourseStudyBook): CSSProperties {
+function themeVars(book: ReaderBook): CSSProperties {
   const theme = book.presentation.theme;
   return {
     '--book-background': theme.background,

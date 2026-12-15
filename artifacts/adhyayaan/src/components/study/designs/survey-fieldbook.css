@@ -320,6 +320,7 @@
 /* Narrow cards (phones, or a tablet with the contents column open): picture on top, full width. */
 @container (max-width: 560px) {
   .fieldbook-head-main { grid-template-columns: minmax(0, 1fr); }
+  .fieldbook-head-progress { margin-inline-start: 0; }
   .fieldbook-head-art { order: -1; aspect-ratio: 16 / 9; }
   .fieldbook-head-actions > :is(.fieldbook-head-start, .read-along-trigger) { flex: 1 1 auto; justify-content: center; }
 }

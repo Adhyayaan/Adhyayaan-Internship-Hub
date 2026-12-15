@@ -1,6 +1,8 @@
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import { randomUUID } from "node:crypto";
 import { json, Router, type IRouter, type NextFunction, type Request, type Response } from "express";
-import { and, desc, eq, inArray, isNull, max } from "drizzle-orm";
+import { and, desc, eq, isNull, max } from "drizzle-orm";
 import {
   db,
   enrollments,
@@ -15,6 +17,12 @@ import {
 import {
   CreateGuideStudyBookDraftParams,
   CreateGuideStudyBookDraftResponse,
+  GetStudyReaderParams,
+  GetStudyReaderResponse,
+  GetStudyOutlineParams,
+  GetStudyOutlineResponse,
+  GetStudyLessonParams,
+  GetStudyLessonResponse,
   GetCourseStudyBookParams,
   GetCourseStudyBookResponse,
   GetCourseStudyBookLocaleParams,
@@ -31,13 +39,14 @@ import {
   UpdateGuideStudyBookDraftParams,
   UpdateGuideStudyBookDraftBody,
   UpdateGuideStudyBookDraftResponse,
-  type CourseStudyBook,
 } from "@workspace/api-zod";
 import { requireGuide } from "../lib/auth";
-import { courses, findCourse } from "../lib/catalog";
-import { studyVideo } from "../lib/study-video";
-import { canonicalStudyHtml, validateStudyModuleHtml } from "../lib/study-book-html";
+import { findCourse } from "../lib/catalog";
+import { readerLesson } from "../lib/study-reader";
+import { editionLanguages, publishedEdition, studyLesson, studyModule, studyOutline } from "../lib/study-queries";
+import { validateStudyModuleHtml } from "../lib/study-book-html";
 
+const gzipJson = promisify(gzip);
 const router: IRouter = Router();
 const supportedLayouts = new Set([
   "field-notebook", "editorial-studio", "data-workbench", "research-ledger",
@@ -84,8 +93,7 @@ async function buildBookResponse(edition: NonNullable<Awaited<ReturnType<typeof 
     .where(and(eq(studyBookLocales.editionId, edition.id), eq(studyBookLocales.languageCode, languageCode))).limit(1);
   if (!locale) return null;
 
-  const languages = await db.select({ languageCode: studyBookLocales.languageCode }).from(studyBookLocales)
-    .where(eq(studyBookLocales.editionId, edition.id)).orderBy(studyBookLocales.languageCode);
+  const languages = await editionLanguages(edition.id);
   const [progress, teaching] = userId ? await Promise.all([
     db.select().from(studyProgress).where(and(eq(studyProgress.userId, userId), eq(studyProgress.courseId, edition.courseId))),
     db.select().from(studyTeaching).where(and(eq(studyTeaching.userId, userId), eq(studyTeaching.courseId, edition.courseId)))
@@ -93,19 +101,7 @@ async function buildBookResponse(edition: NonNullable<Awaited<ReturnType<typeof 
   ]) : [[], []];
   const modules = locale.modules.map((module) => ({
     ...module,
-    lessons: module.lessons.map((lesson) => ({
-      ...lesson,
-      blocks: lesson.blocks.map((block) => {
-        if (block.type === "html") {
-          try {
-            return { ...block, html: canonicalStudyHtml(block.html) };
-          } catch {
-            return { type: "paragraph" as const, body: "This lesson section is unavailable." };
-          }
-        }
-        return block.type === "video" ? studyVideo(block, audience) : block;
-      }),
-    })),
+    lessons: module.lessons.map((lesson) => readerLesson(lesson, audience)),
   }));
   const review = reviewNotice(languageCode);
   const editorialNote = locale.editorialNote.includes(review) ? locale.editorialNote : `${locale.editorialNote}\n\n${review}`;
@@ -128,18 +124,6 @@ async function buildBookResponse(edition: NonNullable<Awaited<ReturnType<typeof 
   };
 }
 
-async function selectedStudentEdition(courseId: string, userId: string | undefined) {
-  if (userId) {
-    const [enrollment] = await db.select({ guideId: enrollments.guideId }).from(enrollments)
-      .where(and(eq(enrollments.courseId, courseId), eq(enrollments.userId, userId))).limit(1);
-    if (enrollment?.guideId) {
-      const curated = await latestGuideEdition(enrollment.guideId, courseId, "published");
-      if (curated) return curated;
-    }
-  }
-  return latestSharedEdition(courseId);
-}
-
 async function guideHasCourse(guideId: string, courseId: string) {
   const [guide] = await db.select({ supportedCourseIds: internshipGuides.supportedCourseIds })
     .from(internshipGuides).where(eq(internshipGuides.userId, guideId)).limit(1);
@@ -160,15 +144,14 @@ async function editorResponse(guideId: string, courseId: string, languageCode: s
   if (!sharedBook) return null;
   const [workingCopy, learnerEditionCandidate] = await Promise.all([
     draft ? buildBookResponse(draft, languageCode) : Promise.resolve(null),
-    buildBookResponse(ownPublished ?? shared, languageCode),
+    ownPublished ? buildBookResponse(ownPublished, languageCode) : sharedBook,
   ]);
   const learnerEdition = learnerEditionCandidate ?? sharedBook;
-  const languages = await localeRows(shared.id);
   return {
     shared: sharedBook,
     learnerEdition,
     workingCopy,
-    availableLanguages: languages.map((row) => row.languageCode),
+    availableLanguages: sharedBook.availableLanguages,
   };
 }
 
@@ -185,27 +168,24 @@ function moduleStructureMatches(baseModules: StudyBookModuleContent[], updatedMo
   });
 }
 
-async function handleStudentBook(courseId: string, languageCode: string, userId: string | undefined) {
+async function handleStudentBook(courseId: string, languageCode: string, userId: string | undefined, guideId?: string) {
   if (!findCourse(courseId)) return null;
   if (!languageCodePattern.test(languageCode)) return null;
-  const edition = await selectedStudentEdition(courseId, userId);
+  const edition = await publishedEdition(courseId, guideId);
   if (!edition) return null;
   return buildBookResponse(edition, languageCode, userId, userId ? "student" : "editor");
 }
 
-export async function getStudyBookModuleForLearner(courseId: string, userId: string | undefined, languageCode: string, moduleId?: string) {
+export async function getStudyBookModuleForLearner(courseId: string, guideId: string, languageCode: string, moduleId: string) {
   if (!findCourse(courseId) || !languageCodePattern.test(languageCode)) return null;
-  const edition = await selectedStudentEdition(courseId, userId);
+  const edition = await publishedEdition(courseId, guideId);
   if (!edition) return null;
-  const [locale] = await db.select().from(studyBookLocales)
-    .where(and(eq(studyBookLocales.editionId, edition.id), eq(studyBookLocales.languageCode, languageCode))).limit(1);
-  if (!locale) return null;
-  const module = moduleId ? locale.modules.find((item) => item.id === moduleId) : undefined;
-  return { edition, locale, module, course: findCourse(courseId)! };
+  const module = await studyModule(edition.id, languageCode, moduleId);
+  return { edition, module, course: findCourse(courseId)! };
 }
 
 /** Lessons open to Superadmins and to students enrolled in the course once a guide is assigned; everyone else gets the preview. */
-async function studyAccessDenied(courseId: string, learner: Request["learner"]): Promise<{ status: number; error: string } | null> {
+async function studyAccessDenied(courseId: string, learner: Request["learner"], res: Response): Promise<{ status: number; error: string } | null> {
   if (!learner) return { status: 401, error: "Sign in to read the study book." };
   if (learner.role === "superadmin") return null;
   if (learner.role !== "student") return { status: 403, error: "Student or Superadmin access is required." };
@@ -213,23 +193,96 @@ async function studyAccessDenied(courseId: string, learner: Request["learner"]):
     .where(and(eq(enrollments.courseId, courseId), eq(enrollments.userId, learner.id))).limit(1);
   if (!enrollment) return { status: 403, error: "Enroll in this internship to read its study book." };
   if (!enrollment.guideId) return { status: 403, error: "The study book opens once a guide is assigned to your internship." };
+  res.locals.studyGuideId = enrollment.guideId;
   return null;
 }
 
 export async function requireStudyAccess(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const denied = await studyAccessDenied(String(req.params.courseId ?? ""), req.learner);
+  const denied = await studyAccessDenied(String(req.params.courseId ?? ""), req.learner, res);
   if (denied) { res.status(denied.status).json({ error: denied.error }); return; }
   next();
 }
 
+// Guides can read their own published material here. Drafts stay in the editor.
+async function readerAccess(req: Request, res: Response, next: NextFunction) {
+  const courseId = String(req.params.courseId);
+  if (!findCourse(courseId)) { res.status(404).json({ error: "Course book not found." }); return; }
+  res.set("Cache-Control", "private, no-store");
+  if (req.learner?.role !== "guide") return requireStudyAccess(req, res, next);
+  if (!await guideHasCourse(req.learner.id, courseId)) {
+    res.status(403).json({ error: "This course is not assigned to you." });
+    return;
+  }
+  res.locals.studyGuideId = req.learner.id;
+  next();
+}
+
+async function currentEdition(req: Request, res: Response, next: NextFunction) {
+  const edition = await publishedEdition(String(req.params.courseId), res.locals.studyGuideId);
+  if (!edition) { res.status(404).json({ error: "No published book is available." }); return; }
+  if (req.params.editionId !== edition.id) {
+    res.status(409).json({ error: "The published edition changed. Refresh the reader." });
+    return;
+  }
+  next();
+}
+
+async function sendReaderJson(req: Request, res: Response, data: unknown) {
+  const json = Buffer.from(JSON.stringify(data));
+  res.vary("Accept-Encoding").type("json");
+  if (json.length >= 1024 && req.acceptsEncodings("gzip", "identity") === "gzip") {
+    const body = await gzipJson(json);
+    res.set("Content-Encoding", "gzip").send(body);
+  } else {
+    res.send(json);
+  }
+}
+
+router.get("/study-books/:courseId/reader", readerAccess, async (req, res): Promise<void> => {
+  const { courseId } = GetStudyReaderParams.parse(req.params);
+  const studentId = req.learner?.role === "student" ? req.learner.id : undefined;
+  const [edition, progress] = await Promise.all([
+    publishedEdition(courseId, res.locals.studyGuideId),
+    studentId ? db.select().from(studyProgress).where(and(eq(studyProgress.userId, studentId), eq(studyProgress.courseId, courseId))) : [],
+  ]);
+  if (!edition) { res.status(404).json({ error: "No published book is available." }); return; }
+  const languages = await editionLanguages(edition.id);
+  await sendReaderJson(req, res, GetStudyReaderResponse.parse({
+    courseId, editionId: edition.id, version: edition.version,
+    scope: edition.guideId ? "guide" : "shared", presentation: edition.presentation,
+    availableLanguages: languages.map((row) => row.languageCode),
+    progress: progress.map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() })),
+  }));
+});
+
+router.get("/study-books/:courseId/reader/:editionId/:language", readerAccess, currentEdition, async (req, res): Promise<void> => {
+  const { editionId, language } = GetStudyOutlineParams.parse(req.params);
+  const outline = await studyOutline(editionId, language);
+  if (!outline) { res.status(404).json({ error: "This language is unavailable." }); return; }
+  const review = reviewNotice(language);
+  await sendReaderJson(req, res, GetStudyOutlineResponse.parse({
+    ...outline, title: cleanBookTitle(outline.title),
+    editorialNote: outline.editorialNote.includes(review) ? outline.editorialNote : `${outline.editorialNote}\n\n${review}`,
+  }));
+});
+
+router.get("/study-books/:courseId/reader/:editionId/:language/lessons/:lessonId", readerAccess, currentEdition, async (req, res): Promise<void> => {
+  const { editionId, language, lessonId } = GetStudyLessonParams.parse(req.params);
+  const lesson = await studyLesson(editionId, language, lessonId);
+  if (!lesson) { res.status(404).json({ error: "This lesson is unavailable." }); return; }
+  const audience = req.learner?.role === "student" ? "student" : "editor";
+  await sendReaderJson(req, res, GetStudyLessonResponse.parse(readerLesson(lesson, audience)));
+});
+
 router.get("/study-books/:courseId/preview", async (req, res): Promise<void> => {
   const params = GetCourseStudyBookPreviewParams.safeParse(req.params);
-  const book = params.success ? await handleStudentBook(params.data.courseId, "en", undefined) : null;
-  if (!book) { res.status(404).json({ error: "Course book not found." }); return; }
+  const edition = params.success && findCourse(params.data.courseId) ? await latestSharedEdition(params.data.courseId) : null;
+  const book = edition && await studyOutline(edition.id, "en");
+  if (!edition || !book) { res.status(404).json({ error: "Course book not found." }); return; }
   const lessons = book.modules.flatMap((module) => module.lessons);
   res.json(GetCourseStudyBookPreviewResponse.parse({
-    courseId: book.courseId, title: book.title, frontMatter: book.frontMatter ?? null, lessonCount: lessons.length,
-    videoCount: lessons.reduce((sum, lesson) => sum + lesson.blocks.filter((block) => block.type === "video" && block.videoUrl).length, 0),
+    courseId: edition.courseId, title: cleanBookTitle(book.title), frontMatter: book.frontMatter ?? null, lessonCount: lessons.length,
+    videoCount: lessons.reduce((sum, lesson) => sum + lesson.videoCount, 0),
   }));
 });
 
@@ -237,7 +290,7 @@ router.get("/study-books/:courseId", requireStudyAccess, async (req, res): Promi
   const params = GetCourseStudyBookParams.safeParse(req.params);
   if (!params.success || !findCourse(params.data.courseId)) { res.status(404).json({ error: "Course book not found." }); return; }
   const studentId = req.learner?.role === "student" ? req.learner.id : undefined;
-  const data = await handleStudentBook(params.data.courseId, "en", studentId);
+  const data = await handleStudentBook(params.data.courseId, "en", studentId, res.locals.studyGuideId);
   if (!data) { res.status(404).json({ error: "The English edition is not available yet." }); return; }
   res.set("Cache-Control", "private, no-store");
   res.json(GetCourseStudyBookResponse.parse(data));
@@ -247,7 +300,7 @@ router.get("/study-books/:courseId/locales/:language", requireStudyAccess, async
   const params = GetCourseStudyBookLocaleParams.safeParse(req.params);
   if (!params.success || !findCourse(params.data.courseId)) { res.status(404).json({ error: "Course book not found." }); return; }
   const studentId = req.learner?.role === "student" ? req.learner.id : undefined;
-  const data = await handleStudentBook(params.data.courseId, params.data.language, studentId);
+  const data = await handleStudentBook(params.data.courseId, params.data.language, studentId, res.locals.studyGuideId);
   if (!data) { res.status(404).json({ error: "The requested language is not available for this course." }); return; }
   res.set("Cache-Control", "private, no-store");
   res.json(GetCourseStudyBookLocaleResponse.parse(data));
@@ -274,7 +327,7 @@ router.get("/guide/study-books", requireGuide, async (req, res): Promise<void> =
       latestGuideEdition(guideId, courseId, "published"),
     ]);
     if (!shared) return null;
-    const locales = await localeRows(shared.id);
+    const locales = await editionLanguages(shared.id);
     return {
       courseId,
       courseTitle: course.title,
@@ -413,7 +466,7 @@ router.post("/guide/study-books/:courseId/publish", requireGuide, async (req, re
   const draft = await latestGuideEdition(guideId, params.data.courseId, "draft");
   const shared = await latestSharedEdition(params.data.courseId);
   if (!draft || !shared) { res.status(404).json({ error: "Create a draft before publishing." }); return; }
-  const [baseLocales, draftLocales] = await Promise.all([localeRows(shared.id), localeRows(draft.id)]);
+  const [baseLocales, draftLocales] = await Promise.all([editionLanguages(shared.id), editionLanguages(draft.id)]);
   const draftLanguages = new Set(draftLocales.map((row) => row.languageCode));
   if (baseLocales.some((row) => !draftLanguages.has(row.languageCode))) {
     res.status(409).json({ error: "The draft must include every language available in the shared book." }); return;

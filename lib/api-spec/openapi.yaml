@@ -1775,6 +1775,55 @@ paths:
           description: Course book or requested language not available
         "401": { description: Sign-in required }
         "403": { description: "Not enrolled, no guide assigned yet, or a Guide/Admin account" }
+  /study-books/{courseId}/reader:
+    parameters:
+      - { name: courseId, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getStudyReader
+      responses:
+        "200":
+          description: Published edition, available languages and personal reading progress
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudyReader" }
+        "401": { description: Sign-in required }
+        "403": { description: No access to this course }
+        "404": { description: Published content unavailable }
+  /study-books/{courseId}/reader/{editionId}/{language}:
+    parameters:
+      - { name: courseId, in: path, required: true, schema: { type: string } }
+      - { name: editionId, in: path, required: true, schema: { type: string } }
+      - { name: language, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getStudyOutline
+      responses:
+        "200":
+          description: Localized contents and cover without lesson bodies
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudyOutline" }
+        "401": { description: Sign-in required }
+        "403": { description: No access to this course }
+        "404": { description: Published content unavailable }
+        "409": { description: Published edition changed. Refresh the reader. }
+  /study-books/{courseId}/reader/{editionId}/{language}/lessons/{lessonId}:
+    parameters:
+      - { name: courseId, in: path, required: true, schema: { type: string } }
+      - { name: editionId, in: path, required: true, schema: { type: string } }
+      - { name: language, in: path, required: true, schema: { type: string } }
+      - { name: lessonId, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getStudyLesson
+      responses:
+        "200":
+          description: One published lesson in the selected language
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CourseStudyBookLesson" }
+        "401": { description: Sign-in required }
+        "403": { description: No access to this course }
+        "404": { description: Published content unavailable }
+        "409": { description: Published edition changed. Refresh the reader. }
   /guide/study-books:
     get:
       operationId: listGuideStudyBooks
@@ -4451,6 +4500,44 @@ components:
         modules: { type: array, items: { $ref: "#/components/schemas/CourseStudyBookModule" } }
         progress: { type: array, items: { $ref: "#/components/schemas/StudyProgress" } }
         teaching: { type: array, items: { $ref: "#/components/schemas/StudyTeaching" } }
+    StudyReader:
+      type: object
+      required: [courseId, editionId, version, scope, presentation, availableLanguages, progress]
+      properties:
+        courseId: { type: string }
+        editionId: { type: string }
+        version: { type: integer, minimum: 1 }
+        scope: { type: string, enum: [shared, guide] }
+        presentation: { $ref: "#/components/schemas/StudyBookPresentation" }
+        availableLanguages: { type: array, items: { type: string } }
+        progress: { type: array, items: { $ref: "#/components/schemas/StudyProgress" } }
+    StudyOutline:
+      type: object
+      required: [languageCode, title, introduction, editorialNote, modules]
+      properties:
+        languageCode: { type: string }
+        title: { type: string }
+        introduction: { type: string }
+        editorialNote: { type: string }
+        frontMatter: { oneOf: [{ $ref: "#/components/schemas/StudyBookFrontMatter" }, { type: "null" }] }
+        modules: { type: array, items: { $ref: "#/components/schemas/StudyOutlineModule" } }
+    StudyOutlineModule:
+      type: object
+      required: [id, title, extended, objectives, lessons]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        extended: { type: boolean }
+        objectives: { type: array, items: { type: string } }
+        lessons: { type: array, items: { $ref: "#/components/schemas/StudyLessonSummary" } }
+    StudyLessonSummary:
+      type: object
+      required: [id, title, minutes, videoCount]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        minutes: { type: integer, minimum: 1 }
+        videoCount: { type: integer, minimum: 0 }
     CourseStudyBookPreview:
       type: object
       required: [courseId, title, lessonCount, videoCount]

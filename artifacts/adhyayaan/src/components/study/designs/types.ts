@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { CourseStudyBook } from '@workspace/api-client-react';
+import type { StudyReader, StudyOutline } from '@workspace/api-client-react';
 import type { BlockLabels } from '@/components/study/blocks';
 
 export type CoverStats = {
@@ -15,7 +15,7 @@ export type CoverStats = {
 };
 
 export type CoverProps = {
-  book: CourseStudyBook;
+  book: StudyReader & StudyOutline;
   stats: CoverStats;
   /** "Start reading" / "Resume reading" button, already linked. */
   primaryAction: ReactNode;

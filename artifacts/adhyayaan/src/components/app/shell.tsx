@@ -5,6 +5,7 @@ import { Brain, BookOpen, BookOpenText, Compass, FolderGit2, GraduationCap, Layo
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { authHref, useAuth } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
+import { ShareStudy, type ActiveStudy } from '@/lib/study-context';
 import { AdhyaGuide } from '@/components/app/adhya-guide';
 import { MentorshipNotifications } from '@/components/app/mentorship-notifications';
 import { NotificationRealtimeSync } from '@/components/app/notification-realtime-sync';
@@ -69,6 +70,7 @@ function Logo({ light }: { light?: boolean }) {
 
 export function Shell({ children }: { children: ReactNode }) {
   const [loc] = useLocation();
+  const [study, setStudy] = useState<ActiveStudy | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileNavVisible, setMobileNavVisible] = useState(true);
   const [mobileFormFocused, setMobileFormFocused] = useState(false);
@@ -167,11 +169,11 @@ export function Shell({ children }: { children: ReactNode }) {
         </header>
 
         <main className="min-w-0 px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5 xl:px-10 xl:pb-12 xl:pt-10">
-          <div className="mx-auto max-w-6xl">{children}</div>
+          <div className="mx-auto max-w-6xl"><ShareStudy.Provider value={setStudy}>{children}</ShareStudy.Provider></div>
         </main>
       </div>
 
-      {user && !user.isGuide && !user.isAdmin && !loc.startsWith('/admin') && !loc.startsWith('/mentorship') && !loc.startsWith('/support-groups/') && !loc.startsWith('/profile/reports/') && loc !== '/ai' && !loc.startsWith('/ai/') && <AdhyaGuide />}
+      {user && !user.isGuide && !user.isAdmin && !loc.startsWith('/admin') && !loc.startsWith('/mentorship') && !loc.startsWith('/support-groups/') && !loc.startsWith('/profile/reports/') && loc !== '/ai' && !loc.startsWith('/ai/') && <AdhyaGuide study={study} />}
 
       <nav aria-label="Main navigation" aria-hidden={!showMobileNav} style={{ gridTemplateColumns: `repeat(${navigation.length > 4 ? 5 : Math.max(1, navigation.length)}, minmax(0, 1fr))` }} className={`mobile-bottom-nav fixed inset-x-2 bottom-0 z-40 grid gap-0.5 rounded-t-2xl bg-sidebar px-1.5 pt-1.5 pb-[calc(.4rem+env(safe-area-inset-bottom))] shadow-2xl xl:hidden ${showMobileNav ? '' : 'mobile-bottom-nav-hidden'}`}>
         {navigation.slice(0, 4).map((n) => (

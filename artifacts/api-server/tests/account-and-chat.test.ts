@@ -104,9 +104,66 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     await db.insert(enrollments).values({ id: enrollmentId, userId: student.id, courseId: "01", hours: 60 });
     await expected(await request("/study-books/01/locales/bn", student.cookie), 403);
     await expected(await request("/study/01/progress", student.cookie, "PATCH", { lessonId: "01-1-l1", read: true }), 403);
+    await expected(await request("/study-books/01/reader"), 401);
+    await expected(await request("/study-books/01/reader", student.cookie), 403);
+    await expected(await request("/study-books/01/reader/unknown/bn/lessons/first", student.cookie), 403);
     await db.update(enrollments).set({ guideId }).where(inArray(enrollments.id, [enrollmentId]));
     const opened = await request("/study-books/01", student.cookie);
     assert.ok(opened.status !== 401 && opened.status !== 403, `expected access, got ${opened.status}`);
+    // Use a private guide edition so this works with or without seeded shared books.
+    const editionId = randomUUID();
+    const readerUrl = "/study-books/01/reader";
+    const outlineUrl = `${readerUrl}/${editionId}/bn`;
+    const lessonUrl = `${outlineUrl}/lessons/first`;
+    const presentation = {
+      layoutId: "lab-manual", coverStyle: "lab-manual", navigationStyle: "lab-manual",
+      theme: { background: "#ffffff", surface: "#ffffff", ink: "#000000", accent: "#cc0000", secondary: "#eeeeee", display: "editorial" as const },
+    };
+    await db.insert(schema.studyBookEditions).values({ id: editionId, guideId, courseId: "01", status: "draft", version: 1, presentation });
+    t.after(() => db.delete(schema.studyBookEditions).where(eq(schema.studyBookEditions.id, editionId)));
+    const lessons = ["first", "second"].map((id) => ({
+      id, title: id, minutes: 5, questions: { understand: "What?", apply: "How?", analyze: "Why?" },
+      blocks: [
+        { type: "html" as const, html: `<p>${id} ${"lesson ".repeat(300)}</p>` },
+        { type: "video" as const, heading: "Film", transcript: "Private notes", durationMinutes: 2, videoUrl: "/api/demo" },
+      ],
+    }));
+    await db.insert(schema.studyBookLocales).values(["en", "bn"].map((languageCode) => ({
+      editionId, languageCode, title: languageCode, introduction: "Intro", editorialNote: "Notes",
+      modules: [{ id: "one", title: "One", objectives: [], extended: false, hours60: 1, hours120: 2, lessons }],
+    })));
+    assert.ok([404, 409].includes((await request(lessonUrl, student.cookie)).status));
+    await db.update(schema.studyBookEditions).set({ status: "published" }).where(eq(schema.studyBookEditions.id, editionId));
+    const reader = await (await expected(await request(readerUrl, student.cookie), 200)).json();
+    assert.equal(reader.editionId, editionId);
+    assert.equal(reader.scope, "guide");
+    assert.deepEqual(reader.availableLanguages, ["bn", "en"]);
+    assert.equal(reader.modules, undefined);
+    const outline = await (await expected(await request(outlineUrl, student.cookie), 200)).json();
+    assert.equal(outline.title, "bn");
+    assert.deepEqual(outline.modules[0].lessons, lessons.map(({ id, title, minutes }) => ({ id, title, minutes, videoCount: 1 })));
+    const response = await expected(await request(lessonUrl, student.cookie), 200);
+    assert.equal(response.headers.get("content-encoding"), "gzip");
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    const lesson = await response.json();
+    assert.equal(lesson.id, "first");
+    assert.equal(lesson.blocks[1].transcript, undefined);
+    assert.equal(JSON.stringify(lesson).includes("second"), false);
+    await expected(await request(`${outlineUrl}/lessons/missing`, student.cookie), 404);
+    await expected(await request(`${readerUrl}/old/bn`, student.cookie), 409);
+    await expected(await request("/study/01/progress", student.cookie, "PATCH", { lessonId: "missing" }), 400);
+    await expected(await request("/study/01/progress", student.cookie, "PATCH", { lessonId: "first", bookmarked: true }), 200);
+    const updated = await (await expected(await request(readerUrl, student.cookie), 200)).json();
+    assert.equal(updated.progress[0].bookmarked, true);
+    let guideCookie = "";
+    await createSession({ cookies: {} } as never, { cookie: (name: string, value: string) => { guideCookie = `${name}=${value}`; } } as never, guideId);
+    const preview = await (await expected(await request(readerUrl, guideCookie), 200)).json();
+    assert.equal(preview.editionId, editionId);
+    assert.deepEqual(preview.progress, []);
+    await db.update(enrollments).set({ guideId: null }).where(eq(enrollments.id, enrollmentId));
+    await expected(await request(lessonUrl, student.cookie), 403);
+    await expected(await request(lessonUrl, guideCookie), 403);
+    await db.update(enrollments).set({ guideId }).where(eq(enrollments.id, enrollmentId));
     const ranged = await fetch(`${origin}/api/study-media/books/01/01-v98/video`, { headers: { "Sec-Fetch-Site": "same-origin", Cookie: student.cookie, Range: "bytes=0-9" } });
     assert.equal(ranged.status, 206);
     assert.equal(ranged.headers.get("content-type"), "video/mp4");
