@@ -91,7 +91,7 @@ function SurveyCover(props: CoverProps) {
 export function SurveyLessonHero({ lesson, lessons, baseHref, sectionLabel, chapterTitle, objectives, actions, listen, practiceLabel, targetWeeks }: {
   lesson: CourseStudyBookLesson;
   /** The lessons of this section, shown as steps along the top. */
-  lessons: CourseStudyBookLesson[];
+  lessons: Pick<CourseStudyBookLesson, 'id' | 'title'>[];
   baseHref: string;
   sectionLabel: string;
   chapterTitle: string;

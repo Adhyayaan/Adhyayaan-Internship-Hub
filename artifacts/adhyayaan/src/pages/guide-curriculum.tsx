@@ -9,29 +9,30 @@ import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorPanel } from '@/components/app/bits';
 import { useToast } from '@/hooks/use-toast';
-import { errMsg, useTitle } from '@/lib/app';
+import { errMsg, useAuth, useTitle } from '@/lib/app';
 import { StudyBookReader } from '@/pages/study';
 
 export default function GuideCurriculumPage() {
   const { courseId, lessonId } = useParams<{ courseId?: string; lessonId?: string }>();
   const [location] = useLocation();
-  const list = useListGuideStudyBooks<GuideStudyBookSummary[]>({ query: { queryKey: getListGuideStudyBooksQueryKey() } });
-  const detail = useGetGuideStudyBook<GuideStudyBookEditor>(courseId ?? '', { query: { queryKey: getGetGuideStudyBookQueryKey(courseId ?? ''), enabled: !!courseId } });
-  const [language, setLanguage] = useState('en');
-  const localized = useGetGuideStudyBookLocale<GuideStudyBookEditor>(courseId ?? '', language, { query: { queryKey: getGetGuideStudyBookLocaleQueryKey(courseId ?? '', language), enabled: !!courseId && language !== 'en' } });
+  const { user } = useAuth();
   const editorMode = location.endsWith('/edit');
+  const list = useListGuideStudyBooks<GuideStudyBookSummary[]>({ query: { queryKey: getListGuideStudyBooksQueryKey(), enabled: !courseId } });
+  const [language, setLanguage] = useState('en');
+  const detail = useGetGuideStudyBook<GuideStudyBookEditor>(courseId ?? '', { query: { queryKey: getGetGuideStudyBookQueryKey(courseId ?? ''), enabled: !!courseId && editorMode && language === 'en' } });
+  const localized = useGetGuideStudyBookLocale<GuideStudyBookEditor>(courseId ?? '', language, { query: { queryKey: getGetGuideStudyBookLocaleQueryKey(courseId ?? '', language), enabled: !!courseId && editorMode && language !== 'en' } });
   useTitle(courseId ? editorMode ? 'Edit course study book' : 'Guide study book' : 'Guide curriculum');
   if (!courseId) return <CurriculumList query={list} />;
-  if (detail.isLoading) return <EditorSkeleton />;
-  if (detail.error) return <ErrorPanel error={detail.error} onRetry={() => detail.refetch()} />;
-  const editor = language === 'en' ? detail.data : localized.data;
-  if (language !== 'en' && localized.isLoading) return <EditorSkeleton />;
-  if (language !== 'en' && localized.error) return <ErrorPanel error={localized.error} onRetry={() => localized.refetch()} />;
-  if (!editor) return <EditorSkeleton />;
   if (!editorMode) {
-    const baseHref = `/guide/curriculum/${courseId}/read`;
-    return <StudyBookReader book={editor.learnerEdition} lessonId={lessonId} language={language} setLanguage={setLanguage} userId={null} isSignedIn={true} baseHref={baseHref} backHref="/guide/curriculum" editHref={`/guide/curriculum/${courseId}/edit`} previewMode />;
+    if (!user) return <EditorSkeleton />;
+    return <StudyBookReader accountId={user.id} courseId={courseId} lessonId={lessonId}
+      baseHref={`/guide/curriculum/${courseId}/read`} backHref="/guide/curriculum"
+      editHref={`/guide/curriculum/${courseId}/edit`} previewMode />;
   }
+  const query = language === 'en' ? detail : localized;
+  if (query.error) return <ErrorPanel error={query.error} onRetry={() => query.refetch()} />;
+  const editor = query.data;
+  if (!editor) return <EditorSkeleton />;
   return <CurriculumEditor key={`${courseId}:${language}`} courseId={courseId} language={language} setLanguage={setLanguage} editor={editor} />;
 }
 
@@ -104,7 +105,7 @@ function CurriculumEditor({ courseId, language, setLanguage, editor }: { courseI
   const publish = () => {
     if (!working) return;
     publishDraft.mutate({ courseId }, { onSuccess: async () => {
-      await invalidate();
+      await Promise.all([invalidate(), qc.invalidateQueries({ queryKey: ['study-reader', courseId] })]);
       toast({ title: 'Guide edition published', description: 'Only learners assigned to you in this course can see it.' });
     }, onError: (error) => toast({ title: 'Could not publish this draft', description: errMsg(error), variant: 'destructive' }) });
   };

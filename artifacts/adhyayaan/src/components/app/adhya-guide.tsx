@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useAdhyaCorner } from '@/components/app/adhya-corner';
 import { useLocation } from 'wouter';
-import { useGetCourse, getGetCourseQueryKey, useGetStudyBook, getGetStudyBookQueryKey, useListEnrollments, getListEnrollmentsQueryKey } from '@workspace/api-client-react';
+import { useGetCourse, getGetCourseQueryKey, useListEnrollments, getListEnrollmentsQueryKey } from '@workspace/api-client-react';
+import type { ActiveStudy } from '@/lib/study-context';
 import type { AdhyaAgentReplyStepsItem } from '@workspace/api-client-react';
 import { ArrowUp, MessageCircle, Minimize2, RotateCcw, Square, X } from 'lucide-react';
 import { AdhyaHelp } from '@/components/app/adhya-help';
@@ -39,7 +40,7 @@ type Mode = 'help' | 'checkin';
  * step and prepares actions the student confirms. "Check-in" is the formative question, and only contacts
  * the AI once the student starts one.
  */
-export function AdhyaGuide() {
+export function AdhyaGuide({ study }: { study: ActiveStudy | null }) {
   const [location] = useLocation();
   const { user } = useAuth();
   const [mode, setMode] = useState<Mode>('help');
@@ -49,8 +50,6 @@ export function AdhyaGuide() {
   const courseRoute = location.startsWith('/courses/');
   const courseQuery = useGetCourse(courseId, { query: { enabled: !!courseId && courseRoute, queryKey: getGetCourseQueryKey(courseId) } });
   const enrollments = useListEnrollments({ query: { enabled: true, queryKey: getListEnrollmentsQueryKey() } });
-  const canReadBook = !!user?.isSuperadmin || !!enrollments.data?.find((e) => e.course.id === courseId)?.assignedGuide;
-  const bookQuery = useGetStudyBook(courseId, { query: { enabled: !!courseId && studyRoute && canReadBook, retry: false, queryKey: getGetStudyBookQueryKey(courseId) } });
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const dockRef = useRef<HTMLElement>(null);
@@ -73,18 +72,20 @@ export function AdhyaGuide() {
   const wasOpen = useRef(false);
   const course = courseQuery.data ?? enrollments.data?.find((e) => e.course.id === courseId)?.course;
   const lessonMatch = location.match(/^\/study\/[^/]+\/([^/?]+)/);
+  const active = studyRoute && study?.courseId === courseId && study?.lesson?.id === lessonMatch?.[1] ? study : null;
+  const chapter = active?.outline.modules.find((m) => m.lessons.some((lesson) => lesson.id === active.lesson?.id));
   const contextual = useMemo(() => {
-    if (bookQuery.data) {
-      const mod = bookQuery.data.modules.find((m) => m.lessons.some((lesson) => lesson.id === lessonMatch?.[1]));
-      const lesson = mod?.lessons.find((item) => item.id === lessonMatch?.[1]);
+    if (active) {
+      const { outline, lesson } = active;
       return [
-        `Study book: ${bookQuery.data.title}`,
-        mod ? `Module: ${mod.title}` : '',
+        `Study book: ${outline.title}`,
+        chapter ? `Module: ${chapter.title}` : '',
         lesson ? `Current lesson: ${lesson.title}` : '',
-        mod ? `Learning objectives: ${mod.objectives.join('; ')}` : '',
-        lesson ? lesson.sections.map((s) => `${s.heading}: ${s.body}`).join('\n') : '',
-        lesson ? `Practice activity: ${lesson.activity}` : '',
-        mod ? `Lesson transcript: ${mod.transcript}` : '',
+        chapter ? `Learning objectives: ${chapter.objectives.join('; ')}` : '',
+        lesson ? lesson.blocks.map((block) => [
+          block.heading, block.body, block.prompt, block.description, block.explanation,
+          block.html?.replace(/<[^>]+>/g, ' '),
+        ].filter(Boolean).join(' ')).join('\n') : outline.introduction,
       ].filter(Boolean).join('\n');
     }
     if (course) return `Internship: ${course.title} (${course.category})\n${course.description}\nFinal deliverable: ${course.deliverable}`;
@@ -94,8 +95,8 @@ export function AdhyaGuide() {
       return enrollments.data.map((item) => `Internship pathway: ${item.course.title}, ${item.hours} hours.\nModules marked complete: ${item.completedModules.length}.\nLogged hours: ${item.loggedHours}/${item.hours}.\nDeliverable: ${item.course.deliverable}`).join('\n\n');
     }
     return 'General internship learning and project reasoning.';
-  }, [bookQuery.data, course, courseId, enrollments.data, lessonMatch?.[1]]);
-  const contextLabel = bookQuery.data?.modules.find((m) => m.lessons.some((l) => l.id === lessonMatch?.[1]))?.title
+  }, [active, chapter, course, courseId, enrollments.data, location]);
+  const contextLabel = chapter?.title
     ?? course?.title ?? (location.startsWith('/my-learning') ? 'your learning pathway' : 'your internship learning');
 
   const reset = () => {

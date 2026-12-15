@@ -6308,6 +6308,190 @@ export const GetCourseStudyBookLocaleResponse = zod.object({
 })
 
 
+export const GetStudyReaderParams = zod.object({
+  "courseId": zod.coerce.string()
+})
+
+
+export const getStudyReaderResponsePresentationLayoutIdMin = 2;
+export const getStudyReaderResponsePresentationLayoutIdMax = 60;
+
+export const getStudyReaderResponsePresentationCoverStyleMin = 2;
+export const getStudyReaderResponsePresentationCoverStyleMax = 60;
+
+export const getStudyReaderResponsePresentationNavigationStyleMin = 2;
+export const getStudyReaderResponsePresentationNavigationStyleMax = 60;
+
+export const getStudyReaderResponsePresentationThemeBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getStudyReaderResponsePresentationThemeSurfaceRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getStudyReaderResponsePresentationThemeInkRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getStudyReaderResponsePresentationThemeAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getStudyReaderResponsePresentationThemeSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+
+
+export const GetStudyReaderResponse = zod.object({
+  "courseId": zod.string(),
+  "editionId": zod.string(),
+  "version": zod.number().int().min(1),
+  "scope": zod.enum(['shared', 'guide']),
+  "presentation": zod.object({
+  "layoutId": zod.string().min(getStudyReaderResponsePresentationLayoutIdMin).max(getStudyReaderResponsePresentationLayoutIdMax),
+  "coverStyle": zod.string().min(getStudyReaderResponsePresentationCoverStyleMin).max(getStudyReaderResponsePresentationCoverStyleMax),
+  "navigationStyle": zod.string().min(getStudyReaderResponsePresentationNavigationStyleMin).max(getStudyReaderResponsePresentationNavigationStyleMax),
+  "theme": zod.object({
+  "background": zod.string().regex(getStudyReaderResponsePresentationThemeBackgroundRegExp),
+  "surface": zod.string().regex(getStudyReaderResponsePresentationThemeSurfaceRegExp),
+  "ink": zod.string().regex(getStudyReaderResponsePresentationThemeInkRegExp),
+  "accent": zod.string().regex(getStudyReaderResponsePresentationThemeAccentRegExp),
+  "secondary": zod.string().regex(getStudyReaderResponsePresentationThemeSecondaryRegExp),
+  "display": zod.enum(['editorial', 'technical', 'friendly'])
+})
+}),
+  "availableLanguages": zod.array(zod.string()),
+  "progress": zod.array(zod.object({
+  "lessonId": zod.string(),
+  "read": zod.boolean(),
+  "bookmarked": zod.boolean(),
+  "updatedAt": zod.string()
+}))
+})
+
+
+export const GetStudyOutlineParams = zod.object({
+  "courseId": zod.coerce.string(),
+  "editionId": zod.coerce.string(),
+  "language": zod.coerce.string()
+})
+
+
+export const getStudyOutlineResponseModulesItemLessonsItemVideoCountMin = 0;
+
+
+
+export const GetStudyOutlineResponse = zod.object({
+  "languageCode": zod.string(),
+  "title": zod.string(),
+  "introduction": zod.string(),
+  "editorialNote": zod.string(),
+  "frontMatter": zod.union([zod.object({
+  "level": zod.enum(['from_scratch', 'some_background']),
+  "audience": zod.string(),
+  "prerequisites": zod.array(zod.object({
+  "title": zod.string(),
+  "why": zod.string(),
+  "howToPrepare": zod.string()
+})),
+  "outcomes": zod.array(zod.string()),
+  "youWillNeed": zod.array(zod.string()),
+  "capstone": zod.object({
+  "title": zod.string(),
+  "description": zod.string(),
+  "milestones": zod.array(zod.string())
+}),
+  "glossary": zod.array(zod.object({
+  "term": zod.string(),
+  "definition": zod.string()
+}))
+}),zod.null()]).optional(),
+  "modules": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "extended": zod.boolean(),
+  "objectives": zod.array(zod.string()),
+  "lessons": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "minutes": zod.number().int().min(1),
+  "videoCount": zod.number().int().min(getStudyOutlineResponseModulesItemLessonsItemVideoCountMin)
+}))
+}))
+})
+
+
+export const GetStudyLessonParams = zod.object({
+  "courseId": zod.coerce.string(),
+  "editionId": zod.coerce.string(),
+  "language": zod.coerce.string(),
+  "lessonId": zod.coerce.string()
+})
+
+
+export const getStudyLessonResponseBlocksItemHtmlMax = 48000;
+
+
+export const getStudyLessonResponseBlocksItemDurationMinutesMin = 0;
+
+export const getStudyLessonResponseBlocksItemQuestionsItemAnswerMin = 0;
+
+export const getStudyLessonResponseHeaderImageNameRegExp = new RegExp('^[a-z0-9-]+\\.(?:svg|webp|png|jpe?g)$');
+export const getStudyLessonResponseHeaderImageAltMax = 600;
+
+
+
+export const GetStudyLessonResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "minutes": zod.number().int().min(1),
+  "blocks": zod.array(zod.object({
+  "type": zod.enum(['html', 'paragraph', 'callout', 'list', 'steps', 'table', 'worked_example', 'activity', 'visual', 'animation', 'video', 'reflection', 'code', 'quiz', 'glossary', 'checklist']),
+  "html": zod.string().min(1).max(getStudyLessonResponseBlocksItemHtmlMax).optional(),
+  "heading": zod.string().optional(),
+  "body": zod.string().optional(),
+  "tone": zod.enum(['note', 'safety', 'ethics', 'source']).optional(),
+  "items": zod.array(zod.string()).optional(),
+  "steps": zod.array(zod.object({
+  "title": zod.string().optional(),
+  "body": zod.string().optional(),
+  "description": zod.string().optional()
+})).optional(),
+  "columns": zod.array(zod.string()).optional(),
+  "rows": zod.array(zod.array(zod.string())).optional(),
+  "context": zod.string().optional(),
+  "takeaway": zod.string().optional(),
+  "prompt": zod.string().optional(),
+  "deliverable": zod.string().optional(),
+  "minutes": zod.number().int().min(1).optional(),
+  "visualKind": zod.enum(['flow', 'comparison', 'map', 'chart', 'process']).optional(),
+  "description": zod.string().optional(),
+  "altText": zod.string().optional(),
+  "labels": zod.array(zod.string()).optional(),
+  "imageUrl": zod.string().optional(),
+  "caption": zod.string().optional(),
+  "reducedMotionSummary": zod.string().optional(),
+  "transcript": zod.string().optional(),
+  "durationMinutes": zod.number().min(getStudyLessonResponseBlocksItemDurationMinutesMin).optional(),
+  "videoUrl": zod.string().optional(),
+  "captionsUrl": zod.string().optional(),
+  "language": zod.string().optional(),
+  "code": zod.string().optional(),
+  "explanation": zod.string().optional(),
+  "output": zod.string().optional(),
+  "slotId": zod.string().optional(),
+  "storyboard": zod.array(zod.string()).optional(),
+  "onScreenText": zod.array(zod.string()).optional(),
+  "questions": zod.array(zod.object({
+  "prompt": zod.string(),
+  "options": zod.array(zod.string()),
+  "answer": zod.number().int().min(getStudyLessonResponseBlocksItemQuestionsItemAnswerMin),
+  "explanation": zod.string()
+})).optional(),
+  "terms": zod.array(zod.object({
+  "term": zod.string(),
+  "definition": zod.string()
+})).optional()
+})),
+  "questions": zod.object({
+  "understand": zod.string(),
+  "apply": zod.string(),
+  "analyze": zod.string()
+}),
+  "headerImage": zod.object({
+  "name": zod.string().regex(getStudyLessonResponseHeaderImageNameRegExp),
+  "alt": zod.string().min(1).max(getStudyLessonResponseHeaderImageAltMax)
+}).optional().describe('The lesson header picture, served from /api/study-images/{name}.')
+})
+
+
 export const listGuideStudyBooksResponseLearnerCountMin = 0;
 
 

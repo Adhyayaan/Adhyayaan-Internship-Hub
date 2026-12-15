@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Check, CheckCircle2, ClipboardCheck, Copy, ListChecks, X, XCircle } from 'lucide-react';
 import type { StudyBookBlock } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
@@ -97,9 +97,23 @@ export function ChecklistBlock({ block, heading, label, storageKey }: { block: S
 }
 
 export function VideoBlock({ block, label }: { block: StudyBookBlock; label: string }) {
+  const container = useRef<HTMLElement>(null);
+  const [nearby, setNearby] = useState(false);
+  useEffect(() => {
+    if (!container.current || !block.videoUrl) return;
+    if (!('IntersectionObserver' in window)) { setNearby(true); return; }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      setNearby(true);
+      observer.disconnect();
+    }, { rootMargin: '600px' });
+    observer.observe(container.current);
+    return () => observer.disconnect();
+  }, [block.videoUrl]);
   if (!block.videoUrl) return null;
-  return <section data-content-type="video" className="study-content-block study-video not-prose overflow-hidden rounded-2xl bg-primary shadow-sm">
-    <LessonPlayer key={block.videoUrl} src={block.videoUrl} captionsUrl={block.captionsUrl} title={block.heading || label} />
+  return <section ref={container} data-content-type="video" className="study-content-block study-video not-prose overflow-hidden rounded-2xl bg-primary shadow-sm">
+    {nearby ? <LessonPlayer key={block.videoUrl} src={block.videoUrl} captionsUrl={block.captionsUrl} title={block.heading || label} />
+      : <div className="aspect-video" aria-label={block.heading || label} />}
   </section>;
 }
 

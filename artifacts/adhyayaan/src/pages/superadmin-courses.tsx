@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, BookOpenText, Languages, Search, ShieldCheck, X } from 'lucide-react';
-import { getGetCourseStudyBookLocaleQueryKey, getGetCourseStudyBookQueryKey, useGetCourseStudyBook, useGetCourseStudyBookLocale, useListCourses } from '@workspace/api-client-react';
-import type { Course, CourseStudyBook } from '@workspace/api-client-react';
+import { useListCourses } from '@workspace/api-client-react';
+import type { Course } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { EmptyPanel, ErrorPanel, SkeletonBlock } from '@/components/assessment/parts';
@@ -142,38 +142,17 @@ export function SuperadminCoursesPage() {
 export function SuperadminCoursePage() {
   const { courseId = '', lessonId } = useParams<{ courseId: string; lessonId?: string }>();
   const { user, isLoading } = useAuth();
-  const [language, setLanguage] = useState(() => {
-    try { return localStorage.getItem(`adhyayaan-study-language-${courseId}`) ?? 'en'; } catch { return 'en'; }
-  });
-  useEffect(() => {
-    try { localStorage.setItem(`adhyayaan-study-language-${courseId}`, language); } catch { /* Keep the selected language for this visit. */ }
-  }, [courseId, language]);
-  const base = useGetCourseStudyBook(courseId, { query: { queryKey: getGetCourseStudyBookQueryKey(courseId), enabled: !!courseId } });
-  const localized = useGetCourseStudyBookLocale(courseId, language, {
-    query: { queryKey: getGetCourseStudyBookLocaleQueryKey(courseId, language), enabled: !!courseId && language !== 'en' },
-  });
-  const book = (language === 'en' ? base.data : localized.data) as CourseStudyBook | undefined;
-  const query = language === 'en' ? base : localized;
-  useTitle(book?.title ?? 'Course book');
   if (isLoading) return <div className="space-y-5" aria-busy="true"><SkeletonBlock className="h-10 w-48" /><SkeletonBlock className="h-64 rounded-2xl" /><SkeletonBlock className="h-72 rounded-2xl" /></div>;
   if (!user?.isSuperadmin) return <EmptyPanel title="Superadmin access required" icon={<ShieldCheck className="h-6 w-6" />}><p>Published course content is limited to platform Superadmins.</p></EmptyPanel>;
-  if (query.isLoading || (language !== 'en' && base.isLoading)) return <div className="space-y-5" aria-busy="true"><SkeletonBlock className="h-10 w-48" /><SkeletonBlock className="h-64 rounded-2xl" /><SkeletonBlock className="h-72 rounded-2xl" /></div>;
-  if (query.isError || !book) return <div className="space-y-5">
-    <Link href="/superadmin/courses" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-primary"><ArrowLeft className="h-4 w-4" />Course library</Link>
-    {query.isError ? <ErrorPanel title="Course book is unavailable" message={errMsg(query.error)} onRetry={() => query.refetch()} /> : <EmptyPanel title="This course has no published book" icon={<BookOpen className="h-6 w-6" />}><p>There is no shared published edition to preview yet.</p></EmptyPanel>}
-  </div>;
   return <div className="space-y-4">
     <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-1">
       <Link href="/superadmin/courses" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-primary" data-testid="link-superadmin-course-library"><ArrowLeft className="h-4 w-4" />Course library</Link>
       <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground"><Languages className="h-4 w-4 text-accent" />Superadmin read-only view</span>
     </div>
     <StudyBookReader
-      book={book}
+      accountId={user.id}
+      courseId={courseId}
       lessonId={lessonId}
-      language={language}
-      setLanguage={setLanguage}
-      userId={null}
-      isSignedIn
       baseHref={`/superadmin/courses/${courseId}`}
       backHref="/superadmin/courses"
       previewMode

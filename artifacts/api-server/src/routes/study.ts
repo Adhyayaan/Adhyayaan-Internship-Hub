@@ -9,6 +9,7 @@ import { requireStudent } from "../lib/auth";
 import { aiLimit, oneAtATime } from "../lib/ai-guard";
 import { getStudyContent } from "../lib/study-content";
 import { getStudyBookModuleForLearner, requireStudyAccess } from "./study-books";
+import { publishedLessonExists } from "../lib/study-queries";
 import { studyHtmlHeadings } from "../lib/study-book-html";
 import { teachingSignals } from "../lib/assessment";
 import { learnerAiProfilePrompt } from "../lib/learning-profile";
@@ -46,12 +47,11 @@ router.get("/study/:courseId/bn", requireStudyAccess, async (req, res): Promise<
 router.patch("/study/:courseId/progress", requireStudent, requireStudyAccess, async (req, res): Promise<void> => {
   const params = SaveStudyProgressParams.safeParse(req.params);
   const input = SaveStudyProgressBody.safeParse(req.body);
-  const book = params.success ? await getStudyBookModuleForLearner(params.data.courseId, req.learner!.id, "en") : null;
-  if (!book || !input.success || !book.locale.modules.some((m) => m.lessons.some((l) => l.id === input.data.lessonId))) {
+  if (!params.success || !input.success || !await publishedLessonExists(params.data.courseId, res.locals.studyGuideId, input.data.lessonId)) {
     res.status(400).json({ error: "Choose a lesson in this course book." }); return;
   }
   const changes = { ...(input.data.read !== undefined ? { read: input.data.read } : {}), ...(input.data.bookmarked !== undefined ? { bookmarked: input.data.bookmarked } : {}), updatedAt: new Date() };
-  const [row] = await db.insert(studyProgress).values({ userId: req.learner!.id, courseId: book.edition.courseId, lessonId: input.data.lessonId, ...changes })
+  const [row] = await db.insert(studyProgress).values({ userId: req.learner!.id, courseId: params.data.courseId, lessonId: input.data.lessonId, ...changes })
     .onConflictDoUpdate({ target: [studyProgress.userId, studyProgress.courseId, studyProgress.lessonId], set: changes }).returning();
   res.json(SaveStudyProgressResponse.parse({ ...row!, updatedAt: row!.updatedAt.toISOString() }));
 });
@@ -67,7 +67,7 @@ router.post("/study/:courseId/teach", requireStudent, requireStudyAccess, aiLimi
   const params = TeachStudyParams.safeParse(req.params);
   const input = TeachStudyBody.safeParse(req.body);
   const book = params.success && input.success
-    ? await getStudyBookModuleForLearner(params.data.courseId, req.learner!.id, input.data.language, input.data.moduleId)
+    ? await getStudyBookModuleForLearner(params.data.courseId, res.locals.studyGuideId, input.data.language, input.data.moduleId)
     : null;
   const chapter = book?.module;
   if (!input.success || !book || !chapter || input.data.answer.trim().length < 15) { res.status(400).json({ error: "Choose a chapter and explain your reasoning in 15–4000 characters." }); return; }

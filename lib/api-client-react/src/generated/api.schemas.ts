@@ -2669,6 +2669,51 @@ export interface CourseStudyBook {
   teaching: StudyTeaching[];
 }
 
+export type StudyReaderScope = typeof StudyReaderScope[keyof typeof StudyReaderScope];
+
+
+export const StudyReaderScope = {
+  shared: 'shared',
+  guide: 'guide',
+} as const;
+
+export interface StudyReader {
+  courseId: string;
+  editionId: string;
+  /** @minimum 1 */
+  version: number;
+  scope: StudyReaderScope;
+  presentation: StudyBookPresentation;
+  availableLanguages: string[];
+  progress: StudyProgress[];
+}
+
+export interface StudyLessonSummary {
+  id: string;
+  title: string;
+  /** @minimum 1 */
+  minutes: number;
+  /** @minimum 0 */
+  videoCount: number;
+}
+
+export interface StudyOutlineModule {
+  id: string;
+  title: string;
+  extended: boolean;
+  objectives: string[];
+  lessons: StudyLessonSummary[];
+}
+
+export interface StudyOutline {
+  languageCode: string;
+  title: string;
+  introduction: string;
+  editorialNote: string;
+  frontMatter?: StudyBookFrontMatter | null;
+  modules: StudyOutlineModule[];
+}
+
 export interface CourseStudyBookPreview {
   courseId: string;
   title: string;

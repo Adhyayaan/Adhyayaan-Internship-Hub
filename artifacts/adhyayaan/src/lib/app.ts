@@ -53,7 +53,9 @@ export function useResetForSession() {
   return (session: Session) => {
     const sessionKey = getGetSessionQueryKey();
     const previous = qc.getQueryData<Session>(sessionKey);
-    qc.removeQueries({ predicate: (q) => typeof q.queryKey[0] === 'string' && /^\/api\/(study\/|assessment(?:\/|$)|admin\/|guide\/)/.test(q.queryKey[0]) });
+    qc.removeQueries({ queryKey: ['study-reader'] });
+    qc.removeQueries({ queryKey: ['study-content'] });
+    qc.removeQueries({ predicate: (q) => typeof q.queryKey[0] === 'string' && /^\/api\/(study(?:-books)?\/|assessment(?:\/|$)|admin\/|guide\/)/.test(q.queryKey[0]) });
     if (previous?.user?.id !== session.user?.id) {
       qc.removeQueries({ predicate: (q) => typeof q.queryKey[0] === 'string' && q.queryKey[0].startsWith('/api/mentorship/') });
     }
