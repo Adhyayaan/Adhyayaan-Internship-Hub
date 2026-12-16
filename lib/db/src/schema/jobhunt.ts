@@ -75,6 +75,12 @@ export const careerPreferences = pgTable("jobhunt_career_preferences", {
   examLanguages: jsonb("exam_languages").$type<string[]>().notNull().default(["English"]),
   dailyStudyMinutes: integer("daily_study_minutes"),
   notificationsEnabled: boolean("notifications_enabled").notNull().default(false),
+  /** Separate opt-in for the weekly JobHunt email; deadline reminders alone never subscribe anyone. */
+  weeklyDigestEmail: boolean("weekly_digest_email").notNull().default(false),
+  /** India-time Monday of the last digest Resend accepted. */
+  digestSentWeek: text("digest_sent_week"),
+  /** Set while a digest send is in flight; a stale value means the sender died and may be retried. */
+  digestClaimedAt: timestamp("digest_claimed_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

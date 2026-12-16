@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft, ArrowRight, BellRing, Check, CircleAlert, GraduationCap, Loader2, MapPin, Pencil, Plus, ShieldCheck, Sparkles, Target, Trash2, UserRound, X,
+  ArrowLeft, ArrowRight, BellRing, Check, CircleAlert, GraduationCap, Loader2, Mail, MapPin, Pencil, Plus, ShieldCheck, Sparkles, Target, Trash2, UserRound, X,
 } from 'lucide-react';
 import {
   getGetJobhuntProfileQueryKey, getListJobhuntJobsQueryKey, useCreateJobhuntQualification, useDeleteJobhuntQualification,
@@ -823,6 +823,12 @@ function PreferencesStep({ profile, onboarding, onDirty, onBack }: { profile: Ca
           <div className="min-w-0"><label htmlFor="jobhunt-reminders" className="text-sm font-semibold text-foreground">Remind me about deadlines</label>
             <p className="mt-0.5 text-xs leading-5 text-muted-foreground">A notification 3 days before a notice you saved or track closes, and on the day a saved notice opens. Not sent once you mark it as applied.</p></div></div>
         <Switch id="jobhunt-reminders" checked={prefs.notificationsEnabled} onCheckedChange={(v) => set('notificationsEnabled', v)} className="mt-0.5 shrink-0" data-testid="switch-job-notifications" />
+      </div>
+      <div className="flex min-w-0 items-start justify-between gap-4 rounded-xl border border-border p-4">
+        <div className="flex min-w-0 gap-3"><Mail className="mt-0.5 h-5 w-5 shrink-0 text-accent" aria-hidden />
+          <div className="min-w-0"><label htmlFor="jobhunt-digest" className="text-sm font-semibold text-foreground">Weekly email</label>
+            <p className="mt-0.5 text-xs leading-5 text-muted-foreground">On Mondays, an email to {profile.email || 'your account email'} listing notices you saved or track that open or close in the next 7 days. Only sent when there is something to list.</p></div></div>
+        <Switch id="jobhunt-digest" checked={prefs.weeklyDigestEmail} onCheckedChange={(v) => set('weeklyDigestEmail', v)} className="mt-0.5 shrink-0" data-testid="switch-job-digest-email" />
       </div>
       <p className="flex items-start gap-2 text-xs leading-5 text-muted-foreground"><Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" aria-hidden />Notices are read by AI from official sources and matched against your profile. Always check the full official notice before you apply.</p>
     </div>

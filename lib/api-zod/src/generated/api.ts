@@ -2297,7 +2297,8 @@ export const GetJobhuntProfileResponse = zod.object({
   "careerDomains": zod.array(zod.string()),
   "examLanguages": zod.array(zod.string()),
   "dailyStudyMinutes": zod.number().int().min(getJobhuntProfileResponsePreferencesDailyStudyMinutesMin).max(getJobhuntProfileResponsePreferencesDailyStudyMinutesMax).nullable(),
-  "notificationsEnabled": zod.boolean()
+  "notificationsEnabled": zod.boolean(),
+  "weeklyDigestEmail": zod.boolean()
 }),
   "categories": zod.array(zod.object({
   "code": zod.enum(['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10']),
@@ -2426,7 +2427,8 @@ export const UpdateJobhuntProfileResponse = zod.object({
   "careerDomains": zod.array(zod.string()),
   "examLanguages": zod.array(zod.string()),
   "dailyStudyMinutes": zod.number().int().min(updateJobhuntProfileResponsePreferencesDailyStudyMinutesMin).max(updateJobhuntProfileResponsePreferencesDailyStudyMinutesMax).nullable(),
-  "notificationsEnabled": zod.boolean()
+  "notificationsEnabled": zod.boolean(),
+  "weeklyDigestEmail": zod.boolean()
 }),
   "categories": zod.array(zod.object({
   "code": zod.enum(['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10']),
@@ -2474,7 +2476,8 @@ export const UpdateJobhuntPreferencesBody = zod.object({
   "careerDomains": zod.array(zod.string().max(updateJobhuntPreferencesBodyCareerDomainsItemMax)).max(updateJobhuntPreferencesBodyCareerDomainsMax),
   "examLanguages": zod.array(zod.string().max(updateJobhuntPreferencesBodyExamLanguagesItemMax)).max(updateJobhuntPreferencesBodyExamLanguagesMax),
   "dailyStudyMinutes": zod.number().int().min(updateJobhuntPreferencesBodyDailyStudyMinutesMin).max(updateJobhuntPreferencesBodyDailyStudyMinutesMax).nullable(),
-  "notificationsEnabled": zod.boolean()
+  "notificationsEnabled": zod.boolean(),
+  "weeklyDigestEmail": zod.boolean().optional()
 })
 
 export const updateJobhuntPreferencesResponseDailyStudyMinutesMin = 0;
@@ -2490,7 +2493,8 @@ export const UpdateJobhuntPreferencesResponse = zod.object({
   "careerDomains": zod.array(zod.string()),
   "examLanguages": zod.array(zod.string()),
   "dailyStudyMinutes": zod.number().int().min(updateJobhuntPreferencesResponseDailyStudyMinutesMin).max(updateJobhuntPreferencesResponseDailyStudyMinutesMax).nullable(),
-  "notificationsEnabled": zod.boolean()
+  "notificationsEnabled": zod.boolean(),
+  "weeklyDigestEmail": zod.boolean()
 })
 
 

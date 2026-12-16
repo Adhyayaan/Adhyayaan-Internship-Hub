@@ -68,6 +68,8 @@ type AccountEmail = {
   greeting: string;
   description: string;
   steps?: { title: string; body: string }[];
+  /** Heading above the steps. Defaults to "Your first steps". */
+  stepsHeading?: string;
   /** A one-time code, shown large above the button. */
   code?: string;
   action: { href: string; label: string };
@@ -83,7 +85,7 @@ function brandStripe() {
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>${cell(C.coral)}${cell(C.turmeric)}${cell(C.ledger)}</tr></table>`;
 }
 
-function stepsHtml(steps: NonNullable<AccountEmail["steps"]>) {
+function stepsHtml(steps: NonNullable<AccountEmail["steps"]>, heading: string) {
   const rows = steps.map((step, i) => {
     const first = i === 0;
     const badge = first
@@ -99,14 +101,14 @@ function stepsHtml(steps: NonNullable<AccountEmail["steps"]>) {
               </td>
             </tr>`;
   }).join("\n");
-  return `<p style="margin:4px 0 14px;color:${C.ink};font-size:18px;line-height:24px;font-weight:bold;">Your first steps</p>
+  return `<p style="margin:4px 0 14px;color:${C.ink};font-size:18px;line-height:24px;font-weight:bold;">${escapeHtml(heading)}</p>
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
             ${rows}
           </table>`;
 }
 
 function accountEmail(email: AccountEmail): { text: string; html: string } {
-  const { tone, heading, preheader, greeting, description, steps, code, action, facts, notice, reason } = email;
+  const { tone, heading, preheader, greeting, description, steps, stepsHeading = "Your first steps", code, action, facts, notice, reason } = email;
   const href = escapeHtml(action.href);
   const origin = new URL(action.href).origin;
   const logo = escapeHtml(`${origin}/adhyayaan-logo.png`);
@@ -170,7 +172,7 @@ function accountEmail(email: AccountEmail): { text: string; html: string } {
         <tr><td class="email-section" style="padding:${welcome ? "28px" : "20px"} 36px 32px;font-size:16px;line-height:25px;color:${C.ink};">
           <p style="margin:0 0 8px;font-weight:bold;">${escapeHtml(greeting)}</p>
           <p style="margin:0 0 24px;">${escapeHtml(description)}</p>
-          ${steps?.length ? stepsHtml(steps) : ""}
+          ${steps?.length ? stepsHtml(steps, stepsHeading) : ""}
           ${code ? `<p style="margin:0 0 24px;padding:16px;border:1px dashed ${C.border};border-radius:10px;background-color:${C.canvas};text-align:center;color:${C.navy};font-family:Consolas,Menlo,monospace;font-size:34px;line-height:40px;font-weight:bold;letter-spacing:10px;">${escapeHtml(code)}</p>` : ""}
           <table role="presentation" cellspacing="0" cellpadding="0" border="0" class="email-button" style="margin-top:${steps?.length ? "4px" : "0"};">
             <tr><td bgcolor="${C.navy}" style="border-radius:8px;mso-padding-alt:14px 24px;">
@@ -200,7 +202,7 @@ function accountEmail(email: AccountEmail): { text: string; html: string } {
   const text = [
     greeting, description,
     ...(code ? [`Your code: ${code}`] : []),
-    ...(steps?.length ? ["Your first steps", ...steps.map((s, i) => `${i + 1}. ${s.title}: ${s.body}`)] : []),
+    ...(steps?.length ? [stepsHeading, ...steps.map((s, i) => `${i + 1}. ${s.title}: ${s.body}`)] : []),
     `${action.label}: ${action.href}`,
     ...(facts?.length ? [facts.join(" · ")] : []),
     ...(notice ? [`${notice.heading}\n${notice.body}`] : []),
@@ -270,6 +272,32 @@ export function signupCodeEmail(code: string, appLink: string) {
       facts: ["Works once", "Expires in 10 minutes"],
       notice: { heading: "If you didn’t try to sign up", body: "You can ignore this email. No account is created without the code." },
       reason: "You received this email because someone started creating an Adhyayaan account with this address.",
+    }),
+  };
+}
+
+/** Most notices listed in one digest; the rest are counted and left to the Saved page. */
+const DIGEST_MAX_ITEMS = 8;
+
+export function jobhuntDigestEmail(name: string, items: { postId: string; title: string; kind: "closes" | "opens"; day: string }[], origin: string) {
+  const shown = items.slice(0, DIGEST_MAX_ITEMS);
+  const more = items.length - shown.length;
+  const day = (d: string) => new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
+  return {
+    subject: items.length === 1 ? "JobHunt this week: 1 notice to watch" : `JobHunt this week: ${items.length} notices to watch`,
+    ...accountEmail({
+      tone: "welcome", heading: "Your JobHunt week", preheader: "Saved and tracked notices that open or close in the next 7 days.",
+      greeting: greetingFor(name),
+      description: "Here are the notices you saved or track that open or close in the next 7 days.",
+      stepsHeading: "Dates to watch",
+      steps: shown.map((item) => ({
+        title: item.title,
+        body: `${item.kind === "closes" ? "Applications close" : "Applications open"} ${day(item.day)}.`,
+      })),
+      action: { href: `${origin}/jobhunt/saved`, label: "Open JobHunt" },
+      ...(more > 0 ? { facts: [`And ${more} more in JobHunt`] } : {}),
+      notice: { heading: "Check the official notice", body: "Dates come from official notices and can change. Always confirm on the official notice before you apply." },
+      reason: "You received this email because you turned on “Weekly email” in your JobHunt career profile. Turn it off there to stop these emails.",
     }),
   };
 }

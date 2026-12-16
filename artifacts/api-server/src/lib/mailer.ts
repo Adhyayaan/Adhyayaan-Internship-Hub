@@ -13,8 +13,12 @@ export interface MailMessage {
 
 const withinQuota = createMailQuota(mailDailyLimit());
 
-/** Submits one email to Resend and reports whether its API accepted the request. Welcome emails give way first when the daily quota runs low. */
-export async function sendMail(message: MailMessage, priority: MailPriority = "account"): Promise<boolean> {
+/**
+ * Submits one email to Resend and reports whether its API accepted the request. Digest and welcome emails give way first when the daily quota runs low.
+ * With an idempotency key, Resend sends at most one email per key for 24 hours after it first accepts one, so a retry inside that window cannot
+ * send twice. Failed requests are not stored, so they can be retried with the same key. After 24 hours the key is forgotten.
+ */
+export async function sendMail(message: MailMessage, priority: MailPriority = "account", idempotencyKey?: string): Promise<boolean> {
   if (!withinQuota(priority)) {
     logger.warn({ subject: message.subject, priority }, "Daily email quota reached; email not sent");
     return false;
@@ -32,6 +36,7 @@ export async function sendMail(message: MailMessage, priority: MailPriority = "a
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
         "User-Agent": "Adhyayaan",
+        ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
       },
       body: JSON.stringify({ ...message, from, to: [message.to] }),
       signal: AbortSignal.timeout(MAIL_TIMEOUT_MS),
@@ -42,6 +47,11 @@ export async function sendMail(message: MailMessage, priority: MailPriority = "a
     if (response.ok && "id" in data && typeof data.id === "string" && data.id) return true;
 
     const errorName = "name" in data && typeof data.name === "string" && /^[a-z_]+$/.test(data.name) ? data.name : undefined;
+    // Resend stores only accepted requests, so this key already sent an email (an earlier attempt with a different body).
+    if (idempotencyKey && response.status === 409 && errorName === "invalid_idempotent_request") {
+      logger.info({ subject: message.subject }, "Resend already accepted this email");
+      return true;
+    }
     logger.error({
       status: response.status,
       errorName,

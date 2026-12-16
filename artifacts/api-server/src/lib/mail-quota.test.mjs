@@ -19,3 +19,15 @@ test("the daily limit defaults to the Resend free tier and ignores bad values", 
   assert.equal(mailDailyLimit({ MAIL_DAILY_LIMIT: "0" }), 100);
   assert.equal(mailDailyLimit({ MAIL_DAILY_LIMIT: "abc" }), 100);
 });
+
+test("weekly digests stop at half the budget, leaving room for welcome and account emails", () => {
+  const allow = createMailQuota(10);
+  const day = new Date("2026-12-14T03:00:00Z");
+  for (let i = 0; i < 5; i++) assert.equal(allow("digest", day), true);
+  assert.equal(allow("digest", day), false);
+  for (let i = 0; i < 3; i++) assert.equal(allow("welcome", day), true);
+  assert.equal(allow("welcome", day), false);
+  assert.equal(allow("account", day), true);
+  assert.equal(allow("account", day), true);
+  assert.equal(allow("account", day), false);
+});

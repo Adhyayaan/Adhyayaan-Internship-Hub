@@ -112,6 +112,7 @@ async function profileResponse(userId: string) {
     examLanguages: preferences?.examLanguages ?? ["English"],
     dailyStudyMinutes: preferences?.dailyStudyMinutes ?? null,
     notificationsEnabled: preferences?.notificationsEnabled ?? false,
+    weeklyDigestEmail: preferences?.weeklyDigestEmail ?? false,
   };
   return GetJobhuntProfileResponse.parse({
     userId,
@@ -200,6 +201,7 @@ router.put("/jobhunt/profile/preferences", async (req, res): Promise<void> => {
     examLanguages: cleanStringArray(values.examLanguages),
     dailyStudyMinutes: values.dailyStudyMinutes ?? null,
     notificationsEnabled: values.notificationsEnabled,
+    ...(values.weeklyDigestEmail === undefined ? {} : { weeklyDigestEmail: values.weeklyDigestEmail }),
     updatedAt: new Date(),
   };
   const [preferences] = await db.insert(careerPreferences).values({ userId: req.learner!.id, ...saved })

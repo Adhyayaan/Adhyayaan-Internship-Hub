@@ -1,70 +1,104 @@
-import { and, eq, gte, inArray, lte, or } from "drizzle-orm";
-import { careerApplications, careerPreferences, db, jobhuntNotices, jobhuntPosts, savedCareerJobs } from "@workspace/db";
+import { and, eq, gte, inArray, isNull, lt, lte, ne, or, type SQL } from "drizzle-orm";
+import { careerApplications, careerPreferences, db, jobhuntNotices, jobhuntPosts, learners, savedCareerJobs } from "@workspace/db";
 import type { NotificationDraft } from "./notifications";
+import { addDays, DIGEST_DAYS, DIGEST_LEASE_MS, digestIdempotencyKey, digestItems, digestWeek, indiaDay, REMINDER_DAYS, reminderDrafts, type WatchedNotice } from "./jobhunt-reminder-rules";
+import { jobhuntDigestEmail, appOrigin } from "./password-reset";
+import { sendMail } from "./mailer";
+import { logger } from "./logger";
 
-/** Tracker stages after which a closing reminder is no longer useful. */
-const DONE = ["applied", "admit_card_available", "exam_completed", "result_awaited", "shortlisted", "selected", "not_selected", "withdrawn"];
-const indiaDay = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(date);
-const readable = (day: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
-
-/**
- * JobHunt reminders for learners who turned on "Remind me about deadlines" in their career
- * profile: a notice they saved or track closes within 3 days, or a saved notice opens today.
- * Each reminder is sent once (dedupe key per post and date).
- */
-export async function collectJobhuntReminders(now: Date): Promise<NotificationDraft[]> {
-  const today = indiaDay(now);
-  const inThreeDays = indiaDay(new Date(now.getTime() + 3 * 24 * 60 * 60_000));
+/** Saved or tracked notices that open or close between two India dates, for learners who opted in as `optedIn` says. */
+async function watchedNotices(from: string, until: string, optedIn: SQL): Promise<WatchedNotice[]> {
   const columns = {
     userId: careerPreferences.userId,
     postId: jobhuntPosts.id,
     title: jobhuntPosts.title,
+    lifecycle: jobhuntNotices.lifecycle,
     closeDate: jobhuntNotices.closeDate,
     openDate: jobhuntNotices.openDate,
   };
   const timely = and(
     inArray(jobhuntNotices.verificationState, ["verified", "indexed"]),
     or(
-      and(gte(jobhuntNotices.closeDate, today), lte(jobhuntNotices.closeDate, inThreeDays)),
-      eq(jobhuntNotices.openDate, today),
+      and(gte(jobhuntNotices.closeDate, from), lte(jobhuntNotices.closeDate, until)),
+      and(gte(jobhuntNotices.openDate, from), lte(jobhuntNotices.openDate, until)),
     ),
   );
   const [saved, tracked] = await Promise.all([
     db.select(columns).from(savedCareerJobs)
-      .innerJoin(careerPreferences, and(eq(careerPreferences.userId, savedCareerJobs.userId), eq(careerPreferences.notificationsEnabled, true)))
+      .innerJoin(careerPreferences, and(eq(careerPreferences.userId, savedCareerJobs.userId), optedIn))
       .innerJoin(jobhuntPosts, eq(jobhuntPosts.id, savedCareerJobs.jobId))
       .innerJoin(jobhuntNotices, eq(jobhuntNotices.id, jobhuntPosts.noticeId))
       .where(timely),
     db.select({ ...columns, status: careerApplications.status }).from(careerApplications)
-      .innerJoin(careerPreferences, and(eq(careerPreferences.userId, careerApplications.userId), eq(careerPreferences.notificationsEnabled, true)))
+      .innerJoin(careerPreferences, and(eq(careerPreferences.userId, careerApplications.userId), optedIn))
       .innerJoin(jobhuntPosts, eq(jobhuntPosts.id, careerApplications.jobId))
       .innerJoin(jobhuntNotices, eq(jobhuntNotices.id, jobhuntPosts.noticeId))
       .where(timely),
   ]);
-  const doneFor = new Set(tracked.filter((row) => DONE.includes(row.status)).map((row) => `${row.userId}:${row.postId}`));
-  const drafts = new Map<string, NotificationDraft>();
-  for (const row of [...saved, ...tracked]) {
-    const key = `${row.userId}:${row.postId}`;
-    if (row.closeDate && row.closeDate >= today && row.closeDate <= inThreeDays && !doneFor.has(key)) {
-      const when = row.closeDate === today ? "today" : `on ${readable(row.closeDate)}`;
-      drafts.set(`close:${key}`, {
-        recipientId: row.userId,
-        type: "jobhunt_deadline",
-        title: row.closeDate === today ? "Applications close today" : "An application deadline is close",
-        body: `“${row.title}” closes ${when}. Check the official notice before you apply.`,
-        href: `/jobhunt/jobs/${row.postId}`,
-        dedupeKey: `jobhunt-close:${key}:${row.closeDate}`,
-      });
-    } else if (row.openDate === today && !doneFor.has(key)) {
-      drafts.set(`open:${key}`, {
-        recipientId: row.userId,
-        type: "jobhunt_opening",
-        title: "Applications are open",
-        body: `“${row.title}” opens for applications today.`,
-        href: `/jobhunt/jobs/${row.postId}`,
-        dedupeKey: `jobhunt-open:${key}:${row.openDate}`,
-      });
-    }
+  return [...saved, ...tracked];
+}
+
+/**
+ * JobHunt reminders for learners who turned on "Remind me about deadlines" in their career
+ * profile: a notice they saved or track closes within 3 days, or opens today.
+ */
+export async function collectJobhuntReminders(now: Date): Promise<NotificationDraft[]> {
+  const today = indiaDay(now);
+  return reminderDrafts(await watchedNotices(today, addDays(today, REMINDER_DAYS), eq(careerPreferences.notificationsEnabled, true)), today);
+}
+
+/**
+ * Weekly email for learners who turned on the JobHunt weekly email: what their saved or tracked notices do in
+ * the next 7 days. From Monday 08:00 IST, once per learner per week, only when there is something to report.
+ *
+ * Delivery is at most once and recoverable:
+ * - Claim: one conditional UPDATE on the learner's preferences row sets digest_claimed_at, so concurrent
+ *   sweeps (in this process or another) cannot both send.
+ * - Sent: digest_sent_week records the week and clears the claim.
+ * - Not sent (quota, Resend error): the claim is cleared and a later sweep retries.
+ * - Interrupted (crash, restart): the claim goes stale after DIGEST_LEASE_MS and a later sweep retries. The
+ *   Resend idempotency key per learner and week stops that retry from sending a second email.
+ *
+ * Limitation: Resend remembers a key for 24 hours after accepting it. If Resend accepted a digest but the week
+ * was never recorded (crash or database error straight after the send) and no retry completes within those
+ * 24 hours (server or database down, or Resend refusing every retry), a later retry sends a second email.
+ * A digest that cannot be sent at all before the week ends is dropped, not sent late.
+ */
+export async function sendJobhuntDigests(now: Date): Promise<number> {
+  const week = digestWeek(now);
+  const origin = appOrigin();
+  // Production only: a local server pointed at a shared database must not email real learners.
+  if (!week || !origin || process.env.NODE_ENV !== "production") return 0;
+  if (!process.env.RESEND_API_KEY?.trim() || !process.env.MAIL_FROM?.trim()) return 0;
+
+  const due = and(
+    eq(careerPreferences.weeklyDigestEmail, true),
+    or(isNull(careerPreferences.digestSentWeek), ne(careerPreferences.digestSentWeek, week)),
+  )!;
+  const today = indiaDay(now);
+  const byUser = digestItems(await watchedNotices(today, addDays(today, DIGEST_DAYS - 1), due), today);
+  if (!byUser.size) return 0;
+  const people = await db.select({ id: learners.id, name: learners.name, email: learners.email }).from(learners).where(inArray(learners.id, [...byUser.keys()]));
+
+  let sent = 0;
+  for (const person of people) {
+    // The clock at claim time, not the sweep's start: a long send loop must not hand out leases that are already stale.
+    const claimedAt = new Date();
+    const [claim] = await db.update(careerPreferences).set({ digestClaimedAt: claimedAt })
+      .where(and(
+        eq(careerPreferences.userId, person.id),
+        due,
+        or(isNull(careerPreferences.digestClaimedAt), lt(careerPreferences.digestClaimedAt, new Date(claimedAt.getTime() - DIGEST_LEASE_MS))),
+      ))
+      .returning({ userId: careerPreferences.userId });
+    if (!claim) continue;
+    const ok = await sendMail({ to: person.email, ...jobhuntDigestEmail(person.name, byUser.get(person.id)!, origin) }, "digest", digestIdempotencyKey(person.id, week));
+    await db.update(careerPreferences)
+      .set(ok ? { digestSentWeek: week, digestClaimedAt: null } : { digestClaimedAt: null })
+      .where(and(eq(careerPreferences.userId, person.id), eq(careerPreferences.digestClaimedAt, claimedAt)));
+    if (!ok) break; // Quota or Resend trouble: stop here and let the next sweep retry the rest.
+    sent++;
   }
-  return [...drafts.values()];
+  logger.info({ week, candidates: byUser.size, sent }, "JobHunt weekly digests sent");
+  return sent;
 }
