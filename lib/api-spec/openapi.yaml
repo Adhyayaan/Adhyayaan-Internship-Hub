@@ -2532,6 +2532,40 @@ paths:
               schema: { $ref: "#/components/schemas/ReelPage" }
         "401": { description: Sign in first }
         "403": { description: Student or Superadmin access required }
+  /reels/learned-today:
+    get:
+      operationId: getReelsLearnedToday
+      description: "Reels this student finished since midnight India time, and how many of all reels they have finished"
+      responses:
+        "200":
+          description: Today's finished reels and overall progress
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReelsLearnedToday" }
+        "401": { description: Sign in first }
+        "403": { description: Student or Superadmin access required }
+  /reels/{id}/track:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: trackReel
+      description: "Records that this student watched (2 seconds of play), finished (90% or the end), shared, or opened the linked next step of a reel. Repeating an event is safe: a view or finish is kept once."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TrackReelInput" }
+      responses:
+        "200":
+          description: Whether the reel is now finished, and how many reels the student finished today
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReelTrackState" }
+        "400": { description: Unknown event }
+        "401": { description: Sign in first }
+        "403": { description: Student or Superadmin access required }
+        "404": { description: Reel not found or hidden }
+        "429": { description: Too many events in a short time }
   /reels/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -2695,7 +2729,37 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Reel" }
-        "400": { description: Invalid reel details }
+        "400": { description: "Invalid reel details, or the linked lesson or course does not exist" }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
+  /superadmin/reels/analytics:
+    get:
+      operationId: getSuperadminReelAnalytics
+      parameters:
+        - { name: dateRange, in: query, schema: { type: string, enum: ["7d", "30d", all] } }
+        - { name: language, in: query, schema: { type: string, enum: [all, en, hi, bn] } }
+      responses:
+        "200":
+          description: "Views, finishes, shares and next-step taps per reel and per language. A view or finish counts each student once."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReelAnalytics" }
+        "400": { description: Invalid filter }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
+  /superadmin/reels/link-targets:
+    get:
+      operationId: searchSuperadminReelLinkTargets
+      parameters:
+        - { name: type, in: query, required: true, schema: { type: string, enum: [lesson, practice] } }
+        - { name: q, in: query, schema: { type: string, maxLength: 80 } }
+      responses:
+        "200":
+          description: Lessons from published study books, or courses' practice sets, whose title matches (at most 20)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReelLinkTargetList" }
+        "400": { description: Invalid search }
         "401": { description: Sign in first }
         "403": { description: Superadmin access required }
   /superadmin/reels/{id}:
@@ -2703,7 +2767,7 @@ paths:
       - { name: id, in: path, required: true, schema: { type: string } }
     patch:
       operationId: updateSuperadminReel
-      description: Hides a reel from students or shows it again. Reels are never deleted.
+      description: "Hides a reel from students or shows it again, or changes its language, linked next step or link label. Reels are never deleted."
       requestBody:
         required: true
         content:
@@ -2715,7 +2779,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Reel" }
-        "400": { description: Invalid input }
+        "400": { description: "Invalid input, or the linked lesson or course does not exist" }
         "401": { description: Sign in first }
         "403": { description: Superadmin access required }
         "404": { description: Reel not found }
@@ -2752,7 +2816,7 @@ components:
   schemas:
     Reel:
       type: object
-      required: [id, title, caption, transcript, language, category, hashtags, durationSeconds, videoUrl, posterUrl, source, hasVideo, hidden, createdAt, likeCount, commentCount, likedByMe, savedByMe]
+      required: [id, title, caption, transcript, language, category, hashtags, durationSeconds, videoUrl, posterUrl, source, hasVideo, hidden, createdAt, likeCount, commentCount, likedByMe, savedByMe, linkedResource, isWatched]
       properties:
         id: { type: string }
         title: { type: string }
@@ -2772,6 +2836,106 @@ components:
         commentCount: { type: integer, minimum: 0, description: "Comments that are not removed" }
         likedByMe: { type: boolean }
         savedByMe: { type: boolean }
+        linkedResource:
+          description: The lesson or practice set this reel leads to, or null
+          anyOf:
+            - { $ref: "#/components/schemas/ReelLinkedResource" }
+            - { type: "null" }
+        isWatched: { type: boolean, description: "This viewer finished the reel at least once" }
+    ReelLinkedResource:
+      type: object
+      required: [type, id, courseId, title, ctaLabel]
+      properties:
+        type: { type: string, enum: [lesson, practice] }
+        id: { type: string, description: "The lesson id, or for practice the course id" }
+        courseId: { type: string }
+        title: { type: string }
+        ctaLabel: { type: string }
+    ReelLinkInput:
+      type: object
+      additionalProperties: false
+      required: [type, courseId]
+      properties:
+        type: { type: string, enum: [lesson, practice] }
+        courseId: { type: string, minLength: 1, maxLength: 40 }
+        lessonId: { type: string, minLength: 1, maxLength: 120, description: "Required for a lesson" }
+    ReelLinkTarget:
+      type: object
+      required: [type, courseId, lessonId, title, context]
+      properties:
+        type: { type: string, enum: [lesson, practice] }
+        courseId: { type: string }
+        lessonId: { type: ["string", "null"] }
+        title: { type: string }
+        context: { type: string, description: "The course (and module) it belongs to" }
+    ReelLinkTargetList:
+      type: object
+      required: [targets]
+      properties:
+        targets: { type: array, items: { $ref: "#/components/schemas/ReelLinkTarget" } }
+    TrackReelInput:
+      type: object
+      additionalProperties: false
+      required: [event]
+      properties:
+        event: { type: string, enum: [view, complete, share, cta] }
+        watchDurationSec: { type: integer, minimum: 0, maximum: 3600 }
+        language: { type: string, enum: [en, hi, bn], description: "Ignored: the server records the reel's own language" }
+    ReelTrackState:
+      type: object
+      required: [watched, completedAt, learnedTodayCount]
+      properties:
+        watched: { type: boolean }
+        completedAt: { type: ["string", "null"], format: date-time }
+        learnedTodayCount: { type: integer, minimum: 0 }
+    ReelsLearnedToday:
+      type: object
+      required: [reelsCompletedToday, reels, watchedCount, totalCount]
+      properties:
+        reelsCompletedToday: { type: integer, minimum: 0 }
+        reels:
+          type: array
+          items:
+            type: object
+            required: [id, title]
+            properties:
+              id: { type: string }
+              title: { type: string }
+        watchedCount: { type: integer, minimum: 0, description: "Reels students can see now that this student has finished" }
+        totalCount: { type: integer, minimum: 0, description: "Reels students can see now" }
+    ReelAnalyticsRow:
+      type: object
+      required: [reelId, title, language, topicTag, linkedResourceTitle, hidden, views, completions, completionRate, shares, practiceClickThroughs]
+      properties:
+        reelId: { type: string }
+        title: { type: string }
+        language: { type: string }
+        topicTag: { type: string }
+        linkedResourceTitle: { type: ["string", "null"] }
+        hidden: { type: boolean }
+        views: { type: integer, minimum: 0 }
+        completions: { type: integer, minimum: 0 }
+        completionRate: { type: ["number", "null"], description: "Completions divided by views, 0 to 1; null with no views" }
+        shares: { type: integer, minimum: 0 }
+        practiceClickThroughs: { type: integer, minimum: 0, description: "Students who opened the linked lesson or practice" }
+    ReelLanguageAnalytics:
+      type: object
+      required: [language, totalReels, views, completions, avgCompletionRate, shares]
+      properties:
+        language: { type: string }
+        totalReels: { type: integer, minimum: 0 }
+        views: { type: integer, minimum: 0 }
+        completions: { type: integer, minimum: 0 }
+        avgCompletionRate: { type: ["number", "null"], description: "Mean of the completion rates of reels with views; null when none" }
+        shares: { type: integer, minimum: 0 }
+    ReelAnalytics:
+      type: object
+      required: [dateRange, language, reels, languages]
+      properties:
+        dateRange: { type: string, enum: ["7d", "30d", all] }
+        language: { type: string, enum: [all, en, hi, bn] }
+        reels: { type: array, items: { $ref: "#/components/schemas/ReelAnalyticsRow" } }
+        languages: { type: array, items: { $ref: "#/components/schemas/ReelLanguageAnalytics" } }
     ReelSaveState:
       type: object
       required: [saved]
@@ -2816,9 +2980,16 @@ components:
     UpdateReelInput:
       type: object
       additionalProperties: false
-      required: [hidden]
+      minProperties: 1
       properties:
         hidden: { type: boolean }
+        language: { type: string, enum: [en, hi, bn] }
+        link:
+          description: The lesson or practice set the reel leads to; null removes the link
+          anyOf:
+            - { $ref: "#/components/schemas/ReelLinkInput" }
+            - { type: "null" }
+        ctaLabel: { type: ["string", "null"], maxLength: 40 }
     CreateReelInput:
       type: object
       required: [title, caption, transcript, language, category, hashtags]
@@ -2829,6 +3000,11 @@ components:
         language: { type: string, enum: [en, hi, bn] }
         category: { type: string, enum: [educational, motivational] }
         hashtags: { type: array, maxItems: 10, items: { type: string, maxLength: 31 } }
+        link:
+          anyOf:
+            - { $ref: "#/components/schemas/ReelLinkInput" }
+            - { type: "null" }
+        ctaLabel: { type: ["string", "null"], maxLength: 40 }
     Notification:
       type: object
       required: [id, type, title, body, href, createdAt, readAt]

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Bookmark, Check, ChevronDown, ChevronUp, Languages } from 'lucide-react';
-import { getGetReelQueryKey, getListReelsQueryKey, getReel, listReels } from '@workspace/api-client-react';
+import { Bookmark, Check, ChevronDown, ChevronUp, CircleCheck, Languages } from 'lucide-react';
+import { getGetReelQueryKey, getListReelsQueryKey, getReel, listReels, useGetReelsLearnedToday } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { CardSkeletons, Empty, ErrorPanel, SignInWall } from '@/components/app/bits';
@@ -58,6 +58,7 @@ export default function ReelsPage() {
   useEffect(() => {
     if (shared.isError) toast({ title: 'This reel is not available', description: 'It may have been taken down. Here are the latest reels.' });
   }, [shared.isError]);
+  const progress = useGetReelsLearnedToday({ query: { enabled: canWatch } });
   const feedReels = query.data?.pages.flatMap((p) => p.reels) ?? [];
   const first = language === 'all' && !savedOnly && shared.data ? shared.data : null;
   const reels = first ? [first, ...feedReels.filter((r) => r.id !== first.id)] : feedReels;
@@ -90,6 +91,9 @@ export default function ReelsPage() {
       const below = nav && getComputedStyle(nav).display !== 'none' ? nav.offsetHeight : 0;
       const top = el.getBoundingClientRect().top + window.scrollY;
       el.style.setProperty('--rl-h', `${Math.round(window.innerHeight - top - below - 16)}px`);
+      // Padding below the page can still push it past the window; take that off too, so the page itself never scrolls.
+      const extra = document.documentElement.scrollHeight - window.innerHeight;
+      if (extra > 0) el.style.setProperty('--rl-h', `${Math.round(window.innerHeight - top - below - 16 - extra)}px`);
     };
     fit();
     window.addEventListener('resize', fit);
@@ -139,12 +143,18 @@ export default function ReelsPage() {
         ) : (
           <div className="rl-stage">
             <div className="rl-lang">
+              {progress.data && progress.data.totalCount > 0 && (
+                <span className="rl-watch-count" role="status" aria-label={`${progress.data.watchedCount} of ${progress.data.totalCount} reels watched`} data-testid="text-reels-watched">
+                  <CircleCheck className="h-4 w-4" aria-hidden="true" />
+                  <span className="tabular-nums">{progress.data.watchedCount} / {progress.data.totalCount}</span><span className="rl-watch-word">watched</span>
+                </span>
+              )}
               {savedButton}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button type="button" size="sm" variant="secondary" className="rl-lang-btn" aria-label={`Language: ${reelLanguageLabel(language)}. Change language`} data-testid="button-reel-language">
                     <Languages className="h-4 w-4" aria-hidden="true" />
-                    {language === 'all' ? 'All' : reelLanguageLabel(language)}
+                    <span className="rl-lang-text">{language === 'all' ? 'All' : reelLanguageLabel(language)}</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -176,8 +186,8 @@ export default function ReelsPage() {
               ))}
             </div>
             <div className="rl-nav">
-              <button type="button" className="rl-nav-btn" onClick={() => go(active - 1)} disabled={active === 0} aria-label="Previous reel"><ChevronUp className="h-7 w-7" /></button>
-              <button type="button" className="rl-nav-btn" onClick={() => go(active + 1)} disabled={active >= reels.length - 1} aria-label="Next reel"><ChevronDown className="h-7 w-7" /></button>
+              <button type="button" className="rl-nav-btn" onClick={() => go(active - 1)} disabled={active === 0} aria-label="Previous reel" data-testid="button-reel-prev"><ChevronUp className="h-7 w-7" /></button>
+              <button type="button" className="rl-nav-btn" onClick={() => go(active + 1)} disabled={active >= reels.length - 1} aria-label="Next reel" data-testid="button-reel-next"><ChevronDown className="h-7 w-7" /></button>
             </div>
           </div>
         )}

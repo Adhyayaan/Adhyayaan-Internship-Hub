@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Eye, EyeOff, Heart, MessageCircle } from 'lucide-react';
-import { getListReelsQueryKey, getListSuperadminReelsQueryKey, useListSuperadminReels, useUpdateSuperadminReel, type Reel } from '@workspace/api-client-react';
+import { BookOpen, Eye, EyeOff, Heart, MessageCircle, PenLine } from 'lucide-react';
+import { getGetSuperadminReelAnalyticsQueryKey, getListReelsQueryKey, getListSuperadminReelsQueryKey, useListSuperadminReels, useUpdateSuperadminReel, type Reel } from '@workspace/api-client-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { CardSkeletons, Empty, ErrorPanel, PageHeader } from '@/components/app/bits';
 import { UploadReelDialog } from '@/components/reels/upload-reel-dialog';
+import { EditReelDialog } from '@/components/reels/edit-reel-dialog';
+import { ReelAnalytics } from '@/components/reels/reel-analytics';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from '@/hooks/use-toast';
 import { errMsg, useAuth, useTitle } from '@/lib/app';
 import { apiAsset, formatCount, formatReelDuration, hashtagText, reelLanguageLabel } from '@/lib/reels';
@@ -23,6 +26,7 @@ export default function SuperadminReelsPage() {
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: getListSuperadminReelsQueryKey() });
     void queryClient.invalidateQueries({ queryKey: getListReelsQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getGetSuperadminReelAnalyticsQueryKey() });
   };
   // Reels are never deleted: hiding takes one off the students' feed and keeps it here, ready to show again.
   const setHidden = async (reel: Reel, hidden: boolean) => {
@@ -40,9 +44,16 @@ export default function SuperadminReelsPage() {
 
   return (
     <div>
-      <PageHeader kicker="Superadmin" title="Reels" sub="Short learning videos students see in Reels. Upload new ones, or hide any you no longer want students to see. Hidden reels stay here and can be shown again.">
+      <PageHeader kicker="Superadmin" title="Reels" sub="Short learning videos students see in Reels. Upload new ones, link them to a lesson or practice set, and see which ones students finish. Hidden reels stay here and can be shown again.">
         <UploadReelDialog onDone={refresh} />
       </PageHeader>
+      <Tabs defaultValue="manage">
+        <TabsList className="mb-4">
+          <TabsTrigger value="manage" className="min-h-10 px-4" data-testid="tab-reels-manage">Manage</TabsTrigger>
+          <TabsTrigger value="analytics" className="min-h-10 px-4" data-testid="tab-reels-analytics">Analytics</TabsTrigger>
+        </TabsList>
+        <TabsContent value="analytics"><ReelAnalytics /></TabsContent>
+        <TabsContent value="manage">
       {list.isLoading ? <CardSkeletons n={3} h="h-24" />
         : list.isError ? <ErrorPanel error={list.error} onRetry={() => void list.refetch()} />
         : !list.data?.reels.length ? <Empty title="No reels yet" body="Upload the first reel. Students will see it in Reels straight away." />
@@ -61,6 +72,12 @@ export default function SuperadminReelsPage() {
                       {reel.hidden && <Badge variant="secondary"><EyeOff className="mr-1 h-3 w-3" aria-hidden="true" />Hidden from students</Badge>}
                       <Badge variant="outline">{reelLanguageLabel(reel.language)}</Badge>
                       <Badge variant="outline">{reel.category === 'educational' ? 'Educational' : 'Motivational'}</Badge>
+                      {reel.linkedResource && (
+                        <Badge variant="outline" className="max-w-full gap-1" title={`Leads to ${reel.linkedResource.title}`}>
+                          {reel.linkedResource.type === 'lesson' ? <BookOpen className="h-3 w-3 flex-none" aria-hidden="true" /> : <PenLine className="h-3 w-3 flex-none" aria-hidden="true" />}
+                          <span className="truncate"><span className="sr-only">Leads to </span>{reel.linkedResource.title}</span>
+                        </Badge>
+                      )}
                       <Badge variant="outline">{reel.source === 'ai' ? 'AI' : reel.source === 'seed' ? 'Starter' : 'Uploaded'}</Badge>
                       {reel.hasVideo ? <Badge variant="outline">{formatReelDuration(reel.durationSeconds)}</Badge> : <Badge variant="destructive">Video missing</Badge>}
                       <span className="inline-flex items-center gap-1 self-center text-muted-foreground" data-testid={`text-reel-stats-${reel.id}`}>
@@ -70,10 +87,13 @@ export default function SuperadminReelsPage() {
                       <span className="self-center text-muted-foreground">{new Date(reel.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</span>
                     </div>
                   </div>
-                  <Button type="button" variant="outline" size="sm" className="flex-none" onClick={() => void setHidden(reel, !reel.hidden)} disabled={update.isPending && update.variables?.id === reel.id} aria-label={`${reel.hidden ? 'Show' : 'Hide'} ${reel.title}`} data-testid={`button-${reel.hidden ? 'show' : 'hide'}-reel-${reel.id}`}>
+                  <div className="flex flex-none flex-col gap-2 sm:flex-row">
+                  <EditReelDialog reel={reel} onDone={refresh} />
+                  <Button type="button" variant="outline" size="sm" className="min-h-11 flex-none" onClick={() => void setHidden(reel, !reel.hidden)} disabled={update.isPending && update.variables?.id === reel.id} aria-label={`${reel.hidden ? 'Show' : 'Hide'} ${reel.title}`} data-testid={`button-${reel.hidden ? 'show' : 'hide'}-reel-${reel.id}`}>
                     {reel.hidden ? <Eye className="h-4 w-4" aria-hidden="true" /> : <EyeOff className="h-4 w-4" aria-hidden="true" />}
                     <span className="ml-1.5">{reel.hidden ? 'Show' : 'Hide'}</span>
                   </Button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -83,6 +103,8 @@ export default function SuperadminReelsPage() {
             </div>
           </>
         )}
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}>
         <DialogContent className="sm:max-w-sm">

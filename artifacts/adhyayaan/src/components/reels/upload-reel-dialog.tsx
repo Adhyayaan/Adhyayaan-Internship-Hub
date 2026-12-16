@@ -9,14 +9,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { errMsg } from '@/lib/app';
 import { REEL_LANGUAGES, apiAsset } from '@/lib/reels';
+import { linkInput, type ReelLinkChoice } from '@/lib/reel-learning';
+import { ReelLinkPicker } from './reel-link-picker';
 
 const MAX_BYTES = 60 * 1024 * 1024;
-const empty = { title: '', caption: '', transcript: '', hashtags: '', language: 'en' as CreateReelInput['language'], category: 'educational' as CreateReelInput['category'] };
+const empty = { title: '', caption: '', transcript: '', hashtags: '', language: '' as CreateReelInput['language'] | '', category: 'educational' as CreateReelInput['category'] };
 
 export function UploadReelDialog({ onDone }: { onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(empty);
   const [file, setFile] = useState<File | null>(null);
+  const [link, setLink] = useState<ReelLinkChoice>(null);
+  const [ctaLabel, setCtaLabel] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const create = useCreateSuperadminReel();
@@ -27,9 +31,11 @@ export function UploadReelDialog({ onDone }: { onDone: () => void }) {
     if (!file) { setError('Choose an MP4 video.'); return; }
     if (file.type !== 'video/mp4') { setError('The video must be an MP4 file.'); return; }
     if (file.size > MAX_BYTES) { setError('The video is larger than 60 MB.'); return; }
+    const language = form.language;
+    if (!language) { setError('Choose the language the reel is spoken in.'); return; }
     setBusy(true);
     try {
-      const reel = await create.mutateAsync({ data: { ...form, hashtags: form.hashtags.split(/[\s,]+/).filter(Boolean) } });
+      const reel = await create.mutateAsync({ data: { ...form, language, hashtags: form.hashtags.split(/[\s,]+/).filter(Boolean), link: linkInput(link), ctaLabel: link && ctaLabel.trim() ? ctaLabel.trim() : null } });
       const sent = await fetch(apiAsset(`/api/superadmin/reels/${reel.id}/video`), { method: 'PUT', headers: { 'Content-Type': 'video/mp4' }, body: file, credentials: 'same-origin' });
       if (!sent.ok) {
         const body = await sent.json().catch(() => null) as { error?: string } | null;
@@ -40,6 +46,8 @@ export function UploadReelDialog({ onDone }: { onDone: () => void }) {
       onDone();
       setForm(empty);
       setFile(null);
+      setLink(null);
+      setCtaLabel('');
       setOpen(false);
     } catch (err) {
       setError(errMsg(err));
@@ -66,9 +74,9 @@ export function UploadReelDialog({ onDone }: { onDone: () => void }) {
           <div className="grid gap-1.5"><Label htmlFor="reel-caption">Caption</Label><Input id="reel-caption" maxLength={300} {...field('caption')} /></div>
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-1.5">
-              <Label htmlFor="reel-language">Language</Label>
-              <Select value={form.language} onValueChange={(v) => setForm({ ...form, language: v as CreateReelInput['language'] })}>
-                <SelectTrigger id="reel-language"><SelectValue /></SelectTrigger>
+              <Label htmlFor="reel-language">Language <span className="text-destructive" aria-hidden="true">*</span></Label>
+              <Select value={form.language} onValueChange={(v) => setForm({ ...form, language: v as CreateReelInput['language'] })} required>
+                <SelectTrigger id="reel-language" aria-required="true" data-testid="select-reel-language"><SelectValue placeholder="Choose" /></SelectTrigger>
                 <SelectContent>{REEL_LANGUAGES.filter((l) => l.code !== 'all').map((l) => <SelectItem key={l.code} value={l.code}>{l.label}</SelectItem>)}</SelectContent>
               </Select>
             </div>
@@ -81,6 +89,7 @@ export function UploadReelDialog({ onDone }: { onDone: () => void }) {
             </div>
           </div>
           <div className="grid gap-1.5"><Label htmlFor="reel-tags">Hashtags</Label><Input id="reel-tags" placeholder="#fieldwork #ethics" {...field('hashtags')} /></div>
+          <ReelLinkPicker value={link} onChange={setLink} ctaLabel={ctaLabel} onCtaLabelChange={setCtaLabel} />
           <div className="grid gap-1.5"><Label htmlFor="reel-transcript">Transcript</Label><Textarea id="reel-transcript" rows={5} maxLength={4000} required value={form.transcript} onChange={(e) => setForm({ ...form, transcript: e.target.value })} /></div>
           {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
         </form>

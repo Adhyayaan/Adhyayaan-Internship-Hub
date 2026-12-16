@@ -16,6 +16,7 @@ import { BlockError, Delta, EmptyBlock, KpiCard, KpiSkeleton, Panel, Segmented, 
 import { PaceChart, PeriodHoursChart, PlanDonut } from '@/components/dashboard/charts';
 import { WelcomeBanner } from '@/components/dashboard/welcome';
 import { StudyBookFeature } from '@/components/dashboard/study-feature';
+import { LearnedTodayBanner } from '@/components/dashboard/learned-today-banner';
 import { ProfileNudge } from '@/components/learning-profile/nudge';
 import { CourseMatches } from '@/components/learning-profile/course-matches';
 import { ActivityHeatmap, AssignmentList, ConceptList, ModuleScheduleTable, RecommendationList, moduleRows } from '@/components/dashboard/insights';
@@ -114,6 +115,7 @@ function Body({ d, e, today, period }: { d: DashboardData; e?: Enrollment; today
       <>
         {assessment}
         {/* With no internship yet, choosing one is the next step, so the profile-based suggestions lead. */}
+        {d.user && <LearnedTodayBanner />}
         {d.user ? <CourseMatches /> : (
           <Panel title="No pathway yet" sub="Join an internship to track module progress, practical hours and your study schedule here." testId="section-progress">
             <Button asChild className="min-h-11" data-testid="button-progress-explore"><Link href="/explore">Explore internships</Link></Button>
@@ -134,6 +136,7 @@ function Body({ d, e, today, period }: { d: DashboardData; e?: Enrollment; today
     <>
       {assessment}
       <StudyBookFeature courseId={e.course.id} courseTitle={e.course.title} upNext={upNext ? `Module ${upNext.n} · ${upNext.title}` : undefined} />
+      {d.user && <LearnedTodayBanner />}
       <section aria-label="Key numbers" data-testid="section-progress">
         <Kpis e={e} logs={logs} logsState={logsQ} scored={scored} practiceLoading={practiceQ.isLoading} today={today} period={period} />
       </section>

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { ReelCategory } from './reelCategory';
+import type { ReelLinkedResource } from './reelLinkedResource';
 import type { ReelSource } from './reelSource';
 
 export interface Reel {
@@ -36,4 +37,8 @@ export interface Reel {
   commentCount: number;
   likedByMe: boolean;
   savedByMe: boolean;
+  /** The lesson or practice set this reel leads to, or null */
+  linkedResource: ReelLinkedResource | null;
+  /** This viewer finished the reel at least once */
+  isWatched: boolean;
 }
