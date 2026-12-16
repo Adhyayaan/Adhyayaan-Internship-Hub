@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pause, Play, Plus } from 'lucide-react';
+import { Pause, Play, Plus, Settings2 } from 'lucide-react';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { bit, candidates, type Level } from '@/lib/sudoku/engine';
 import {
@@ -14,7 +15,7 @@ import { GameSummaryModal } from './GameSummaryModal';
 import { NumberPadControls } from './NumberPadControls';
 import { SudokuGrid } from './SudokuGrid';
 import type { CellView } from './SudokuCell';
-import { CoachTip, GameTutorial, LearnBar, useGameTutorial, type TutorialStep } from '../GameTutorial';
+import { GameTutorial, LearnBar, useGameTutorial, type TutorialStep } from '../GameTutorial';
 
 const STEPS: TutorialStep[] = [
   { title: 'Fill the empty squares', body: <p>Use the digits <strong>1 to 9</strong> once in every row, every column, and every outlined 3 × 3 box. The printed numbers are your clues and stay in place.</p> },
@@ -40,11 +41,12 @@ export function SudokuGameContainer({ onGameOver }: { onGameOver?: (r: GameOverR
   const [summary, setSummary] = useState<GameOverReport | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [confirmLevel, setConfirmLevel] = useState<Level | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   /* ---------------- Timer: elapsed time is kept in the state; `startedAt` marks the running stretch. ---------------- */
   const gameRef = useRef(game);
   gameRef.current = game;
-  const running = game.status === 'playing' && !paused && !tutorial.open;
+  const running = game.status === 'playing' && !paused && !tutorial.open && !settingsOpen && !confirmLevel;
   const startedAt = useRef<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -137,7 +139,7 @@ export function SudokuGameContainer({ onGameOver }: { onGameOver?: (r: GameOverR
   keyRef.current = (e) => {
     const t = e.target instanceof Element ? e.target : null;
     if (t?.closest('input, textarea, select, [role="dialog"], [role="alertdialog"], [contenteditable="true"]')) return;
-    if (summaryOpen || confirmLevel || tutorial.open) return;
+    if (summaryOpen || confirmLevel || tutorial.open || settingsOpen) return;
     const k = e.key;
     if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z') { e.preventDefault(); act(e.shiftKey ? redo : undo); return; }
     if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'y') { e.preventDefault(); act(redo); return; }
@@ -212,27 +214,31 @@ export function SudokuGameContainer({ onGameOver }: { onGameOver?: (r: GameOverR
           aria-label={paused ? 'Resume (P)' : 'Pause (P)'} data-testid="button-sudoku-pause">
           {paused ? <Play /> : <Pause />}
         </Button>
+        <Button variant="outline" size="icon" className="h-11 w-11 shrink-0 rounded-full" onClick={() => setSettingsOpen(true)}
+          aria-label="Puzzle settings" aria-haspopup="dialog"><Settings2 /></Button>
       </section>
 
       <div className="sd-board">
         <SudokuGrid cells={cells} paused={paused} selected={selected} onSelect={(i) => { if (!paused) setSelected(i); }} onResume={() => setPaused(false)} />
       </div>
 
-      <p className="sd-message" aria-live="polite" data-testid="sudoku-message">{message || (notesMode ? 'Notes mode: numbers go in as small pencil marks.' : 'Select a square, then pick a number.')}</p>
+      <p className="sd-message" aria-live="polite" data-testid="sudoku-message">{message || (notesMode ? 'Notes mode is on.' : tutorial.bar.tips && playing && !paused ? tip : 'Select a square, then pick a number.')}</p>
 
       <div className="sd-controls">
-        {tutorial.bar.tips && playing && !paused && <CoachTip>{tip}</CoachTip>}
         <NumberPadControls remaining={left} notesMode={notesMode} canUndo={game.past.length > 0 && playing} canRedo={game.future.length > 0 && playing}
           canErase={canErase && playing} hintsLeft={HINT_LIMIT - game.hints} disabled={!playing || paused}
           onDigit={enter} onUndo={() => act(undo)} onRedo={() => act(redo)} onErase={eraseSelected} onToggleNotes={() => setNotesMode((m) => !m)} onHint={hint} />
       </div>
 
-      <section className="sd-settings ink-card space-y-4 p-4" aria-label="Puzzle settings">
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+      <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
+        <DialogHeader><DialogTitle>Puzzle settings</DialogTitle><DialogDescription>Choose a difficulty or change the mistake limit.</DialogDescription></DialogHeader>
+        <section className="space-y-4" aria-label="Puzzle settings">
         <fieldset>
           <legend className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">Difficulty</legend>
           <div role="radiogroup" aria-label="Difficulty" className="grid grid-cols-4 gap-1.5">
             {LEVELS.map((l) => (
-              <button key={l.id} type="button" role="radio" aria-checked={game.level === l.id} onClick={() => chooseLevel(l.id)} data-testid={`button-level-${l.id}`}
+              <button key={l.id} type="button" role="radio" aria-checked={game.level === l.id} onClick={() => { setSettingsOpen(false); chooseLevel(l.id); }} data-testid={`button-level-${l.id}`}
                 className={`min-h-11 rounded-xl border px-1 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${game.level === l.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:border-primary/40'}`}>
                 {l.label}
               </button>
@@ -246,11 +252,13 @@ export function SudokuGameContainer({ onGameOver }: { onGameOver?: (r: GameOverR
           </span>
           <Switch checked={game.mode === 'limit'} onCheckedChange={setMode} disabled={!playing || (game.mode === 'zen' && game.mistakes >= MISTAKE_LIMIT)} data-testid="switch-mistake-limit" />
         </label>
-        <Button variant="outline" className="min-h-11 w-full" onClick={() => requestNew(game.level)} data-testid="button-sudoku-new">
+        <Button variant="outline" className="min-h-11 w-full" onClick={() => { setSettingsOpen(false); requestNew(game.level); }} data-testid="button-sudoku-new">
           <Plus />New puzzle
         </Button>
         <p className="hidden text-xs text-muted-foreground lg:block">Keys: arrows move, 1–9 fill in, N notes, Backspace erases, Ctrl+Z undo, Ctrl+Y redo, P pause.</p>
-      </section>
+        </section>
+      </DialogContent>
+      </Dialog>
 
       <GameSummaryModal report={summary} mode={game.mode} open={summaryOpen} onOpenChange={setSummaryOpen} onNew={() => start(game.level)} />
 

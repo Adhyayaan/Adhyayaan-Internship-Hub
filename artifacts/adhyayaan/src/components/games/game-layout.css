@@ -1,0 +1,188 @@
+.game-viewport {
+  height: 100dvh;
+  overflow: hidden;
+  background: hsl(var(--background));
+}
+
+.game-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-inline: max(.75rem, env(safe-area-inset-left)) max(.75rem, env(safe-area-inset-right));
+  padding-bottom: max(.5rem, env(safe-area-inset-bottom));
+}
+
+.game-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: .75rem;
+  min-height: 3.25rem;
+  padding-top: env(safe-area-inset-top);
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.game-header h1 { font-size: clamp(1.25rem, 4.5vw, 1.9rem); line-height: 1.15; }
+.game-back {
+  display: inline-flex;
+  min-height: 2.75rem;
+  flex: none;
+  align-items: center;
+  gap: .35rem;
+  padding-inline: .5rem;
+  border-radius: .6rem;
+  color: hsl(var(--muted-foreground));
+  font-size: .875rem;
+  font-weight: 600;
+}
+.game-back:hover { background: hsl(var(--secondary)); color: hsl(var(--primary)); }
+.game-back:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+
+.game-content {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  margin-inline: auto;
+  padding: .5rem 2px .25rem;
+  container-type: size;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: auto;
+}
+.game-frame-stroop .game-content, .game-frame-memory-matrix .game-content { max-width: 42rem; }
+.game-frame-math-sprint .game-content, .game-frame-nback .game-content { max-width: 38rem; }
+.game-content .game-learn-bar { gap: .35rem; margin-bottom: .5rem; }
+.game-content .game-learn-bar > :is(button,label) { gap: .35rem; padding-inline: .55rem; font-size: .8rem; }
+.game-content .game-coach { padding: .35rem .55rem; font-size: .75rem; line-height: 1.35; }
+.game-content .game-coach svg { width: .85rem; height: .85rem; }
+.game-content .game-settings { display: grid; align-items: start; gap: .7rem; padding: .85rem; }
+.game-content .game-settings label { min-height: 2.9rem; }
+.game-content .game-round-header { padding: .45rem .75rem; }
+
+/* Board sizes reserve room for scores, feedback, and controls within the playable height. */
+.game-content .cg-layout, .game-content .sd-layout { gap: .4rem; }
+.game-content .cg-layout:not(.cg-setup) { grid-template-areas: "top" "board" "bottom" "status" "controls"; }
+.game-content .cg-board .cb-wrap {
+  min-width: 0;
+  max-width: min(100%, 31rem, max(11rem, calc(100cqh - 19.25rem)));
+}
+.game-content .cp-card { min-height: 2.35rem; gap: .45rem; padding: .25rem .5rem; border-radius: .65rem; }
+.game-content .cp-clock { min-width: 3.8rem; padding: .25rem .35rem; font-size: .95rem; }
+.game-content .cs-status { padding: .3rem .55rem; font-size: .85rem; }
+.game-content .cg-status .game-coach { margin-top: .25rem; }
+.game-content .cg-setup .cg-status { max-width: 28rem; width: 100%; margin-inline: auto; padding: .75rem; }
+.game-content .cg-setup .cg-status h2 { margin-bottom: .65rem; }
+.game-content .cg-setup .game-chess-setup-form { gap: .65rem; }
+.game-chess-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; }
+.game-chess-actions button { min-height: 2.75rem; gap: .25rem; padding-inline: .25rem; font-size: .75rem; }
+.game-chess-actions button > svg { width: .875rem; height: .875rem; }
+
+.game-content .sd-layout { grid-template-areas: "bar" "board" "message" "controls"; }
+.game-content .sd-grid-wrap { max-width: min(100%, 30rem, max(12rem, calc(100cqh - 16.75rem))); }
+.game-content .sd-bar { gap: .35rem; padding: .3rem .5rem; }
+.game-content .sd-bar .sd-time { font-size: 1.2rem; }
+.game-content .sd-bar p { line-height: 1.2; }
+.game-content .sd-message { min-height: 2rem; margin: 0; font-size: .75rem; line-height: 1.35; }
+.game-content .sd-controls { gap: .4rem; }
+.game-content .sd-action, .game-content .sd-digit { min-height: 2.75rem; }
+.game-content .sd-action svg { width: .95rem; height: .95rem; }
+.game-content .sd-pad { grid-template-columns: repeat(9,minmax(0,1fr)); gap: .2rem; }
+.game-content .sd-digit-n { font-size: 1.2rem; }
+
+.game-content .nb-arena { gap: .45rem; }
+.game-content .nb-stage { width: min(100%, 23rem, max(9rem, calc(100cqh - 20rem))); min-width: 0; }
+.game-content .nb-status { min-height: 0; font-size: .8rem; }
+.game-content .nb-match { min-height: 3.4rem; gap: .05rem; font-size: .85rem; }
+.game-content .nb-match svg { width: 1.05rem; height: 1.05rem; }
+.game-content .nb-match-note { min-height: .65rem; font-size: .65rem; }
+
+.game-matrix-round, .game-stroop-round, .game-math-round { display: grid; gap: .5rem; }
+.game-content .game-matrix-board { max-width: min(100%, 29rem, max(10rem, calc(100cqh - 13.5rem))); }
+.game-matrix-actions > span { font-size: .75rem; }
+.game-matrix-actions button { padding-inline: .65rem; }
+.game-content .stroop-stimulus { min-height: clamp(6.5rem, 30cqh, 14rem); }
+.game-content .game-stroop-pad button { min-height: 3rem; }
+.game-content .game-math-equation { min-height: clamp(5.75rem, 24cqh, 12rem); padding-block: .5rem; gap: .35rem; }
+.game-math-round { align-content: start; min-height: min(100cqh, 36rem); grid-template-rows: auto auto auto auto 1fr; }
+.game-math-pad { align-self: end; }
+.game-content .game-math-settings { gap: .5rem; padding: .65rem; }
+.game-content .game-math-settings fieldset { gap: .35rem; }
+.game-content .game-math-settings legend { margin-bottom: .35rem; }
+.game-math-compact-options { display: none; }
+
+@media (max-height: 620px) and (max-width: 360px) {
+  .game-content .game-math-wide-options { display: none; }
+  .game-math-compact-options { display: grid; gap: .5rem; }
+  .game-math-compact-options label { display: grid; gap: .2rem; font-size: .8rem; font-weight: 600; color: hsl(var(--primary)); }
+  .game-math-compact-options select {
+    min-height: 2.75rem;
+    width: 100%;
+    padding-inline: .55rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: .6rem;
+    background: hsl(var(--card));
+    color: hsl(var(--foreground));
+  }
+  .game-content .game-math-round { gap: .3rem; }
+  .game-content .game-math-equation { min-height: 5.5rem; }
+  .game-content .game-math-pad button { min-height: 2.75rem; }
+  .game-content .game-matrix-board { max-width: min(100%, max(10rem, calc(100cqh - 14.75rem))); }
+}
+
+@media (min-width: 750px) {
+  .game-content .cg-layout:not(.cg-setup), .game-content .sd-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+    grid-template-rows: auto auto auto 1fr;
+    gap: .65rem 1rem;
+  }
+  .game-content .cg-layout:not(.cg-setup) { grid-template-areas: "board top" "board bottom" "board status" "board controls"; }
+  .game-content .sd-layout { grid-template-areas: "board bar" "board message" "board controls" "board ."; }
+  .game-content .cg-board .cb-wrap, .game-content .sd-grid-wrap {
+    max-width: min(100%, 36rem, max(12rem, calc(100cqh - 4rem)));
+  }
+  .game-content .cg-controls { align-self: start; }
+  .game-content .cg-setup { grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: "status"; }
+  .game-content .cg-setup .cg-board { display: none; }
+}
+
+@media (max-height: 520px) and (min-width: 600px) {
+  .game-frame .game-content { max-width: 52rem; }
+  .game-content .game-learn-bar { margin-bottom: .25rem; }
+  .game-content .cg-layout:not(.cg-setup), .game-content .sd-layout {
+    grid-template-columns: minmax(0,1fr) minmax(15rem,1fr);
+    grid-template-rows: auto auto auto 1fr;
+  }
+  .game-content .cg-layout:not(.cg-setup) { grid-template-areas: "board top" "board bottom" "board status" "board controls"; }
+  .game-content .sd-layout { grid-template-areas: "board bar" "board message" "board controls" "board ."; }
+  .game-content .cg-board .cb-wrap, .game-content .sd-grid-wrap { max-width: min(100%, max(10rem, calc(100cqh - 3.75rem))); }
+  .game-content .cg-setup .cg-status { max-width: 38rem; }
+  .game-content .game-settings { gap: .45rem; padding: .5rem; }
+  .game-content .game-matrix-round, .game-content .nb-arena {
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    grid-template-rows: auto auto auto auto 1fr;
+    align-items: start;
+  }
+  .game-matrix-round > :is(.game-round-header, .game-matrix-phase, .game-matrix-actions, .game-matrix-tip) { grid-column: 2; }
+  .game-content .game-matrix-board { grid-column: 1; grid-row: 1 / -1; max-width: min(100%, 24rem, 100cqh); }
+  .game-content .nb-arena { display: grid; }
+  .game-content .nb-arena > :not(.nb-stage) { grid-column: 2; }
+  .game-content .nb-stage { grid-column: 1; grid-row: 1 / 6; width: min(100%, max(7rem, calc(100cqh - 4rem))); }
+  .game-math-round {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    min-height: 0;
+    align-items: start;
+  }
+  .game-math-round > :not(.game-math-pad) { grid-column: 1; }
+  .game-math-pad { grid-column: 2; grid-row: 1 / 5; align-self: start; }
+  .game-math-pad button { min-height: 2.75rem; }
+  .game-stroop-round { grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: center; }
+  .game-stroop-round > .game-round-header { grid-column: 1 / -1; }
+  .game-stroop-round > .game-stroop-word { grid-column: 1; }
+  .game-stroop-round > .game-stroop-pad { grid-column: 2; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .game-content .game-math-settings { grid-template-columns: 1fr 1fr; gap: .35rem .65rem; }
+  .game-math-settings > .game-coach { grid-column: 1; }
+  .game-math-settings > button { grid-column: 2; align-self: end; }
+}

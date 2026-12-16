@@ -20,6 +20,8 @@ import StudyPage from '@/pages/study';
 import ReelsPage from '@/pages/reels';
 import GamesPage from '@/pages/games';
 import StroopPage from '@/pages/games-stroop';
+import MemoryMatrixPage from '@/pages/games-memory-matrix';
+import MathSprintPage from '@/pages/games-math-sprint';
 import ChessPage from '@/pages/games-chess';
 import SudokuPage from '@/pages/games-sudoku';
 import NBackPage from '@/pages/games-nback';
@@ -123,6 +125,8 @@ function Router() {
           <Route path="/games/sudoku" component={SudokuPage} />
           <Route path="/games/n-back" component={NBackPage} />
           <Route path="/games/stroop" component={StroopPage} />
+          <Route path="/games/memory-matrix" component={MemoryMatrixPage} />
+          <Route path="/games/math-sprint" component={MathSprintPage} />
           <Route path="/games" component={GamesPage} />
           <Route path="/study/:courseId/:lessonId" component={StudyPage} />
           <Route path="/study/:courseId" component={StudyPage} />

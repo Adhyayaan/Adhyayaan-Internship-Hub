@@ -114,6 +114,8 @@ export function Shell({ children }: { children: ReactNode }) {
     };
   }, []);
   const showMobileNav = mobileNavVisible && !mobileFormFocused;
+  if (/^\/games\/[^/]+\/?$/.test(loc)) return <main className="game-viewport">{children}</main>;
+
   return (
     <div className="min-h-[100dvh] md:flex">
       {user && <NotificationRealtimeSync />}

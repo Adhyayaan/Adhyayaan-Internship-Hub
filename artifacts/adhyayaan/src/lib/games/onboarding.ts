@@ -1,5 +1,5 @@
 /** Remembers, per game, whether the player has seen the lesson and whether beginner tips are on. */
-export type GameId = 'chess' | 'sudoku' | 'nback' | 'stroop';
+export type GameId = 'chess' | 'sudoku' | 'nback' | 'stroop' | 'memory-matrix' | 'math-sprint';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const key = (game: GameId) => `adhyayaan.games.${game}.onboarding`;
 export type Onboarding = { seen: boolean; tips: boolean };

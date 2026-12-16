@@ -158,8 +158,8 @@ export function StroopGameContainer({ onGameOver }: { onGameOver?: (result: Game
       {!running && <LearnBar {...tutorial.bar} />}
       <GameTutorial title="Learn Stroop" steps={LESSON} open={tutorial.open} onOpenChange={tutorial.onOpenChange} onFinish={tutorial.onFinish} finishLabel="Choose a mode" />
       {trial ? (
-        <section ref={arena} tabIndex={-1} aria-label="Stroop round" className="space-y-3 outline-none">
-          <header className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-3">
+        <section ref={arena} tabIndex={-1} aria-label="Stroop round" className="game-stroop-round outline-none">
+          <header className="game-round-header flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-3">
             <div>
               <p className="text-xs text-muted-foreground">{MODE_LABELS[mode]}</p>
               <p className="font-semibold tabular-nums text-primary" data-testid="stroop-progress">
@@ -172,15 +172,14 @@ export function StroopGameContainer({ onGameOver }: { onGameOver?: (result: Game
           </header>
           <StimulusWordCard trial={trial} feedback={feedback} />
           <ColorResponsePad locked={feedback !== null} onAnswer={answer} />
-          <p role="status" className={`min-h-6 text-center text-sm ${feedback === 'wrong' ? 'text-destructive' : 'text-muted-foreground'}`}>
+          <p role="status" className={`game-stroop-feedback min-h-6 text-center text-sm ${feedback === 'wrong' ? 'text-destructive' : 'text-muted-foreground'}`}>
             {feedback === 'wrong' ? `Wrong color. ${mode === 'blitz' ? '1 second lost.' : '1 second added.'}`
-              : feedback === 'correct' ? 'Correct' : ''}
+              : feedback === 'correct' ? 'Correct' : tutorial.bar.tips ? (trial.rule === 'ink' ? 'Look at the color of the letters.' : 'Choose the color that the word names.') : ''}
           </p>
-          {tutorial.bar.tips && <CoachTip>{trial.rule === 'ink' ? 'Look at the color of the letters.' : 'The rule has switched. Choose the color the word names.'}</CoachTip>}
-          <Button variant="ghost" onClick={endRound}>Quit round</Button>
+          <Button variant="ghost" className="game-stroop-quit min-h-11 justify-self-start" onClick={endRound}>Quit round</Button>
         </section>
       ) : (
-        <section className="ink-card space-y-5 p-4 sm:p-6" aria-label="Stroop settings">
+        <section className="game-settings ink-card" aria-label="Stroop settings">
           <fieldset className="grid gap-2 sm:grid-cols-2">
             <legend className="mb-2 text-sm font-semibold text-primary">Game mode</legend>
             {(['blitz', 'precision'] as const).map((option) => (

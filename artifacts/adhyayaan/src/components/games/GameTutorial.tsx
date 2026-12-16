@@ -69,7 +69,7 @@ export function GameTutorial({ title, steps, open, onOpenChange, onFinish, finis
 /** "How to play" button and the beginner-tips switch, shown above each game. */
 export function LearnBar({ tips, onTips, onLearn, tipsLabel = 'Beginner tips' }: { tips: boolean; onTips: (on: boolean) => void; onLearn: () => void; tipsLabel?: string }) {
   return (
-    <div className="mb-4 flex flex-wrap gap-2">
+    <div className="game-learn-bar mb-4 flex flex-wrap gap-2">
       <Button variant="outline" className="min-h-11 rounded-full" onClick={onLearn} data-testid="button-how-to-play"><GraduationCap />How to play</Button>
       <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-3 text-sm">
         <Lightbulb className="h-4 w-4 text-[hsl(var(--turmeric))]" aria-hidden="true" />
@@ -83,7 +83,7 @@ export function LearnBar({ tips, onTips, onLearn, tipsLabel = 'Beginner tips' }:
 /** A tip from the coach, shown during play. */
 export function CoachTip({ children, tone = 'tip' }: { children: ReactNode; tone?: 'tip' | 'warn' | 'good' }) {
   return (
-    <p className={`flex items-start gap-2 rounded-xl border p-3 text-sm leading-relaxed ${tone === 'warn' ? 'border-destructive/25 bg-destructive/5' : 'border-border bg-secondary/50'}`} role="status" data-testid="coach-tip">
+    <p className={`game-coach flex items-start gap-2 rounded-xl border p-3 text-sm leading-relaxed ${tone === 'warn' ? 'border-destructive/25 bg-destructive/5' : 'border-border bg-secondary/50'}`} role="status" data-testid="coach-tip">
       <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
       <span>{children}</span>
     </p>
