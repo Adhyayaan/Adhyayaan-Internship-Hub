@@ -378,15 +378,28 @@ export interface NotificationList {
 
 export interface NotificationPreferences {
   browserNotificationsEnabled: boolean;
+  logNoteEmailEnabled: boolean;
 }
 
+/**
+ * Send one or both settings; a setting left out keeps its saved value.
+ */
 export interface NotificationPreferencesInput {
-  browserNotificationsEnabled: boolean;
+  browserNotificationsEnabled?: boolean;
+  logNoteEmailEnabled?: boolean;
 }
 
 export interface MarkNotificationsReadResult {
   /** @minimum 0 */
   updatedCount: number;
+}
+
+export interface LogbookNotesReadInput {
+  /**
+     * @minItems 1
+     * @maxItems 1000
+     */
+  noteIds: string[];
 }
 
 export interface NotificationAnnouncementInput {

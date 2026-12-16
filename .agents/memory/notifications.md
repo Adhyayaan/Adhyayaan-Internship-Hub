@@ -3,7 +3,7 @@ name: Notification scope
 description: User-approved notification categories and delivery channels for Adhyayaan.
 ---
 
-The in-app inbox is the primary notification channel for students, Guides, and Superadmins. Browser notifications are optional and must respect both the saved preference and browser permission. Email is limited to account emails and the JobHunt weekly digest (Mondays from 08:00 IST, production only, only for learners who turn on the separate "Weekly email" switch in their JobHunt profile (deadline reminders alone never subscribe anyone), sent only when a saved or tracked notice opens or closes in the next 7 days). Ask before adding other email types.
+The in-app inbox is the primary notification channel for students, Guides, and Superadmins. Browser notifications are optional and must respect both the saved preference and browser permission. Email is limited to account emails and the JobHunt weekly digest (Mondays from 08:00 IST, production only, only for learners who turn on the separate "Weekly email" switch in their JobHunt profile (deadline reminders alone never subscribe anyone), sent only when a saved or tracked notice opens or closes in the next 7 days). The user also approved a daily guide-notes email (from 18:00 IST, production only, students who turn on the separate "Email me unread guide notes" switch in notification settings, listing guide-note notifications still unread; the logbook marks read only the notifications for notes its timeline shows). Ask before adding other email types.
 
 Approved events include:
 - Students: Guide assignment changes, messages and learning questions, project assignments and deadlines, submissions and reviews, logbook/reflection updates, pacing reminders, and announcements.

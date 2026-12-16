@@ -16,10 +16,11 @@ process.env.AI_INTEGRATIONS_OPENAI_BASE_URL = "http://127.0.0.1:1";
 process.env.AI_INTEGRATIONS_OPENAI_API_KEY = "test-config";
 
 await (await import("../src/lib/content-loader")).loadContentFromDatabase();
-const [{ default: app }, schema, { hashPassword, createSession }, { and, eq, inArray }, { courses }] = await Promise.all([
+const [{ default: app }, schema, { hashPassword, createSession }, { and, eq, inArray, isNull }, { courses }] = await Promise.all([
   import("../src/app"), import("@workspace/db"), import("../src/lib/auth"), import("drizzle-orm"), import("../src/lib/catalog"),
 ]);
-const { db, pool, learners, enrollments, internshipGuides, workLogs, workLogNotes, userNotifications } = schema;
+const { db, pool, learners, enrollments, internshipGuides, workLogs, workLogNotes, userNotifications, userNotificationPreferences } = schema;
+const { sendLogNoteDigests } = await import("../src/lib/logbook-note-digest");
 
 type Note = { id: string; body: string; authorId: string | null; authorName: string };
 
@@ -132,6 +133,100 @@ test("guides leave notes on an assigned learner's logbook and the learner is not
     await db.update(enrollments).set({ guideId: otherGuide.id }).where(eq(enrollments.id, enrollmentId));
     await expected(await addNote("Still here?"), 404);
     assert.equal((await studentLog()).notes.length, 20);
+  });
+
+  await t.test("the guide-notes email is off by default and can be changed without touching browser notifications", async () => {
+    const prefs = async () => (await (await expected(await call("/notifications/preferences", student.cookie), 200)).json()) as Record<string, boolean>;
+    assert.deepEqual(await prefs(), { browserNotificationsEnabled: false, logNoteEmailEnabled: false });
+    await expected(await call("/notifications/preferences", student.cookie, { method: "PUT", json: { logNoteEmailEnabled: true } }), 200);
+    assert.deepEqual(await prefs(), { browserNotificationsEnabled: false, logNoteEmailEnabled: true });
+    await expected(await call("/notifications/preferences", student.cookie, { method: "PUT", json: { browserNotificationsEnabled: true } }), 200);
+    assert.deepEqual(await prefs(), { browserNotificationsEnabled: true, logNoteEmailEnabled: true }, "older pages that send only the browser setting keep the email choice");
+    await expected(await call("/notifications/preferences", student.cookie, { method: "PUT", json: {} }), 400);
+    await expected(await call("/notifications/preferences", student.cookie, { method: "PUT", json: { logNoteEmailEnabled: "yes" } }), 400);
+  });
+
+  await t.test("the daily digest emails unread guide notes once, and skips read ones", async () => {
+    const [unread] = await db.select().from(userNotifications).where(and(eq(userNotifications.recipientId, student.id), eq(userNotifications.type, "logbook_note")));
+    assert.ok(unread && !unread.readAt, "one unread guide-note notification is left from the earlier steps");
+    // 18:00 IST is 12:30 UTC: run the first digest due after the note was written.
+    const cutoff = new Date(unread.createdAt); cutoff.setUTCHours(12, 30, 0, 0);
+    if (cutoff < unread.createdAt) cutoff.setUTCDate(cutoff.getUTCDate() + 1);
+    const at = new Date(cutoff.getTime() + 10 * 60_000);
+
+    const realFetch = globalThis.fetch;
+    const sent: { to: string[]; subject: string; key: string | undefined }[] = [];
+    globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (!String(url).startsWith("https://api.resend.com/")) return realFetch(url, init);
+      sent.push({ ...JSON.parse(String(init!.body)), key: (init!.headers as Record<string, string>)["Idempotency-Key"] });
+      return new Response(JSON.stringify({ id: `email-${sent.length}` }), { status: 200 });
+    }) as typeof fetch;
+    process.env.RESEND_API_KEY = "test-key";
+    process.env.MAIL_FROM = "Adhyayaan <test@example.test>";
+    try {
+      await db.insert(userNotificationPreferences).values({ userId: guide.id, logNoteEmailEnabled: true }); // not a student: never emailed
+      assert.equal(await sendLogNoteDigests(at), 1);
+      assert.equal(sent.length, 1);
+      assert.deepEqual(sent[0]!.to, [`${student.id}@example.test`]);
+      assert.equal(sent[0]!.subject, "You have 1 unread note from your guide");
+      assert.equal(sent[0]!.key, `logbook-notes-digest/${student.id}/${at.toISOString().slice(0, 10)}`);
+
+      assert.equal(await sendLogNoteDigests(new Date(at.getTime() + 30 * 60_000)), 0, "a later sweep the same day sends nothing");
+      assert.equal(sent.length, 1);
+
+      // A new day with the note now read: nothing to send.
+      await db.update(userNotifications).set({ readAt: new Date() }).where(eq(userNotifications.id, unread.id));
+      await db.update(userNotificationPreferences).set({ logNoteDigestDay: null }).where(eq(userNotificationPreferences.userId, student.id));
+      assert.equal(await sendLogNoteDigests(at), 0);
+      assert.equal(sent.length, 1);
+    } finally {
+      globalThis.fetch = realFetch;
+      delete process.env.RESEND_API_KEY;
+      delete process.env.MAIL_FROM;
+    }
+  });
+
+  await t.test("opening the logbook marks read only the guide notes it shows, including ones beyond the 50 the bell loads", async () => {
+    const shownLog = randomUUID();
+    await db.insert(workLogs).values({ id: shownLog, userId: student.id, enrollmentId, date: "2026-12-04", hours: 1, activity: "Coded the survey answers.", learning: "Codes need clear definitions." });
+    const post = async (body: string) => ((await (await expected(await call(`/guide/logs/${shownLog}/notes`, otherGuide.cookie, { method: "POST", json: { body } }), 201)).json()) as Note).id;
+    const notice = async (noteId: string) => { // the notification is written just after the note's response
+      for (let i = 0; i < 100; i++) {
+        const [row] = await db.select().from(userNotifications).where(and(eq(userNotifications.recipientId, student.id), eq(userNotifications.dedupeKey, `logbook-note:${noteId}`)));
+        if (row) return row;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      assert.fail(`no notification for note ${noteId}`);
+    };
+
+    const shown = await post("Define each code before you apply it.");
+    const shownNotice = await notice(shown);
+    await db.insert(userNotifications).values(Array.from({ length: 60 }, (_, i) => ({ id: randomUUID(), recipientId: student.id, type: "announcement", title: `Update ${i}`, createdAt: new Date(Date.now() + (i + 1) * 1000) })));
+    const inbox = (await (await expected(await call("/notifications", student.cookie), 200)).json()) as { items: { id: string }[] };
+    assert.equal(inbox.items.length, 50);
+    assert.ok(!inbox.items.some((n) => n.id === shownNotice.id), "the shown note's notification is outside the 50 the bell loads");
+
+    // The logbook loads its entries (with their notes); then the guide adds a note the student has not seen.
+    const displayed = ((await (await expected(await call("/logs", student.cookie), 200)).json()) as { notes: Note[] }[]).flatMap((log) => log.notes.map((n) => n.id));
+    assert.ok(displayed.includes(shown));
+    const unseen = await post("Add two examples for each code.");
+    await notice(unseen);
+
+    const marked = (await (await expected(await call("/notifications/logbook-notes/read", student.cookie, { method: "POST", json: { noteIds: displayed } }), 200)).json()) as { updatedCount: number };
+    assert.equal(marked.updatedCount, 1);
+    assert.ok((await notice(shown)).readAt, "the note shown on the logbook is read");
+    assert.equal((await notice(unseen)).readAt, null, "a note not yet shown stays unread");
+    const unreadOther = await db.select().from(userNotifications).where(and(eq(userNotifications.recipientId, student.id), eq(userNotifications.type, "announcement"), isNull(userNotifications.readAt)));
+    assert.equal(unreadOther.length, 60, "other notifications stay unread");
+
+    // Another learner cannot clear this learner's notifications with the note ids.
+    const other = await account("student", "Other Student");
+    assert.equal(((await (await expected(await call("/notifications/logbook-notes/read", other.cookie, { method: "POST", json: { noteIds: [unseen] } }), 200)).json()) as { updatedCount: number }).updatedCount, 0);
+    assert.equal((await notice(unseen)).readAt, null);
+
+    for (const json of [{}, { noteIds: [] }, { noteIds: ["not-a-note"] }]) {
+      await expected(await call("/notifications/logbook-notes/read", student.cookie, { method: "POST", json }), 400);
+    }
   });
 
   await t.test("deleting the entry deletes its notes", async () => {

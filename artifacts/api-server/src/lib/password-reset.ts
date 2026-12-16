@@ -301,3 +301,22 @@ export function jobhuntDigestEmail(name: string, items: { postId: string; title:
     }),
   };
 }
+
+/** Daily email of guide notes the student has not read yet. Each item is the note's bell notification: who wrote it, and the start of the note. */
+export function logbookNotesDigestEmail(name: string, notes: { title: string; body: string }[], origin: string) {
+  const shown = notes.slice(0, DIGEST_MAX_ITEMS);
+  const more = notes.length - shown.length;
+  return {
+    subject: notes.length === 1 ? "You have 1 unread note from your guide" : `You have ${notes.length} unread notes from your guide`,
+    ...accountEmail({
+      tone: "welcome", heading: "Notes from your guide", preheader: "Feedback on your logbook that you have not read yet.",
+      greeting: greetingFor(name),
+      description: "Your guide left feedback on your logbook entries. Read it in your logbook, and reply to your guide there if you have questions.",
+      stepsHeading: notes.length === 1 ? "Unread note" : "Unread notes",
+      steps: shown.map((note) => ({ title: note.title, body: note.body })),
+      action: { href: `${origin}/logbook`, label: "Open your logbook" },
+      ...(more > 0 ? { facts: [`And ${more} more in your logbook`] } : {}),
+      reason: "You received this email because you turned on “Email me unread guide notes” in your notification settings. Turn it off there to stop these emails.",
+    }),
+  };
+}

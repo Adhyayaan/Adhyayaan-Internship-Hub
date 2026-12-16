@@ -25,3 +25,27 @@ test('logNoteNotification shortens long notes', () => {
   assert.ok(n.body.endsWith('…”'));
   assert.ok(n.body.length < 200);
 });
+
+test('the guide-notes digest is due from 18:00 India time', async () => {
+  const { logNoteDigestDay } = await import('./logbook-note-rules.ts');
+  assert.equal(logNoteDigestDay(new Date('2026-12-16T12:29:00Z')), null); // 17:59 IST
+  assert.equal(logNoteDigestDay(new Date('2026-12-16T12:30:00Z')), '2026-12-16'); // 18:00 IST
+  assert.equal(logNoteDigestDay(new Date('2026-12-16T18:29:00Z')), '2026-12-16'); // 23:59 IST
+  assert.equal(logNoteDigestDay(new Date('2026-12-16T18:30:00Z')), null); // 00:00 IST next day
+});
+
+test('consecutive digests cover back-to-back windows ending at 18:00 IST, never more than 7 days back', async () => {
+  const { logNoteDigestWindow } = await import('./logbook-note-rules.ts');
+  const iso = (w) => [w.from.toISOString(), w.to.toISOString()];
+  assert.deepEqual(iso(logNoteDigestWindow('2026-12-16', null)), ['2026-12-15T12:30:00.000Z', '2026-12-16T12:30:00.000Z']);
+  assert.deepEqual(iso(logNoteDigestWindow('2026-12-16', '2026-12-15')), ['2026-12-15T12:30:00.000Z', '2026-12-16T12:30:00.000Z']);
+  assert.deepEqual(iso(logNoteDigestWindow('2026-12-16', '2026-12-13')), ['2026-12-13T12:30:00.000Z', '2026-12-16T12:30:00.000Z']); // missed days are caught up
+  assert.deepEqual(iso(logNoteDigestWindow('2026-12-16', '2026-11-01')), ['2026-12-09T12:30:00.000Z', '2026-12-16T12:30:00.000Z']);
+});
+
+test('the Resend idempotency key is stable per learner and day', async () => {
+  const { logNoteDigestKey, LOG_NOTE_DIGEST_LEASE_MS } = await import('./logbook-note-rules.ts');
+  assert.equal(logNoteDigestKey('u1', '2026-12-16'), 'logbook-notes-digest/u1/2026-12-16');
+  assert.notEqual(logNoteDigestKey('u1', '2026-12-16'), logNoteDigestKey('u1', '2026-12-17'));
+  assert.ok(LOG_NOTE_DIGEST_LEASE_MS > 15_000 && LOG_NOTE_DIGEST_LEASE_MS < 24 * 60 * 60_000);
+});

@@ -125,6 +125,7 @@ import type {
   LiveSessionInput,
   LiveUsage,
   LogInput,
+  LogbookNotesReadInput,
   LoginInput,
   MarkNotificationsReadResult,
   MeetEvent,
@@ -6526,6 +6527,91 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getMarkAllNotificationsReadMutationOptions(options), queryClient);
+    }
+
+export const getMarkLogbookNotesReadUrl = () => {
+
+
+
+
+  return `/api/notifications/logbook-notes/read`
+}
+
+/**
+ * Marks read the guide-note notifications for the notes the student's logbook has shown. Other notifications are left unread.
+ */
+export const markLogbookNotesRead = async (logbookNotesReadInput: LogbookNotesReadInput, options?: Parameters<typeof customFetch>[1]): Promise<MarkNotificationsReadResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MarkNotificationsReadResult>(getMarkLogbookNotesReadUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(logbookNotesReadInput)
+  }
+);}
+
+
+
+
+
+export const getMarkLogbookNotesReadMutationKey = () => ['markLogbookNotesRead'] as const;
+
+export const getMarkLogbookNotesReadMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markLogbookNotesRead>>, TError,MarkLogbookNotesReadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markLogbookNotesRead>>, TError,MarkLogbookNotesReadMutationVariables, TContext> => {
+
+const mutationKey = getMarkLogbookNotesReadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markLogbookNotesRead>>, MarkLogbookNotesReadMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  markLogbookNotesRead(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkLogbookNotesReadMutationResult = NonNullable<Awaited<ReturnType<typeof markLogbookNotesRead>>>
+    export type MarkLogbookNotesReadMutationBody = BodyType<LogbookNotesReadInput>
+    export type MarkLogbookNotesReadMutationError = ErrorType<unknown>
+    export type MarkLogbookNotesReadMutationVariables = {data: BodyType<LogbookNotesReadInput>}
+
+    export const useMarkLogbookNotesRead = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markLogbookNotesRead>>, TError,MarkLogbookNotesReadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markLogbookNotesRead>>,
+        TError,
+        MarkLogbookNotesReadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMarkLogbookNotesReadMutationOptions(options), queryClient);
     }
 
 export const getGetNotificationPreferencesUrl = () => {

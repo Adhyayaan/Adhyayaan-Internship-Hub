@@ -22,3 +22,37 @@ export function logNoteNotification(guideName: string, courseTitle: string, entr
     body: `${courseTitle} · ${day} entry: “${preview}”`,
   };
 }
+
+/** Links a note's bell notification to the note, so the logbook can mark read exactly the notes it shows. */
+export const logNoteDedupeKey = (noteId: string) => `logbook-note:${noteId}`;
+
+const IST_OFFSET_MS = 330 * 60_000;
+const DAY_MS = 24 * 60 * 60_000;
+/** The daily guide-notes email goes out from 18:00 India time. */
+export const LOG_NOTE_DIGEST_HOUR_IST = 18;
+/** A digest never reaches further back than this, however long ago the last one went out. */
+export const LOG_NOTE_DIGEST_LOOKBACK_DAYS = 7;
+/** A claim older than this belongs to a sender that died (sends time out after 15 seconds); well inside Resend's 24-hour key memory. */
+export const LOG_NOTE_DIGEST_LEASE_MS = 15 * 60_000;
+
+/** The India date whose digest is due, or null before 18:00 IST that day. */
+export function logNoteDigestDay(now: Date): string | null {
+  const ist = new Date(now.getTime() + IST_OFFSET_MS);
+  return ist.getUTCHours() >= LOG_NOTE_DIGEST_HOUR_IST ? ist.toISOString().slice(0, 10) : null;
+}
+
+const cutoff = (day: string) => new Date(`${day}T${String(LOG_NOTE_DIGEST_HOUR_IST).padStart(2, "0")}:00:00+05:30`);
+
+/**
+ * Which notes one day's digest covers: written after the previous digest's 18:00 cutoff, up to this one's,
+ * so consecutive digests never overlap or leave a gap. A learner's first digest covers the last 24 hours.
+ */
+export function logNoteDigestWindow(day: string, lastDay: string | null): { from: Date; to: Date } {
+  const to = cutoff(day);
+  const floor = to.getTime() - LOG_NOTE_DIGEST_LOOKBACK_DAYS * DAY_MS;
+  const from = lastDay ? Math.max(cutoff(lastDay).getTime(), floor) : to.getTime() - DAY_MS;
+  return { from: new Date(from), to };
+}
+
+/** Stable per learner and day, so Resend sends a day's digest at most once however often it is retried. */
+export const logNoteDigestKey = (userId: string, day: string) => `logbook-notes-digest/${userId}/${day}`;

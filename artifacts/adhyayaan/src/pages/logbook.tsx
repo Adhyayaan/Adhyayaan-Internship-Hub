@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearch } from 'wouter';
-import { useDeleteLog, useListEnrollments, useListLogs, getListEnrollmentsQueryKey, getListLogsQueryKey } from '@workspace/api-client-react';
+import { useDeleteLog, useListEnrollments, useListLogs, useMarkLogbookNotesRead, getListEnrollmentsQueryKey, getListLogsQueryKey, getListNotificationsQueryKey } from '@workspace/api-client-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { CardSkeletons, Empty, ErrorPanel, SignInWall } from '@/components/app/bits';
@@ -34,6 +35,23 @@ export default function Logbook() {
   const sorted = useMemo(() => sortNewestFirst(logs.data ?? []), [logs.data]);
   const totals = useMemo(() => (logs.data ? journalSummary(logs.data) : null), [logs.data]);
   const today = localToday();
+
+  // Guide notes show inline under their entries. Once the timeline shows them, clear exactly those notes' bell
+  // notifications on the server (including ones beyond the 50 the bell loads); a note that arrives later stays unread.
+  const queryClient = useQueryClient();
+  const { mutateAsync: markNotesRead } = useMarkLogbookNotesRead();
+  const notesSent = useRef(new Set<string>());
+  const shownNoteIds = useMemo(() => (enr.data?.length && logs.data && !logs.error ? logs.data.flatMap((l) => l.notes.map((n) => n.id)) : []), [enr.data, logs.data, logs.error]);
+  useEffect(() => {
+    const fresh = shownNoteIds.filter((id) => !notesSent.current.has(id));
+    if (!fresh.length) return;
+    fresh.forEach((id) => notesSent.current.add(id));
+    void (async () => {
+      let updated = 0;
+      for (let i = 0; i < fresh.length; i += 1000) updated += (await markNotesRead({ data: { noteIds: fresh.slice(i, i + 1000) } })).updatedCount; // the API takes 1000 ids a call
+      if (updated) void queryClient.invalidateQueries({ queryKey: getListNotificationsQueryKey() });
+    })().catch(() => fresh.forEach((id) => notesSent.current.delete(id))); // retried when the logbook next refreshes
+  }, [shownNoteIds, markNotesRead, queryClient]);
 
   useEffect(() => { if (!freshId) return; const t = setTimeout(() => setFreshId(null), 2600); return () => clearTimeout(t); }, [freshId]);
   // Opened from a guide-note notification: bring that entry into view once the journal has loaded.

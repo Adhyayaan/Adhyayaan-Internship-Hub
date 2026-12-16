@@ -14,6 +14,7 @@ import { partsForSitting } from "../data/learning-profile-v1";
 import { supportReviewSignals } from "./support-review";
 import { notifyUsers } from "./notifications";
 import { collectJobhuntReminders, sendJobhuntDigests } from "./jobhunt-reminders";
+import { sendLogNoteDigests } from "./logbook-note-digest";
 import { logger } from "./logger";
 
 const SWEEP_INTERVAL_MS = 30 * 60_000;
@@ -155,6 +156,7 @@ export async function runNotificationSweep(now = new Date()) {
   const created = await notifyUsers([...pacingNotifications, ...deadlineNotifications, ...assessmentReminders, ...jobhuntReminders]);
   // After in-app notifications, so email trouble never holds them up.
   await sendJobhuntDigests(now).catch((error) => logger.warn({ err: error }, "JobHunt weekly digests could not be sent"));
+  await sendLogNoteDigests(now).catch((error) => logger.warn({ err: error }, "Guide-notes daily digests could not be sent"));
   logger.info({
     checkedAt: now.toISOString(),
     pacingCandidates: pacingNotifications.length,

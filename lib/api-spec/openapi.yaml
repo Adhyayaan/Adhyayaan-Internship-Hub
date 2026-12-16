@@ -1093,6 +1093,21 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MarkNotificationsReadResult" }
+  /notifications/logbook-notes/read:
+    post:
+      operationId: markLogbookNotesRead
+      description: Marks read the guide-note notifications for the notes the student's logbook has shown. Other notifications are left unread.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LogbookNotesReadInput" }
+      responses:
+        "200":
+          description: Guide-note notifications marked as read
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MarkNotificationsReadResult" }
   /notifications/preferences:
     get:
       operationId: getNotificationPreferences
@@ -3026,20 +3041,32 @@ components:
         unreadCount: { type: integer, minimum: 0 }
     NotificationPreferences:
       type: object
-      required: [browserNotificationsEnabled]
+      required: [browserNotificationsEnabled, logNoteEmailEnabled]
       properties:
         browserNotificationsEnabled: { type: boolean }
+        logNoteEmailEnabled: { type: boolean }
     NotificationPreferencesInput:
       type: object
       additionalProperties: false
-      required: [browserNotificationsEnabled]
+      description: Send one or both settings; a setting left out keeps its saved value.
       properties:
         browserNotificationsEnabled: { type: boolean }
+        logNoteEmailEnabled: { type: boolean }
     MarkNotificationsReadResult:
       type: object
       required: [updatedCount]
       properties:
         updatedCount: { type: integer, minimum: 0 }
+    LogbookNotesReadInput:
+      type: object
+      additionalProperties: false
+      required: [noteIds]
+      properties:
+        noteIds:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items: { type: string, format: uuid }
     NotificationAnnouncementInput:
       type: object
       additionalProperties: false
