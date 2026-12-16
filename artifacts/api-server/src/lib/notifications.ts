@@ -88,3 +88,12 @@ export async function getBrowserNotificationPreference(userId: string): Promise<
     .limit(1);
   return legacy?.enabled ?? false;
 }
+
+/** Whether the learner turned on the daily email of unread guide notes. Off unless they chose it. */
+export async function getLogNoteEmailPreference(userId: string): Promise<boolean> {
+  const [row] = await db.select({ enabled: userNotificationPreferences.logNoteEmailEnabled })
+    .from(userNotificationPreferences)
+    .where(eq(userNotificationPreferences.userId, userId))
+    .limit(1);
+  return row?.enabled ?? false;
+}

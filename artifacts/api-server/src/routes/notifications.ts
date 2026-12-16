@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   db,
   learners,
@@ -14,13 +14,16 @@ import {
   GetNotificationPreferencesResponse,
   ListNotificationsResponse,
   MarkAllNotificationsReadResponse,
+  MarkLogbookNotesReadBody,
+  MarkLogbookNotesReadResponse,
   MarkNotificationReadParams,
   MarkNotificationReadResponse,
   UpdateNotificationPreferencesBody,
   UpdateNotificationPreferencesResponse,
 } from "@workspace/api-zod";
 import { requireLearner, requireSuperadmin } from "../lib/auth";
-import { getBrowserNotificationPreference, notifyUsers } from "../lib/notifications";
+import { getBrowserNotificationPreference, getLogNoteEmailPreference, notifyUsers } from "../lib/notifications";
+import { logNoteDedupeKey } from "../lib/logbook-note-rules";
 
 const router: IRouter = Router();
 router.use("/notifications", requireLearner);
@@ -111,40 +114,71 @@ router.post("/notifications/read-all", async (req, res): Promise<void> => {
   res.json(MarkAllNotificationsReadResponse.parse({ updatedCount: updated.length }));
 });
 
+// The logbook sends the notes it has shown; only those notes' bell notifications are marked read.
+router.post("/notifications/logbook-notes/read", async (req, res): Promise<void> => {
+  const parsed = MarkLogbookNotesReadBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "Send the notes shown on your logbook." }); return; }
+  const updated = await db.update(userNotifications)
+    .set({ readAt: new Date() })
+    .where(and(
+      eq(userNotifications.recipientId, req.learner!.id),
+      eq(userNotifications.type, "logbook_note"),
+      isNull(userNotifications.readAt),
+      inArray(userNotifications.dedupeKey, parsed.data.noteIds.map(logNoteDedupeKey)),
+    ))
+    .returning({ id: userNotifications.id });
+  res.json(MarkLogbookNotesReadResponse.parse({ updatedCount: updated.length }));
+});
+
 router.get("/notifications/preferences", async (req, res): Promise<void> => {
-  const browserNotificationsEnabled = await getBrowserNotificationPreference(req.learner!.id);
+  const [browserNotificationsEnabled, logNoteEmailEnabled] = await Promise.all([
+    getBrowserNotificationPreference(req.learner!.id),
+    getLogNoteEmailPreference(req.learner!.id),
+  ]);
   res.set("Cache-Control", "private, no-store");
-  res.json(GetNotificationPreferencesResponse.parse({ browserNotificationsEnabled }));
+  res.json(GetNotificationPreferencesResponse.parse({ browserNotificationsEnabled, logNoteEmailEnabled }));
 });
 
 router.put("/notifications/preferences", async (req, res): Promise<void> => {
   const parsed = UpdateNotificationPreferencesBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Choose whether browser notifications are enabled." });
+  const { browserNotificationsEnabled: browser, logNoteEmailEnabled: logNoteEmail } = parsed.success ? parsed.data : {};
+  if (!parsed.success || (browser === undefined && logNoteEmail === undefined)) {
+    res.status(400).json({ error: "Choose which notification setting to change." });
     return;
   }
   const userId = req.learner!.id;
-  const enabled = parsed.data.browserNotificationsEnabled;
   await db.transaction(async (tx) => {
+    // A new row keeps the browser setting a learner may already have in the older mentorship table.
+    const browserNow = browser ?? await getBrowserNotificationPreference(userId);
     await tx.insert(userNotificationPreferences).values({
       userId,
-      browserNotificationsEnabled: enabled,
+      browserNotificationsEnabled: browserNow,
+      ...(logNoteEmail === undefined ? {} : { logNoteEmailEnabled: logNoteEmail }),
       updatedAt: new Date(),
     }).onConflictDoUpdate({
       target: userNotificationPreferences.userId,
-      set: { browserNotificationsEnabled: enabled, updatedAt: new Date() },
+      set: {
+        ...(browser === undefined ? {} : { browserNotificationsEnabled: browser }),
+        ...(logNoteEmail === undefined ? {} : { logNoteEmailEnabled: logNoteEmail }),
+        updatedAt: new Date(),
+      },
     });
+    if (browser === undefined) return;
     await tx.insert(mentorshipNotificationPreferences).values({
       userId,
-      browserNotificationsEnabled: enabled,
+      browserNotificationsEnabled: browser,
       updatedAt: new Date(),
     }).onConflictDoUpdate({
       target: mentorshipNotificationPreferences.userId,
-      set: { browserNotificationsEnabled: enabled, updatedAt: new Date() },
+      set: { browserNotificationsEnabled: browser, updatedAt: new Date() },
     });
   });
+  const [browserNotificationsEnabled, logNoteEmailEnabled] = await Promise.all([
+    getBrowserNotificationPreference(userId),
+    getLogNoteEmailPreference(userId),
+  ]);
   res.set("Cache-Control", "private, no-store");
-  res.json(UpdateNotificationPreferencesResponse.parse({ browserNotificationsEnabled: enabled }));
+  res.json(UpdateNotificationPreferencesResponse.parse({ browserNotificationsEnabled, logNoteEmailEnabled }));
 });
 
 router.post("/notifications/announcements", requireSuperadmin, async (req, res): Promise<void> => {

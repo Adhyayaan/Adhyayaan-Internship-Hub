@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
-import { Bell, BellRing, Check, CheckCheck, Clock3, Megaphone, RefreshCw } from 'lucide-react';
+import { Bell, BellRing, Check, CheckCheck, Clock3, Mail, Megaphone, RefreshCw } from 'lucide-react';
 import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -297,6 +297,41 @@ export default function NotificationsPage() {
             />
           </div>
         </div>
+        {user && !user.isGuide && !user.isAdmin && !user.isSuperadmin && (
+          <div className="mt-5 flex flex-col gap-4 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
+                <Mail className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <h3 id="log-note-email-heading" className="font-display text-lg font-bold">Email me unread guide notes</h3>
+                <p className="mt-1 max-w-xl text-sm leading-5 text-muted-foreground">
+                  Once a day, around 6 pm, an email to {user.email} listing notes your guide left on your logbook that you have not read yet. Nothing is sent on days without unread notes.
+                </p>
+              </div>
+            </div>
+            <div className="flex min-h-11 items-center justify-between gap-4 sm:justify-end">
+              <span className="text-sm font-medium">{preferences.data?.logNoteEmailEnabled ? 'On' : 'Off'}</span>
+              <Switch
+                checked={preferences.data?.logNoteEmailEnabled ?? false}
+                disabled={preferences.isLoading || preferences.isError || updatePreferences.isPending}
+                onCheckedChange={(enabled) => {
+                  setActionError('');
+                  setActionMessage('');
+                  updatePreferences.mutate({ data: { logNoteEmailEnabled: enabled } }, {
+                    onSuccess: (updatedPreferences) => {
+                      queryClient.setQueryData(getGetNotificationPreferencesQueryKey(), updatedPreferences);
+                      setActionMessage(`Guide-note emails turned ${enabled ? 'on' : 'off'}.`);
+                    },
+                    onError: (error) => setActionError(errMsg(error)),
+                  });
+                }}
+                aria-labelledby="log-note-email-heading"
+                data-testid="switch-log-note-email"
+              />
+            </div>
+          </div>
+        )}
         {preferences.isError && (
           <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/70 px-4 py-3 text-sm">
             <span>Notification preferences could not be loaded.</span>

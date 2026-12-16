@@ -272,6 +272,7 @@ export * from './liveSessionInputMode';
 export * from './liveTurn';
 export * from './liveTurnRole';
 export * from './liveUsage';
+export * from './logbookNotesReadInput';
 export * from './loginInput';
 export * from './logInput';
 export * from './markNotificationsReadResult';

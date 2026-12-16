@@ -22,6 +22,12 @@ export const userNotifications = pgTable("user_notifications", {
 export const userNotificationPreferences = pgTable("user_notification_preferences", {
   userId: text("user_id").primaryKey().references(() => learners.id, { onDelete: "cascade" }),
   browserNotificationsEnabled: boolean("browser_notifications_enabled").notNull().default(false),
+  /** Opt-in for the daily email listing guide notes on the student's logbook that are still unread. */
+  logNoteEmailEnabled: boolean("log_note_email_enabled").notNull().default(false),
+  /** India date of the last guide-notes digest Resend accepted. */
+  logNoteDigestDay: text("log_note_digest_day"),
+  /** Set while a guide-notes digest send is in flight; a stale value means the sender died and may be retried. */
+  logNoteDigestClaimedAt: timestamp("log_note_digest_claimed_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

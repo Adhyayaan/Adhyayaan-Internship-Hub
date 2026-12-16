@@ -15,7 +15,7 @@ import {
 import { requireGuide } from "../lib/auth";
 import { reportSummariesForUsers, savedReport } from "../lib/assessment";
 import { enrollmentViews, notesForLogs, type LogNoteView } from "../lib/learning";
-import { cleanLogNote, LOG_NOTES_PER_ENTRY, logNoteNotification } from "../lib/logbook-note-rules";
+import { cleanLogNote, LOG_NOTES_PER_ENTRY, logNoteDedupeKey, logNoteNotification } from "../lib/logbook-note-rules";
 import { notifyUser } from "../lib/notifications";
 import { courses, findCourse } from "../lib/catalog";
 
@@ -203,7 +203,7 @@ router.post("/guide/logs/:id/notes", requireGuide, noteLimit, async (req, res): 
     type: "logbook_note",
     ...copy,
     href: `/logbook?entry=${encodeURIComponent(found.log.id)}`,
-    dedupeKey: `logbook-note:${created.id}`,
+    dedupeKey: logNoteDedupeKey(created.id),
   });
   res.status(201).json(CreateGuideLogNoteResponse.parse({
     id: created.id, body: created.body, createdAt: created.createdAt, authorId: guide.id, authorName: guide.name,

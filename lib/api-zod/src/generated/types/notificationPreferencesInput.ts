@@ -6,6 +6,10 @@
  * OpenAPI spec version: 1.0.0
  */
 
+/**
+ * Send one or both settings; a setting left out keeps its saved value.
+ */
 export interface NotificationPreferencesInput {
-  browserNotificationsEnabled: boolean;
+  browserNotificationsEnabled?: boolean;
+  logNoteEmailEnabled?: boolean;
 }

@@ -56,3 +56,15 @@ test("the JobHunt digest escapes notice titles, caps the list, and says how to s
   assert.ok(mail.text.includes("turned on “Weekly email”") && !mail.text.includes("Remind me about deadlines") && mail.text.includes("Turn it off there"));
   assert.equal(jobhuntDigestEmail("A", items.slice(0, 1), "https://x.in").subject, "JobHunt this week: 1 notice to watch");
 });
+
+test("the guide-notes digest lists unread notes, escapes them, caps the list and says how to stop it", async () => {
+  const { logbookNotesDigestEmail } = await import("./password-reset.ts");
+  const notes = Array.from({ length: 9 }, (_, i) => ({ title: i === 0 ? "<b>Anita</b> left a note on your logbook" : `Note ${i}`, body: "Community Survey · 3 Dec entry: “Add the sample size.”" }));
+  const mail = logbookNotesDigestEmail("Riya Das", notes, "https://app.example.in");
+  assert.equal(mail.subject, "You have 9 unread notes from your guide");
+  assert.ok(mail.html.includes("&lt;b&gt;Anita&lt;/b&gt;") && !mail.html.includes("<b>Anita</b>"));
+  assert.ok(mail.text.includes("Unread notes") && mail.text.includes("8. Note 7") && !mail.text.includes("Note 8:") && mail.text.includes("And 1 more in your logbook"));
+  assert.ok(mail.html.includes('href="https://app.example.in/logbook"'));
+  assert.ok(mail.text.includes("turned on “Email me unread guide notes”") && mail.text.includes("Turn it off there"));
+  assert.equal(logbookNotesDigestEmail("A", notes.slice(0, 1), "https://x.in").subject, "You have 1 unread note from your guide");
+});

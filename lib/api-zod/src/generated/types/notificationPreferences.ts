@@ -8,4 +8,5 @@
 
 export interface NotificationPreferences {
   browserNotificationsEnabled: boolean;
+  logNoteEmailEnabled: boolean;
 }

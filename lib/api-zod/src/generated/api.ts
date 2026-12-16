@@ -4352,17 +4352,40 @@ export const MarkAllNotificationsReadResponse = zod.object({
 })
 
 
+/**
+ * Marks read the guide-note notifications for the notes the student's logbook has shown. Other notifications are left unread.
+ */
+export const markLogbookNotesReadBodyNoteIdsMax = 1000;
+
+
+
+export const MarkLogbookNotesReadBody = zod.object({
+  "noteIds": zod.array(zod.string().uuid()).min(1).max(markLogbookNotesReadBodyNoteIdsMax)
+})
+
+export const markLogbookNotesReadResponseUpdatedCountMin = 0;
+
+
+
+export const MarkLogbookNotesReadResponse = zod.object({
+  "updatedCount": zod.number().int().min(markLogbookNotesReadResponseUpdatedCountMin)
+})
+
+
 export const GetNotificationPreferencesResponse = zod.object({
-  "browserNotificationsEnabled": zod.boolean()
+  "browserNotificationsEnabled": zod.boolean(),
+  "logNoteEmailEnabled": zod.boolean()
 })
 
 
 export const UpdateNotificationPreferencesBody = zod.object({
-  "browserNotificationsEnabled": zod.boolean()
-})
+  "browserNotificationsEnabled": zod.boolean().optional(),
+  "logNoteEmailEnabled": zod.boolean().optional()
+}).describe('Send one or both settings; a setting left out keeps its saved value.')
 
 export const UpdateNotificationPreferencesResponse = zod.object({
-  "browserNotificationsEnabled": zod.boolean()
+  "browserNotificationsEnabled": zod.boolean(),
+  "logNoteEmailEnabled": zod.boolean()
 })
 
 
