@@ -63,6 +63,32 @@ export default function GamesPage() {
           </div>
           <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-semibold text-accent">Play Stroop <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
         </Link>
+        <Link href="/games/memory-matrix" data-testid="link-game-memory-matrix"
+          className="ink-card group flex flex-col gap-4 p-5 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <div className="grid h-28 place-items-center rounded-xl bg-secondary/50" aria-hidden="true">
+            <div className="grid h-20 w-20 grid-cols-3 gap-1">
+              {Array.from({ length: 9 }, (_, index) => (
+                <span key={index} className={`rounded-md border ${index === 0 || index === 4 || index === 7 ? 'border-slate-700 bg-slate-700' : 'border-border bg-card'}`} />
+              ))}
+            </div>
+          </div>
+          <div>
+            <h2 className="font-display text-2xl font-semibold text-primary">Memory Matrix</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Recall a pattern or a sequence of flashes as the grid grows.</p>
+          </div>
+          <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-semibold text-accent">Play Memory Matrix <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
+        </Link>
+        <Link href="/games/math-sprint" data-testid="link-game-math-sprint"
+          className="ink-card group flex flex-col gap-4 p-5 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <div className="grid h-28 place-items-center rounded-xl border border-border bg-secondary/40" aria-hidden="true">
+            <span className="font-display text-4xl font-semibold tabular-nums text-primary">12 × 7 = ?</span>
+          </div>
+          <div>
+            <h2 className="font-display text-2xl font-semibold text-primary">Mental Math Sprint</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Race the timer or solve 20 equations to beat your best time.</p>
+          </div>
+          <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-semibold text-accent">Play Mental Math <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
+        </Link>
       </div>
     </div>
   );

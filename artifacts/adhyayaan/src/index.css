@@ -1315,6 +1315,9 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
 @keyframes stroop-pulse{from{box-shadow:0 0 0 4px rgb(21 128 61/.23)}to{box-shadow:0 0 0 0 rgb(21 128 61/0)}}
 @keyframes stroop-shake{25%{transform:translateX(-4px)}50%{transform:translateX(4px)}75%{transform:translateX(-2px)}}
 @media(prefers-reduced-motion:reduce){.stroop-stimulus{animation:none}}
+.matrix-countdown{animation:matrix-countdown linear both}
+@keyframes matrix-countdown{to{transform:scaleX(0)}}
+@media(prefers-reduced-motion:reduce){.matrix-countdown{animation-timing-function:steps(8,end)}}
 .nb-head{display:flex;align-items:center;justify-content:space-between;gap:1rem}
 .nb-n{font-family:var(--app-font-mono);font-size:1.15rem;font-weight:700;color:hsl(var(--primary))}
 .nb-progress{height:4px;overflow:hidden;border-radius:9999px;background:hsl(var(--secondary))}

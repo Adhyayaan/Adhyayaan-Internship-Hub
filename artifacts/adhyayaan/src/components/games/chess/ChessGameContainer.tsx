@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type Color, type Move, type Square } from 'chess.js';
+import { Lightbulb, ListOrdered, Loader2, Settings2, Undo2 } from 'lucide-react';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import {
   agreedDraw, boardResult, captures, colorName, LEVELS, loadPrefs, moveSound, resignResult, savePrefs, TIME_CONTROLS, timeoutResult, undoPlies,
@@ -46,6 +48,7 @@ export function ChessGameContainer() {
   const [drawPending, setDrawPending] = useState(false);
   const [confirm, setConfirm] = useState<'resign' | 'draw' | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [panel, setPanel] = useState<'options' | 'moves' | null>(null);
   const [draft, setDraft] = useState<Setup>(prefs.setup);
   const [announce, setAnnounce] = useState('');
 
@@ -90,6 +93,7 @@ export function ChessGameContainer() {
     c.setHeader('Result', r.result);
     c.setHeader('Termination', r.reason);
     setResult(r);
+    setPanel(null);
     setEndOpen(true);
     if (turnStart !== null) {
       const elapsed = Date.now() - turnStart;
@@ -293,7 +297,6 @@ export function ChessGameContainer() {
       {!game ? (
         <section className="cg-status ink-card p-5" aria-labelledby="chess-setup-title">
           <h2 id="chess-setup-title" className="mb-1 font-display text-2xl font-semibold text-primary">New game</h2>
-          <p className="mb-5 text-sm text-muted-foreground">Choose who to play and how long each side gets.</p>
           <GameSetupForm setup={prefs.setup} onChange={(setup) => updatePrefs({ setup })} onStart={() => startGame(prefs.setup)} />
         </section>
       ) : (
@@ -302,21 +305,36 @@ export function ChessGameContainer() {
             <p className={`cs-status ${chess.inCheck() && playing ? 'cs-check' : ''}`} data-testid="status-game">{status}</p>
             <p className="sr-only" aria-live="polite">{announce}</p>
             {activeHint ? <CoachTip>{activeHint.explanation
-              ? <><strong>Try {activeHint.explanation.move.from} to {activeHint.explanation.move.to}.</strong> {activeHint.explanation.reasons.join(' ')}</>
+              ? <><strong>Try {activeHint.explanation.move.from} to {activeHint.explanation.move.to}.</strong> {activeHint.explanation.reasons[0]}</>
               : 'No suggested move is available for this position.'}</CoachTip>
               : tip && <CoachTip tone={tip.tone}>{tip.text}</CoachTip>}
           </div>
           <div className="cg-controls">
-            <GameControlsPanel
-              canUndo={playing && undoCount > 0} canResign={playing} canOfferDraw={playing && history.length >= 2 && !thinking && !pendingHint} drawPending={drawPending}
-              canHint={interactive && !drawPending} hintLoading={pendingHint !== null} onHint={askForHint}
-              muted={muted} theme={prefs.theme} showAutoFlip={game.mode === 'local'} autoFlip={prefs.setup.autoFlip}
-              onNew={openSetup} onUndo={undo} onFlip={() => setFlipped((f) => !f)} onResign={() => setConfirm('resign')} onOfferDraw={offerDraw}
-              onToggleMute={() => updatePrefs({ muted: !muted })} onTheme={(theme) => updatePrefs({ theme })}
-              onAutoFlip={(autoFlip) => { updatePrefs({ setup: { ...prefs.setup, autoFlip } }); setFlipped(false); }} />
-          </div>
-          <div className="cg-history">
-            <MoveHistorySidebar san={history.map((m) => m.san)} pgn={() => chess.pgn()} />
+            <div className="game-chess-actions" aria-label="Game controls">
+              <Button variant="secondary" onClick={askForHint} disabled={!interactive || drawPending || pendingHint !== null} data-testid="button-chess-hint">
+                {pendingHint ? <Loader2 className="animate-spin" /> : <Lightbulb />}Hint
+              </Button>
+              <Button variant="outline" onClick={undo} disabled={!playing || undoCount === 0} data-testid="button-undo"><Undo2 />Undo</Button>
+              <Button variant="outline" onClick={() => setPanel('moves')} aria-haspopup="dialog"><ListOrdered />Moves</Button>
+              <Button variant="outline" onClick={() => setPanel('options')} aria-haspopup="dialog"><Settings2 />Options</Button>
+            </div>
+            <Dialog open={panel !== null} onOpenChange={(open) => { if (!open) setPanel(null); }}>
+              <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>{panel === 'moves' ? 'Move history' : 'Game options'}</DialogTitle>
+                  <DialogDescription className="sr-only">{panel === 'moves' ? 'Review or copy your moves.' : 'Configure the board or manage the match.'}</DialogDescription>
+                </DialogHeader>
+                {panel === 'moves' ? <MoveHistorySidebar san={history.map((m) => m.san)} pgn={() => chess.pgn()} /> : (
+                  <GameControlsPanel
+                    canResign={playing} canOfferDraw={playing && history.length >= 2 && !thinking && !pendingHint} drawPending={drawPending}
+                    muted={muted} theme={prefs.theme} showAutoFlip={game.mode === 'local'} autoFlip={prefs.setup.autoFlip}
+                    onNew={() => { setPanel(null); openSetup(); }} onFlip={() => { setFlipped((f) => !f); setPanel(null); }}
+                    onResign={() => { setPanel(null); setConfirm('resign'); }} onOfferDraw={() => { setPanel(null); offerDraw(); }}
+                    onToggleMute={() => updatePrefs({ muted: !muted })} onTheme={(theme) => updatePrefs({ theme })}
+                    onAutoFlip={(autoFlip) => { updatePrefs({ setup: { ...prefs.setup, autoFlip } }); setFlipped(false); }} />
+                )}
+              </DialogContent>
+            </Dialog>
           </div>
         </>
       )}

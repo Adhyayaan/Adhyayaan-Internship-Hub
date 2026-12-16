@@ -36,37 +36,33 @@ export function PlayerCard({
 
 function Choice<T extends string>({ label, value, options, onChange, name }: { label: string; name: string; value: T; options: { id: T; label: string; detail?: string }[]; onChange: (v: T) => void }) {
   return (
-    <fieldset>
-      <legend className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</legend>
-      <div role="radiogroup" aria-label={label} className={`grid gap-2 ${options.length === 4 ? 'grid-cols-2' : options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+    <label className="grid min-w-0 gap-1 text-xs font-semibold text-muted-foreground">
+      {label}
+      <select value={value} onChange={(event) => onChange(event.target.value as T)} data-testid={`setup-${name}`}
+        className="min-h-11 w-full min-w-0 rounded-lg border border-border bg-card px-2 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {options.map((o) => (
-          <button key={o.id} type="button" role="radio" aria-checked={value === o.id} onClick={() => onChange(o.id)} data-testid={`setup-${name}-${o.id}`}
-            className={`min-h-11 rounded-xl border py-2 text-sm ${options.length === 3 ? 'px-1.5 text-center' : 'px-3 text-left'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${value === o.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:border-primary/40'}`}>
-            <span className="block font-medium">{o.label}</span>
-            {o.detail && <span className={`block text-xs ${value === o.id ? 'text-primary-foreground/75' : 'text-muted-foreground'}`}>{o.detail}</span>}
-          </button>
+          <option key={o.id} value={o.id}>{o.label}{o.detail ? ` · ${o.detail}` : ''}</option>
         ))}
-      </div>
-    </fieldset>
+      </select>
+    </label>
   );
 }
 
 export function GameSetupForm({ setup, onChange, onStart, startLabel = 'Start game' }: { setup: Setup; onChange: (s: Setup) => void; onStart: () => void; startLabel?: string }) {
   const set = (patch: Partial<Setup>) => onChange({ ...setup, ...patch });
   return (
-    <div className="space-y-5">
+    <div className="game-chess-setup-form grid grid-cols-2 gap-3">
       <Choice label="Opponent" name="mode" value={setup.mode} onChange={(mode) => set({ mode })}
         options={[{ id: 'ai', label: 'Computer', detail: 'Play against the computer' }, { id: 'local', label: 'Pass and play', detail: 'Two players, one device' }]} />
       {setup.mode === 'ai' && (
         <>
-          <Choice label="Difficulty" name="level" value={setup.level} onChange={(level) => set({ level })} options={LEVELS.map((l) => ({ id: l.id, label: l.label }))} />
-          <p className="-mt-3 text-xs text-muted-foreground">{LEVELS.find((l) => l.id === setup.level)?.detail}.</p>
+          <Choice label="Difficulty" name="level" value={setup.level} onChange={(level) => set({ level })} options={LEVELS} />
           <Choice label="You play" name="color" value={setup.playerColor} onChange={(playerColor) => set({ playerColor })}
             options={[{ id: 'w', label: 'White' }, { id: 'b', label: 'Black' }, { id: 'random', label: 'Random' }]} />
         </>
       )}
       <Choice label="Clock (each player)" name="time" value={setup.time} onChange={(time) => set({ time })} options={TIME_CONTROLS.map((t) => ({ id: t.id, label: t.label, detail: t.detail }))} />
-      <Button className="min-h-11 w-full" onClick={onStart} data-testid="button-start-game"><Timer />{startLabel}</Button>
+      <Button className="col-span-2 min-h-11 w-full" onClick={onStart} data-testid="button-start-game"><Timer />{startLabel}</Button>
     </div>
   );
 }

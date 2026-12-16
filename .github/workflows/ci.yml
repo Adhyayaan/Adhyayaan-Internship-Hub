@@ -44,7 +44,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - name: API and frontend tests
-        run: node --experimental-strip-types --import ./artifacts/api-server/test/ts-resolve.mjs --test artifacts/api-server/src/lib/*.test.mjs artifacts/adhyayaan/src/lib/*.test.mjs artifacts/adhyayaan/src/lib/chess/*.test.mjs artifacts/adhyayaan/src/lib/sudoku/*.test.mjs artifacts/adhyayaan/src/lib/nback/*.test.mjs artifacts/adhyayaan/src/lib/games/*.test.mjs artifacts/adhyayaan/src/lib/stroop/*.test.mjs
+        run: node --experimental-strip-types --import ./artifacts/api-server/test/ts-resolve.mjs --test artifacts/api-server/src/lib/*.test.mjs artifacts/adhyayaan/src/lib/*.test.mjs artifacts/adhyayaan/src/lib/chess/*.test.mjs artifacts/adhyayaan/src/lib/sudoku/*.test.mjs artifacts/adhyayaan/src/lib/nback/*.test.mjs artifacts/adhyayaan/src/lib/games/*.test.mjs artifacts/adhyayaan/src/lib/stroop/*.test.mjs artifacts/adhyayaan/src/lib/memory-matrix/*.test.mjs artifacts/adhyayaan/src/lib/math-sprint/*.test.mjs
       - name: Account and chat integration tests
         env:
           TEST_DATABASE_URL: postgresql://test:test@127.0.0.1:5432/adhyayaan_test

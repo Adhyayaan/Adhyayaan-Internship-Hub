@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pause, Play, Square, Volume2, VolumeX } from 'lucide-react';
+import { Pause, Play, Settings2, Square, Volume2, VolumeX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
@@ -47,6 +48,7 @@ export function DualNBackContainer({ onGameOver }: { onGameOver?: (r: SessionRep
   const [buttons, setButtons] = useState(IDLE);
   const [result, setResult] = useState<{ report: SessionReport; position: ChannelScore | null; audio: ChannelScore | null; verdict: Verdict } | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const session = useRef<{ seq: Sequence; responses: Response[]; intervalMs: number; activeMs: number; resumedAt: number | null } | null>(null);
   const timers = useRef<number[]>([]);
@@ -190,14 +192,11 @@ export function DualNBackContainer({ onGameOver }: { onGameOver?: (r: SessionRep
   const status = phase === 'ready' ? 'Get ready…'
     : phase === 'paused' ? 'Paused'
     : warmup ? `Remember these. Matches start at trial ${n + 1}.`
-    : phase === 'running' ? `Same as ${n} step${n === 1 ? '' : 's'} back? Press before the next one.`
+    : phase === 'running' ? (tutorial.bar.tips && channels.length > 1
+      ? `Compare the square and letter separately, ${n} step${n === 1 ? '' : 's'} back.`
+      : `Same as ${n} step${n === 1 ? '' : 's'} back? Press before the next one.`)
     : `${mode === 'dual' ? 'Watch the square and listen to the letter.' : mode === 'position' ? 'Watch the square.' : 'Listen to the letter.'} Press when it matches the one ${n} step${n === 1 ? '' : 's'} back.`;
   const testSound = () => { unlockAudio(); sayLetter('K', prefs.volume); };
-  const tip = phase === 'running'
-    ? warmup ? 'Remember the opening trials. The match buttons unlock when there is a trial to compare with.'
-      : n === 1 ? 'After you compare, remember the current square or letter for the next trial.'
-      : `Count back exactly ${n} trials. In Dual mode, compare the square and the letter separately.`
-    : 'Start with one channel and a slow pace. Press a match button only when you spot a repeat at the right distance.';
 
   return (
     <>
@@ -206,12 +205,14 @@ export function DualNBackContainer({ onGameOver }: { onGameOver?: (r: SessionRep
       tutorial.bar.onLearn();
     }} />
     <GameTutorial title="Learn Dual N-Back" steps={STEPS} open={tutorial.open} onOpenChange={tutorial.onOpenChange} onFinish={tutorial.onFinish} />
-    <div className="nb-arena">
+    <div className={`nb-arena ${active ? 'nb-active' : 'nb-idle'}`}>
       <header className="nb-head">
         <div className="min-w-0">
           <p className="nb-n" data-testid="nback-n">N = {n}{prefs.adaptive && !active ? ' · adaptive' : ''}</p>
           <p className="text-xs text-muted-foreground" data-testid="nback-progress">{active ? `Trial ${Math.min(index + 1, total)} / ${total}` : `${total} trials · ${SPEEDS.find((x) => x.id === prefs.speed)!.ms / 1000}s each`}</p>
         </div>
+        <div className="nb-tools flex gap-2">
+        {!active && <Button variant="outline" size="icon" className="h-11 w-11 rounded-full" onClick={() => setSettingsOpen(true)} aria-label="Session settings" aria-haspopup="dialog"><Settings2 /></Button>}
         {speechOk && mode !== 'position' && (
           <Popover>
             <PopoverTrigger asChild>
@@ -231,17 +232,21 @@ export function DualNBackContainer({ onGameOver }: { onGameOver?: (r: SessionRep
             </PopoverContent>
           </Popover>
         )}
+        </div>
       </header>
       <div className="nb-progress" aria-hidden="true"><span style={{ width: `${active ? (Math.min(index + (phase === 'running' ? 1 : 0), total) / total) * 100 : 0}%` }} /></div>
 
       {voiceLoading && <p role="status" className="text-sm text-muted-foreground">Preparing the spoken letters…</p>}
       {voice === 'none' && <p className="rounded-xl bg-secondary p-3 text-sm text-muted-foreground">Audio is unavailable in this browser. Position-only practice is available.</p>}
-      {!active && <SessionSettingsBar prefs={{ ...prefs, mode }} speechOk={speechOk} onChange={(patch) => setPrefs((p) => ({ ...p, ...patch }))} />}
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
+          <DialogHeader><DialogTitle>Session settings</DialogTitle><DialogDescription>Set the difficulty, channels, pace, and feedback.</DialogDescription></DialogHeader>
+          <SessionSettingsBar prefs={{ ...prefs, mode }} speechOk={speechOk} onChange={(patch) => setPrefs((p) => ({ ...p, ...patch }))} />
+        </DialogContent>
+      </Dialog>
 
       <p className="nb-status" aria-live="polite" data-testid="nback-status">{status}</p>
-      {tutorial.bar.tips && <CoachTip>{tip}</CoachTip>}
-      {!active && tutorial.bar.tips && <Button variant="outline" onClick={() => setPrefs((p) => ({ ...p, n: 1, speed: 'slow', mode: 'position', adaptive: false, feedback: 'training' }))}>Use guided 1-back settings</Button>}
-      {!active && <Button className="nb-start" onClick={start} disabled={voiceLoading} data-testid="button-nback-start"><Play />Start {n}-back</Button>}
+      {tutorial.bar.tips && !active && <div className="nb-tip"><CoachTip>Start with one channel and a slow pace. Press a match button only when you spot a repeat at the right distance.</CoachTip></div>}
       <div className="nb-stage">
         <StimulusGrid lit={lit} dimmed={!active || phase === 'paused'} label={phase === 'running' ? `Trial ${index + 1} of ${total}` : 'Three by three grid'} />
         {phase === 'paused' && (
@@ -254,12 +259,16 @@ export function DualNBackContainer({ onGameOver }: { onGameOver?: (r: SessionRep
       {active && (
         <>
           <MatchControls channels={channels} state={buttons} enabled={phase === 'running' && !warmup} onPress={press} />
-          <div className="flex justify-center gap-2">
+          <div className="nb-round-actions flex justify-center gap-2">
             {phase !== 'paused' && <Button variant="ghost" className="min-h-11" onClick={pause} data-testid="button-nback-pause"><Pause />Pause</Button>}
             <Button variant="ghost" className="min-h-11 text-muted-foreground" onClick={stop} data-testid="button-nback-stop"><Square />End session</Button>
           </div>
         </>
       )}
+      {!active && <div className="nb-round-actions flex flex-wrap justify-center gap-2">
+        {tutorial.bar.tips && <Button variant="outline" className="min-h-11" onClick={() => setPrefs((p) => ({ ...p, n: 1, speed: 'slow', mode: 'position', adaptive: false, feedback: 'training' }))}>Guided 1-back</Button>}
+        <Button className="min-h-11" onClick={start} disabled={voiceLoading} data-testid="button-nback-start"><Play />Start {n}-back</Button>
+      </div>}
 
       <PerformanceReportModal open={reportOpen} onOpenChange={setReportOpen} report={result?.report ?? null} position={result?.position ?? null} audio={result?.audio ?? null}
         verdict={result?.verdict ?? null} adaptive={prefs.adaptive} onAgain={start} />

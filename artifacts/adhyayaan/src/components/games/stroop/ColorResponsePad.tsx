@@ -2,7 +2,7 @@ import { COLORS, type Color } from '@/lib/stroop/engine';
 
 export function ColorResponsePad({ locked, onAnswer }: { locked: boolean; onAnswer: (color: Color) => void }) {
   return (
-    <div role="group" aria-label="Color responses" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div role="group" aria-label="Color responses" className="game-stroop-pad grid grid-cols-2 gap-2 sm:grid-cols-4">
       {COLORS.map((color, index) => (
         <button key={color.id} type="button" aria-disabled={locked} aria-keyshortcuts={`${index + 1} ${color.key.toUpperCase()}`}
           onClick={() => { if (!locked) onAnswer(color.id); }} data-testid={`stroop-answer-${color.id}`}
