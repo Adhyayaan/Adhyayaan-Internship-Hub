@@ -58,7 +58,18 @@ function Deck({ book, accountId, baseHref, lessonId, deckLessonId, selectLesson,
     }
   }, [query.error, client, book.courseId, accountId]);
 
-  const slides = useMemo(() => query.data ? buildLessonDeck(query.data, import.meta.env.BASE_URL) : [], [query.data]);
+  // Load all three languages together on first opening a reviewed course.
+  // The book reader and other courses do not download this editorial copy.
+  const wording = useQuery({
+    queryKey: ['study-slide-copy'],
+    queryFn: () => import('@/lib/study-slide-copy'),
+    enabled: book.courseId === '01' || book.courseId === '07',
+    staleTime: Infinity,
+    retry: false,
+  });
+  const slides = useMemo(() => query.data && !wording.isLoading
+    ? buildLessonDeck(query.data, import.meta.env.BASE_URL, language, wording.data?.slideCopy)
+    : [], [query.data, wording.isLoading, wording.data, language]);
   const [checked, setChecked] = useState<number[]>([]);
   const [topic, setTopic] = useState('overview');
   const index = Math.max(0, slides.findIndex((slide) => slide.id === topic));
@@ -115,7 +126,7 @@ function Deck({ book, accountId, baseHref, lessonId, deckLessonId, selectLesson,
       <Dialog.Close className="deck-icon" aria-label={t.closeSlides} data-testid="close-slides"><X aria-hidden /></Dialog.Close>
     </header>
     <div className="deck-progress" aria-hidden><div style={{ width: `${current ? (index + 1) / slides.length * 100 : 0}%` }} /></div>
-    <div className="deck-area" ref={area} tabIndex={-1} aria-busy={query.isLoading || translating}
+    <div className="deck-area" ref={area} tabIndex={-1} aria-busy={query.isLoading || wording.isLoading || translating}
       onTouchStart={(event) => {
         const point = event.touches[0];
         touch.current = point && event.touches.length === 1 ? { x: point.clientX, y: point.clientY } : null;

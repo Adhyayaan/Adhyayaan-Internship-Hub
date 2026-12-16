@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildLessonDeck, orderedLessons, splitLabel } from './study-slides.ts';
+import { slideCopy } from './study-slide-copy.ts';
+import en from './study-slide-copy/en.json' with { type: 'json' };
+import bn from './study-slide-copy/bn.json' with { type: 'json' };
+import hi from './study-slide-copy/hi.json' with { type: 'json' };
 
 const lesson = {
   id: 'a',
@@ -116,4 +120,59 @@ test('scenario steps keep their opening sentence, the full story on request and 
   assert.equal(second.detail, 'One clear sentence. Another short one.');
   assert.equal(second.full, undefined);
   assert.equal(second.tag, undefined);
+});
+
+test('all survey and accounting slides have matching editorial coverage in three languages', () => {
+  const ids = Object.keys(en.lessons);
+  assert.equal(ids.filter(id => id.startsWith('01-')).length, 47);
+  assert.equal(ids.filter(id => id.startsWith('07-')).length, 26);
+  for (const [language, edition] of Object.entries({ en, bn, hi })) {
+    assert.deepEqual(Object.keys(edition.lessons).sort(), [...ids].sort());
+    for (const id of ids) {
+      const copy = slideCopy(language, id, edition.lessons[id].sourceTitle);
+      const original = en.lessons[id];
+      assert.ok(copy.title && copy.takeaway, id);
+      assert.equal(copy.visuals?.length, original.visuals?.length, id);
+      assert.equal(copy.mistakes?.length, original.mistakes?.length, id);
+      assert.equal(!!copy.feedback, !!original.feedback, id);
+      assert.equal(copy.questionIndex, slideCopy('en', id, original.sourceTitle).questionIndex);
+      for (const line of [copy.title, copy.takeaway, ...(copy.visuals ?? []), copy.feedback?.text ?? '']) {
+        assert.doesNotMatch(line, /…|�/u);
+      }
+    }
+  }
+});
+
+test('only apply reviewed words to the right lesson, edition and complete words', () => {
+  const id = '01-1-l1';
+  const heading = bn.lessons[id].sourceTitle;
+  assert.equal(slideCopy('bn', id, 'A new lesson'), undefined);
+  assert.equal(slideCopy('bn', '10-1-l1', heading), undefined);
+  assert.equal(slideCopy('hi', id, heading), undefined);
+  assert.equal(slideCopy('fr', id, heading), undefined);
+  const copy = slideCopy('bn', id, heading);
+  assert.equal(copy.text('সার্ভে (A1) সার্ভের সার্ভেগুলি'), 'সমীক্ষা (A1) সমীক্ষার সার্ভেগুলি');
+  assert.equal(copy.term('CORREL'), 'CORREL');
+  assert.equal(copy.text('GSTR-1 ₹10,620'), 'GSTR-1 ₹10,620');
+  assert.equal(slideCopy('hi', id, hi.lessons[id].sourceTitle).text('बासी चेक'), 'समय सीमा पार कर चुका चेक');
+});
+
+test('reviewed decks keep glossary order and quiz answers, and drop feedback for a changed question', () => {
+  const id = '01-1-l2';
+  const copy = slideCopy('en', id, en.lessons[id].sourceTitle);
+  const definition = 'A long definition '.repeat(10).trim() + '.';
+  const terms = ['First', 'Second', 'Third', 'Fourth'].map((term, i) => ({ term, definition: i ? term : definition }));
+  const questions = Array.from({ length: 4 }, (_, i) => ({
+    prompt: 'Question ' + i, options: ['A', 'B'], answer: 1, explanation: 'New explanation.',
+  }));
+  const deck = () => buildLessonDeck({ ...lesson, id, blocks: [
+    { type: 'glossary', terms }, { type: 'quiz', questions },
+  ] }, '/', 'en', () => copy);
+  assert.deepEqual(deck()[0].points.map(p => p.title), ['First', 'Second', 'Third']);
+  assert.equal(deck()[0].points[0].detail, definition);
+  assert.deepEqual(deck().at(-1).quiz, questions[3]);
+  questions[3].prompt = copy.feedback.prompt;
+  assert.equal(deck().at(-1).quiz.explanation, copy.feedback.text);
+  questions[3].answer = -1;
+  assert.deepEqual(deck().at(-1).quiz, questions[0]);
 });

@@ -1,0 +1,787 @@
+{
+  "lessons": {
+    "01-1-l1": {
+      "sourceTitle": "Plan your survey",
+      "title": "From a local problem to a survey question",
+      "takeaway": "How long do people wait at the tap? A question you can measure gives your survey a clear focus.",
+      "visuals": [
+        "From the first question to the final report",
+        "Which house comes first?",
+        "Distance or travel time?",
+        "Organise your files and weekly plan"
+      ],
+      "feedback": {
+        "prompt": "Which of these is a sample survey?",
+        "text": "Ask everyone in the selected group the same questions. You can then count and compare the answers."
+      }
+    },
+    "01-1-l2": {
+      "sourceTitle": "Check your field decisions",
+      "title": "Respect the people you interview",
+      "takeaway": "Let people decide whether to take part. Protect their privacy, avoid harm and record their answers honestly.",
+      "visuals": [
+        "Five principles for ethical surveys",
+        "When people ask about benefits",
+        "Keep an honest record"
+      ],
+      "feedback": {
+        "prompt": "On a rainy evening you check your forms and find that three respondents skipped Question 8. You are behind your target. What should you do?",
+        "text": "A blank answer means the person skipped the question. Filling it in yourself would invent a response."
+      },
+      "examples": {
+        "List the points for the guide": "Sayan asks his guide about his uncle’s influence, the spending question and whether to interview adults only."
+      }
+    },
+    "01-1-l3": {
+      "sourceTitle": "Practise asking for consent",
+      "title": "Ask for consent before you begin",
+      "takeaway": "Keep signed consent forms locked away separately. Use only an ID on each questionnaire.",
+      "visuals": [
+        "Keep consent forms and answers separate",
+        "Store records securely",
+        "Draft a letter asking for permission"
+      ],
+      "feedback": {
+        "prompt": "A respondent agreed at the start. At question 8 she says she wants to stop. What should you do?",
+        "text": "People can withdraw consent at any point in the interview, even if they agreed at the start."
+      }
+    },
+    "01-2-l1": {
+      "sourceTitle": "Choose your research question",
+      "title": "Choose a question you can investigate",
+      "takeaway": "Is your question clear, ethical and answerable through a survey in the time you have?",
+      "visuals": [
+        "Narrow a broad topic to one question"
+      ]
+    },
+    "01-2-l2": {
+      "sourceTitle": "Plan what you will measure",
+      "title": "Decide what to measure",
+      "takeaway": "Will people name a category, rate something or give a number? Each type of answer needs a different summary.",
+      "visuals": [
+        "Connect each question to your analysis"
+      ]
+    },
+    "01-3-l1": {
+      "sourceTitle": "Write questions people can answer",
+      "title": "Ask one clear question at a time",
+      "takeaway": "Use familiar words and a specific time period. Give people room to answer in their own way.",
+      "visuals": [
+        "How wording changes a question"
+      ],
+      "feedback": {
+        "prompt": "A student writes: 'Are the bus and train services in this area convenient or not convenient?' What is the main problem with this question?",
+        "text": "A person may be happy with the bus and unhappy with the train. Ask about each service separately."
+      }
+    },
+    "01-3-l2": {
+      "sourceTitle": "Shape the answers and the route",
+      "title": "Choose answer options and follow-up questions",
+      "takeaway": "Space the points on a rating scale evenly. If there is a middle option, make sure it really is neutral.",
+      "visuals": [
+        "Start with easy questions"
+      ]
+    },
+    "01-3-l3": {
+      "sourceTitle": "Build the questionnaire pack",
+      "title": "Check that both versions ask the same thing",
+      "takeaway": "Ask someone to translate the question back into the original language. Compare the meanings.",
+      "visuals": [
+        "What goes into a questionnaire?"
+      ],
+      "feedback": {
+        "prompt": "Tania gives her Bengali questionnaire to her friend Sabir to back-translate. What should Sabir have in front of him?",
+        "text": "Sabir needs just the Bengali version. Seeing the original could influence his translation and hide a change in meaning."
+      }
+    },
+    "01-4-l1": {
+      "sourceTitle": "Decide exactly who counts",
+      "title": "Who belongs in your survey?",
+      "takeaway": "Walk down each lane once. As you list each house, mark its number on a map.",
+      "visuals": [
+        "From the whole group to a sample"
+      ],
+      "feedback": {
+        "prompt": "Sabina wants to know about the daily travel costs of first-year students at her college. She plans to interview 100 of them. What is her population?",
+        "text": "The study covers every first-year student at her college. The students she actually interviews form the sample."
+      }
+    },
+    "01-4-l2": {
+      "sourceTitle": "Plan who you will visit",
+      "title": "Choose households for your sample",
+      "takeaway": "Different ways of choosing homes on the same lane can affect who gets included, how long it takes and what it costs.",
+      "visuals": [
+        "Ways to choose a sample"
+      ]
+    },
+    "01-5-l1": {
+      "sourceTitle": "Rehearse the interview",
+      "title": "Practise listening without leading",
+      "takeaway": "Try asking “Could you tell me more?” Give the person time to explain in their own words.",
+      "visuals": [
+        "Seven steps in an interview"
+      ]
+    },
+    "01-5-l2": {
+      "sourceTitle": "Pack for the field",
+      "title": "Pack for a day of interviews",
+      "takeaway": "Take forms, pens, your ID, a map, water, a power bank and first aid supplies.",
+      "visuals": [
+        "Four checks before seeking approval"
+      ],
+      "feedback": {
+        "prompt": "The ward office has given you written permission to survey Ward 9. At the first house, a woman says she is busy and does not want to take part. What should you do?",
+        "text": "Permission to enter a site lets you approach people. Each person still decides whether to take part."
+      }
+    },
+    "01-5-l3": {
+      "sourceTitle": "Test the questionnaire first",
+      "title": "Try out the questionnaire",
+      "takeaway": "Note where people hesitate and how long each interview takes. Use those notes to revise your questions.",
+      "visuals": [
+        "Test, revise and approve the questionnaire"
+      ],
+      "feedback": {
+        "prompt": "Your survey is about households in one ward. Who are the best pilot respondents?",
+        "text": "Try the questions with people similar to your intended respondents. Keep their trial answers separate from the main survey."
+      }
+    },
+    "01-6-l1": {
+      "sourceTitle": "Plan your field days",
+      "title": "Plan your visits",
+      "takeaway": "Keep one row per household so you can see where you have been and where you need to return.",
+      "visuals": [
+        "A day of fieldwork"
+      ],
+      "mistakes": [
+        {
+          "title": "Writing from memory days later",
+          "detail": "Complete the field log on the day of the visit."
+        },
+        {
+          "title": "Vague notes",
+          "detail": "Record where you went, how many interviews you completed and what happened."
+        },
+        {
+          "title": "Totals that disagree",
+          "detail": "Match the day’s totals against the visit log before finishing."
+        }
+      ]
+    },
+    "01-6-l2": {
+      "sourceTitle": "Run your first field day",
+      "title": "Start your first visit",
+      "takeaway": "People may agree, ask you to come back or decline. Respect their decision and record it accurately.",
+      "visuals": [
+        "Record the outcome of each visit"
+      ],
+      "examples": {
+        "To improve tomorrow": "Riya plans to read more slowly, fold back each finished page and ask Sohini to hold the information sheets."
+      }
+    },
+    "01-6-l3": {
+      "sourceTitle": "Check your work every evening",
+      "title": "Check the day’s forms",
+      "takeaway": "Look for missing or unclear answers while the interview is fresh in your mind. Flag anything you need to verify.",
+      "visuals": [
+        "Checks at the end of the day"
+      ]
+    },
+    "01-6-l4": {
+      "sourceTitle": "Prepare for hard moments",
+      "title": "When should you pause an interview?",
+      "takeaway": "Pause to assess the situation. Decide what to do, act, then record what happened and tell your guide.",
+      "visuals": [
+        "What to do when a problem arises"
+      ]
+    },
+    "01-6-l5": {
+      "sourceTitle": "Close your fieldwork cleanly",
+      "title": "Account for every form",
+      "takeaway": "Match each form to its row in the visit log. Explain any mismatch before you finish.",
+      "visuals": [
+        "Six steps to finish fieldwork"
+      ]
+    },
+    "01-7-l1": {
+      "sourceTitle": "Turn forms into a spreadsheet",
+      "title": "Enter responses in a spreadsheet",
+      "takeaway": "Use one row for each completed form and one column for each question.",
+      "visuals": [
+        "From paper to spreadsheet"
+      ]
+    },
+    "01-7-l2": {
+      "sourceTitle": "Clean the dataset honestly",
+      "title": "Check the data against the forms",
+      "takeaway": "Look for impossible values, conflicting answers, duplicate entries, blanks and values far from the rest.",
+      "visuals": [
+        "Check each flagged cell"
+      ]
+    },
+    "01-7-l3": {
+      "sourceTitle": "Make the data safe to share",
+      "title": "Could someone recognise the respondent?",
+      "takeaway": "Even after you remove names, several small details together can reveal someone’s identity.",
+      "visuals": [
+        "Remove clues to people’s identities"
+      ]
+    },
+    "01-8-l1": {
+      "sourceTitle": "Count your answers",
+      "title": "Five out of how many?",
+      "takeaway": "Whenever you report a percentage, say how many responses you used to calculate it.",
+      "visuals": [
+        "Count how often each answer occurs"
+      ],
+      "mistakes": [
+        {
+          "title": "Using the wrong total",
+          "detail": "Use the number who answered. That count plus the missing answers should equal the total number of forms."
+        },
+        {
+          "title": "Expecting every total to be 100%",
+          "detail": "When people can select several answers, the percentages can add up to more than 100%."
+        },
+        {
+          "title": "Dropping “Don’t know” or “Other”",
+          "detail": "Both are valid answers. Give each a separate row in the table."
+        }
+      ]
+    },
+    "01-8-l2": {
+      "sourceTitle": "Describe your numbers",
+      "title": "Which average tells the story?",
+      "takeaway": "One very large value can raise the mean sharply. The median depends on the middle of the ordered values.",
+      "visuals": [
+        "Locate the mean and median"
+      ]
+    },
+    "01-8-l3": {
+      "sourceTitle": "Make charts that tell the truth",
+      "title": "Choose a chart that fits the data",
+      "takeaway": "Are you comparing groups or showing how values are spread out? Let that question guide your choice.",
+      "visuals": [
+        "Which chart fits your question?"
+      ],
+      "feedback": {
+        "prompt": "In your survey, 110 respondents told you how many minutes it takes them to walk to the nearest ration shop. Which chart is the best choice?",
+        "text": "Group walking times into equal intervals. A histogram shows how many observations fall into each interval."
+      }
+    },
+    "01-9-l1": {
+      "sourceTitle": "Plan your findings report",
+      "title": "Outline your findings report",
+      "takeaway": "Plan a section for each question readers will ask. What did you study, how did you do it and what did you learn?",
+      "visuals": [
+        "Plan the sections of your report"
+      ],
+      "feedback": {
+        "prompt": "A student is planning a 2,000-word report. Which word budget is the most sensible starting point?",
+        "text": "The first plan gives about a third of the words to findings and still leaves room to explain the study’s limits."
+      },
+      "examples": {
+        "Draft methods and limitations notes from her records": "She uses her sampling plan and records to explain how she collected and checked the data."
+      }
+    },
+    "01-9-l2": {
+      "sourceTitle": "Write the heart of the report",
+      "title": "Report a finding and explain it",
+      "takeaway": "Give the count and the total, explain what the result means and show readers where to find the evidence.",
+      "visuals": [
+        "Explain a finding in one paragraph"
+      ],
+      "feedback": {
+        "prompt": "Ritika interviewed 120 students. Four did not answer the main mode question, and 46 chose local train. How should she report this result?",
+        "text": "Use the 116 students who answered as the base. State separately that 4 students skipped the question."
+      }
+    },
+    "01-9-l3": {
+      "sourceTitle": "Finish and present your report",
+      "title": "Edit your report before presenting it",
+      "takeaway": "Check the structure first, then the sentences, then every fact and figure. Finish with a final proofread.",
+      "visuals": [
+        "Turn a report into a short talk"
+      ],
+      "mistakes": [
+        {
+          "title": "Confusing a count with a percentage",
+          "detail": "Write “15 households” for a count. To report a percentage, first check how many households answered."
+        },
+        {
+          "title": "Including people who were never asked",
+          "detail": "For each question, count only the people who answered it when you calculate percentages."
+        }
+      ]
+    },
+    "01-10-l1": {
+      "sourceTitle": "Get ready for your viva",
+      "title": "Explain your work in the viva",
+      "takeaway": "Give your answer first. Then explain your reasoning and point to evidence from your survey.",
+      "visuals": [
+        "What happens in a viva?"
+      ],
+      "feedback": {
+        "prompt": "In the viva you cannot remember how many households refused. What should you do?",
+        "text": "Check the figure in your notes. It takes a few seconds and avoids giving a wrong answer."
+      }
+    },
+    "01-10-l2": {
+      "sourceTitle": "Practise with a mock viva",
+      "title": "Rehearse the viva with a classmate",
+      "takeaway": "Take turns asking about each stage, from choosing a question to explaining the findings.",
+      "visuals": [
+        "Practise answering aloud"
+      ]
+    },
+    "01-11-l1": {
+      "sourceTitle": "Build your digital form",
+      "title": "Choose the right form for each visit",
+      "takeaway": "Consider internet access and who will enter the answers before choosing paper, an online form or an offline phone form.",
+      "visuals": [
+        "How will you collect responses?"
+      ],
+      "mistakes": [
+        {
+          "title": "Retyping questions from memory",
+          "detail": "Copy each question from the approved questionnaire and check the wording side by side."
+        },
+        {
+          "title": "Skipping the routing check",
+          "detail": "Check “After section” at the end of every section. Test each possible route through the form."
+        }
+      ]
+    },
+    "01-11-l2": {
+      "sourceTitle": "Build an offline Kobo form",
+      "title": "Build a Kobo form that works offline",
+      "takeaway": "Set up branching so each person sees only the questions that apply to them.",
+      "visuals": [
+        "From a draft Kobo form to collected responses"
+      ],
+      "mistakes": [
+        {
+          "title": "Testing only one route through the form",
+          "detail": "Try different answers and check which question appears next."
+        },
+        {
+          "title": "Changing the wording in Kobo",
+          "detail": "Read each label alongside the approved paper questionnaire."
+        },
+        {
+          "title": "Keeping automatic choice codes unchecked",
+          "detail": "Compare each stored choice value with the codebook."
+        }
+      ]
+    },
+    "01-11-l3": {
+      "sourceTitle": "Bring digital data together safely",
+      "title": "Combine files while protecting privacy",
+      "takeaway": "Leave location tracking, photos and audio recording off unless the approved plan calls for them.",
+      "visuals": [
+        "Combine the exported files"
+      ],
+      "feedback": {
+        "prompt": "Your Google Forms export has a Timestamp column showing the exact date and time of every interview. Why should you remove it, or reduce it to the date only, before you share your final dataset?",
+        "text": "An exact time can identify someone when combined with a visit schedule or other clues."
+      }
+    },
+    "01-12-l1": {
+      "sourceTitle": "Compare groups with cross-tabs",
+      "title": "Compare groups of different sizes",
+      "takeaway": "Calculate each percentage using its own row total. You can then compare groups on the same scale.",
+      "visuals": [
+        "Two ways to read the same table"
+      ],
+      "examples": {
+        "Write one sentence for each question": "The panchayat member asks about water use by house type. The mechanic asks who uses a tubewell. Each needs a different total."
+      }
+    },
+    "01-12-l2": {
+      "sourceTitle": "See how two numbers move",
+      "title": "Read a scatter plot",
+      "takeaway": "Follow the dots. Which way do they run, what shape do they form and how closely do they cluster?",
+      "visuals": [
+        "Four patterns in a scatter plot",
+        "Could a third factor explain both?"
+      ],
+      "mistakes": [
+        {
+          "title": "Calculating r straight away",
+          "detail": "Look at the scatter plot first. Check whether one unusual point is driving the result."
+        },
+        {
+          "title": "Using CORREL on category codes",
+          "detail": "Use pairs of measured values. Codes for water sources or house types are labels."
+        },
+        {
+          "title": "Counting missing answers as measurements",
+          "detail": "Check the codebook and exclude missing-value codes such as 99 or 999 before calculating r."
+        }
+      ],
+      "feedback": {
+        "prompt": "You calculate r = 0.85. The scatter plot shows that 59 dots form a shapeless cloud and one dot sits far away in the top-right corner. What should you do first?",
+        "text": "One unusual point can make r look large. Check whether the other points show a consistent pattern."
+      }
+    },
+    "01-12-l3": {
+      "sourceTitle": "Show how sure you can be",
+      "title": "How precise is your estimate?",
+      "takeaway": "Two samples can both give 40%. With the same sampling method, the smaller one usually has a wider margin of error.",
+      "visuals": [
+        "How sample size affects precision"
+      ],
+      "feedback": {
+        "prompt": "With 120 random responses, your margin of error is about plus or minus 9 percentage points. Your guide asks how many responses you would need to make the margin about half as wide. What is the best answer?",
+        "text": "The margin of error varies with 1/√n. To halve it, multiply the sample size by four, from 120 to about 480."
+      }
+    },
+    "01-13-l1": {
+      "sourceTitle": "Handle open-ended answers",
+      "title": "Record answers in the speaker’s own words",
+      "takeaway": "Before assigning codes, type each answer exactly as given, one answer per row.",
+      "visuals": [
+        "Prepare answers for coding"
+      ],
+      "feedback": {
+        "prompt": "Your fictional survey found that 62 of 110 respondents buy drinking water. What can their open-ended answers add that the number cannot?",
+        "text": "An open question lets people explain their reasons in their own words."
+      }
+    },
+    "01-13-l2": {
+      "sourceTitle": "Code open answers",
+      "title": "Give similar ideas the same code",
+      "takeaway": "Read all the answers. Define what each code means so two readers can apply it consistently.",
+      "visuals": [
+        "From reading answers to counting codes"
+      ]
+    },
+    "01-13-l3": {
+      "sourceTitle": "Turn codes into themes",
+      "title": "Bring related codes together into themes",
+      "takeaway": "Use a quotation to illustrate a theme. Remove names, places and any other clues to the speaker’s identity.",
+      "visuals": [
+        "Use open-ended answers in your report"
+      ]
+    },
+    "01-14-l1": {
+      "sourceTitle": "Find the story in your data",
+      "title": "What should your audience remember?",
+      "takeaway": "Start with the main finding. Then show the evidence that helps your audience understand it.",
+      "visuals": [
+        "Arrange the evidence for your main point"
+      ],
+      "feedback": {
+        "prompt": "Of the 12 households that mainly buy jar water, 9 said cost was a worry. What is the best way to handle this in a short story for the ward committee?",
+        "text": "Only 12 households were in this group. If you mention the finding, say “9 of 12” so the audience can judge its weight."
+      }
+    },
+    "01-14-l2": {
+      "sourceTitle": "Build a one-page dashboard",
+      "title": "Build a dashboard on one screen",
+      "takeaway": "Connect the filter to one data sheet. Check that every figure and chart changes when you select a different group.",
+      "visuals": [
+        "What changes when you filter the dashboard?"
+      ],
+      "feedback": {
+        "prompt": "Your filter is set to Canal Para. The dashboard shows 30 respondents and 20% with a tap at home. Which sentence is the most accurate to say at a ward committee meeting?",
+        "text": "The figure covers the 30 households surveyed in Canal Para. It cannot tell us about every household in the area."
+      }
+    },
+    "01-14-l3": {
+      "sourceTitle": "Design for the people who read it",
+      "title": "Make each chart easy to read",
+      "takeaway": "Choose colours people can tell apart. Add labels or patterns so the chart also works without colour.",
+      "visuals": [
+        "A dashboard before and after revision"
+      ]
+    },
+    "01-15-l1": {
+      "sourceTitle": "Design a fair comparison",
+      "title": "Decide what to compare",
+      "takeaway": "Will you compare two places, two groups or the same place at two different times?",
+      "visuals": [
+        "Three ways to compare groups or places"
+      ]
+    },
+    "01-15-l2": {
+      "sourceTitle": "Keep the rounds comparable",
+      "title": "Keep the two rounds comparable",
+      "takeaway": "Use the same questions and methods in both rounds so a change in procedure does not distort the comparison.",
+      "visuals": [
+        "What needs to stay the same?"
+      ]
+    },
+    "01-15-l3": {
+      "sourceTitle": "Run round two and merge",
+      "title": "Combine the two rounds in one file",
+      "takeaway": "Keep the column headings identical. Add a column to show which round each response came from.",
+      "visuals": [
+        "Combine both rounds in one file"
+      ]
+    },
+    "01-15-l4": {
+      "sourceTitle": "Compare and explain the results",
+      "title": "Percentage points or percent change?",
+      "takeaway": "A rise from 20% to 30% is a difference of 10 percentage points. Relative to the starting value, it is a 50% increase.",
+      "visuals": [
+        "Compare two rounds side by side",
+        "Is the difference meaningful?"
+      ],
+      "feedback": {
+        "prompt": "Round 1 has 120 respondents, and 48 of them travel to college by local train. Round 2 has 60 respondents, and 30 of them travel by local train. Which statement is correct?",
+        "text": "Use each round’s own total. In round one, 48 of 120 is 40%. In round two, 30 of 60 is 50%."
+      },
+      "examples": {
+        "Write the finding": "In this sample, the share relying on a tap at home rose from 30.2% in November to 40.6% in February."
+      }
+    },
+    "01-16-l1": {
+      "sourceTitle": "Turn findings into recommendations",
+      "title": "Turn a finding into a recommendation",
+      "takeaway": "Say who can take action, what they could do and which finding supports your proposal.",
+      "visuals": [
+        "From evidence to action"
+      ],
+      "mistakes": [
+        {
+          "title": "A wish list without evidence",
+          "detail": "Link each proposal to the table or chart that supports it."
+        },
+        {
+          "title": "A vague action",
+          "detail": "Replace “improve the service” with the specific change you want someone to make."
+        },
+        {
+          "title": "No one responsible",
+          "detail": "Name the person or organisation with the authority to act."
+        }
+      ]
+    },
+    "01-16-l2": {
+      "sourceTitle": "Write your policy memo",
+      "title": "Write a brief for a decision maker",
+      "takeaway": "Start with a summary. Add the context, findings and recommendations, then explain the limits and next steps.",
+      "visuals": [
+        "Prepare the final policy brief"
+      ]
+    },
+    "07-1-l1": {
+      "sourceTitle": "Set up the books for Tara Stationers",
+      "title": "Set up the accounts for Tara Stationers",
+      "takeaway": "Use one workbook with a separate sheet for each record. Give each paper folder the same name as its sheet.",
+      "visuals": [
+        "The accounting cycle"
+      ],
+      "feedback": {
+        "prompt": "Which of these is a transaction for Tara Stationers?",
+        "text": "Paying rent reduces the business’s bank balance and records an expense. The other events leave its accounts unchanged."
+      }
+    },
+    "07-1-l2": {
+      "sourceTitle": "Sign your ethics declaration",
+      "title": "Know the limits of your role",
+      "takeaway": "Keep passwords, OTPs and bank details private, even if a caller insists the matter is urgent.",
+      "visuals": [
+        "Five questions about professional conduct"
+      ]
+    },
+    "07-2-l1": {
+      "sourceTitle": "Classify Tara's first ten transactions",
+      "title": "Which accounts does each transaction affect?",
+      "takeaway": "Sort each account into one of five groups. Is it an asset, a liability, capital, income or an expense?"
+    },
+    "07-2-l2": {
+      "sourceTitle": "Journalise the first ten transactions",
+      "title": "Record the first ten transactions in the journal",
+      "takeaway": "For a sale with GST, record the value of the sale separately from the tax collected for the government."
+    },
+    "07-2-l3": {
+      "sourceTitle": "Build the ledger and a trial balance",
+      "title": "What does a trial balance check?",
+      "takeaway": "Matching totals tell you that debits equal credits. A transaction left out entirely can still go unnoticed.",
+      "visuals": [
+        "From journal to trial balance"
+      ]
+    },
+    "07-3-l1": {
+      "sourceTitle": "Tick the first half of April",
+      "title": "Match the bank statement for 1–15 April",
+      "takeaway": "The bank owes you the money you deposit. That is why a debit in your cash book can appear as a credit on the statement.",
+      "feedback": {
+        "prompt": "Tara Stationers deposits ₹10,620 of UPI collections. How does this appear on the bank statement?",
+        "text": "A deposit increases what the bank owes Tara. That is why the bank credits Tara’s account."
+      }
+    },
+    "07-3-l2": {
+      "sourceTitle": "Check every April invoice",
+      "title": "Find the error in each invoice",
+      "takeaway": "Check the details at the top, the tax and the total. Has the same invoice already been recorded?",
+      "visuals": [
+        "Read a GST invoice"
+      ]
+    },
+    "07-4-l1": {
+      "sourceTitle": "Follow the tax through a supply chain",
+      "title": "Follow GST from one sale to the next",
+      "takeaway": "In Tara’s example, sales within West Bengal carry CGST and SGST. Sales to another state carry IGST."
+    },
+    "07-4-l2": {
+      "sourceTitle": "Build Tara's return calendar",
+      "title": "Plan Tara’s GST returns",
+      "takeaway": "In Tara’s GSTR-1 example, list sales to registered businesses separately and group sales to walk-in customers.",
+      "visuals": [
+        "Prepare the GST returns"
+      ]
+    },
+    "07-4-l3": {
+      "sourceTitle": "Write a portal guide from the manuals",
+      "title": "Write a guide to the GST portal",
+      "takeaway": "Use the public instructions to explain the steps in your own words. Keep the owner’s login details private.",
+      "examples": {
+        "Points of no return": "She notes who can sign the return and how to correct a mistake after filing."
+      }
+    },
+    "07-5-l1": {
+      "sourceTitle": "Organise the April pack",
+      "title": "Put April’s documents in date order",
+      "takeaway": "Check and classify each document. Record the transaction, verify the entry and mark the document as processed.",
+      "visuals": [
+        "Five steps to close the month"
+      ]
+    },
+    "07-5-l2": {
+      "sourceTitle": "Record the first 17 documents",
+      "title": "Record April’s first 17 documents",
+      "takeaway": "Depositing cash in the bank moves money between two accounts of the same business. Record it as a contra entry.",
+      "feedback": {
+        "prompt": "Mitali Das deposits ₹15,000 from the cash drawer into the bank. Which entry is correct?",
+        "text": "Cash goes down and the bank balance goes up by the same amount. Both accounts belong to the shop."
+      }
+    },
+    "07-5-l3": {
+      "sourceTitle": "Finish April and prepare the trial balance",
+      "title": "Close April’s books and prepare the trial balance",
+      "takeaway": "Goods bought for resale count as purchases. A machine the shop will use for years is a fixed asset."
+    },
+    "07-6-l1": {
+      "sourceTitle": "Match all of April",
+      "title": "Find the five differences in April’s records",
+      "takeaway": "Match each entry in the cash book with the bank statement. Explain why five entries do not match."
+    },
+    "07-6-l2": {
+      "sourceTitle": "Prepare April's reconciliation statement",
+      "title": "Explain the difference between the two balances",
+      "takeaway": "Correct the cash book first. Then use the bank reconciliation statement to explain the remaining difference.",
+      "visuals": [
+        "Lay out the bank reconciliation statement"
+      ]
+    },
+    "07-7-l1": {
+      "sourceTitle": "Prepare the April sales working",
+      "title": "Check April’s sales totals",
+      "takeaway": "Add the B2B and B2C sales. Does the sum match the sales recorded in the books?"
+    },
+    "07-7-l2": {
+      "sourceTitle": "Match April's ITC with GSTR-2B",
+      "title": "Match purchase invoices with GSTR-2B",
+      "takeaway": "Find the invoice missing from GSTR-2B. In this exercise, set its ITC aside until the supplier reports it."
+    },
+    "07-7-l3": {
+      "sourceTitle": "Prepare the GSTR-3B working",
+      "title": "Work out the GST payable for GSTR-3B",
+      "takeaway": "In this exercise, use IGST credit first. Apply CGST and SGST credits to their respective taxes and calculate the cash due."
+    },
+    "07-8-l1": {
+      "sourceTitle": "Learn the error types and checks",
+      "title": "Which check will catch each error?",
+      "takeaway": "A trial balance can still agree when an entry is missing. Check the original documents too.",
+      "visuals": [
+        "Match each error to a check"
+      ],
+      "feedback": {
+        "prompt": "Which error would make the trial balance disagree?",
+        "text": "The digits were reversed on only one side of the entry. That is why the debit and credit totals differ."
+      }
+    },
+    "07-8-l2": {
+      "sourceTitle": "Review Arjun's books and correct them",
+      "title": "Find and correct the errors in Arjun’s books",
+      "takeaway": "Use the suspense account to hold the difference temporarily. Clear it as you correct the errors."
+    },
+    "07-9-l1": {
+      "sourceTitle": "Prepare April's profit and position",
+      "title": "How much did the shop earn in April?",
+      "takeaway": "Profit and cash answer different questions. A shop can earn a profit yet have too little cash to pay a bill."
+    },
+    "07-9-l2": {
+      "sourceTitle": "Write April's summary for the owner",
+      "title": "Summarise April for the owner",
+      "takeaway": "Lead with the main result and the figures behind it. What went well, what needs attention and what should happen next?",
+      "feedback": {
+        "prompt": "Which is the best headline for Mitali Das?",
+        "text": "The owner needs to know both that the shop made a profit and that its cash balance fell."
+      }
+    },
+    "07-10-l1": {
+      "sourceTitle": "Build the working-paper index",
+      "title": "Create an index for the working papers",
+      "takeaway": "Pick a figure in the summary. Can you find the original document and follow it back to the same figure?",
+      "visuals": [
+        "Index the supporting documents"
+      ]
+    },
+    "07-10-l2": {
+      "sourceTitle": "Review, respond and submit",
+      "title": "Review, revise and submit your work",
+      "takeaway": "Save each reviewed version with its date. That way the reviewer can see exactly what changed."
+    },
+    "07-11-l1": {
+      "sourceTitle": "Assess your own file",
+      "title": "Assess your own work",
+      "takeaway": "Use the marking criteria to check how easily a reader can trace each figure to its source."
+    },
+    "07-11-l2": {
+      "sourceTitle": "Prepare and practise the viva",
+      "title": "Practise explaining your accounts",
+      "takeaway": "Ask a classmate to pick any figure. Use your file to show where it came from and how you checked it.",
+      "feedback": {
+        "prompt": "An examiner asks about a GST threshold you do not remember. What is the best answer?",
+        "text": "Say which figure you need to check and where you would verify it. That shows how you handle uncertainty."
+      }
+    }
+  },
+  "labels": {
+    "Survey responses": "Responses",
+    "Words in your report": "Words in the report",
+    "Common mistakes and how to avoid them": "Common mistakes and how to fix them",
+    "Common mistakes students make with question wording": "Question wording to avoid",
+    "Common consent mistakes and how to avoid them": "Mistakes when asking for consent",
+    "The good-question check": "Check your questions",
+    "Before you move on to Lesson 2": "Before Lesson 2",
+    "Before you send the pack to your guide": "Before sending your materials to your guide",
+    "The map of your internship. Each flag is a milestone where your guide checks your work before you move on.": "Follow these eight stages. Ask your guide to review your work at each milestone.",
+    "One survey from start to finish: Notun Para, Howrah": "Mou’s survey in Notun Para, Howrah",
+    "Data and charts": "Analyse the data",
+    "Report and viva": "Report and oral exam",
+    "Sample: a lane-by-lane map, a random start, then every fourth house.": "Mou maps the lanes, picks a starting house at random and visits every fourth house.",
+    "Pilot: some people answered in metres and some in minutes, so Mou rewrote the question.": "Some people gave distances in metres, others gave times in minutes. Mou rewrote the question to make the unit clear.",
+    "One main folder, numbered sub-folders and a week-by-week plan, set up on day one.": "Start with one main folder. Number the subfolders and make a plan for each week.",
+    "Collected by you, with every name and personal detail removed": "Collect the responses yourself. Remove names and other personal details.",
+    "Starting interviews before approval.": "Starting interviews too early",
+    "Keeping files only on a phone.": "Keeping the only copy on your phone",
+    "Overwriting drafts.": "Overwriting earlier drafts",
+    "Working-paper file": "Supporting records",
+    "Agreement check": "Check that the totals agree",
+    "Stale cheque": "Cheque past its validity date",
+    "Self-review": "Check your own work",
+    "An imbalance in influence between interviewer and respondent, for example because of education, official-looking documents, gender, caste or class, that can make people feel unable to refuse or to answer truthfully.": "People may feel unable to say no or speak freely if they think the interviewer has authority over them.",
+    "The chart-choice guide. Start at the top with the kind of answer, not with the chart you like the look of. If you are unsure, a bar chart that starts at zero is a safe choice.": "Decide what the reader needs to compare before you choose the chart.",
+    "The report template layout. The word counts are an example for a 2,000-word report. Ask your guide which parts count towards your limit.": "Use this outline to give each section of the report a clear purpose."
+  },
+  "phrases": {
+    "working-paper file": "file of supporting records",
+    "the working-paper index": "the index of supporting records",
+    "give the base": "state the total"
+  }
+}
