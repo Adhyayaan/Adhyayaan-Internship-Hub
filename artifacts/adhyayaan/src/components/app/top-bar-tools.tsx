@@ -230,11 +230,12 @@ function NotificationInbox() {
   );
 }
 
-export function TopBarTools({ accountHref, initials, signInLabel = false, brand }: { accountHref: string; initials?: string; signInLabel?: boolean; brand?: ReactNode }) {
+export function TopBarTools({ accountHref, initials, signInLabel = false, brand, children }: { accountHref: string; initials?: string; signInLabel?: boolean; brand?: ReactNode; children?: ReactNode }) {
   const { user } = useAuth();
   return (
     <div className="flex min-w-0 items-center justify-between gap-2">
       <span className="min-w-0 xl:hidden">{brand}</span>
+      {children}
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {user && <NotificationInbox />}
         <Link href={accountHref} aria-label={signInLabel ? 'Sign in' : 'Open account'} data-testid="link-topbar-account" className="flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

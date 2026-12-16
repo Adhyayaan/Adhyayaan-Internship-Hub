@@ -13,6 +13,10 @@ const letter = (index: number) => String.fromCharCode(65 + (index % 26));
 const hours = (minutes: number) => { const h = minutes / 60; return Number.isInteger(h) ? String(h) : h.toFixed(1); };
 
 const en = {
+  hideMenu: 'Hide menu',
+  showMenu: 'Show menu',
+  hideContents: 'Hide contents',
+  showContents: 'Show contents',
   slides: 'Slides',
   openLesson: 'Open lesson',
   closeSlides: 'Close slides',
@@ -179,6 +183,10 @@ export type StudyText = typeof en;
 
 const hi: StudyText = {
   slides: 'स्लाइड',
+  hideMenu: 'मेन्यू छिपाएँ',
+  showMenu: 'मेन्यू दिखाएँ',
+  hideContents: 'विषय सूची छिपाएँ',
+  showContents: 'विषय सूची दिखाएँ',
   openLesson: 'पाठ खोलें',
   closeSlides: 'स्लाइड बंद करें',
   chooseLesson: 'पाठ चुनें',
@@ -383,6 +391,10 @@ const hi: StudyText = {
 
 const bn: StudyText = {
   slides: 'স্লাইড',
+  hideMenu: 'মেনু লুকাও',
+  showMenu: 'মেনু দেখাও',
+  hideContents: 'সূচিপত্র লুকাও',
+  showContents: 'সূচিপত্র দেখাও',
   openLesson: 'পাঠ খোলো',
   closeSlides: 'স্লাইড বন্ধ করো',
   chooseLesson: 'পাঠ বেছে নাও',
