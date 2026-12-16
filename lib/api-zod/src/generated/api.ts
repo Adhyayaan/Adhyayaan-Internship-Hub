@@ -9511,9 +9511,68 @@ export const ListReelsResponse = zod.object({
   "likeCount": zod.number().int().min(listReelsResponseReelsItemLikeCountMin),
   "commentCount": zod.number().int().min(listReelsResponseReelsItemCommentCountMin).describe('Comments that are not removed'),
   "likedByMe": zod.boolean(),
-  "savedByMe": zod.boolean()
+  "savedByMe": zod.boolean(),
+  "linkedResource": zod.union([zod.object({
+  "type": zod.enum(['lesson', 'practice']),
+  "id": zod.string().describe('The lesson id, or for practice the course id'),
+  "courseId": zod.string(),
+  "title": zod.string(),
+  "ctaLabel": zod.string()
+}),zod.null()]).describe('The lesson or practice set this reel leads to, or null'),
+  "isWatched": zod.boolean().describe('This viewer finished the reel at least once')
 })),
   "nextPage": zod.number().int().nullable()
+})
+
+
+/**
+ * Reels this student finished since midnight India time, and how many of all reels they have finished
+ */
+export const getReelsLearnedTodayResponseReelsCompletedTodayMin = 0;
+
+export const getReelsLearnedTodayResponseWatchedCountMin = 0;
+
+export const getReelsLearnedTodayResponseTotalCountMin = 0;
+
+
+
+export const GetReelsLearnedTodayResponse = zod.object({
+  "reelsCompletedToday": zod.number().int().min(getReelsLearnedTodayResponseReelsCompletedTodayMin),
+  "reels": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string()
+})),
+  "watchedCount": zod.number().int().min(getReelsLearnedTodayResponseWatchedCountMin).describe('Reels students can see now that this student has finished'),
+  "totalCount": zod.number().int().min(getReelsLearnedTodayResponseTotalCountMin).describe('Reels students can see now')
+})
+
+
+/**
+ * Records that this student watched (2 seconds of play), finished (90% or the end), shared, or opened the linked next step of a reel. Repeating an event is safe: a view or finish is kept once.
+ */
+export const TrackReelParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const trackReelBodyWatchDurationSecMin = 0;
+export const trackReelBodyWatchDurationSecMax = 3600;
+
+
+
+export const TrackReelBody = zod.object({
+  "event": zod.enum(['view', 'complete', 'share', 'cta']),
+  "watchDurationSec": zod.number().int().min(trackReelBodyWatchDurationSecMin).max(trackReelBodyWatchDurationSecMax).optional(),
+  "language": zod.enum(['en', 'hi', 'bn']).optional().describe('Ignored: the server records the reel\'s own language')
+})
+
+export const trackReelResponseLearnedTodayCountMin = 0;
+
+
+
+export const TrackReelResponse = zod.object({
+  "watched": zod.boolean(),
+  "completedAt": zod.coerce.date().nullable(),
+  "learnedTodayCount": zod.number().int().min(trackReelResponseLearnedTodayCountMin)
 })
 
 
@@ -9545,7 +9604,15 @@ export const GetReelResponse = zod.object({
   "likeCount": zod.number().int().min(getReelResponseLikeCountMin),
   "commentCount": zod.number().int().min(getReelResponseCommentCountMin).describe('Comments that are not removed'),
   "likedByMe": zod.boolean(),
-  "savedByMe": zod.boolean()
+  "savedByMe": zod.boolean(),
+  "linkedResource": zod.union([zod.object({
+  "type": zod.enum(['lesson', 'practice']),
+  "id": zod.string().describe('The lesson id, or for practice the course id'),
+  "courseId": zod.string(),
+  "title": zod.string(),
+  "ctaLabel": zod.string()
+}),zod.null()]).describe('The lesson or practice set this reel leads to, or null'),
+  "isWatched": zod.boolean().describe('This viewer finished the reel at least once')
 })
 
 
@@ -9713,7 +9780,15 @@ export const ListSuperadminReelsResponse = zod.object({
   "likeCount": zod.number().int().min(listSuperadminReelsResponseReelsItemLikeCountMin),
   "commentCount": zod.number().int().min(listSuperadminReelsResponseReelsItemCommentCountMin).describe('Comments that are not removed'),
   "likedByMe": zod.boolean(),
-  "savedByMe": zod.boolean()
+  "savedByMe": zod.boolean(),
+  "linkedResource": zod.union([zod.object({
+  "type": zod.enum(['lesson', 'practice']),
+  "id": zod.string().describe('The lesson id, or for practice the course id'),
+  "courseId": zod.string(),
+  "title": zod.string(),
+  "ctaLabel": zod.string()
+}),zod.null()]).describe('The lesson or practice set this reel leads to, or null'),
+  "isWatched": zod.boolean().describe('This viewer finished the reel at least once')
 })),
   "nextPage": zod.number().int().nullable()
 })
@@ -9729,6 +9804,12 @@ export const createSuperadminReelBodyHashtagsItemMax = 31;
 
 export const createSuperadminReelBodyHashtagsMax = 10;
 
+export const createSuperadminReelBodyLinkOneCourseIdMax = 40;
+
+export const createSuperadminReelBodyLinkOneLessonIdMax = 120;
+
+export const createSuperadminReelBodyCtaLabelMax = 40;
+
 
 
 export const CreateSuperadminReelBody = zod.object({
@@ -9737,7 +9818,13 @@ export const CreateSuperadminReelBody = zod.object({
   "transcript": zod.string().min(1).max(createSuperadminReelBodyTranscriptMax),
   "language": zod.enum(['en', 'hi', 'bn']),
   "category": zod.enum(['educational', 'motivational']),
-  "hashtags": zod.array(zod.string().max(createSuperadminReelBodyHashtagsItemMax)).max(createSuperadminReelBodyHashtagsMax)
+  "hashtags": zod.array(zod.string().max(createSuperadminReelBodyHashtagsItemMax)).max(createSuperadminReelBodyHashtagsMax),
+  "link": zod.union([zod.object({
+  "type": zod.enum(['lesson', 'practice']),
+  "courseId": zod.string().min(1).max(createSuperadminReelBodyLinkOneCourseIdMax),
+  "lessonId": zod.string().min(1).max(createSuperadminReelBodyLinkOneLessonIdMax).optional().describe('Required for a lesson')
+}),zod.null()]).optional(),
+  "ctaLabel": zod.string().max(createSuperadminReelBodyCtaLabelMax).nullish()
 })
 
 export const createSuperadminReelResponseLikeCountMin = 0;
@@ -9764,19 +9851,112 @@ export const CreateSuperadminReelResponse = zod.object({
   "likeCount": zod.number().int().min(createSuperadminReelResponseLikeCountMin),
   "commentCount": zod.number().int().min(createSuperadminReelResponseCommentCountMin).describe('Comments that are not removed'),
   "likedByMe": zod.boolean(),
-  "savedByMe": zod.boolean()
+  "savedByMe": zod.boolean(),
+  "linkedResource": zod.union([zod.object({
+  "type": zod.enum(['lesson', 'practice']),
+  "id": zod.string().describe('The lesson id, or for practice the course id'),
+  "courseId": zod.string(),
+  "title": zod.string(),
+  "ctaLabel": zod.string()
+}),zod.null()]).describe('The lesson or practice set this reel leads to, or null'),
+  "isWatched": zod.boolean().describe('This viewer finished the reel at least once')
+})
+
+
+export const GetSuperadminReelAnalyticsQueryParams = zod.object({
+  "dateRange": zod.enum(['7d', '30d', 'all']).optional(),
+  "language": zod.enum(['all', 'en', 'hi', 'bn']).optional()
+})
+
+export const getSuperadminReelAnalyticsResponseReelsItemViewsMin = 0;
+
+export const getSuperadminReelAnalyticsResponseReelsItemCompletionsMin = 0;
+
+export const getSuperadminReelAnalyticsResponseReelsItemSharesMin = 0;
+
+export const getSuperadminReelAnalyticsResponseReelsItemPracticeClickThroughsMin = 0;
+
+export const getSuperadminReelAnalyticsResponseLanguagesItemTotalReelsMin = 0;
+
+export const getSuperadminReelAnalyticsResponseLanguagesItemViewsMin = 0;
+
+export const getSuperadminReelAnalyticsResponseLanguagesItemCompletionsMin = 0;
+
+export const getSuperadminReelAnalyticsResponseLanguagesItemSharesMin = 0;
+
+
+
+export const GetSuperadminReelAnalyticsResponse = zod.object({
+  "dateRange": zod.enum(['7d', '30d', 'all']),
+  "language": zod.enum(['all', 'en', 'hi', 'bn']),
+  "reels": zod.array(zod.object({
+  "reelId": zod.string(),
+  "title": zod.string(),
+  "language": zod.string(),
+  "topicTag": zod.string(),
+  "linkedResourceTitle": zod.string().nullable(),
+  "hidden": zod.boolean(),
+  "views": zod.number().int().min(getSuperadminReelAnalyticsResponseReelsItemViewsMin),
+  "completions": zod.number().int().min(getSuperadminReelAnalyticsResponseReelsItemCompletionsMin),
+  "completionRate": zod.number().nullable().describe('Completions divided by views, 0 to 1; null with no views'),
+  "shares": zod.number().int().min(getSuperadminReelAnalyticsResponseReelsItemSharesMin),
+  "practiceClickThroughs": zod.number().int().min(getSuperadminReelAnalyticsResponseReelsItemPracticeClickThroughsMin).describe('Students who opened the linked lesson or practice')
+})),
+  "languages": zod.array(zod.object({
+  "language": zod.string(),
+  "totalReels": zod.number().int().min(getSuperadminReelAnalyticsResponseLanguagesItemTotalReelsMin),
+  "views": zod.number().int().min(getSuperadminReelAnalyticsResponseLanguagesItemViewsMin),
+  "completions": zod.number().int().min(getSuperadminReelAnalyticsResponseLanguagesItemCompletionsMin),
+  "avgCompletionRate": zod.number().nullable().describe('Mean of the completion rates of reels with views; null when none'),
+  "shares": zod.number().int().min(getSuperadminReelAnalyticsResponseLanguagesItemSharesMin)
+}))
+})
+
+
+export const searchSuperadminReelLinkTargetsQueryQMax = 80;
+
+
+
+export const SearchSuperadminReelLinkTargetsQueryParams = zod.object({
+  "type": zod.enum(['lesson', 'practice']),
+  "q": zod.coerce.string().max(searchSuperadminReelLinkTargetsQueryQMax).optional()
+})
+
+export const SearchSuperadminReelLinkTargetsResponse = zod.object({
+  "targets": zod.array(zod.object({
+  "type": zod.enum(['lesson', 'practice']),
+  "courseId": zod.string(),
+  "lessonId": zod.string().nullable(),
+  "title": zod.string(),
+  "context": zod.string().describe('The course (and module) it belongs to')
+}))
 })
 
 
 /**
- * Hides a reel from students or shows it again. Reels are never deleted.
+ * Hides a reel from students or shows it again, or changes its language, linked next step or link label. Reels are never deleted.
  */
 export const UpdateSuperadminReelParams = zod.object({
   "id": zod.coerce.string()
 })
 
+export const updateSuperadminReelBodyLinkOneCourseIdMax = 40;
+
+export const updateSuperadminReelBodyLinkOneLessonIdMax = 120;
+
+export const updateSuperadminReelBodyCtaLabelMax = 40;
+
+
+
 export const UpdateSuperadminReelBody = zod.object({
-  "hidden": zod.boolean()
+  "hidden": zod.boolean().optional(),
+  "language": zod.enum(['en', 'hi', 'bn']).optional(),
+  "link": zod.union([zod.object({
+  "type": zod.enum(['lesson', 'practice']),
+  "courseId": zod.string().min(1).max(updateSuperadminReelBodyLinkOneCourseIdMax),
+  "lessonId": zod.string().min(1).max(updateSuperadminReelBodyLinkOneLessonIdMax).optional().describe('Required for a lesson')
+}),zod.null()]).optional().describe('The lesson or practice set the reel leads to; null removes the link'),
+  "ctaLabel": zod.string().max(updateSuperadminReelBodyCtaLabelMax).nullish()
 })
 
 export const updateSuperadminReelResponseLikeCountMin = 0;
@@ -9803,7 +9983,15 @@ export const UpdateSuperadminReelResponse = zod.object({
   "likeCount": zod.number().int().min(updateSuperadminReelResponseLikeCountMin),
   "commentCount": zod.number().int().min(updateSuperadminReelResponseCommentCountMin).describe('Comments that are not removed'),
   "likedByMe": zod.boolean(),
-  "savedByMe": zod.boolean()
+  "savedByMe": zod.boolean(),
+  "linkedResource": zod.union([zod.object({
+  "type": zod.enum(['lesson', 'practice']),
+  "id": zod.string().describe('The lesson id, or for practice the course id'),
+  "courseId": zod.string(),
+  "title": zod.string(),
+  "ctaLabel": zod.string()
+}),zod.null()]).describe('The lesson or practice set this reel leads to, or null'),
+  "isWatched": zod.boolean().describe('This viewer finished the reel at least once')
 })
 
 
@@ -9838,7 +10026,15 @@ export const UploadSuperadminReelVideoResponse = zod.object({
   "likeCount": zod.number().int().min(uploadSuperadminReelVideoResponseLikeCountMin),
   "commentCount": zod.number().int().min(uploadSuperadminReelVideoResponseCommentCountMin).describe('Comments that are not removed'),
   "likedByMe": zod.boolean(),
-  "savedByMe": zod.boolean()
+  "savedByMe": zod.boolean(),
+  "linkedResource": zod.union([zod.object({
+  "type": zod.enum(['lesson', 'practice']),
+  "id": zod.string().describe('The lesson id, or for practice the course id'),
+  "courseId": zod.string(),
+  "title": zod.string(),
+  "ctaLabel": zod.string()
+}),zod.null()]).describe('The lesson or practice set this reel leads to, or null'),
+  "isWatched": zod.boolean().describe('This viewer finished the reel at least once')
 })
 
 

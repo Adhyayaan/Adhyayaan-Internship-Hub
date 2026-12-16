@@ -7,6 +7,7 @@
  */
 import type { CreateReelInputCategory } from './createReelInputCategory';
 import type { CreateReelInputLanguage } from './createReelInputLanguage';
+import type { ReelLinkInput } from './reelLinkInput';
 
 export interface CreateReelInput {
   /**
@@ -28,4 +29,10 @@ export interface CreateReelInput {
      * @items.maxLength 31
      */
   hashtags: string[];
+  link?: ReelLinkInput | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  ctaLabel?: string | null;
 }

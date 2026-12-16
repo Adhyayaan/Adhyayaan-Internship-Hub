@@ -1,24 +1,32 @@
 import { raw, Router, type IRouter, type NextFunction, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
-import { and, count, desc, eq, inArray, isNotNull, isNull, type SQL } from "drizzle-orm";
-import { db, learners, reelComments, reelLikes, reelSaves, reels, type Reel } from "@workspace/db";
+import { and, count, countDistinct, desc, eq, gte, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { db, learners, reelComments, reelEvents, reelInteractions, reelLikes, reelSaves, reels, type Reel } from "@workspace/db";
 import {
   CreateSuperadminReelBody, CreateSuperadminReelResponse, ListReelsQueryParams, ListReelsResponse,
   ListSuperadminReelsQueryParams, ListSuperadminReelsResponse, UploadSuperadminReelVideoResponse,
   GetReelResponse, UpdateSuperadminReelBody, UpdateSuperadminReelResponse,
   LikeReelResponse, UnlikeReelResponse, SaveReelResponse, UnsaveReelResponse, ListReelCommentsQueryParams, ListReelCommentsResponse,
-  CreateReelCommentBody, CreateReelCommentResponse,
+  CreateReelCommentBody, CreateReelCommentResponse, TrackReelBody, TrackReelResponse, GetReelsLearnedTodayResponse,
+  GetSuperadminReelAnalyticsQueryParams, GetSuperadminReelAnalyticsResponse, SearchSuperadminReelLinkTargetsQueryParams,
+  SearchSuperadminReelLinkTargetsResponse,
 } from "@workspace/api-zod";
 import { requireLearner, requireSuperadmin } from "../lib/auth";
 import { sendContentObject } from "../lib/content-assets";
 import { REEL_MAX_BYTES, cleanReelComment, normaliseHashtags } from "../lib/reel-rules";
 import { attachReelVideo } from "../lib/reels";
+import { courses, findCourse } from "../lib/catalog";
+import { analyticsSince, cleanWatchSeconds, completionRate, ctaLabelFor, languageSummary, type ReelLinkType } from "../lib/reel-learning";
 
 const router: IRouter = Router();
 const STUDENT_PAGE = 10;
 const ADMIN_PAGE = 20;
 const COMMENT_PAGE = 20;
 const likeLimit = rateLimit({ windowMs: 60_000, limit: 60, keyGenerator: (req) => req.learner!.id, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "You are liking very quickly. Please wait a moment." } });
+const trackLimit = rateLimit({ windowMs: 60_000, limit: 120, keyGenerator: (req) => req.learner!.id, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many updates. Please wait a moment." } });
+const REEL_LANGUAGES = ["en", "bn", "hi"] as const;
+/** Midnight today, India time: the start of "today" for every learning rule. */
+const indiaMidnight = sql`(date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')`;
 const commentLimit = rateLimit({ windowMs: 60_000, limit: 6, keyGenerator: (req) => req.learner!.id, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Please wait a minute before posting another comment." } });
 
 function requireReelViewer(req: Request, res: Response, next: NextFunction) {
@@ -28,23 +36,26 @@ function requireReelViewer(req: Request, res: Response, next: NextFunction) {
   });
 }
 
-type ReelStats = { likeCount: number; commentCount: number; likedByMe: boolean; savedByMe: boolean };
-const noStats: ReelStats = { likeCount: 0, commentCount: 0, likedByMe: false, savedByMe: false };
+type ReelStats = { likeCount: number; commentCount: number; likedByMe: boolean; savedByMe: boolean; isWatched: boolean };
+const noStats: ReelStats = { likeCount: 0, commentCount: 0, likedByMe: false, savedByMe: false, isWatched: false };
 
 /** Like and comment counts for these reels, and whether this viewer liked and saved each one. */
 async function reelStats(ids: string[], viewerId: string): Promise<Map<string, ReelStats>> {
   const stats = new Map(ids.map((id) => [id, { ...noStats }]));
   if (!ids.length) return stats;
-  const [likes, comments, mine, saved] = await Promise.all([
+  const [likes, comments, mine, saved, watched] = await Promise.all([
     db.select({ reelId: reelLikes.reelId, n: count() }).from(reelLikes).where(inArray(reelLikes.reelId, ids)).groupBy(reelLikes.reelId),
     db.select({ reelId: reelComments.reelId, n: count() }).from(reelComments).where(and(inArray(reelComments.reelId, ids), isNull(reelComments.removedAt))).groupBy(reelComments.reelId),
     db.select({ reelId: reelLikes.reelId }).from(reelLikes).where(and(inArray(reelLikes.reelId, ids), eq(reelLikes.userId, viewerId))),
     db.select({ reelId: reelSaves.reelId }).from(reelSaves).where(and(inArray(reelSaves.reelId, ids), eq(reelSaves.userId, viewerId))),
+    db.select({ reelId: reelInteractions.reelId }).from(reelInteractions)
+      .where(and(inArray(reelInteractions.reelId, ids), eq(reelInteractions.userId, viewerId), isNotNull(reelInteractions.completedAt))),
   ]);
   for (const row of likes) stats.get(row.reelId)!.likeCount = row.n;
   for (const row of comments) stats.get(row.reelId)!.commentCount = row.n;
   for (const row of mine) stats.get(row.reelId)!.likedByMe = true;
   for (const row of saved) stats.get(row.reelId)!.savedByMe = true;
+  for (const row of watched) stats.get(row.reelId)!.isWatched = true;
   return stats;
 }
 
@@ -63,6 +74,61 @@ async function likeCountOf(reelId: string) {
   return row?.n ?? 0;
 }
 
+/** The lesson or practice set a reel leads to, as students see it. */
+function linkedResource(reel: Reel) {
+  const type = reel.linkedType;
+  if (type !== "lesson" && type !== "practice") return null;
+  const id = type === "lesson" ? reel.linkedLessonId : reel.linkedPracticeSetId;
+  if (!id || !reel.linkedCourseId) return null;
+  return { type, id, courseId: reel.linkedCourseId, title: reel.linkedTitle ?? "", ctaLabel: ctaLabelFor(type, reel.linkedCtaLabel) };
+}
+
+const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+/** Lessons in published shared study books, with their course and module, optionally only those whose title matches or with one id. English titles first. */
+async function findLessons(filter: { q?: string; courseId?: string; lessonId?: string }, limit: number) {
+  const conditions = [sql`e.guide_id is null`, sql`e.status = 'published'`];
+  if (filter.courseId) conditions.push(sql`e.course_id = ${filter.courseId}`);
+  if (filter.lessonId) conditions.push(sql`les->>'id' = ${filter.lessonId}`);
+  if (filter.q) conditions.push(sql`les->>'title' ilike ${likePattern(filter.q)}`);
+  const result = await db.execute<{ course_id: string; lesson_id: string; title: string; module_title: string }>(sql`
+    select distinct on (e.course_id, les->>'id') e.course_id, les->>'id' as lesson_id, les->>'title' as title, m->>'title' as module_title
+    from learning_study_book_editions e
+    join learning_study_book_locales l on l.edition_id = e.id
+    cross join lateral jsonb_array_elements(l.modules) m
+    cross join lateral jsonb_array_elements(m->'lessons') les
+    where ${sql.join(conditions, sql` and `)}
+    order by e.course_id, les->>'id', (l.language_code = 'en') desc
+    limit ${limit}`);
+  return result.rows;
+}
+
+type LinkInput = { type: ReelLinkType; courseId: string; lessonId?: string };
+
+/** Checks a link the superadmin chose and returns the columns to store, with the title as it is now. */
+async function resolveLink(link: LinkInput | null, ctaLabel: string | null | undefined) {
+  if (!link) return { ok: true as const, values: { linkedType: null, linkedCourseId: null, linkedLessonId: null, linkedPracticeSetId: null, linkedTitle: null, linkedCtaLabel: null } };
+  const course = findCourse(link.courseId);
+  if (!course) return { ok: false as const, error: "That course does not exist." };
+  const label = ctaLabel?.trim() ? ctaLabel.trim().slice(0, 40) : null;
+  if (link.type === "practice") {
+    return { ok: true as const, values: { linkedType: "practice", linkedCourseId: course.id, linkedLessonId: null, linkedPracticeSetId: course.id, linkedTitle: `Practice: ${course.title}`, linkedCtaLabel: label } };
+  }
+  if (!link.lessonId) return { ok: false as const, error: "Choose a lesson to link." };
+  const [lesson] = await findLessons({ courseId: course.id, lessonId: link.lessonId }, 1);
+  if (!lesson) return { ok: false as const, error: "That lesson is not in a published study book." };
+  return { ok: true as const, values: { linkedType: "lesson", linkedCourseId: course.id, linkedLessonId: lesson.lesson_id, linkedPracticeSetId: null, linkedTitle: lesson.title, linkedCtaLabel: label } };
+}
+
+/** Reels students can see now. */
+const readyAndVisible = and(isNotNull(reels.storageKey), isNull(reels.hiddenAt));
+
+async function learnedToday(userId: string) {
+  return db.select({ id: reels.id, title: reels.title }).from(reelInteractions).innerJoin(reels, eq(reels.id, reelInteractions.reelId))
+    .where(and(eq(reelInteractions.userId, userId), gte(reelInteractions.completedAt, indiaMidnight)))
+    .orderBy(desc(reelInteractions.completedAt)).limit(50);
+}
+
 function reelView(reel: Reel, stats: ReelStats = noStats) {
   const hasVideo = !!reel.storageKey;
   return {
@@ -70,6 +136,7 @@ function reelView(reel: Reel, stats: ReelStats = noStats) {
     category: reel.category, hashtags: reel.hashtags, durationSeconds: reel.durationSeconds, source: reel.source, hasVideo, hidden: !!reel.hiddenAt, createdAt: reel.createdAt,
     videoUrl: hasVideo ? `/api/reels/${reel.id}/video` : null,
     posterUrl: hasVideo && reel.posterKey ? `/api/reels/${reel.id}/poster` : null,
+    linkedResource: linkedResource(reel),
     ...stats,
   };
 }
@@ -94,6 +161,55 @@ router.get("/reels", requireReelViewer, async (req, res): Promise<void> => {
   // Read the flag as written: a generic boolean parse would take "false" as true.
   const savedOnly = req.query.saved === "true";
   res.json(ListReelsResponse.parse(await reelPage(where, query.data.page ?? 1, STUDENT_PAGE, req.learner!.id, savedOnly)));
+});
+
+// What this student finished today (India time), and how many of the reels on offer they have finished.
+router.get("/reels/learned-today", requireReelViewer, async (req, res): Promise<void> => {
+  const userId = req.learner!.id;
+  const [today, [watched], [total]] = await Promise.all([
+    learnedToday(userId),
+    db.select({ n: count() }).from(reelInteractions).innerJoin(reels, eq(reels.id, reelInteractions.reelId))
+      .where(and(eq(reelInteractions.userId, userId), isNotNull(reelInteractions.completedAt), readyAndVisible)),
+    db.select({ n: count() }).from(reels).where(readyAndVisible),
+  ]);
+  res.set("Cache-Control", "private, no-store");
+  res.json(GetReelsLearnedTodayResponse.parse({ reelsCompletedToday: today.length, reels: today, watchedCount: watched?.n ?? 0, totalCount: total?.n ?? 0 }));
+});
+
+// One row per student and reel. A view (2 seconds of play) and a finish are kept once; watch time keeps the longest; shares add up.
+// Shares and next-step taps are also logged one by one, so the analytics can count them by date.
+router.post("/reels/:id/track", requireReelViewer, trackLimit, async (req, res): Promise<void> => {
+  const body = TrackReelBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: "Unknown reel event." }); return; }
+  const [reel] = await db.select({ id: reels.id, language: reels.language }).from(reels)
+    .where(and(eq(reels.id, String(req.params.id)), readyAndVisible)).limit(1);
+  if (!reel) { res.status(404).json({ error: "This reel is not available." }); return; }
+  const userId = req.learner!.id;
+  const { event } = body.data;
+  const seconds = cleanWatchSeconds(body.data.watchDurationSec);
+  const now = new Date();
+  const watching = event === "view" || event === "complete";
+  await db.insert(reelInteractions).values({
+    userId, reelId: reel.id, language: reel.language,
+    viewedAt: watching ? now : null, completedAt: event === "complete" ? now : null,
+    watchDurationSec: seconds, sharedCount: event === "share" ? 1 : 0,
+  }).onConflictDoUpdate({
+    target: [reelInteractions.userId, reelInteractions.reelId],
+    set: {
+      viewedAt: watching ? sql`coalesce(${reelInteractions.viewedAt}, ${now})` : sql`${reelInteractions.viewedAt}`,
+      completedAt: event === "complete" ? sql`coalesce(${reelInteractions.completedAt}, ${now})` : sql`${reelInteractions.completedAt}`,
+      watchDurationSec: sql`greatest(${reelInteractions.watchDurationSec}, ${seconds})`,
+      sharedCount: event === "share" ? sql`${reelInteractions.sharedCount} + 1` : sql`${reelInteractions.sharedCount}`,
+      updatedAt: now,
+    },
+  });
+  if (event === "share" || event === "cta") await db.insert(reelEvents).values({ reelId: reel.id, userId, type: event });
+  const [[row], today] = await Promise.all([
+    db.select({ completedAt: reelInteractions.completedAt }).from(reelInteractions)
+      .where(and(eq(reelInteractions.userId, userId), eq(reelInteractions.reelId, reel.id))).limit(1),
+    learnedToday(userId),
+  ]);
+  res.json(TrackReelResponse.parse({ watched: !!row?.completedAt, completedAt: row?.completedAt?.toISOString() ?? null, learnedTodayCount: today.length }));
 });
 
 // One reel, for a shared link: only a ready reel that is not hidden.
@@ -219,12 +335,74 @@ router.get("/superadmin/reels", requireSuperadmin, async (req, res): Promise<voi
   res.json(ListSuperadminReelsResponse.parse(await reelPage(undefined, query.data.page ?? 1, ADMIN_PAGE, req.learner!.id)));
 });
 
+// Per reel and per language: students who watched (2 seconds) and finished in the window, shares, and students who opened the next step.
+router.get("/superadmin/reels/analytics", requireSuperadmin, async (req, res): Promise<void> => {
+  const query = GetSuperadminReelAnalyticsQueryParams.safeParse(req.query);
+  if (!query.success) { res.status(400).json({ error: "Choose a date range and language." }); return; }
+  const dateRange = query.data.dateRange ?? "30d";
+  const language = query.data.language ?? "all";
+  const since = analyticsSince(dateRange);
+  const reelWhere = language === "all" ? undefined : eq(reels.language, language);
+  const viewedInRange = since ? gte(reelInteractions.viewedAt, since) : isNotNull(reelInteractions.viewedAt);
+  const eventsInRange = (type: string) => and(eq(reelEvents.type, type), since ? gte(reelEvents.createdAt, since) : undefined);
+  const [all, watching, shares, taps] = await Promise.all([
+    db.select().from(reels).where(reelWhere).orderBy(desc(reels.createdAt)),
+    db.select({
+      reelId: reelInteractions.reelId, views: count(),
+      completions: sql<number>`count(${reelInteractions.completedAt})::int`,
+    }).from(reelInteractions).where(viewedInRange).groupBy(reelInteractions.reelId),
+    db.select({ reelId: reelEvents.reelId, n: count() }).from(reelEvents).where(eventsInRange("share")).groupBy(reelEvents.reelId),
+    db.select({ reelId: reelEvents.reelId, n: countDistinct(reelEvents.userId) }).from(reelEvents).where(eventsInRange("cta")).groupBy(reelEvents.reelId),
+  ]);
+  const watchedBy = new Map(watching.map((row) => [row.reelId, row]));
+  const sharesBy = new Map(shares.map((row) => [row.reelId, row.n]));
+  const tapsBy = new Map(taps.map((row) => [row.reelId, row.n]));
+  const rows = all.map((reel) => {
+    const views = watchedBy.get(reel.id)?.views ?? 0;
+    const completions = Number(watchedBy.get(reel.id)?.completions ?? 0);
+    return {
+      reelId: reel.id, title: reel.title, language: reel.language, topicTag: reel.category,
+      linkedResourceTitle: linkedResource(reel)?.title ?? null, hidden: !!reel.hiddenAt,
+      views, completions, completionRate: completionRate(views, completions),
+      shares: sharesBy.get(reel.id) ?? 0, practiceClickThroughs: tapsBy.get(reel.id) ?? 0,
+    };
+  });
+  const ready = new Set(all.filter((reel) => reel.storageKey && !reel.hiddenAt).map((reel) => reel.id));
+  const languages = languageSummary(rows.map((row) => ({ ...row, ready: ready.has(row.reelId) })), language === "all" ? REEL_LANGUAGES : [language]);
+  res.set("Cache-Control", "private, no-store");
+  res.json(GetSuperadminReelAnalyticsResponse.parse({ dateRange, language, reels: rows, languages }));
+});
+
+// Lessons from published study books, or courses' practice sets, for the "next step" link on a reel.
+router.get("/superadmin/reels/link-targets", requireSuperadmin, async (req, res): Promise<void> => {
+  const query = SearchSuperadminReelLinkTargetsQueryParams.safeParse(req.query);
+  if (!query.success) { res.status(400).json({ error: "Choose lesson or practice." }); return; }
+  const q = (query.data.q ?? "").trim();
+  res.set("Cache-Control", "private, no-store");
+  if (query.data.type === "practice") {
+    const needle = q.toLowerCase();
+    const targets = courses.filter((course) => !needle || course.title.toLowerCase().includes(needle) || course.id === q).slice(0, 20)
+      .map((course) => ({ type: "practice" as const, courseId: course.id, lessonId: null, title: `Practice: ${course.title}`, context: `Course ${course.id}` }));
+    res.json(SearchSuperadminReelLinkTargetsResponse.parse({ targets }));
+    return;
+  }
+  const lessons = await findLessons({ q: q || undefined }, 20);
+  const targets = lessons.map((lesson) => ({
+    type: "lesson" as const, courseId: lesson.course_id, lessonId: lesson.lesson_id, title: lesson.title,
+    context: [findCourse(lesson.course_id)?.title ?? `Course ${lesson.course_id}`, lesson.module_title].filter(Boolean).join(" · "),
+  }));
+  res.json(SearchSuperadminReelLinkTargetsResponse.parse({ targets }));
+});
+
 router.post("/superadmin/reels", requireSuperadmin, async (req, res): Promise<void> => {
   const body = CreateSuperadminReelBody.safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: "Check the reel details: title, transcript, language and category are required." }); return; }
+  const { link, ctaLabel, ...details } = body.data;
+  const linked = await resolveLink(link ?? null, ctaLabel);
+  if (!linked.ok) { res.status(400).json({ error: linked.error }); return; }
   const [reel] = await db.insert(reels).values({
-    ...body.data, title: body.data.title.trim(), caption: body.data.caption.trim(), transcript: body.data.transcript.trim(),
-    hashtags: normaliseHashtags(body.data.hashtags), source: "superadmin", createdBy: req.learner!.id,
+    ...details, title: details.title.trim(), caption: details.caption.trim(), transcript: details.transcript.trim(),
+    hashtags: normaliseHashtags(details.hashtags), source: "superadmin", createdBy: req.learner!.id, ...linked.values,
   }).returning();
   res.status(201).json(CreateSuperadminReelResponse.parse(reelView(reel!)));
 });
@@ -250,13 +428,22 @@ router.put("/superadmin/reels/:id/video", requireSuperadmin, (req, res, next) =>
 
 router.patch("/superadmin/reels/:id", requireSuperadmin, async (req, res): Promise<void> => {
   const body = UpdateSuperadminReelBody.safeParse(req.body);
-  if (!body.success) { res.status(400).json({ error: "Say whether the reel is hidden." }); return; }
+  if (!body.success || !Object.keys(body.data).length) { res.status(400).json({ error: "Nothing to change." }); return; }
   const id = String(req.params.id);
   // Reels are never deleted: hiding keeps the reel and its video, and showing it again brings it back as it was.
-  const [current] = await db.select({ hiddenAt: reels.hiddenAt }).from(reels).where(eq(reels.id, id)).limit(1);
+  const [current] = await db.select().from(reels).where(eq(reels.id, id)).limit(1);
   if (!current) { res.status(404).json({ error: "Reel not found." }); return; }
-  const hiddenAt = body.data.hidden ? (current.hiddenAt ?? new Date()) : null;
-  const [reel] = await db.update(reels).set({ hiddenAt }).where(eq(reels.id, id)).returning();
+  const changes: Partial<typeof reels.$inferInsert> = {};
+  if (body.data.hidden !== undefined) changes.hiddenAt = body.data.hidden ? (current.hiddenAt ?? new Date()) : null;
+  if (body.data.language) changes.language = body.data.language;
+  if (body.data.link !== undefined) {
+    const linked = await resolveLink(body.data.link, body.data.ctaLabel ?? current.linkedCtaLabel);
+    if (!linked.ok) { res.status(400).json({ error: linked.error }); return; }
+    Object.assign(changes, linked.values);
+  } else if (body.data.ctaLabel !== undefined) {
+    changes.linkedCtaLabel = body.data.ctaLabel?.trim() ? body.data.ctaLabel.trim().slice(0, 40) : null;
+  }
+  const [reel] = await db.update(reels).set(changes).where(eq(reels.id, id)).returning();
   res.json(UpdateSuperadminReelResponse.parse(await reelWithStats(reel!, req.learner!.id)));
 });
 

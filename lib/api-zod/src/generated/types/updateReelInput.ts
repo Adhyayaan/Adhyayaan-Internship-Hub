@@ -5,7 +5,17 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
+import type { ReelLinkInput } from './reelLinkInput';
+import type { UpdateReelInputLanguage } from './updateReelInputLanguage';
 
 export interface UpdateReelInput {
-  hidden: boolean;
+  hidden?: boolean;
+  language?: UpdateReelInputLanguage;
+  /** The lesson or practice set the reel leads to; null removes the link */
+  link?: ReelLinkInput | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  ctaLabel?: string | null;
 }

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bookmark, Gauge, Heart, MessageCircle, Pause, Play, Share2, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { Bookmark, CircleCheck, Gauge, Heart, MessageCircle, Pause, Play, Share2, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { likeReel, saveReel, unlikeReel, unsaveReel, type Reel } from '@workspace/api-client-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { toast } from '@/hooks/use-toast';
 import { errMsg } from '@/lib/app';
 import { REEL_SPEEDS, apiAsset, formatCount, formatReelDuration, hashtagText, reelLanguageLabel, reelShareUrl, speedLabel, type ReelSpeed } from '@/lib/reels';
+import { useReelTracker } from '@/lib/use-reel-tracker';
+import { ReelActionBridge } from './reel-action-bridge';
 import { ReelComments } from './reel-comments';
 
 const DOUBLE_TAP_MS = 280;
@@ -34,6 +36,7 @@ export function ReelCard({ reel, active, autoplay, muted, volume, onToggleMute, 
   const liking = useRef(false);
   const lastTap = useRef(0);
   const tapTimer = useRef<number | undefined>(undefined);
+  const tracker = useReelTracker(reel);
 
   // A refetched feed brings fresh counts from the server.
   useEffect(() => { setLiked(reel.likedByMe); setLikeCount(reel.likeCount); }, [reel.likedByMe, reel.likeCount]);
@@ -109,6 +112,7 @@ export function ReelCard({ reel, active, autoplay, muted, volume, onToggleMute, 
       setPlaying(false);
       setBuffering(false);
       setPlaybackError(false);
+      tracker.reset();
     } else if (autoplay) {
       void el.play().catch(() => {}); // Some browsers require a tap. Media events drive the playback UI.
     }
@@ -132,14 +136,16 @@ export function ReelCard({ reel, active, autoplay, muted, volume, onToggleMute, 
   };
 
   // The phone's own share sheet where there is one; otherwise copy the link.
+  // A share counts once the sheet completes or the link is copied, not when the sheet is closed unused.
   const share = async () => {
     const url = reelShareUrl(window.location.origin, reel.id);
     if (navigator.share) {
-      try { await navigator.share({ title: reel.title, text: reel.caption || reel.title, url }); } catch { /* Closed the share sheet. */ }
+      try { await navigator.share({ title: reel.title, text: reel.caption || reel.title, url }); tracker.trackShare(); } catch { /* Closed the share sheet. */ }
       return;
     }
     try {
       await navigator.clipboard.writeText(url);
+      tracker.trackShare();
       toast({ title: 'Link copied', description: 'Anyone with a student account can open this reel.' });
     } catch {
       toast({ title: 'Could not copy the link', description: url, variant: 'destructive' });
@@ -178,7 +184,9 @@ export function ReelCard({ reel, active, autoplay, muted, volume, onToggleMute, 
               if (!active || !Number.isFinite(v.duration) || v.duration <= 0) return;
               resumeAt.current = v.currentTime;
               setProgress(v.currentTime / v.duration);
+              tracker.onTimeUpdate(v);
             }}
+            onEnded={() => { if (active) tracker.onEnded(); }}
             onClick={tapVideo}
             aria-label={`${reel.title} video. Tap to play or pause, double-tap to like.`}
           />
@@ -223,8 +231,12 @@ export function ReelCard({ reel, active, autoplay, muted, volume, onToggleMute, 
         </div>
         {burst > 0 && <Heart key={burst} aria-hidden className="rl-burst" fill="currentColor" strokeWidth={1.5} />}
         <div className="rl-overlay">
-          <p className="rl-meta">{reelLanguageLabel(reel.language)}{reel.durationSeconds ? ` · ${formatReelDuration(reel.durationSeconds)}` : ''}</p>
+          <p className="rl-meta">
+            {reelLanguageLabel(reel.language)}{reel.durationSeconds ? ` · ${formatReelDuration(reel.durationSeconds)}` : ''}
+            {tracker.watched && <span className="rl-watched" data-testid="badge-reel-watched"><CircleCheck className="h-3.5 w-3.5" aria-hidden="true" />Watched</span>}
+          </p>
           <h2 className="rl-title font-display">{reel.title}</h2>
+          {reel.linkedResource && <ReelActionBridge reelId={reel.id} resource={reel.linkedResource} onOpen={tracker.trackCta} />}
           {reel.caption && <p className="rl-caption">{reel.caption}</p>}
           {reel.hashtags.length > 0 && <p className="rl-tags">{hashtagText(reel.hashtags)}</p>}
         </div>

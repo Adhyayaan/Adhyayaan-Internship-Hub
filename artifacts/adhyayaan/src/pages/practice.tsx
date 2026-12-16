@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearch } from 'wouter';
+import { BackToReel } from '@/components/reels/back-to-reel';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Brain, Check, Layers, Loader2, RotateCcw, Sparkles, Workflow, X } from 'lucide-react';
 import {
@@ -377,6 +378,7 @@ export default function Practice() {
 
   return (
     <div className="space-y-6">
+      <BackToReel className="-mb-3" />
       {/* Hero: plain title on the left, the learner's own concept map on the right */}
       <header className="rise -mt-2 grid min-w-0 items-start gap-4 xl:-mt-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
         <div className="min-w-0">

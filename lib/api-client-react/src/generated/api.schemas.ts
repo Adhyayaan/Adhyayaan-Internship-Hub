@@ -22,6 +22,23 @@ export const ReelSource = {
   ai: 'ai',
 } as const;
 
+export type ReelLinkedResourceType = typeof ReelLinkedResourceType[keyof typeof ReelLinkedResourceType];
+
+
+export const ReelLinkedResourceType = {
+  lesson: 'lesson',
+  practice: 'practice',
+} as const;
+
+export interface ReelLinkedResource {
+  type: ReelLinkedResourceType;
+  /** The lesson id, or for practice the course id */
+  id: string;
+  courseId: string;
+  title: string;
+  ctaLabel: string;
+}
+
 export interface Reel {
   id: string;
   title: string;
@@ -50,6 +67,186 @@ export interface Reel {
   commentCount: number;
   likedByMe: boolean;
   savedByMe: boolean;
+  /** The lesson or practice set this reel leads to, or null */
+  linkedResource: ReelLinkedResource | null;
+  /** This viewer finished the reel at least once */
+  isWatched: boolean;
+}
+
+export type ReelLinkInputType = typeof ReelLinkInputType[keyof typeof ReelLinkInputType];
+
+
+export const ReelLinkInputType = {
+  lesson: 'lesson',
+  practice: 'practice',
+} as const;
+
+export interface ReelLinkInput {
+  type: ReelLinkInputType;
+  /**
+     * @minLength 1
+     * @maxLength 40
+     */
+  courseId: string;
+  /**
+     * Required for a lesson
+     * @minLength 1
+     * @maxLength 120
+     */
+  lessonId?: string;
+}
+
+export type ReelLinkTargetType = typeof ReelLinkTargetType[keyof typeof ReelLinkTargetType];
+
+
+export const ReelLinkTargetType = {
+  lesson: 'lesson',
+  practice: 'practice',
+} as const;
+
+export interface ReelLinkTarget {
+  type: ReelLinkTargetType;
+  courseId: string;
+  /** @nullable */
+  lessonId: string | null;
+  title: string;
+  /** The course (and module) it belongs to */
+  context: string;
+}
+
+export interface ReelLinkTargetList {
+  targets: ReelLinkTarget[];
+}
+
+export type TrackReelInputEvent = typeof TrackReelInputEvent[keyof typeof TrackReelInputEvent];
+
+
+export const TrackReelInputEvent = {
+  view: 'view',
+  complete: 'complete',
+  share: 'share',
+  cta: 'cta',
+} as const;
+
+/**
+ * Ignored: the server records the reel's own language
+ */
+export type TrackReelInputLanguage = typeof TrackReelInputLanguage[keyof typeof TrackReelInputLanguage];
+
+
+export const TrackReelInputLanguage = {
+  en: 'en',
+  hi: 'hi',
+  bn: 'bn',
+} as const;
+
+export interface TrackReelInput {
+  event: TrackReelInputEvent;
+  /**
+     * @minimum 0
+     * @maximum 3600
+     */
+  watchDurationSec?: number;
+  /** Ignored: the server records the reel's own language */
+  language?: TrackReelInputLanguage;
+}
+
+export interface ReelTrackState {
+  watched: boolean;
+  /** @nullable */
+  completedAt: string | null;
+  /** @minimum 0 */
+  learnedTodayCount: number;
+}
+
+export type ReelsLearnedTodayReelsItem = {
+  id: string;
+  title: string;
+};
+
+export interface ReelsLearnedToday {
+  /** @minimum 0 */
+  reelsCompletedToday: number;
+  reels: ReelsLearnedTodayReelsItem[];
+  /**
+     * Reels students can see now that this student has finished
+     * @minimum 0
+     */
+  watchedCount: number;
+  /**
+     * Reels students can see now
+     * @minimum 0
+     */
+  totalCount: number;
+}
+
+export interface ReelAnalyticsRow {
+  reelId: string;
+  title: string;
+  language: string;
+  topicTag: string;
+  /** @nullable */
+  linkedResourceTitle: string | null;
+  hidden: boolean;
+  /** @minimum 0 */
+  views: number;
+  /** @minimum 0 */
+  completions: number;
+  /**
+     * Completions divided by views, 0 to 1; null with no views
+     * @nullable
+     */
+  completionRate: number | null;
+  /** @minimum 0 */
+  shares: number;
+  /**
+     * Students who opened the linked lesson or practice
+     * @minimum 0
+     */
+  practiceClickThroughs: number;
+}
+
+export interface ReelLanguageAnalytics {
+  language: string;
+  /** @minimum 0 */
+  totalReels: number;
+  /** @minimum 0 */
+  views: number;
+  /** @minimum 0 */
+  completions: number;
+  /**
+     * Mean of the completion rates of reels with views; null when none
+     * @nullable
+     */
+  avgCompletionRate: number | null;
+  /** @minimum 0 */
+  shares: number;
+}
+
+export type ReelAnalyticsDateRange = typeof ReelAnalyticsDateRange[keyof typeof ReelAnalyticsDateRange];
+
+
+export const ReelAnalyticsDateRange = {
+  '7d': '7d',
+  '30d': '30d',
+  all: 'all',
+} as const;
+
+export type ReelAnalyticsLanguage = typeof ReelAnalyticsLanguage[keyof typeof ReelAnalyticsLanguage];
+
+
+export const ReelAnalyticsLanguage = {
+  all: 'all',
+  en: 'en',
+  hi: 'hi',
+  bn: 'bn',
+} as const;
+
+export interface ReelAnalytics {
+  dateRange: ReelAnalyticsDateRange;
+  language: ReelAnalyticsLanguage;
+  reels: ReelAnalyticsRow[];
+  languages: ReelLanguageAnalytics[];
 }
 
 export interface ReelSaveState {
@@ -96,8 +293,25 @@ export interface ReelPage {
   nextPage: number | null;
 }
 
+export type UpdateReelInputLanguage = typeof UpdateReelInputLanguage[keyof typeof UpdateReelInputLanguage];
+
+
+export const UpdateReelInputLanguage = {
+  en: 'en',
+  hi: 'hi',
+  bn: 'bn',
+} as const;
+
 export interface UpdateReelInput {
-  hidden: boolean;
+  hidden?: boolean;
+  language?: UpdateReelInputLanguage;
+  /** The lesson or practice set the reel leads to; null removes the link */
+  link?: ReelLinkInput | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  ctaLabel?: string | null;
 }
 
 export type CreateReelInputLanguage = typeof CreateReelInputLanguage[keyof typeof CreateReelInputLanguage];
@@ -137,6 +351,12 @@ export interface CreateReelInput {
      * @items.maxLength 31
      */
   hashtags: string[];
+  link?: ReelLinkInput | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  ctaLabel?: string | null;
 }
 
 export interface Notification {
@@ -5511,4 +5731,44 @@ export type ListSuperadminReelsParams = {
  */
 page?: number;
 };
+
+export type GetSuperadminReelAnalyticsParams = {
+dateRange?: GetSuperadminReelAnalyticsDateRange;
+language?: GetSuperadminReelAnalyticsLanguage;
+};
+
+export type GetSuperadminReelAnalyticsDateRange = typeof GetSuperadminReelAnalyticsDateRange[keyof typeof GetSuperadminReelAnalyticsDateRange];
+
+
+export const GetSuperadminReelAnalyticsDateRange = {
+  '7d': '7d',
+  '30d': '30d',
+  all: 'all',
+} as const;
+
+export type GetSuperadminReelAnalyticsLanguage = typeof GetSuperadminReelAnalyticsLanguage[keyof typeof GetSuperadminReelAnalyticsLanguage];
+
+
+export const GetSuperadminReelAnalyticsLanguage = {
+  all: 'all',
+  en: 'en',
+  hi: 'hi',
+  bn: 'bn',
+} as const;
+
+export type SearchSuperadminReelLinkTargetsParams = {
+type: SearchSuperadminReelLinkTargetsType;
+/**
+ * @maxLength 80
+ */
+q?: string;
+};
+
+export type SearchSuperadminReelLinkTargetsType = typeof SearchSuperadminReelLinkTargetsType[keyof typeof SearchSuperadminReelLinkTargetsType];
+
+
+export const SearchSuperadminReelLinkTargetsType = {
+  lesson: 'lesson',
+  practice: 'practice',
+} as const;
 

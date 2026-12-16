@@ -13,6 +13,7 @@ import { ErrorPanel, Meter, SignInWall } from '@/components/app/bits';
 import { useToast } from '@/hooks/use-toast';
 import { authHref, errMsg, formatIndiaDate, useAuth, useTitle } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
+import { BackToReel } from '@/components/reels/back-to-reel';
 import { ChecklistBlock, CodeBlock, GlossaryBlock, QuizBlock, VideoBlock, defaultBlockLabels, type BlockLabels } from '@/components/study/blocks';
 import { FrontMatter } from '@/components/study/front-matter';
 import { AuthoredStudySection, SurveyConsentPractice } from '@/components/study/survey-html';
@@ -34,11 +35,14 @@ export default function StudyPage() {
   if (!user) return <SignInWall what="read the study book" />;
   if (!user.isAdmin && !user.isGuide) {
     if (enrollments.error) return <ErrorPanel error={enrollments.error} onRetry={() => enrollments.refetch()} />;
-    if (!enrollment?.assignedGuide) return <StudyLocked courseId={courseId} reason={enrollment ? 'guide' : 'enroll'} />;
+    if (!enrollment?.assignedGuide) return <><BackToReel className="mb-2" /><StudyLocked courseId={courseId} reason={enrollment ? 'guide' : 'enroll'} /></>;
   }
-  return <StudyBookReader courseId={courseId} lessonId={lessonId} accountId={user.id}
-    previewMode={user.isAdmin || user.isGuide} enrollment={enrollment}
-    baseHref={`/study/${courseId}`} backHref={`/courses/${courseId}`} />;
+  return <>
+    <BackToReel className="mb-2" />
+    <StudyBookReader courseId={courseId} lessonId={lessonId} accountId={user.id}
+      previewMode={user.isAdmin || user.isGuide} enrollment={enrollment}
+      baseHref={`/study/${courseId}`} backHref={`/courses/${courseId}`} />
+  </>;
 }
 
 type StudyBookReaderProps = {
