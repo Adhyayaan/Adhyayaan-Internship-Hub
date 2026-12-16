@@ -165,10 +165,10 @@ function PublishedReader({ reader, courseId, lessonId, accountId, enrollment, ba
     languageControl={<LanguageSelect languages={book.availableLanguages} language={language} onChange={select} />} />;
   return <StudyLangContext.Provider value={language}><LanguagePending.Provider value={pending}>{lessonId
     ? <LessonReader slides={slides} book={book} activeLesson={lesson.data} lessonId={lessonId} language={language} setLanguage={select} userId={previewMode ? null : accountId} enrollment={enrollment} baseHref={baseHref} editHref={editHref} previewMode={previewMode} />
-    : <BookCover slides={slides} book={book} language={language} setLanguage={select} isSignedIn enrollment={enrollment} guideCurated={book.scope === 'guide'} baseHref={baseHref} backHref={backHref} editHref={editHref} previewMode={previewMode} />}</LanguagePending.Provider></StudyLangContext.Provider>;
+    : <BookCover book={book} language={language} setLanguage={select} isSignedIn enrollment={enrollment} guideCurated={book.scope === 'guide'} baseHref={baseHref} backHref={backHref} editHref={editHref} previewMode={previewMode} />}</LanguagePending.Provider></StudyLangContext.Provider>;
 }
 
-function BookCover({ slides, book, language, setLanguage, isSignedIn, enrollment, guideCurated, baseHref, backHref, editHref, previewMode }: { slides: ReactNode; book: ReaderBook; language: string; setLanguage: (value: string) => void; isSignedIn: boolean; enrollment?: Enrollment; guideCurated: boolean; baseHref: string; backHref: string; editHref?: string; previewMode: boolean }) {
+function BookCover({ book, language, setLanguage, isSignedIn, enrollment, guideCurated, baseHref, backHref, editHref, previewMode }: { book: ReaderBook; language: string; setLanguage: (value: string) => void; isSignedIn: boolean; enrollment?: Enrollment; guideCurated: boolean; baseHref: string; backHref: string; editHref?: string; previewMode: boolean }) {
   const here = useHere();
   const t = useStudyText();
   const design = localizeDesign(designFor(book.presentation.layoutId), t);
@@ -201,7 +201,6 @@ function BookCover({ slides, book, language, setLanguage, isSignedIn, enrollment
         <Link href={backHref} className="inline-flex min-h-11 min-w-0 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-primary" data-testid="link-back-course"><ArrowLeft className="h-4 w-4 shrink-0" /><span className="truncate">{previewMode ? t.allCourseBooks : t.internshipOverview}</span></Link>
         <div className="flex max-w-full flex-wrap items-center gap-2">
           {editHref && <Button asChild type="button" variant="outline" className="min-h-11" data-testid="button-open-book-editor"><Link href={editHref}><Pencil className="mr-2 h-4 w-4" />{t.editBook}</Link></Button>}
-          {slides}
           <LanguageSelect languages={book.availableLanguages} language={language} onChange={setLanguage} />
         </div>
       </div>

@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, BookOpen, ChartNoAxesColumn, Check, ChevronDown, Lightbulb, LoaderCircle, Network, Presentation, RotateCcw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, ChartNoAxesColumn, Check, ChevronDown, Eye, Lightbulb, LoaderCircle, Network, Presentation, RotateCcw, X } from 'lucide-react';
 import { useLocation } from 'wouter';
 import type { StudyOutline, StudyReader } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { useStudyText } from '@/lib/study-i18n';
 import { lessonOptions } from '@/lib/study-queries';
-import { buildLessonDeck, orderedLessons, type StudySlide, type VisualSlide } from '@/lib/study-slides';
+import { buildLessonDeck, orderedLessons, splitLabel, type StudySlide, type VisualSlide } from '@/lib/study-slides';
 import './study-slides.css';
 
 type SlideProps = {
@@ -139,7 +139,7 @@ function Deck({ book, accountId, baseHref, lessonId, deckLessonId, selectLesson,
           <p>{entry.module.title}</p>
           <span>{t.slide} {number(index + 1)} / {number(slides.length)}</span>
         </header>
-        <SlidePage slide={current} title={titleFor(current)} number={number} checked={checked}
+        <SlidePage slide={current} title={titleFor(current)} number={number} checked={checked} area={area}
           onToggle={(i) => setChecked((items) => items.includes(i) ? items.filter((item) => item !== i) : [...items, i])} />
       </article> :
         <div className="deck-message" role="status"><LoaderCircle className="motion-safe:animate-spin" aria-hidden />{entry.lesson.title}</div>}
@@ -165,31 +165,97 @@ function Deck({ book, accountId, baseHref, lessonId, deckLessonId, selectLesson,
   </Dialog.Content>;
 }
 
-function SlidePage({ slide, title, number, checked, onToggle }: {
+function SlidePage({ slide, title, number, checked, onToggle, area }: {
   slide: StudySlide; title: string; number: (n: number) => string;
   checked: number[]; onToggle: (index: number) => void;
+  area: RefObject<HTMLDivElement | null>;
 }) {
   const t = useStudyText();
   const [selected, setSelected] = useState(0);
   const [answer, setAnswer] = useState<number | null>(null);
+  const [revealed, setRevealed] = useState<number[]>([]);
+  // Show full steps and meanings when they fit; fall back to tap-to-open only when the slide would scroll.
+  const [compact, setCompact] = useState(false);
+  const [layout, setLayout] = useState(0);
+  useLayoutEffect(() => {
+    const box = area.current;
+    if (box && !compact && box.scrollHeight > box.clientHeight + 1) setCompact(true);
+  }, [area, compact, layout]);
+  useEffect(() => {
+    const remeasure = () => { setCompact(false); setLayout((n) => n + 1); };
+    window.addEventListener('resize', remeasure);
+    return () => window.removeEventListener('resize', remeasure);
+  }, []);
   if (slide.kind === 'practice') {
+    const total = slide.items.length;
+    const done = slide.items.filter((_, i) => checked.includes(i)).length;
     return <section className="slide-practice">
-      <h2>{title}</h2>
+      <div className="practice-head">
+        <h2>{title}</h2>
+        <div className="practice-ring" data-complete={done === total}>
+          <svg viewBox="0 0 36 36" aria-hidden>
+            <circle className="track" cx="18" cy="18" r="15.9" pathLength={100} />
+            <circle className="bar" cx="18" cy="18" r="15.9" pathLength={100} strokeDasharray={`${total ? done / total * 100 : 0} 100`} />
+          </svg>
+          <span>{number(done)} / {number(total)}</span>
+        </div>
+      </div>
       {slide.items.map((item, i) => <label key={i}>
         <input type="checkbox" checked={checked.includes(i)} onChange={() => onToggle(i)} /><span>{item}</span>
       </label>)}
     </section>;
   }
-  if ('points' in slide && !('diagram' in slide)) {
-    const mistake = slide.kind === 'mistakes';
-    return <section className="slide-cards">
+  if (slide.kind === 'example') {
+    return <section className="slide-timeline">
       <h2>{title}</h2>
-      <ol start={(slide.start ?? 0) + 1}>{slide.points.map((point, i) => <li key={i}>
-        <div>{mistake ? <X aria-hidden /> : number((slide.start ?? 0) + i + 1)}</div>
-        <h3>{point.title}</h3>
-        <p>{mistake && <Check aria-hidden size={19} />}{point.detail}</p>
-      </li>)}</ol>
+      <ol>{slide.points.map((point, i) => {
+        const open = revealed.includes(i);
+        return <li key={i}>
+          <span>{number((slide.start ?? 0) + i + 1)}</span>
+          <div>
+            <h3>{point.title}</h3>
+            <p>{(open || !compact) && point.full ? point.full : point.detail}</p>
+            {compact && point.full && <button type="button" className="step-more" aria-expanded={open} data-testid="slide-step-more"
+              onClick={() => setRevealed((items) => open ? items.filter((item) => item !== i) : [...items, i])}>
+              <ChevronDown size={17} aria-hidden />{t.fullStep}
+            </button>}
+            {point.tag && <em>{point.tag}</em>}
+          </div>
+        </li>;
+      })}</ol>
       {slide.takeaway && <p><Lightbulb size={22} aria-hidden />{slide.takeaway}</p>}
+    </section>;
+  }
+  if (slide.kind === 'mistakes') {
+    return <section className="slide-mistakes">
+      <h2>{title}</h2>
+      <ol>{slide.points.map((point, i) => <li key={i}>
+        <div><X aria-hidden size={22} /><h3>{point.title}</h3></div>
+        <p><Check aria-hidden size={20} />{point.detail}</p>
+      </li>)}</ol>
+    </section>;
+  }
+  if (slide.kind === 'concepts') {
+    return <section className="slide-concepts">
+      <h2>{title}</h2>
+      <ol>{slide.points.map((point, i) => {
+        if (!compact) {
+          return <li key={i}><div className="concept-card">
+            <span>{number(i + 1)}</span>
+            <strong>{point.title}</strong>
+            <p>{point.detail}</p>
+          </div></li>;
+        }
+        const open = revealed.includes(i);
+        return <li key={i}>
+          <button type="button" className="concept-card" aria-expanded={open} data-testid="slide-concept"
+            onClick={() => setRevealed((items) => open ? items.filter((item) => item !== i) : [...items, i])}>
+            <span>{number(i + 1)}</span>
+            <strong>{point.title}</strong>
+            {open ? <p>{point.detail}</p> : <small><Eye size={17} aria-hidden />{t.revealMeaning}</small>}
+          </button>
+        </li>;
+      })}</ol>
     </section>;
   }
   if (slide.kind === 'quiz') {
@@ -207,6 +273,7 @@ function SlidePage({ slide, title, number, checked, onToggle }: {
       {answer !== null && <p role="status"><strong>{answer === quiz.answer ? t.correct : t.notQuite(String.fromCharCode(65 + quiz.answer))}</strong> {quiz.explanation}</p>}
     </section>;
   }
+  if (!('diagram' in slide)) return null;
   const { points } = slide;
   const active = points[selected];
   return <>
@@ -236,10 +303,21 @@ function SlideVisual({ slide, number }: { slide: VisualSlide; number: (n: number
   const { diagram, points } = slide;
   const labels = diagram.labels.length ? diagram.labels : points.map((p) => p.title);
   if (!labels.length) return <div className="slide-symbol" aria-hidden><Lightbulb /></div>;
-  return <figure className="slide-diagram">
-    {diagram.title && <figcaption><Network size={20} aria-hidden />{diagram.title}</figcaption>}
-    <ol>{labels.map((label, i) => <li key={i}>
-      {diagram.flow && <span>{number(i + 1)}</span>}{label}
+  const items = labels.map(splitLabel);
+  const caption = diagram.title && <figcaption><Network size={20} aria-hidden />{diagram.title}</figcaption>;
+  if (diagram.compare) {
+    return <figure className="slide-compare">
+      {caption}
+      <ul>{items.map((item, i) => <li key={i}><strong>{item.title}</strong>{item.note && <span>{item.note}</span>}</li>)}</ul>
+    </figure>;
+  }
+  // Long flows read down the first column, then the second.
+  const rows = diagram.flow && items.length > 5 ? Math.ceil(items.length / 2) : items.length;
+  return <figure className="slide-diagram" data-flow={diagram.flow} style={{ '--rows': rows } as CSSProperties}>
+    {caption}
+    <ol>{items.map((item, i) => <li key={i} data-end={(i + 1) % rows === 0 || i === items.length - 1}>
+      {diagram.flow && <span>{number(i + 1)}</span>}
+      <div><strong>{item.title}</strong>{item.note && <small>{item.note}</small>}</div>
     </li>)}</ol>
   </figure>;
 }

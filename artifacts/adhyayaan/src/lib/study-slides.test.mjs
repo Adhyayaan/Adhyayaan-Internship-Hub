@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildLessonDeck, orderedLessons } from './study-slides.ts';
+import { buildLessonDeck, orderedLessons, splitLabel } from './study-slides.ts';
 
 const lesson = {
   id: 'a',
@@ -93,4 +93,27 @@ test('long worked examples keep every step in order and end with the conclusion'
   assert.deepEqual(pages.map(s => s.start), [0, 3, 5]);
   assert.deepEqual(pages.flatMap(s => s.points.map(p => p.title)), steps.map(step => step.title));
   assert.equal(pages.at(-1).takeaway, 'Conclusion');
+});
+
+test('diagram labels split into a short title and a note, in any language', () => {
+  assert.deepEqual(splitLabel('Integrity: true and complete?'), { title: 'Integrity', note: 'true and complete?' });
+  assert.deepEqual(splitLabel('GSTR-1 (by the 11th)'), { title: 'GSTR-1', note: 'by the 11th' });
+  assert.deepEqual(splitLabel('খতিয়ান (হিসাব অনুযায়ী)'), { title: 'খতিয়ান', note: 'হিসাব অনুযায়ী' });
+  assert.deepEqual(splitLabel('Trial balance'), { title: 'Trial balance', note: '' });
+  const [slide] = buildLessonDeck({ ...lesson, blocks: [{ type: 'visual', visualKind: 'comparison', labels: ['A: one', 'B: two'] }] });
+  assert.equal(slide.diagram.compare, true);
+  assert.equal(slide.diagram.flow, false);
+});
+
+test('scenario steps keep their opening sentence, the full story on request and the principle as a tag', () => {
+  const story = 'Her uncle runs a shop. He asks her to file his GST return this month and offers his portal password. Ritika thanks him and says no, because filing is his legal act.';
+  const deck = buildLessonDeck({ ...lesson, blocks: [{ type: 'worked_example', heading: 'Moments', steps: [
+    { title: 'A request', body: story + ' (Competence and behaviour.)' },
+    { title: 'Short', body: 'One clear sentence. Another short one.' },
+  ] }] });
+  const [first, second] = deck.find(s => s.kind === 'example').points;
+  assert.deepEqual(first, { title: 'A request', detail: 'Her uncle runs a shop.', full: story, tag: 'Competence and behaviour' });
+  assert.equal(second.detail, 'One clear sentence. Another short one.');
+  assert.equal(second.full, undefined);
+  assert.equal(second.tag, undefined);
 });

@@ -1,6 +1,6 @@
 import type { CourseStudyBookLesson, StudyBookBlock, StudyOutline } from '@workspace/api-client-react';
 
-type Point = { title: string; detail: string; value?: string };
+type Point = { title: string; detail: string; value?: string; full?: string; tag?: string };
 type Picture = { src: string; alt: string };
 
 export function orderedLessons(outline: StudyOutline) {
@@ -17,7 +17,7 @@ function clean(text?: string | null) {
 }
 
 // Keep a complete thought when a caption or a definition spans several sentences.
-function short(text?: string | null, limit = 160) {
+function short(text?: string | null, limit = 130) {
   const value = clean(text);
   if (value.length <= limit) return value;
   const first = value.match(/^.{12,}?[.!?।](?=\s|$)/u)?.[0];
@@ -60,7 +60,7 @@ function fieldbook(blocks: StudyBookBlock[], baseUrl: string) {
   const mistakes = Array.from(root.querySelectorAll('.fieldbook-mistakes li')).flatMap((item) => {
     const title = clean(item.querySelector('.fieldbook-wrong, strong')?.textContent);
     const detail = clean(item.querySelector('.fieldbook-right')?.textContent) || clean(item.textContent).slice(title.length).trim();
-    return title && detail ? [{ title: short(title, 70), detail: short(detail, 145) }] : [];
+    return title && detail ? [{ title: short(title, 70), detail: short(detail, 120) }] : [];
   }).slice(0, 3);
   const facts = Array.from(root.querySelectorAll('.fieldbook-deliverable'), (node) => ({
     value: clean(node.querySelector('.fieldbook-big')?.textContent),
@@ -99,7 +99,16 @@ function keyPoints(blocks: StudyBookBlock[], headings: Point[]): Point[] {
 }
 
 // A stable section ID keeps the same topic selected across translations.
-type Diagram = { title: string; flow: boolean; labels: string[] };
+type Diagram = { title: string; flow: boolean; compare: boolean; labels: string[] };
+
+// "Integrity: true and complete?" or "GSTR-1 (by the 11th)" become a short title and a note.
+export function splitLabel(label: string) {
+  const colon = label.match(/^([^:：]{2,40})[:：]\s*(.+)$/u);
+  if (colon) return { title: colon[1]!.trim(), note: colon[2]!.trim() };
+  const bracket = label.match(/^(.{2,}?)\s*\(([^()]+)\)$/u);
+  if (bracket) return { title: bracket[1]!.trim(), note: bracket[2]!.trim() };
+  return { title: label, note: '' };
+}
 export type VisualSlide = {
   kind: 'overview' | 'visual'; id: string; title: string; takeaway: string;
   image?: Picture; diagram: Diagram; points: Point[];
@@ -113,7 +122,22 @@ function diagramFor(visual: StudyBookBlock | undefined): Diagram {
   return {
     title: short(visual?.heading, 90),
     flow: visual?.visualKind === 'process' || visual?.visualKind === 'flow',
+    compare: visual?.visualKind === 'comparison',
     labels: (visual?.labels ?? visual?.items ?? []).slice(0, 8).map((label) => short(label, 58)).filter(Boolean),
+  };
+}
+
+// A worked-example step shows its opening sentence; the rest stays one tap away,
+// and a closing "(Integrity.)" becomes a tag instead of trailing text.
+function exampleStep(title?: string, text?: string): Point {
+  let body = clean(text);
+  const tag = body.match(/\s*\(([^()]{2,80})\)\s*[.।]?$/u);
+  if (tag) body = body.slice(0, tag.index).trim();
+  const detail = short(body, 160);
+  return {
+    title: short(title, 64), detail,
+    full: detail === body ? undefined : body,
+    tag: tag?.[1]?.replace(/[.।]$/u, '').trim(),
   };
 }
 
@@ -143,7 +167,7 @@ export function buildLessonDeck(lesson: CourseStudyBookLesson, baseUrl = '/') {
     blocks.find((b) => b.prompt)?.prompt || page?.headings.find((h) => h.detail)?.detail || lesson.questions.understand;
   const slides: StudySlide[] = [{
     id: 'overview', kind: 'overview', title: short(page?.title || lesson.title, 100),
-    takeaway: short(takeaway, 175), image, points,
+    takeaway: short(takeaway, 135), image, points,
     diagram: diagramFor(visual ?? blocks.find((b) => b.items?.length)),
   }];
 
@@ -160,7 +184,7 @@ export function buildLessonDeck(lesson: CourseStudyBookLesson, baseUrl = '/') {
   page?.pictures.slice(1).forEach(({ image, title, caption }, i) => {
     slides.push({
       id: 'picture-' + i, kind: 'visual', title: short(title || lesson.title, 100),
-      takeaway: short(caption || image.alt, 175), image, diagram: diagramFor(undefined), points: [],
+      takeaway: short(caption || image.alt, 135), image, diagram: diagramFor(undefined), points: [],
     });
   });
 
@@ -175,16 +199,14 @@ export function buildLessonDeck(lesson: CourseStudyBookLesson, baseUrl = '/') {
       id: 'example-' + start, kind: 'example', start,
       title: short(example?.heading || page?.example.title, 90),
       takeaway: end === steps.length ? short(example?.takeaway) : undefined,
-      points: steps.slice(start, end).map((step) => ({
-        title: short(step.title, 64), detail: short(step.detail, 150),
-      })),
+      points: steps.slice(start, end).map((step) => exampleStep(step.title, step.detail)),
     });
     start = end;
   }
 
   const glossary = blocks.find((b) => b.terms?.length);
   const extra = (glossary?.terms ?? []).map(({ term, definition }) => ({
-    title: clean(term), detail: short(definition, 145),
+    title: clean(term), detail: short(definition, 120),
   }));
   const concepts = (extra.length ? extra : page?.headings ?? blocks.map((block) => ({
     title: clean(block.heading), detail: short(block.body || block.takeaway),
@@ -200,7 +222,7 @@ export function buildLessonDeck(lesson: CourseStudyBookLesson, baseUrl = '/') {
   if (checklist?.items) {
     slides.push({
       id: 'practice', kind: 'practice', title: short(checklist.heading, 90),
-      items: checklist.items.slice(0, 4).map((item) => short(item, 145)),
+      items: checklist.items.slice(0, 4).map((item) => short(item, 120)),
     });
   }
   const quiz = blocks.flatMap((block) => block.questions ?? [])
