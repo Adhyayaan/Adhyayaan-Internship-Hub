@@ -8,4 +8,6 @@ export type ActiveStudy = {
   lesson?: CourseStudyBookLesson;
 };
 
+export const StudyLayout = createContext({ hideMenu: false, hideContents: false });
+
 export const ShareStudy = createContext<(study: ActiveStudy | null) => void>(() => {});

@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from 'wouter';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BookOpen, CalendarDays, Check, ChevronDown, ChevronRight, Circle, Clock3, Info, Languages, LoaderCircle, ListTree, Lock, Pencil, Send, Target } from 'lucide-react';
 import { getListEnrollmentsQueryKey, useListEnrollments, useSaveStudyProgress, useTeachStudy, type CourseStudyBookLesson, type Enrollment, type StudyBookBlock, type StudyProgress, type StudyReader, type StudyOutline, type StudyOutlineModule } from '@workspace/api-client-react';
-import { ShareStudy } from '@/lib/study-context';
+import { ShareStudy, StudyLayout } from '@/lib/study-context';
 import { mergeProgress, readerKey, savedLanguage } from '@/lib/study-cache';
 import { lessonOptions, outlineOptions, readerOptions } from '@/lib/study-queries';
 import { Button } from '@/components/ui/button';
@@ -89,7 +89,7 @@ function PublishedReader({ reader, courseId, lessonId, accountId, enrollment, ba
   const scroll = useRef<number | null>(null);
   useTitle(book?.title ?? 'Study book');
   const shareStudy = useContext(ShareStudy);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (previewMode || !outline.data || (lessonId && !lesson.data) || error) return;
     shareStudy({ courseId, outline: outline.data, lesson: lesson.data });
     return () => shareStudy(null);
@@ -318,8 +318,16 @@ function ReadingBar() {
     };
     measure();
     window.addEventListener('scroll', measure, { passive: true });
+    // Reflowing a lesson changes the scroll range without a window resize.
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
     window.addEventListener('resize', measure);
-    return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', measure); window.removeEventListener('resize', measure); };
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', measure);
+      window.removeEventListener('resize', measure);
+    };
   }, []);
   return <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px]" aria-hidden><div className="study-reading-fill h-full origin-left bg-accent" style={{ transform: `scaleX(${pct / 100})` }} /></div>;
 }
@@ -330,6 +338,8 @@ function LessonReader({ slides, book, activeLesson, lessonId, language, setLangu
   const t = useStudyText();
   const design = localizeDesign(designFor(book.presentation.layoutId), t);
   useDesignFonts(design);
+  const { hideMenu, hideContents } = useContext(StudyLayout);
+  const articleWidth = hideContents ? 'lg:max-w-none' : hideMenu ? 'xl:max-w-none' : '';
   const [tocOpen, setTocOpen] = useState(false);
   const [location, navigate] = useLocation();
   const queryClient = useQueryClient();
@@ -379,9 +389,9 @@ function LessonReader({ slides, book, activeLesson, lessonId, language, setLangu
     <Button type="button" variant={marked?.read ? 'secondary' : 'outline'} className="min-h-10 rounded-full" onClick={() => applySave({ read: !marked?.read })} disabled={saveProgress.isPending} aria-pressed={!!marked?.read} data-testid="button-toggle-read">{marked?.read ? <Check className="mr-2 h-4 w-4" /> : <Circle className="mr-2 h-4 w-4" />}{marked?.read ? t.markedRead : t.markAsRead}</Button>
     <Button type="button" variant="outline" size="icon" className="h-10 w-10 rounded-full" onClick={() => applySave({ bookmarked: !marked?.bookmarked })} disabled={saveProgress.isPending} aria-label={marked?.bookmarked ? t.removeBookmark : t.bookmarkLesson} aria-pressed={!!marked?.bookmarked} data-testid="button-toggle-bookmark">{marked?.bookmarked ? <BookmarkCheck className="h-4 w-4 text-accent" /> : <Bookmark className="h-4 w-4" />}</Button>
   </> : <Link href={authHref('login', location)} className="text-sm font-semibold text-accent underline">{t.signInToSave}</Link>;
-  return <main lang={language} className="study-book grid min-w-0 gap-7 lg:grid-cols-[16.5rem_minmax(0,1fr)] xl:gap-9" style={themeVars(book)} data-design={design.id} data-lesson={surveyLesson ? lessonIndex + 1 : undefined} data-layout-id={book.presentation.layoutId} data-navigation-style={book.presentation.navigationStyle} data-display-style={book.presentation.theme.display}>
+  return <main lang={language} className={`study-book grid min-w-0 gap-7 xl:gap-9 ${hideContents ? 'grid-cols-1' : 'lg:grid-cols-[16.5rem_minmax(0,1fr)]'}`} style={themeVars(book)} data-design={design.id} data-lesson={surveyLesson ? lessonIndex + 1 : undefined} data-layout-id={book.presentation.layoutId} data-navigation-style={book.presentation.navigationStyle} data-display-style={book.presentation.theme.display}>
     <ReadingBar />
-    <aside className="hidden lg:block"><div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain pb-4 pr-1"><Contents design={design} book={book} lessons={lessons} current={lesson.id} progress={progress} enrollment={enrollment} baseHref={baseHref} /></div></aside>
+    <aside id="study-contents" className={hideContents ? 'hidden' : 'hidden lg:block'}><div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain pb-4 pr-1"><Contents design={design} book={book} lessons={lessons} current={lesson.id} progress={progress} enrollment={enrollment} baseHref={baseHref} /></div></aside>
     <div className="min-w-0">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <nav aria-label={t.breadcrumb} className="flex min-w-0 basis-full items-center gap-1.5 text-sm text-muted-foreground sm:flex-1">
@@ -396,7 +406,7 @@ function LessonReader({ slides, book, activeLesson, lessonId, language, setLangu
           <Sheet open={tocOpen} onOpenChange={setTocOpen}><SheetTrigger asChild><Button variant="outline" aria-label={t.contents} className="min-h-11 max-sm:w-11 max-sm:px-0 lg:hidden"><ListTree className="h-4 w-4" /><span className="max-sm:sr-only">{t.contents}</span></Button></SheetTrigger><SheetContent side="left" lang={language} className="study-sheet w-[90vw] max-w-sm overflow-y-auto"><SheetHeader className="sr-only"><SheetTitle>{book.title}</SheetTitle></SheetHeader><div className="mt-6"><Contents design={design} book={book} lessons={lessons} current={lesson.id} progress={progress} enrollment={enrollment} baseHref={baseHref} onPick={() => setTocOpen(false)} /></div></SheetContent></Sheet>
         </div>
       </div>
-      <article lang={language} className="mx-auto max-w-[52rem]" aria-labelledby="lesson-heading">
+      <article lang={language} className={`mx-auto max-w-[52rem] ${articleWidth}`} aria-labelledby="lesson-heading">
         {surveyLesson ? <>
           <SurveyLessonHero lesson={lesson} lessons={module.lessons} baseHref={baseHref} sectionLabel={design.chapterLabel(moduleIndex)} chapterTitle={module.title}
             objectives={lessonIndex === 0 ? module.objectives : undefined} actions={lessonActions} listen={<ReadAlong key={`${lesson.id}-${language}`} rootId="lesson-brief" titleId="lesson-heading" />} practiceLabel={consentPractice ? t.consentRehearsal : quizIndex >= 0 ? t.selfCheck : undefined}

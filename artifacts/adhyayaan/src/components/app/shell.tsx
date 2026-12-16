@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { Brain, BookOpen, BookOpenText, Compass, FolderGit2, GraduationCap, LayoutGrid, NotebookPen, Sparkles, UserRound, LogIn, MoreHorizontal, ShieldCheck, UsersRound, KeyRound, MessagesSquare, Users, BriefcaseBusiness, ChartNoAxesCombined, Clapperboard, Gamepad2 } from 'lucide-react';
+import { Brain, BookOpen, BookOpenText, Compass, FolderGit2, GraduationCap, LayoutGrid, NotebookPen, Sparkles, UserRound, LogIn, MoreHorizontal, ShieldCheck, UsersRound, KeyRound, MessagesSquare, Users, BriefcaseBusiness, ChartNoAxesCombined, Clapperboard, Gamepad2, PanelLeftClose, PanelLeftOpen, ListTree } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { authHref, useAuth } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
-import { ShareStudy, type ActiveStudy } from '@/lib/study-context';
+import { Button } from '@/components/ui/button';
+import { studyText } from '@/lib/study-i18n';
+import { ShareStudy, StudyLayout, type ActiveStudy } from '@/lib/study-context';
 import { AdhyaGuide } from '@/components/app/adhya-guide';
 import { MentorshipNotifications } from '@/components/app/mentorship-notifications';
 import { NotificationRealtimeSync } from '@/components/app/notification-realtime-sync';
@@ -71,6 +73,12 @@ function Logo({ light }: { light?: boolean }) {
 export function Shell({ children }: { children: ReactNode }) {
   const [loc] = useLocation();
   const [study, setStudy] = useState<ActiveStudy | null>(null);
+  const course = loc.match(/^\/study\/([^/]+)/)?.[1];
+  const [menuCollapsed, setMenuCollapsed] = useState(true);
+  // Opening another book starts a new reading session. Changing lessons or
+  // translations within this one keeps the student's menu choice.
+  useEffect(() => setMenuCollapsed(true), [course]);
+  const [contentsCollapsed, setContentsCollapsed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileNavVisible, setMobileNavVisible] = useState(true);
   const [mobileFormFocused, setMobileFormFocused] = useState(false);
@@ -113,6 +121,13 @@ export function Shell({ children }: { children: ReactNode }) {
       document.removeEventListener('focusout', onFocusOut);
     };
   }, []);
+  // Only a published student book shares its active outline. Keep the
+  // layout choice across lessons but always restore navigation outside study.
+  const book = course && study?.courseId === course ? study : null;
+  const hideMenu = !!book && menuCollapsed;
+  const hideContents = !!book?.lesson && contentsCollapsed;
+  const width = hideMenu ? (hideContents ? 'max-w-6xl xl:max-w-[76rem]' : 'max-w-6xl xl:max-w-[88rem]') : 'max-w-6xl';
+  const t = studyText(book?.outline.languageCode ?? 'en');
   const showMobileNav = mobileNavVisible && !mobileFormFocused;
   if (/^\/games\/[^/]+\/?$/.test(loc)) return <main className="game-viewport">{children}</main>;
 
@@ -120,7 +135,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="min-h-[100dvh] md:flex">
       {user && <NotificationRealtimeSync />}
       {user && (user.isGuide || (!user.isAdmin && !user.isSuperadmin)) && <MentorshipNotifications />}
-      <aside className="sticky top-0 hidden h-[100dvh] w-64 shrink-0 flex-col bg-sidebar p-5 text-sidebar-foreground xl:flex">
+      <aside id="workspace-menu" className={`sticky top-0 hidden h-[100dvh] w-64 shrink-0 flex-col bg-sidebar p-5 text-sidebar-foreground ${hideMenu ? '' : 'xl:flex'}`}>
         <Logo light />
         <p className="mt-2 pl-0.5 font-mono text-[10px] uppercase tracking-[0.2em] text-sidebar-foreground/50">cognitive · adaptive learning</p>
         <nav aria-label="Workspace destinations" className="mt-10 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-1">
@@ -164,14 +179,33 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 border-b border-border bg-background/95 px-3 py-2.5 backdrop-blur xl:px-10">
-          <div className="mx-auto max-w-6xl">
-            <TopBarTools accountHref={user ? '/profile' : authHref('login', here)} initials={initials} signInLabel={!user} brand={<Logo />} />
+        <header className={`sticky top-0 z-30 border-b border-border bg-background/95 px-3 py-2.5 backdrop-blur ${book ? 'xl:pr-10' : 'xl:px-10'}`}>
+          <div className={book ? 'mx-auto max-w-6xl xl:max-w-none' : 'mx-auto max-w-6xl'}>
+            <TopBarTools accountHref={user ? '/profile' : authHref('login', here)} initials={initials} signInLabel={!user} brand={<Logo />}>
+              {book && <div lang={book.outline.languageCode} className="hidden items-center gap-4 text-primary lg:flex xl:min-w-[18rem] xl:justify-between">
+                <Button type="button" variant="outline" className="hidden min-h-11 rounded-xl bg-card px-3 xl:inline-flex"
+                  aria-controls="workspace-menu" aria-expanded={!hideMenu} data-testid="toggle-study-menu"
+                  onClick={() => setMenuCollapsed(value => !value)}>
+                  {hideMenu ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
+                  {hideMenu ? t.showMenu : t.hideMenu}
+                </Button>
+                {book.lesson && <Button type="button" variant="ghost" className="min-h-11 px-3"
+                  aria-controls="study-contents" aria-expanded={!hideContents} data-testid="toggle-study-contents"
+                  onClick={() => setContentsCollapsed(value => !value)}>
+                  <ListTree aria-hidden />
+                  {hideContents ? t.showContents : t.hideContents}
+                </Button>}
+              </div>}
+            </TopBarTools>
           </div>
         </header>
 
         <main className="min-w-0 px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5 xl:px-10 xl:pb-12 xl:pt-10">
-          <div className="mx-auto max-w-6xl"><ShareStudy.Provider value={setStudy}>{children}</ShareStudy.Provider></div>
+          <div className={`mx-auto ${width}`}>
+            <ShareStudy.Provider value={setStudy}>
+              <StudyLayout.Provider value={{ hideMenu, hideContents }}>{children}</StudyLayout.Provider>
+            </ShareStudy.Provider>
+          </div>
         </main>
       </div>
 
