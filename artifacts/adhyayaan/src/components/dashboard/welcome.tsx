@@ -207,8 +207,8 @@ export function WelcomeBanner({ firstName, week, weeks, daysLeft }: { firstName:
   const [paused, setPaused] = useState(false);
 
   return (
-    <section className={`welcome-banner wb-enter relative overflow-hidden rounded-[20px] p-4 sm:p-6 ${paused ? 'wb-paused' : ''}`} aria-labelledby="welcome-heading" data-testid="section-welcome" data-daypart={part}>
-      <div className="flex items-start gap-2 sm:gap-6">
+    <section className={`welcome-banner wb-enter relative flex flex-col overflow-hidden rounded-[20px] p-4 sm:p-5 ${paused ? 'wb-paused' : ''}`} aria-labelledby="welcome-heading" data-testid="section-welcome" data-daypart={part}>
+      <div className="flex flex-1 items-start gap-2 sm:gap-6">
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] font-bold uppercase tracking-[1.2px] text-[var(--wb-eyebrow)]">A little better every day</p>
@@ -224,7 +224,7 @@ export function WelcomeBanner({ firstName, week, weeks, daysLeft }: { firstName:
           </h1>
           <p className="mt-2 text-sm text-[var(--wb-support)] sm:text-[15px]">{copy.message}</p>
         </div>
-        <div className="relative mt-1 aspect-square w-[76px] shrink-0 sm:mr-4 sm:w-[124px] md:w-[144px] lg:-my-3 lg:mr-6 lg:w-[176px]">
+        <div className="wb-art relative mt-1 aspect-square w-[76px] shrink-0 sm:mr-4 sm:w-[124px] md:w-[144px] lg:-my-3 lg:mr-6 lg:w-[176px]">
           {part === 'night' ? <AnimatedMoon /> : <AnimatedSunshine variant={part} />}
         </div>
       </div>

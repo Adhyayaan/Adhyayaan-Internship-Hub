@@ -103,7 +103,7 @@ export function KpiCard({ label, value, unit, delta, context, visual, testId, va
 }
 
 export function KpiSkeleton() {
-  return <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-[140px] rounded-lg bg-secondary" />)}</div>;
+  return <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-[140px] rounded-lg bg-secondary" />)}</div>;
 }
 
 /** A small radio group for ranges and filters. */
