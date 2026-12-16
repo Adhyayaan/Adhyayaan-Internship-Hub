@@ -756,6 +756,18 @@ table {
 .wb-sparkle{animation:wbTwinkle 3.6s ease-in-out infinite}
 @keyframes wbTwinkle{0%,100%{opacity:.3}50%{opacity:1}}
 .wb-paused *{animation-play-state:paused!important}
+/* Today: greeting and study book side by side from 1024px; smaller headline and artwork so both fit at equal height. */
+@media (min-width:1024px){
+  .today-top-split .wb-headline{font-size:clamp(1.75rem,.9rem + 1.3vw,2.25rem)}
+  .today-top-split .wb-art{width:120px;margin:-4px 20px -4px 0}
+  .today-top-split .gc-feature{gap:12px;padding:20px 22px}
+  .today-top-split .gc-art{width:176px;height:115px;margin:-8px -10px -8px 0}
+}
+/* Tablet: the banners stack; trim them so all six cards clear the bottom navigation. */
+@media (min-width:768px) and (max-width:1023px){
+  .today-top-split .wb-art{width:120px}
+  .today-top-split .gc-feature{padding:16px 22px}
+}
 @media (prefers-reduced-motion:reduce){
   .wb-enter,.wb-float,.wb-rays,.wb-cloud,.wb-blink,.wb-sparkle{animation:none!important}
   .wb-sparkle{opacity:.8}

@@ -19,7 +19,7 @@ import { StudyBookFeature } from '@/components/dashboard/study-feature';
 import { LearnedTodayBanner } from '@/components/dashboard/learned-today-banner';
 import { ProfileNudge } from '@/components/learning-profile/nudge';
 import { CourseMatches } from '@/components/learning-profile/course-matches';
-import { ActivityHeatmap, AssignmentList, ConceptList, ModuleScheduleTable, RecommendationList, moduleRows } from '@/components/dashboard/insights';
+import { ActivityHeatmap, AssignmentList, ConceptList, ModuleScheduleTable, RecommendationList, moduleRows, type ModuleRow } from '@/components/dashboard/insights';
 import {
   activeDaysBetween, conceptAccuracy, cumulativeVsPace, daysBetween, hoursBetween, indiaToday, pctChange, periodBuckets, periodFor, planComposition,
   practiceMeanBetween, practiceTrend, scoredAttempts, toDateKey, type LogPoint, type Period, type RangeKey, type ScoredAttempt,
@@ -42,32 +42,41 @@ export default function Dashboard() {
   const today = indiaToday();
   const e = d ? d.enrollments.find((x) => x.id === focus) ?? d.enrollments[0] : undefined;
   const period = periodFor(range, today, e ? toDateKey(e.pacing.startDate) : today);
+  const rows = useMemo(() => (e ? moduleRows(e, today) : []), [e, today]);
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <Header d={d} e={e} today={today} range={range} onRange={setRange} onFocus={setFocus} />
+    <div className="space-y-4 sm:space-y-5">
+      <Header d={d} e={e} rows={rows} loading={q.isLoading} today={today} range={range} onRange={setRange} onFocus={setFocus} />
       {q.isLoading ? (
         <div className="space-y-4"><KpiSkeleton /><Skeleton className="h-[360px] rounded-lg bg-secondary" /></div>
       ) : q.error || !d ? (
         <ErrorPanel error={q.error} onRetry={() => q.refetch()} />
       ) : (
-        <Body d={d} e={e} today={today} period={period} />
+        <Body d={d} e={e} rows={rows} today={today} period={period} />
       )}
     </div>
   );
 }
 
-function Header({ d, e, today, range, onRange, onFocus }: { d?: DashboardData; e?: Enrollment; today: string; range: RangeKey; onRange: (r: RangeKey) => void; onFocus: (id: string) => void }) {
+function Header({ d, e, rows, loading, today, range, onRange, onFocus }: { d?: DashboardData; e?: Enrollment; rows: ModuleRow[]; loading: boolean; today: string; range: RangeKey; onRange: (r: RangeKey) => void; onFocus: (id: string) => void }) {
   const firstName = d?.user?.name.trim().split(/\s+/)[0] || null;
   const target = e ? toDateKey(e.pacing.targetDate) : '';
   const daysLeft = target ? daysBetween(today, target) : null;
   const daysIn = e ? daysBetween(toDateKey(e.pacing.startDate), today) : null;
   const week = e && daysIn !== null ? Math.min(e.pacing.durationWeeks, Math.max(1, Math.floor(daysIn / 7) + 1)) : null;
   const many = (d?.enrollments.length ?? 0) > 1;
+  const upNext = rows.find((r) => r.next);
+  // The study book sits beside the greeting; while the dashboard loads, a placeholder keeps the row from jumping.
+  const study = e
+    ? <StudyBookFeature courseId={e.course.id} courseTitle={e.course.title} upNext={upNext ? `Module ${upNext.n} · ${upNext.title}` : undefined} />
+    : loading ? <Skeleton className="min-h-[200px] rounded-2xl bg-secondary" /> : null;
 
   return (
     <header className="space-y-4" data-testid="section-today-header">
-      <WelcomeBanner firstName={firstName} week={week} weeks={e ? e.pacing.durationWeeks : null} daysLeft={e && e.pacing.status !== 'complete' ? daysLeft : null} />
+      <div className={`grid gap-4 ${study ? 'today-top-split lg:grid-cols-2' : ''}`}>
+        <WelcomeBanner firstName={firstName} week={week} weeks={e ? e.pacing.durationWeeks : null} daysLeft={e && e.pacing.status !== 'complete' ? daysLeft : null} />
+        {study}
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         {e ? (
           <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground" data-testid="progress-pathway">
@@ -96,14 +105,18 @@ function Header({ d, e, today, range, onRange, onFocus }: { d?: DashboardData; e
 
 const rangeLong = (p: Period) => RANGES.find((r) => r.value === p.key)!.long;
 
-function Body({ d, e, today, period }: { d: DashboardData; e?: Enrollment; today: string; period: Period }) {
+/** Learning-profile and Reels prompts side by side; each hides itself when it has nothing to say, and the other takes the full width. */
+function Prompts({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-4 empty:hidden lg:flex-row [&>*]:min-w-0 lg:[&>*]:flex-1" data-testid="section-today-prompts">{children}</div>;
+}
+
+function Body({ d, e, rows, today, period }: { d: DashboardData; e?: Enrollment; rows: ModuleRow[]; today: string; period: Period }) {
   const signedIn = !!d.user;
   const logsQ = useListLogs({ query: { enabled: signedIn, queryKey: getListLogsQueryKey() } });
   const practiceQ = useListPractice({ query: { enabled: signedIn && !!e, queryKey: getListPracticeQueryKey() } });
   const projectsQ = useListStudentProjectAssignments({ query: { enabled: signedIn && !!e } });
   const logs: LogPoint[] = logsQ.data ?? [];
   const [coachOpen, setCoachOpen] = useState(false);
-  const rows = useMemo(() => (e ? moduleRows(e, today) : []), [e, today]);
   const scored = useMemo(() => (e ? scoredAttempts((practiceQ.data ?? []) as ScoredAttempt[], e.course.id) : []), [practiceQ.data, e]);
   const many = d.enrollments.length > 1;
   const link = (href: string, text: string, testId?: string) => <Link href={href} className="text-sm font-medium text-accent hover:underline" data-testid={testId}>{text}</Link>;
@@ -113,9 +126,8 @@ function Body({ d, e, today, period }: { d: DashboardData; e?: Enrollment; today
   if (!e) {
     return (
       <>
-        {assessment}
         {/* With no internship yet, choosing one is the next step, so the profile-based suggestions lead. */}
-        {d.user && <LearnedTodayBanner />}
+        <Prompts>{assessment}{d.user && <LearnedTodayBanner />}</Prompts>
         {d.user ? <CourseMatches /> : (
           <Panel title="No pathway yet" sub="Join an internship to track module progress, practical hours and your study schedule here." testId="section-progress">
             <Button asChild className="min-h-11" data-testid="button-progress-explore"><Link href="/explore">Explore internships</Link></Button>
@@ -130,16 +142,12 @@ function Body({ d, e, today, period }: { d: DashboardData; e?: Enrollment; today
 
   const logsBlock = (node: ReactNode, h: string) => logsQ.isLoading ? <Skeleton className={`${h} rounded-lg bg-secondary`} /> : logsQ.isError ? <BlockError what="your work logs" onRetry={() => logsQ.refetch()} /> : node;
 
-  const upNext = rows.find((r) => r.next);
-
   return (
     <>
-      {assessment}
-      <StudyBookFeature courseId={e.course.id} courseTitle={e.course.title} upNext={upNext ? `Module ${upNext.n} · ${upNext.title}` : undefined} />
-      {d.user && <LearnedTodayBanner />}
       <section aria-label="Key numbers" data-testid="section-progress">
         <Kpis e={e} logs={logs} logsState={logsQ} scored={scored} practiceLoading={practiceQ.isLoading} today={today} period={period} />
       </section>
+      <Prompts>{assessment}{d.user && <LearnedTodayBanner />}</Prompts>
 
       <div className="grid gap-4 lg:grid-cols-12">
         <Panel className="lg:col-span-8" title="Practical hours vs. plan" sub={`Cumulative hours logged against the pace needed for ${e.hours} h by ${formatIndiaDate(toDateKey(e.pacing.targetDate), true)}`} testId="section-pace" labelledBy="pace-heading">
@@ -259,7 +267,7 @@ function Kpis({ e, logs, logsState, scored, practiceLoading, today, period }: {
       visual={trend.series.length >= 2 ? <Sparkline values={trend.series} label={`Scores of the last ${trend.series.length} practice checks: ${trend.series.join('%, ')}%`} /> : undefined} />,
   ];
 
-  return <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">{cards.map((c, i) => <div key={i} className="flex min-w-0 [&>*]:flex-1">{c}</div>)}</div>;
+  return <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">{cards.map((c, i) => <div key={i} className="flex min-w-0 [&>*]:flex-1">{c}</div>)}</div>;
 }
 
 type NextMove = CoachMove & { hint: string };
