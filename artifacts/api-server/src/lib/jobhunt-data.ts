@@ -81,6 +81,7 @@ export async function getJobhuntCandidate(userId: string) {
       examLanguages: preferences?.examLanguages ?? ["English"],
       dailyStudyMinutes: preferences?.dailyStudyMinutes ?? null,
       notificationsEnabled: preferences?.notificationsEnabled ?? false,
+      weeklyDigestEmail: preferences?.weeklyDigestEmail ?? false,
     },
   };
 }

@@ -44,4 +44,5 @@ export interface CareerPreferencesInput {
      */
   dailyStudyMinutes: number | null;
   notificationsEnabled: boolean;
+  weeklyDigestEmail?: boolean;
 }

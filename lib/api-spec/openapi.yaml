@@ -5057,7 +5057,7 @@ components:
         recognized: { type: ["boolean", "null"] }
     CareerPreferences:
       type: object
-      required: [governmentLevels, sectors, preferredStates, jobTypes, careerDomains, examLanguages, dailyStudyMinutes, notificationsEnabled]
+      required: [governmentLevels, sectors, preferredStates, jobTypes, careerDomains, examLanguages, dailyStudyMinutes, notificationsEnabled, weeklyDigestEmail]
       properties:
         governmentLevels: { type: array, items: { type: string } }
         sectors: { type: array, items: { type: string } }
@@ -5067,6 +5067,7 @@ components:
         examLanguages: { type: array, items: { type: string } }
         dailyStudyMinutes: { type: ["integer", "null"], minimum: 0, maximum: 720 }
         notificationsEnabled: { type: boolean }
+        weeklyDigestEmail: { type: boolean }
     CareerPreferencesInput:
       type: object
       additionalProperties: false
@@ -5080,6 +5081,8 @@ components:
         examLanguages: { type: array, maxItems: 10, items: { type: string, maxLength: 40 } }
         dailyStudyMinutes: { type: ["integer", "null"], minimum: 0, maximum: 720 }
         notificationsEnabled: { type: boolean }
+        # Optional so pages loaded before this field existed can still save; omitted keeps the saved value.
+        weeklyDigestEmail: { type: boolean }
     CareerProfileUpdate:
       type: object
       additionalProperties: false

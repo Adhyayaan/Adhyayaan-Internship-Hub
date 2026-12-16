@@ -42,3 +42,17 @@ test("the welcome email links to the app and escapes the name", async () => {
   assert.ok(mail.text.includes("https://app.example.in/"));
   assert.ok(resetEmail("A", "https://x.in/r").html.includes(">Account security</span>") && !resetEmail("A", "https://x.in/r").html.includes("Your first steps"));
 });
+
+test("the JobHunt digest escapes notice titles, caps the list, and says how to stop it", async () => {
+  const { jobhuntDigestEmail } = await import("./password-reset.ts");
+  const items = Array.from({ length: 10 }, (_, i) => ({ postId: `p${i}`, title: i === 0 ? "<b>Clerk</b> & Typist" : `Post ${i}`, kind: i % 2 ? "opens" : "closes", day: "2026-12-16" }));
+  const mail = jobhuntDigestEmail("Mitra Roy", items, "https://app.example.in");
+  assert.equal(mail.subject, "JobHunt this week: 10 notices to watch");
+  assert.ok(mail.html.includes("&lt;b&gt;Clerk&lt;/b&gt; &amp; Typist") && !mail.html.includes("<b>Clerk</b>"));
+  assert.ok(mail.html.includes("Dates to watch") && !mail.html.includes("Your first steps"));
+  assert.ok(mail.text.includes("8. Post 7") && !mail.text.includes("Post 8:") && mail.text.includes("And 2 more in JobHunt"));
+  assert.ok(mail.text.includes("Applications close Wednesday, 16 Dec."));
+  assert.ok(mail.html.includes('href="https://app.example.in/jobhunt/saved"'));
+  assert.ok(mail.text.includes("turned on “Weekly email”") && !mail.text.includes("Remind me about deadlines") && mail.text.includes("Turn it off there"));
+  assert.equal(jobhuntDigestEmail("A", items.slice(0, 1), "https://x.in").subject, "JobHunt this week: 1 notice to watch");
+});

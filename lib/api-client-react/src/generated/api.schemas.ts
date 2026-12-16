@@ -3417,6 +3417,7 @@ export interface CareerPreferences {
      */
   dailyStudyMinutes: number | null;
   notificationsEnabled: boolean;
+  weeklyDigestEmail: boolean;
 }
 
 export interface CareerPreferencesInput {
@@ -3457,6 +3458,7 @@ export interface CareerPreferencesInput {
      */
   dailyStudyMinutes: number | null;
   notificationsEnabled: boolean;
+  weeklyDigestEmail?: boolean;
 }
 
 /**
