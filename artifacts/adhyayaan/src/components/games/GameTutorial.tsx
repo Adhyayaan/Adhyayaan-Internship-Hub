@@ -3,28 +3,8 @@ import { ArrowLeft, ArrowRight, GraduationCap, Lightbulb, Play } from 'lucide-re
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
-import { loadOnboarding, saveOnboarding, type GameId } from '@/lib/games/onboarding';
 
 export type TutorialStep = { title: string; body: ReactNode; visual?: ReactNode };
-
-export function useGameTutorial(game: GameId) {
-  const [preferences, setPreferences] = useState(() => loadOnboarding(game));
-  const [open, setOpen] = useState(!preferences.seen);
-  const update = (next: typeof preferences) => {
-    setPreferences(next);
-    saveOnboarding(game, next);
-  };
-  const onOpenChange = (value: boolean) => {
-    setOpen(value);
-    if (!value && !preferences.seen) update({ ...preferences, seen: true });
-  };
-  return {
-    open,
-    onOpenChange,
-    onFinish: () => onOpenChange(false),
-    bar: { tips: preferences.tips, onTips: (tips: boolean) => update({ ...preferences, tips }), onLearn: () => setOpen(true) },
-  };
-}
 
 /** A short step-by-step lesson. Arrow keys move between steps. */
 export function GameTutorial({ title, steps, open, onOpenChange, onFinish, finishLabel = 'Start playing' }: {

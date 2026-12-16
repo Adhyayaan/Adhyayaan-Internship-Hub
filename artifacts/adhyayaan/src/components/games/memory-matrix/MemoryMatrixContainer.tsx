@@ -5,7 +5,8 @@ import {
   createRound, MODE_LABELS, previewDuration, SEQUENCE_FLASH_MS, SEQUENCE_GAP_MS, STARTING_LIVES, startSession,
   summarize, updateSession, type Action, type GameOver, type Mode, type Session,
 } from '@/lib/memory-matrix/engine';
-import { CoachTip, GameTutorial, LearnBar, useGameTutorial, type TutorialStep } from '../GameTutorial';
+import { CoachTip, GameTutorial, LearnBar, type TutorialStep } from '../GameTutorial';
+import { useGameTutorial } from '@/lib/games/use-game-tutorial';
 import { MatrixBoard } from './MatrixBoard';
 import { MatrixSummaryModal } from './MatrixSummaryModal';
 import { PhaseIndicatorBar } from './PhaseIndicatorBar';

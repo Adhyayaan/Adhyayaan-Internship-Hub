@@ -5,7 +5,8 @@ import {
   saveBest, SKIP_COOLDOWN_MS, SPEEDRUN_TARGET, sprintRemaining, SPRINT_MS, summarize,
   type Attempt, type Difficulty, type GameOver, type Mode, type Problem,
 } from '@/lib/math-sprint/engine';
-import { CoachTip, GameTutorial, LearnBar, useGameTutorial, type TutorialStep } from '../GameTutorial';
+import { CoachTip, GameTutorial, LearnBar, type TutorialStep } from '../GameTutorial';
+import { useGameTutorial } from '@/lib/games/use-game-tutorial';
 import { EquationDisplay } from './EquationDisplay';
 import { MathReportModal, type MathReport } from './MathReportModal';
 import { NumericKeypad } from './NumericKeypad';

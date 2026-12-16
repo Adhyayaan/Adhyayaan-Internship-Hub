@@ -10,7 +10,8 @@ import {
   type Channel, type ChannelScore, type Prefs, type Response, type Sequence, type SessionReport, type Verdict,
 } from '@/lib/nback/engine';
 import { prepareVoice, sayLetter, stopVoice, unlockAudio, type VoiceSource } from '@/lib/nback/voice';
-import { CoachTip, GameTutorial, LearnBar, useGameTutorial, type TutorialStep } from '../GameTutorial';
+import { CoachTip, GameTutorial, LearnBar, type TutorialStep } from '../GameTutorial';
+import { useGameTutorial } from '@/lib/games/use-game-tutorial';
 import { MatchControls, type ButtonState } from './MatchControls';
 import { PerformanceReportModal } from './PerformanceReportModal';
 import { SessionSettingsBar } from './SessionSettingsBar';

@@ -5,7 +5,8 @@ import {
   answerColor, BLITZ_MS, clockMs, colorForKey, createTrialSource, MODE_LABELS, PRECISION_TRIALS, summarize,
   type Answer, type Color, type GameOver, type Mode, type Trial,
 } from '@/lib/stroop/engine';
-import { CoachTip, GameTutorial, LearnBar, useGameTutorial, type TutorialStep } from '../GameTutorial';
+import { CoachTip, GameTutorial, LearnBar, type TutorialStep } from '../GameTutorial';
+import { useGameTutorial } from '@/lib/games/use-game-tutorial';
 import { ColorResponsePad } from './ColorResponsePad';
 import { ComboStreakBadge } from './ComboStreakBadge';
 import { StimulusWordCard } from './StimulusWordCard';

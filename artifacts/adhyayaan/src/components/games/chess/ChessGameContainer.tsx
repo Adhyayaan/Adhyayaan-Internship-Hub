@@ -13,7 +13,8 @@ import {
 } from '@/lib/chess/game';
 import type { AiReply, AiRequest } from '@/lib/chess/ai.worker';
 import { beginnerTip, explainMove } from '@/lib/chess/coach';
-import { CoachTip, LearnBar, useGameTutorial } from '../GameTutorial';
+import { CoachTip, LearnBar } from '../GameTutorial';
+import { useGameTutorial } from '@/lib/games/use-game-tutorial';
 import { ChessTutorial } from './ChessTutorial';
 import { playSound, type SoundName } from '@/lib/chess/sounds';
 import { ChessBoardView } from './ChessBoardView';

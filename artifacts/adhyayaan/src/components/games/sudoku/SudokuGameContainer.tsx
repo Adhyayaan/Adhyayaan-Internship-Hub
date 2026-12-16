@@ -15,7 +15,8 @@ import { GameSummaryModal } from './GameSummaryModal';
 import { NumberPadControls } from './NumberPadControls';
 import { SudokuGrid } from './SudokuGrid';
 import type { CellView } from './SudokuCell';
-import { GameTutorial, LearnBar, useGameTutorial, type TutorialStep } from '../GameTutorial';
+import { GameTutorial, LearnBar, type TutorialStep } from '../GameTutorial';
+import { useGameTutorial } from '@/lib/games/use-game-tutorial';
 
 const STEPS: TutorialStep[] = [
   { title: 'Fill the empty squares', body: <p>Use the digits <strong>1 to 9</strong> once in every row, every column, and every outlined 3 × 3 box. The printed numbers are your clues and stay in place.</p> },
