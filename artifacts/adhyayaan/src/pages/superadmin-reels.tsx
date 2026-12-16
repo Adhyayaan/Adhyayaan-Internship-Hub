@@ -110,9 +110,24 @@ export default function SuperadminReelsPage() {
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{preview?.title}</DialogTitle>
-            <DialogDescription>{preview && `${reelLanguageLabel(preview.language)} · ${formatReelDuration(preview.durationSeconds)}`}</DialogDescription>
+            <DialogDescription>
+              {preview && `${reelLanguageLabel(preview.language)} · ${formatReelDuration(preview.durationSeconds)}`}
+              {preview?.hidden && ' · Students can’t see this reel. Show it to put it back in their feed.'}
+            </DialogDescription>
           </DialogHeader>
-          {preview?.videoUrl && <video src={apiAsset(preview.videoUrl)} poster={preview.posterUrl ? apiAsset(preview.posterUrl) : undefined} controls playsInline className="aspect-[9/16] w-full rounded-lg bg-primary" />}
+          {preview?.videoUrl && (
+            <div className="relative">
+              <video src={apiAsset(preview.videoUrl)} poster={preview.posterUrl ? apiAsset(preview.posterUrl) : undefined} controls playsInline className="aspect-[9/16] w-full rounded-lg bg-primary" />
+              {/* Positioned on a wrapper: Badge's hover-elevate class forces position: relative. */}
+              {preview.hidden && (
+                <span className="pointer-events-none absolute left-2 top-2">
+                  <Badge className="border-transparent bg-black/70 text-white shadow" data-testid="badge-preview-hidden">
+                    <EyeOff className="mr-1 h-3 w-3" aria-hidden="true" />Hidden from students
+                  </Badge>
+                </span>
+              )}
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 
