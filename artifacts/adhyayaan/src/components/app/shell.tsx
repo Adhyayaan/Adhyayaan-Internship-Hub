@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { Brain, BookOpen, BookOpenText, Compass, FolderGit2, GraduationCap, LayoutGrid, NotebookPen, Sparkles, UserRound, LogIn, MoreHorizontal, ShieldCheck, UsersRound, KeyRound, MessagesSquare, Users, BriefcaseBusiness, ChartNoAxesCombined, Clapperboard, Gamepad2, ListTree } from 'lucide-react';
+import { Brain, BookOpen, BookOpenText, Compass, FolderGit2, GraduationCap, LayoutGrid, NotebookPen, Sparkles, UserRound, LogIn, MoreHorizontal, ShieldCheck, UsersRound, KeyRound, MessagesSquare, Users, BriefcaseBusiness, ChartNoAxesCombined, Clapperboard, Gamepad2 } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { authHref, useAuth } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
-import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { studyText } from '@/lib/study-i18n';
 import { ShareStudy, StudyLayout, type ActiveStudy } from '@/lib/study-context';
@@ -60,6 +59,16 @@ function VelocityMenuIcon() {
   return (
     <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden focusable="false" className="vm-icon">
       <path d="M3 6h18" /><path d="M3 12h18" /><path d="M3 18h18" />
+    </svg>
+  );
+}
+
+/** Editorial contents icon: a book outline with its spine and three content lines; the lines extend on hover. */
+function EditorialContentsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden focusable="false" className="ed-icon">
+      <rect x="4" y="3" width="16" height="18" rx="2.5" /><path d="M8.5 3v18" />
+      <path className="ed-line" d="M11.5 8h5" /><path className="ed-line" d="M11.5 12h5" /><path className="ed-line" d="M11.5 16h5" />
     </svg>
   );
 }
@@ -192,7 +201,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <header className={`sticky top-0 z-30 border-b border-border bg-background/95 px-3 py-2.5 backdrop-blur ${book ? 'xl:pr-10' : 'xl:px-10'}`}>
           <div className={book ? 'mx-auto max-w-6xl xl:max-w-none' : 'mx-auto max-w-6xl'}>
             <TopBarTools accountHref={user ? '/profile' : authHref('login', here)} initials={initials} signInLabel={!user} brand={<Logo />}>
-              {book && <div lang={book.outline.languageCode} className="hidden items-center gap-4 text-primary lg:flex xl:min-w-[18rem] xl:justify-between">
+              {book && <div lang={book.outline.languageCode} className="hidden items-center gap-2 text-primary lg:flex xl:min-w-[18rem]">
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <button type="button" className="vm-toggle hidden h-11 w-11 shrink-0 place-items-center rounded-xl text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:grid"
@@ -203,12 +212,19 @@ export function Shell({ children }: { children: ReactNode }) {
                   </TooltipTrigger>
                   <TooltipContent side="bottom">{hideMenu ? t.showMenu : t.hideMenu}</TooltipContent>
                 </Tooltip>
-                {book.lesson && <Button type="button" variant="ghost" className="min-h-11 px-3"
-                  aria-controls="study-contents" aria-expanded={!hideContents} data-testid="toggle-study-contents"
-                  onClick={() => setContentsCollapsed(value => !value)}>
-                  <ListTree aria-hidden />
-                  {hideContents ? t.showContents : t.hideContents}
-                </Button>}
+                {book.lesson && <>
+                  <span aria-hidden className="hidden h-6 w-px bg-border xl:block" />
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button type="button" className="ed-toggle grid h-11 w-11 shrink-0 place-items-center rounded-xl text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={hideContents ? t.showContents : t.hideContents} aria-controls="study-contents" aria-expanded={!hideContents} data-testid="toggle-study-contents"
+                        onClick={() => setContentsCollapsed(value => !value)}>
+                        <EditorialContentsIcon />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">{hideContents ? t.showContents : t.hideContents}</TooltipContent>
+                  </Tooltip>
+                </>}
               </div>}
             </TopBarTools>
           </div>
