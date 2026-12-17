@@ -560,6 +560,14 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;op
 .vm-toggle:hover .vm-icon path:nth-child(2),.vm-toggle:focus-visible .vm-icon path:nth-child(2){transition-delay:.04s}
 .vm-toggle:hover .vm-icon path:nth-child(3),.vm-toggle:focus-visible .vm-icon path:nth-child(3){transition-delay:.08s}
 @media (prefers-reduced-motion: reduce){.vm-icon path{transition:none}}
+/* Editorial contents icon (study-book contents toggle): content lines rest slightly short and extend on hover, matching the Velocity icon. */
+.ed-icon .ed-line{transform-box:fill-box;transform-origin:left center;transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+.ed-icon .ed-line:nth-of-type(3){transform:scaleX(.8)}
+.ed-icon .ed-line:nth-of-type(4){transform:scaleX(.6)}
+.ed-toggle:hover .ed-icon .ed-line,.ed-toggle:focus-visible .ed-icon .ed-line{transform:scaleX(1)}
+.ed-toggle:hover .ed-icon .ed-line:nth-of-type(3),.ed-toggle:focus-visible .ed-icon .ed-line:nth-of-type(3){transition-delay:.04s}
+.ed-toggle:hover .ed-icon .ed-line:nth-of-type(4),.ed-toggle:focus-visible .ed-icon .ed-line:nth-of-type(4){transition-delay:.08s}
+@media (prefers-reduced-motion: reduce){.ed-icon .ed-line{transition:none}}
 @media (prefers-reduced-motion: reduce){.rise,.page-in,.auth-content,.auth-panel,.auth-card,.auth-form-side form{animation:none}.lift,.step-node{transition:none}.lift:hover{transform:none}}
 
 /* Adhya stays within reach without covering the learner's reading surface. */
