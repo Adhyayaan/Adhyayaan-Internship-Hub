@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { objectStorageClient } from "./app-storage-client";
 import type { Request, Response } from "express";
 import { s3Configured, s3Exists, s3Put, sendS3Object } from "./s3-storage";
+import { servedFromCdn, signedCdnUrl } from "./cdn";
 
 /** Study-book image names: lower-case words and hyphens, one image extension. */
 export const CONTENT_IMAGE_NAME = /^[a-z0-9-]+\.(?:svg|webp|png|jpe?g)$/;
@@ -62,7 +63,16 @@ export async function putContentAsset(name: string, bytes: Buffer) {
 
 /** Streams stored bytes with byte-range support (video seeking). The caller has already checked access and set cache headers. */
 export async function sendContentObject(req: Request, res: Response, asset: { storageKey: string; contentType: string; size: number }, options?: { limitOpenEndedRange?: boolean }) {
-  if (contentOnS3(asset.storageKey)) { await sendS3Object(req, res, asset.storageKey, asset.contentType, asset.size, options); return; }
+  if (contentOnS3(asset.storageKey)) {
+    if (servedFromCdn(asset.contentType)) {
+      // No ETag: a stale cached redirect must be fetched again, not revalidated into reusing an expired link.
+      res.removeHeader("ETag");
+      res.redirect(302, signedCdnUrl(asset.storageKey));
+      return;
+    }
+    await sendS3Object(req, res, asset.storageKey, asset.contentType, asset.size, options);
+    return;
+  }
   const file = await contentFilePath(asset.storageKey);
   // The path is ours (a content hash), and dev storage sits under .local.
   await new Promise<void>((resolve, reject) => res.type(asset.contentType).sendFile(file, { dotfiles: "allow" }, (error) => (error ? reject(error) : resolve())));
