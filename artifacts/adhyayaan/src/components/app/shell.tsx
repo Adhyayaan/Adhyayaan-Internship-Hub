@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { Brain, BookOpen, BookOpenText, Compass, FolderGit2, GraduationCap, LayoutGrid, NotebookPen, Sparkles, UserRound, LogIn, MoreHorizontal, ShieldCheck, UsersRound, KeyRound, MessagesSquare, Users, BriefcaseBusiness, ChartNoAxesCombined, Clapperboard, Gamepad2, PanelLeftClose, PanelLeftOpen, ListTree } from 'lucide-react';
+import { Brain, BookOpen, BookOpenText, Compass, FolderGit2, GraduationCap, LayoutGrid, NotebookPen, Sparkles, UserRound, LogIn, MoreHorizontal, ShieldCheck, UsersRound, KeyRound, MessagesSquare, Users, BriefcaseBusiness, ChartNoAxesCombined, Clapperboard, Gamepad2, ListTree } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { authHref, useAuth } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { studyText } from '@/lib/study-i18n';
 import { ShareStudy, StudyLayout, type ActiveStudy } from '@/lib/study-context';
 import { AdhyaGuide } from '@/components/app/adhya-guide';
@@ -53,6 +54,15 @@ const SUPERADMIN_NAV = [
   { href: '/admin', label: 'Admin workspace', icon: ShieldCheck },
   { href: '/profile', label: 'Account', icon: UserRound },
 ];
+
+/** Velocity menu icon: three left-aligned navy strokes, each shorter than the one above; they extend on hover. */
+function VelocityMenuIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden focusable="false" className="vm-icon">
+      <path d="M3 6h18" /><path d="M3 12h18" /><path d="M3 18h18" />
+    </svg>
+  );
+}
 
 function Logo({ light }: { light?: boolean }) {
   return (
@@ -183,12 +193,16 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className={book ? 'mx-auto max-w-6xl xl:max-w-none' : 'mx-auto max-w-6xl'}>
             <TopBarTools accountHref={user ? '/profile' : authHref('login', here)} initials={initials} signInLabel={!user} brand={<Logo />}>
               {book && <div lang={book.outline.languageCode} className="hidden items-center gap-4 text-primary lg:flex xl:min-w-[18rem] xl:justify-between">
-                <Button type="button" variant="outline" className="hidden min-h-11 rounded-xl bg-card px-3 xl:inline-flex"
-                  aria-controls="workspace-menu" aria-expanded={!hideMenu} data-testid="toggle-study-menu"
-                  onClick={() => setMenuCollapsed(value => !value)}>
-                  {hideMenu ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
-                  {hideMenu ? t.showMenu : t.hideMenu}
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button type="button" className="vm-toggle hidden h-11 w-11 shrink-0 place-items-center rounded-xl text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:grid"
+                      aria-label={hideMenu ? t.showMenu : t.hideMenu} aria-controls="workspace-menu" aria-expanded={!hideMenu} data-testid="toggle-study-menu"
+                      onClick={() => setMenuCollapsed(value => !value)}>
+                      <VelocityMenuIcon />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">{hideMenu ? t.showMenu : t.hideMenu}</TooltipContent>
+                </Tooltip>
                 {book.lesson && <Button type="button" variant="ghost" className="min-h-11 px-3"
                   aria-controls="study-contents" aria-expanded={!hideContents} data-testid="toggle-study-contents"
                   onClick={() => setContentsCollapsed(value => !value)}>
