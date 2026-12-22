@@ -79,7 +79,7 @@ function prerequisites() {
 function optionalSettings(): Record<string, string> {
   const file = path.join(state, "local.env");
   if (!existsSync(file)) return {};
-  const allowed = /^(AI_INTEGRATIONS_OPENAI_BASE_URL|AI_INTEGRATIONS_OPENAI_API_KEY|OPENAI_API_KEY|OPENROUTER_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|SARVAM_API_KEY|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|[A-Z_]*_MODEL|LOG_LEVEL|JOBHUNT_READER_ENABLED|LIVE_DAILY_MINUTES)$/;
+  const allowed = /^(AI_INTEGRATIONS_OPENAI_BASE_URL|AI_INTEGRATIONS_OPENAI_API_KEY|OPENAI_API_KEY|OPENROUTER_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|SARVAM_API_KEY|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|LOCAL_EMAIL|RESEND_API_KEY|MAIL_FROM|[A-Z_]*_MODEL|LOG_LEVEL|JOBHUNT_READER_ENABLED|LIVE_DAILY_MINUTES)$/;
   const out: Record<string, string> = {};
   for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
     const match = line.match(/^([A-Z0-9_]+)=(.*)$/);
@@ -95,9 +95,13 @@ function optionalSettings(): Record<string, string> {
 function processEnvironment(opts: { tls: boolean; jobhunt: boolean }): Record<string, string> {
   const keep = /^(PATH|Path|PATHEXT|HOME|USERPROFILE|USER|USERNAME|LOGNAME|SHELL|TMPDIR|TEMP|TMP|SystemRoot|SYSTEMROOT|windir|ComSpec|APPDATA|LOCALAPPDATA|ProgramData|ProgramFiles|LANG|LC_ALL|TERM|PNPM_HOME|NVM_DIR|COREPACK_HOME|XDG_[A-Z_]+)$/;
   const base = Object.fromEntries(Object.entries(process.env).filter(([k, v]) => keep.test(k) && v !== undefined)) as Record<string, string>;
+  const settings = optionalSettings();
+  // Real email only with LOCAL_EMAIL=resend plus RESEND_API_KEY and MAIL_FROM in .local/local.env.
+  const realEmail = settings.LOCAL_EMAIL === "resend" && Boolean(settings.RESEND_API_KEY && settings.MAIL_FROM);
+  if (settings.LOCAL_EMAIL === "resend" && !realEmail) console.warn(".local/local.env: LOCAL_EMAIL=resend needs RESEND_API_KEY and MAIL_FROM; email stays local");
   return {
     ...base,
-    ...optionalSettings(),
+    ...settings,
     NODE_ENV: "development",
     ...Object.fromEntries(SERVICES.map((s) => [`DATABASE_URL_${s.toUpperCase()}`, appUrl(s)])),
     PUBLIC_APP_ORIGIN: LOCAL.web,
@@ -111,7 +115,7 @@ function processEnvironment(opts: { tls: boolean; jobhunt: boolean }): Record<st
     SERVICE_KEYS_DIR: dirs.keys,
     EXTERNAL_SIDE_EFFECTS: "off",
     LOCAL_MAIL_DIR: dirs.mail,
-    MAIL_FROM: "Adhyayaan (local) <noreply@localhost>",
+    ...(realEmail ? {} : { LOCAL_EMAIL: "", MAIL_FROM: "Adhyayaan (local) <noreply@localhost>" }),
     ...(opts.jobhunt ? {} : { JOBHUNT_SCHEDULER: "off" }),
     ...(opts.tls ? { INTERNAL_TLS: "on", INTERNAL_TLS_DIR: dirs.tls } : {}),
   };
@@ -388,7 +392,7 @@ function urls() {
 Web app        ${LOCAL.web}
 API gateway    http://127.0.0.1:3000/api/healthz
 Grafana        http://127.0.0.1:3300  (Explore -> Tempo for traces)
-Emails         ${dirs.mail}  (nothing is sent)
+Emails         ${processEnvironment({ tls: false, jobhunt: false }).LOCAL_EMAIL === "resend" ? "SENT for real through Resend (LOCAL_EMAIL=resend)" : `${dirs.mail}  (nothing is sent)`}
 Logs           pnpm local logs <process> --follow
 Databases      pnpm local psql <service>`);
 }

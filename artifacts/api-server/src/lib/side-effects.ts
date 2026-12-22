@@ -9,6 +9,9 @@ import path from "node:path";
  */
 export const externalSideEffectsOff = (env: NodeJS.ProcessEnv = process.env) => env.EXTERNAL_SIDE_EFFECTS === "off";
 
+/** LOCAL_EMAIL=resend (an explicit opt-in in .local/local.env) sends real email through Resend while the rest stays off. */
+export const emailOff = (env: NodeJS.ProcessEnv = process.env) => externalSideEffectsOff(env) && env.LOCAL_EMAIL !== "resend";
+
 /** Writes a message that would have been sent to LOCAL_MAIL_DIR (one JSON file each) and returns its path. */
 export function captureLocally(kind: string, message: object, env: NodeJS.ProcessEnv = process.env): string {
   const dir = env.LOCAL_MAIL_DIR?.trim() || path.join(process.cwd(), ".local-mail");

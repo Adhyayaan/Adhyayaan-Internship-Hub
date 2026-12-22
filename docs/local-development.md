@@ -8,7 +8,7 @@
 The infrastructure runs in Docker. The application processes run on the host so that rebuilds stay fast.
 
 It never reads the repository's `.env`, because that file can point at a real database. Nothing is sent to real people:
-- email is written to files instead of being sent;
+- email is written to files instead of being sent (unless you opt in to Resend, below);
 - Google Calendar is switched off;
 - the JobHunt crawler of government websites stays off unless you ask for it.
 
@@ -61,7 +61,7 @@ Run `pnpm local` from the repository root.
 | Redis | 127.0.0.1:16379 (app user `adhyayaan` / `local-redis-app-password`; admin `default` / `local-redis-password`) |
 | OTel Collector | 127.0.0.1:4318 (OTLP/HTTP), 4317 (gRPC), health on :13133 |
 | Tempo / Grafana | http://127.0.0.1:3200 / http://127.0.0.1:3300 (Explore → Tempo) |
-| Emails | `.local/mail/*.json`, one file per email. Sign-up codes and reset links are there. |
+| Emails | `.local/mail/*.json`, one file per email. Sign-up codes and reset links are there. With `LOCAL_EMAIL=resend`, `RESEND_API_KEY` and `MAIL_FROM` in `.local/local.env`, they are sent through Resend instead, and the rest of the side effects stay off. Run `pnpm local restart` after changing them. |
 | Files | `.local/storage` |
 | Process logs | `.local/logs/<process>.log` |
 

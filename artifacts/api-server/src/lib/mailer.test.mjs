@@ -50,3 +50,15 @@ test("with EXTERNAL_SIDE_EFFECTS=off nothing reaches Resend: the email is writte
   const [file] = readdirSync(dir);
   assert.equal(JSON.parse(readFileSync(join(dir, file), "utf8")).to, "learner@example.com");
 });
+
+test("LOCAL_EMAIL=resend sends through Resend even with external side effects off", async () => {
+  const calls = stubFetch(200, { id: "e2" });
+  Object.assign(process.env, { EXTERNAL_SIDE_EFFECTS: "off", LOCAL_EMAIL: "resend" });
+  try {
+    assert.equal(await sendMail(message, "account", "k-resend"), true);
+  } finally {
+    delete process.env.EXTERNAL_SIDE_EFFECTS;
+    delete process.env.LOCAL_EMAIL;
+  }
+  assert.equal(calls.length, 1);
+});
