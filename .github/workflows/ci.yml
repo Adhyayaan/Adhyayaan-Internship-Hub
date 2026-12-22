@@ -79,7 +79,9 @@ jobs:
         run: |
           DATABASE_URL="$TEST_DATABASE_URL" pnpm --filter @workspace/db run push </dev/null
           DATABASE_URL="$TEST_DATABASE_URL" pnpm --filter @workspace/scripts run content:seed
-          pnpm --filter @workspace/scripts exec tsx --test ../artifacts/api-server/tests/account-and-chat.test.ts ../artifacts/api-server/tests/reels.test.ts ../artifacts/api-server/tests/reels-learning.test.ts ../artifacts/api-server/tests/logbook-notes.test.ts ../artifacts/api-server/tests/service-routes.test.ts
+          # One file at a time: account-and-chat and logbook-notes both run the consumer groups in-process, and in
+          # parallel they split partitions (and rebalance) between them, so one file's events can land in the other.
+          pnpm --filter @workspace/scripts exec tsx --test --test-concurrency=1 ../artifacts/api-server/tests/account-and-chat.test.ts ../artifacts/api-server/tests/reels.test.ts ../artifacts/api-server/tests/reels-learning.test.ts ../artifacts/api-server/tests/logbook-notes.test.ts ../artifacts/api-server/tests/service-routes.test.ts
       - name: Kafka and erasure integration tests (outbox, retries, dead letters, ACLs, outage, erasure end to end)
         env:
           TEST_DATABASE_URL: postgresql://test:test@127.0.0.1:5432/adhyayaan_test
