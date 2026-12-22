@@ -35,29 +35,33 @@ export function createKeysDir(dir = mkdtempSync(path.join(tmpdir(), "adhyayaan-k
  * env.INTERNAL_TLS=on with env.INTERNAL_TLS_DIR runs every internal hop over mutual TLS.
  * onLog(process, line) sees every log line (tests use it to fail on database permission errors).
  */
-export async function startServices({ basePort = 0, env = {}, quiet = false, keysDir, onLog } = {}) {
+/**
+ * Ports, URLs and per-process environment of the split API (shared by startServices and tools/local-stack.mts).
+ * basePort 0 uses the usual ports (gateway 3000, services 3101-3108, gRPC 4100-4108); otherwise HTTP is
+ * basePort+i and gRPC basePort+20+i.
+ */
+export function topology({ basePort = 0, env = {}, keysDir, inheritEnv = true } = {}) {
   const gatewayPort = basePort || Number(env.API_PORT ?? process.env.API_PORT ?? DEFAULT_PORTS.identity);
   const httpPort = (name) => (name === "identity" ? gatewayPort : basePort ? basePort + ORDER.indexOf(name) : DEFAULT_PORTS[name]);
   const grpcPort = (name) => (basePort ? basePort + 20 + ORDER.indexOf(name) : 4100 + ORDER.indexOf(name));
   const ports = Object.fromEntries(SERVICES.map((name) => [name, httpPort(name)]));
   const grpcPorts = Object.fromEntries(ORDER.map((name) => [name, grpcPort(name)]));
-  const ownKeys = !keysDir && !env.SERVICE_KEYS_DIR && !process.env.SERVICE_KEYS_DIR;
-  const keys = keysDir ?? env.SERVICE_KEYS_DIR ?? process.env.SERVICE_KEYS_DIR ?? createKeysDir();
+  const keys = keysDir ?? env.SERVICE_KEYS_DIR ?? process.env.SERVICE_KEYS_DIR;
   const tlsOn = (env.INTERNAL_TLS ?? process.env.INTERNAL_TLS) === "on";
-  const tlsDir = env.INTERNAL_TLS_DIR ?? process.env.INTERNAL_TLS_DIR;
   const scheme = tlsOn ? "https" : "http";
   const shared = {
-    ...process.env,
+    // inheritEnv false: the processes get env alone (tools/local-stack.mts keeps the shell's settings out).
+    ...(inheritEnv ? process.env : {}),
     ...env,
-    SERVICE_KEYS_DIR: keys,
+    ...(keys ? { SERVICE_KEYS_DIR: keys } : {}),
     ...Object.fromEntries(ORDER.map((name) => [`SERVICE_URL_${name.toUpperCase()}`, `${scheme}://127.0.0.1:${httpPort(name)}`])),
     ...Object.fromEntries(ORDER.map((name) => [`SERVICE_GRPC_URL_${name.toUpperCase()}`, `${scheme}://127.0.0.1:${grpcPorts[name]}`])),
   };
   delete shared.API_PORT;
   delete shared.PORT;
-  const children = new Map();
 
-  function start(name) {
+  /** The node arguments and environment of one process: gateway, a service, or jobhunt-worker. */
+  function processSpec(name) {
     const owner = name === "gateway" ? "identity" : name;
     const childEnv = { ...shared, SERVICE: name };
     // DATABASE_URL_<SERVICE> gives a process its own credentials (phase 3 roles) or its own database (phase 4).
@@ -73,10 +77,28 @@ export async function startServices({ basePort = 0, env = {}, quiet = false, key
         ? { KAFKA_PASSWORD_FILE: path.join(childEnv.KAFKA_PASSWORDS_DIR, `${user}.password`) }
         : { KAFKA_PASSWORD: `local-${user}-password` });
     }
-    const child = spawn(process.execPath, ["--enable-source-maps", "--import", path.join(here, "dist/tracing-preload.mjs"), path.join(here, "dist/index.mjs")], {
-      env: childEnv,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    const args = ["--enable-source-maps", "--import", path.join(here, "dist/tracing-preload.mjs"), path.join(here, "dist/index.mjs")];
+    return { args, env: childEnv, port: name === "jobhunt-worker" ? null : httpPort(owner) };
+  }
+
+  return { gatewayPort, httpPort, grpcPort, ports, grpcPorts, tlsOn, scheme, processSpec };
+}
+
+/**
+ * Starts every process and resolves once each answers (ports as in topology()).
+ * env.INTERNAL_TLS=on with env.INTERNAL_TLS_DIR runs every internal hop over mutual TLS.
+ * onLog(process, line) sees every log line (tests use it to fail on database permission errors).
+ */
+export async function startServices({ basePort = 0, env = {}, quiet = false, keysDir, onLog } = {}) {
+  const ownKeys = !keysDir && !env.SERVICE_KEYS_DIR && !process.env.SERVICE_KEYS_DIR;
+  const keys = keysDir ?? env.SERVICE_KEYS_DIR ?? process.env.SERVICE_KEYS_DIR ?? createKeysDir();
+  const { gatewayPort, ports, grpcPorts, tlsOn, scheme, processSpec } = topology({ basePort, env, keysDir: keys });
+  const tlsDir = env.INTERNAL_TLS_DIR ?? process.env.INTERNAL_TLS_DIR;
+  const children = new Map();
+
+  function start(name) {
+    const spec = processSpec(name);
+    const child = spawn(process.execPath, spec.args, { env: spec.env, stdio: ["ignore", "pipe", "pipe"] });
     for (const stream of [child.stdout, child.stderr]) {
       let buffered = "";
       stream.on("data", (chunk) => {

@@ -1,9 +1,38 @@
-# Local infrastructure for development and tests: Kafka (single KRaft node, same template as production),
-# Redis, Grafana Tempo and Grafana. Postgres is the developer's own local server.
-#   docker compose -f deploy/local/compose.yaml up -d
-#   node deploy/kafka/provision.mjs --local      # topics, service users, ACLs
+# Local infrastructure for development and tests (docs/local-development.md). Development-only credentials:
+# never reuse them anywhere else. Every port is published on 127.0.0.1 only; the containers talk to each other
+# on their own network. Images are multi-architecture (amd64 and arm64: Apple Silicon, Windows, Linux).
+#
+#   pnpm local up        # this file, then databases, migrations, Kafka topics and ACLs, keys, the API and the web app
+#   docker compose -f deploy/local/compose.yaml up -d --wait     # the infrastructure alone (CI does this)
+#
+#   Postgres        127.0.0.1:15432  superuser adhyayaan_local / local-postgres-password; one database per service
+#   Kafka (KRaft)   127.0.0.1:19092  SASL/SCRAM; service users and ACLs from deploy/kafka/provision.mjs --local
+#   Redis           127.0.0.1:16379  ACL users in redis-users.acl (the app's user reaches only its own keys)
+#   OTel Collector  127.0.0.1:4318   OTLP/HTTP in (4317 gRPC); forwards traces to Tempo; health on :13133
+#   Tempo           127.0.0.1:3200   trace store and query API
+#   Grafana         127.0.0.1:3300   traces explorer (anonymous, local only)
 name: adhyayaan-local
+networks:
+  adhyayaan-local:
+    name: adhyayaan-local
 services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: adhyayaan_local
+      POSTGRES_PASSWORD: local-postgres-password
+      POSTGRES_DB: postgres
+    # Logical replication for the database-move tool; enough connections for eleven processes and the tests.
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_connections=400", "-c", "max_replication_slots=20", "-c", "max_wal_senders=20"]
+    ports: ["127.0.0.1:15432:5432"]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [adhyayaan-local]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adhyayaan_local -d postgres"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
   kafka:
     image: apache/kafka:4.1.1
     entrypoint: ["/deploy/local/kafka-start.sh"]
@@ -11,6 +40,7 @@ services:
     volumes:
       - kafka-data:/var/lib/kafka/data
       - ../:/deploy:ro
+    networks: [adhyayaan-local]
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-metadata-quorum.sh --bootstrap-controller localhost:9093 --command-config /deploy/local/kafka-admin.properties describe --status >/dev/null 2>&1"]
       interval: 5s
@@ -18,8 +48,18 @@ services:
       retries: 30
   redis:
     image: redis:8.2
-    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory-policy", "noeviction", "--requirepass", "local-redis-password"]
+    # Limits are short-lived and rebuilt from traffic: no persistence, as in production (deploy/redis/redis.conf).
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory-policy", "noeviction", "--aclfile", "/etc/redis/users.acl"]
     ports: ["127.0.0.1:16379:6379"]
+    volumes:
+      - ./redis-users.acl:/etc/redis/users.acl:ro
+      - redis-data:/data
+    networks: [adhyayaan-local]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --user adhyayaan --pass local-redis-app-password --no-auth-warning ping | grep -q PONG"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
   tempo:
     image: grafana/tempo:2.9.0
     command: ["-config.file=/etc/tempo.yaml", "-config.expand-env=true"]
@@ -32,16 +72,45 @@ services:
     volumes:
       - ../tempo/tempo.yaml:/etc/tempo.yaml:ro
       - tempo-data:/var/tempo
-    ports: ["127.0.0.1:4318:4318", "127.0.0.1:3200:3200"]
+    ports: ["127.0.0.1:3200:3200"]
+    networks: [adhyayaan-local]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3200/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.141.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    ports: ["127.0.0.1:4318:4318", "127.0.0.1:4317:4317", "127.0.0.1:13133:13133"]
+    networks: [adhyayaan-local]
+    depends_on:
+      tempo: { condition: service_healthy }
+    # The image has no shell for a healthcheck: `pnpm local status` reads its health endpoint on :13133.
   grafana:
     image: grafana/grafana:12.3.0
     environment:
       TEMPO_URL: http://tempo:3200
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
     volumes:
       - ../grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
     ports: ["127.0.0.1:3300:3000"]
+    networks: [adhyayaan-local]
+    depends_on:
+      tempo: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
 volumes:
+  postgres-data:
   kafka-data:
+  redis-data:
   tempo-data:
+  grafana-data:

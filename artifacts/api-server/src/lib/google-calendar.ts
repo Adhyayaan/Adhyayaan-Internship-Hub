@@ -2,6 +2,7 @@ import { identityV1 } from "@workspace/contracts";
 import { CalendarNotConnectedError } from "./google-calendar-errors";
 import { meetEventBody, meetUrlOf, type GoogleEvent, type MeetEventRequest } from "./google-meet-event";
 import { rpc } from "./rpc/client";
+import { externalSideEffectsOff } from "./side-effects";
 
 export { CalendarNotConnectedError };
 
@@ -13,6 +14,8 @@ export { CalendarNotConnectedError };
 const EVENTS_URL = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 
 async function calendarAccessToken(userId: string): Promise<string> {
+  // Creating an event invites real attendees by email.
+  if (externalSideEffectsOff()) throw new CalendarNotConnectedError("Google Calendar is switched off in local development (EXTERNAL_SIDE_EFFECTS=off).");
   const reply = await rpc("communication", "identity", identityV1.CalendarService).getCalendarAccessToken({ learnerId: userId });
   if (!reply.connected) throw new CalendarNotConnectedError(reply.message || "Connect Google Calendar first.");
   return reply.accessToken;

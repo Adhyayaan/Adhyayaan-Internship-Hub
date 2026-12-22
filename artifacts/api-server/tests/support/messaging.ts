@@ -3,6 +3,7 @@ import { withSchedulerLease } from "../../src/lib/scheduler-lease";
 
 export function useLocalKafka() {
   process.env.KAFKA_BROKERS ??= "127.0.0.1:19092";
+  process.env.KAFKA_NAMESPACE ??= "test"; // the tests' own topics and groups, apart from a running local stack
   process.env.KAFKA_USERNAME ??= "svc-monolith";
   process.env.KAFKA_PASSWORD ??= "local-svc-monolith-password";
 }

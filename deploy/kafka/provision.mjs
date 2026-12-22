@@ -4,6 +4,7 @@
 //
 // Local broker (deploy/local/compose.yaml); passwords are local-<user>-password:
 //   node deploy/kafka/provision.mjs --local
+//   KAFKA_NAMESPACE=test node deploy/kafka/provision.mjs --local   (the integration tests' own topics and groups)
 // Production, on the Kafka host, as root:
 //   node deploy/kafka/provision.mjs --bin /opt/kafka/bin --bootstrap kafka.adhyayaan.internal:9094 \
 //     --command-config /etc/kafka/admin.properties --secrets-dir /etc/adhyayaan/kafka-users \

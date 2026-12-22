@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { join } from "node:path";
 import test from "node:test";
+// Own topics and consumer groups (KAFKA_NAMESPACE), so a running local stack never sees this run's events.
+process.env.KAFKA_NAMESPACE ??= "test";
 
 // The whole API split into its processes, from the real build: gateway, eight services and the JobHunt worker.
 const databaseUrl = process.env.TEST_DATABASE_URL;

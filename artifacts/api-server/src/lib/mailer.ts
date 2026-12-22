@@ -1,5 +1,6 @@
 import { logger } from "./logger";
 import { mailCap, mailDailyLimit, type MailPriority } from "./mail-quota";
+import { captureLocally, externalSideEffectsOff } from "./side-effects";
 
 const RESEND_EMAILS_URL = "https://api.resend.com/emails";
 const MAIL_TIMEOUT_MS = 15_000;
@@ -29,6 +30,11 @@ export async function sendMail(message: MailMessage, priority: MailPriority = "a
   if (!await withinQuota(priority)) {
     logger.warn({ subject: message.subject, priority }, "Daily email quota reached; email not sent");
     return false;
+  }
+  if (externalSideEffectsOff()) {
+    const file = captureLocally("mail", { ...message, priority, idempotencyKey });
+    logger.info({ subject: message.subject, file }, "External side effects are off; email written locally, not sent");
+    return true;
   }
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.MAIL_FROM?.trim();

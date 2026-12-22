@@ -1,0 +1,9 @@
+# Renews the new production installation's internal certificates that expire within 10 days.
+[Unit]
+Description=Adhyayaan production internal certificate renewal
+
+[Service]
+Type=oneshot
+Environment=PKI_DIR=/etc/adhyayaan-production/pki LOCAL_TLS_DIR=/etc/adhyayaan-production/tls
+# Root-owned copies (bootstrap.sh), never the checkout: the deploy user owns that.
+ExecStart=/usr/local/lib/adhyayaan-production/pki/renew-all.sh

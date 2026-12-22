@@ -1,0 +1,29 @@
+# The new production installation's edge: REST for Nginx (127.0.0.1:3400, app.adhyayaan.com) plus Identity.
+[Unit]
+Description=Adhyayaan production gateway (with Identity)
+After=network-online.target postgresql.service adhyayaan-prod-kafka.service adhyayaan-prod-redis.service adhyayaan-prod@courses.service
+Wants=network-online.target
+PartOf=adhyayaan-prod.target
+
+[Service]
+Type=simple
+User=adhyayaan-prod-gateway
+Group=adhyayaan-prod-gateway
+SupplementaryGroups=adhyayaan-prod
+WorkingDirectory=/etc/apps/adhyayaan-production/artifacts/api-server
+EnvironmentFile=/etc/adhyayaan-production/app.env
+EnvironmentFile=/etc/adhyayaan-production/identity.db.env
+ExecStart=/usr/bin/env NODE_ENV=production SERVICE=gateway node --enable-source-maps --import ./dist/tracing-preload.mjs ./dist/index.mjs
+Restart=on-failure
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/lib/adhyayaan-production/storage
+UMask=0027
+
+[Install]
+WantedBy=adhyayaan-prod.target

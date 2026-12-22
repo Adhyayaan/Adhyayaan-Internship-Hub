@@ -57,12 +57,20 @@ jobs:
           test -z "$(git status --porcelain -- src/gen)"
       - name: Zero cross-service table access
         run: pnpm --filter @workspace/scripts exec tsx ../artifacts/api-server/tools/service-data-access.mts --check
+      - name: Migrations match the schema (deploy/migrations is what production applies)
+        run: |
+          for service in identity profile courses reels learning projects communication ai jobhunt; do
+            SERVICE=$service pnpm --filter @workspace/db run migrations:generate --name ci_check >/dev/null
+          done
+          git status --porcelain -- deploy/migrations
+          test -z "$(git status --porcelain -- deploy/migrations)" || { echo "Schema changed without a migration: run migrations:generate and commit the files." >&2; exit 1; }
       - name: Erasure plans cover every learner-keyed table
         run: pnpm --filter @workspace/scripts exec tsx --test ../artifacts/api-server/tests/erasure-coverage.test.ts
-      - name: Start Kafka (single KRaft node, SCRAM, ACLs), Tempo and Redis
+      - name: Start the local stack (Postgres, Kafka KRaft with SCRAM and ACLs, Redis with ACLs, OTel Collector, Tempo, Grafana)
         run: |
-          docker compose -f deploy/local/compose.yaml up -d --wait kafka tempo redis
+          docker compose -f deploy/local/compose.yaml up -d --wait
           node deploy/kafka/provision.mjs --local
+          KAFKA_NAMESPACE=test node deploy/kafka/provision.mjs --local
       - name: API and frontend tests
         run: node --experimental-strip-types --import ./artifacts/api-server/test/ts-resolve.mjs --test artifacts/api-server/src/lib/*.test.mjs artifacts/adhyayaan/src/lib/*.test.mjs artifacts/adhyayaan/src/lib/chess/*.test.mjs artifacts/adhyayaan/src/lib/sudoku/*.test.mjs artifacts/adhyayaan/src/lib/nback/*.test.mjs artifacts/adhyayaan/src/lib/games/*.test.mjs artifacts/adhyayaan/src/lib/stroop/*.test.mjs artifacts/adhyayaan/src/lib/memory-matrix/*.test.mjs artifacts/adhyayaan/src/lib/math-sprint/*.test.mjs
       - name: Account and chat integration tests
@@ -88,7 +96,12 @@ jobs:
       - name: Rate limit tests (Redis across two replicas; Redis and Postgres outages; LIMIT_STORE rollback)
         env:
           TEST_DATABASE_URL: postgresql://test:test@127.0.0.1:5432/adhyayaan_test
+          TEST_REDIS_APP_URL: redis://adhyayaan:local-redis-app-password@127.0.0.1:16379
         run: pnpm --filter @workspace/scripts exec tsx --test ../artifacts/api-server/tests/limits.test.ts
+      - name: The new architecture end to end (nine service databases, migrations, monolith snapshot import from main, recovery)
+        env:
+          SNAPSHOT_SCHEMA_REF: origin/main
+        run: pnpm --filter @workspace/scripts exec tsx --test --test-concurrency=1 ../artifacts/api-server/tests/migrations.test.ts ../artifacts/api-server/tests/local-architecture.test.ts
       - run: pnpm --filter @workspace/adhyayaan build
         env:
           PORT: 5173
@@ -111,22 +124,28 @@ jobs:
             sleep 1
           done
           exit 1
-      - run: bash -n scripts/deploy-ubuntu.sh && bash -n scripts/deploy-ci.sh && bash -n scripts/services-mode.sh
-  deploy:
+      - run: |
+          for script in scripts/deploy-ubuntu.sh scripts/deploy-ci.sh scripts/services-mode.sh scripts/deploy-production.sh scripts/production-migrations.sh \
+            deploy/production/bootstrap.sh deploy/production/create-databases.sh deploy/systemd/install-users.sh; do bash -n "$script"; done
+  # The existing installation (demo-v1.adhyayaan.com, /etc/apps/Adhyayaan-Internship-Hub) is no longer deployed from
+  # here: it keeps the release it runs. The new architecture deploys to its own installation (app.adhyayaan.com) only when
+  # PRODUCTION_DEPLOY_ENABLED is 'true' and a reviewer approves the production-app environment. It never pushes a schema:
+  # scripts/deploy-production.sh refuses while migrations are pending (docs/schema-migrations.md).
+  deploy-production:
     needs: validate
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PRODUCTION_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment:
-      name: production
-      url: https://demo-v1.adhyayaan.com
+      name: production-app
+      url: https://app.adhyayaan.com
     concurrency:
-      group: adhyayaan-production
+      group: adhyayaan-production-app
       cancel-in-progress: false
     steps:
-      - name: Deploy validated commit over SSH
+      - name: Deploy the validated commit over SSH
         env:
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PRIVATE_KEY: ${{ secrets.PRODUCTION_APP_SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
@@ -140,4 +159,5 @@ jobs:
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           trap 'rm -f ~/.ssh/deploy_key' EXIT
           [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]]
-          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT:-22}" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "$SSH_USER@$SSH_HOST" "deploy $DEPLOY_SHA"
+          # The key is restricted on the host to the deploy script (scripts/deploy-production.sh --from-ssh).
+          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT:-22}" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "$SSH_USER@$SSH_HOST" "$DEPLOY_SHA"

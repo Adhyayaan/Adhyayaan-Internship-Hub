@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
+// Own topics and consumer groups (KAFKA_NAMESPACE), so a running local stack never sees this run's events.
+process.env.KAFKA_NAMESPACE ??= "test";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 if (!databaseUrl || new URL(databaseUrl).pathname !== "/adhyayaan_test"
@@ -27,6 +29,7 @@ const { closeProducer, createKafka, kafkaSettings } = await import("../src/lib/k
 const { readDeadLetters, replayDeadLetters } = await import("../src/lib/kafka/replay");
 const { handleProfileEvent } = await import("../src/lib/profile");
 const { SERVICES } = await import("../src/services/registry");
+const { eventTopic } = await import("../src/services/messaging");
 const { db, pool, learners, eventOutbox, eventProcessed, eventParkedKeys, erasedSubjects } = schema;
 
 const admin = kafkaSettings({ ...process.env, KAFKA_USERNAME: "admin", KAFKA_PASSWORD: adminPassword });
@@ -95,8 +98,8 @@ test("events reach the consumer in order, a failing one retries and later events
   await until(() => mine(id, [first, second, third]).length === 3, 90_000, "three events");
   assert.deepEqual(mine(id, [first, second, third]), [first, second, third]);
   assert.equal(await parked(id), undefined, "the key is released once its retries are done");
-  const outbox = await db.select().from(eventOutbox).where(eq(eventOutbox.learnerId, id));
-  assert.ok(outbox.every((row) => row.publishedAt), "the relay marks published rows");
+  // The relay marks a row once the broker has acknowledged it, which can be just after a consumer has seen the event.
+  await until(async () => (await db.select().from(eventOutbox).where(eq(eventOutbox.learnerId, id))).every((row) => row.publishedAt), 10_000, "the relay marks published rows");
 });
 
 test("a poison event is dead-lettered with the key's later events, and replay applies them in order", { timeout: 120_000 }, async () => {
@@ -175,8 +178,8 @@ test("ACLs keep each service to its own topics", { timeout: 60_000 }, async () =
   const producer = courses.producer({ kafkaJS: { acks: -1, allowAutoTopicCreation: false } });
   await producer.connect();
   try {
-    await producer.send({ topic: "courses.events.v1", messages: [{ key: "acl-test", value: Buffer.from("") }] });
-    await assert.rejects(producer.send({ topic: "profile.events.v1", messages: [{ key: "acl-test", value: Buffer.from("") }] }), /authori[sz]/i);
+    await producer.send({ topic: eventTopic("courses"), messages: [{ key: "acl-test", value: Buffer.from("") }] });
+    await assert.rejects(producer.send({ topic: eventTopic("profile"), messages: [{ key: "acl-test", value: Buffer.from("") }] }), /authori[sz]/i);
   } finally {
     await producer.disconnect();
   }
@@ -188,7 +191,7 @@ test("a wrong Kafka password cannot publish", { timeout: 30_000 }, async () => {
   const sleep = (ms: number) => new Promise<"blocked">((resolve) => setTimeout(() => resolve("blocked"), ms));
   // librdkafka keeps retrying authentication, so the send either fails or never completes.
   const outcome = await Promise.race([
-    (async () => { await wrong.connect(); await wrong.send({ topic: "courses.events.v1", messages: [{ value: Buffer.from("") }] }); return "sent" as const; })()
+    (async () => { await wrong.connect(); await wrong.send({ topic: eventTopic("courses"), messages: [{ value: Buffer.from("") }] }); return "sent" as const; })()
       .catch(() => "rejected" as const),
     sleep(6_000),
   ]);

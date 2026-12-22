@@ -6,11 +6,22 @@ import { SERVICES, type ServiceName } from "./registry";
  * its own retry and dead-letter topics. deploy/kafka/provision.mjs creates exactly these, with ACLs that
  * let a service write only its own topic and read only what it subscribes to.
  */
-export const eventTopic = (producer: ServiceName) => `${producer}.events.v1`;
-export const retryTopic = (group: ConsumerGroup) => `${group}.retry.v1`;
-export const dlqTopic = (group: ConsumerGroup) => `${group}.dlq.v1`;
+/**
+ * KAFKA_NAMESPACE (unset in production) prefixes every topic and consumer group with "<namespace>.", so test runs
+ * (namespace "test") never read, commit or retry the local stack's events on the shared local broker.
+ */
+export function kafkaNamespace(env: NodeJS.ProcessEnv = process.env): string {
+  const value = env.KAFKA_NAMESPACE?.trim() ?? "";
+  if (value && !/^[a-z0-9][a-z0-9-]{0,31}$/.test(value)) throw new Error("KAFKA_NAMESPACE must be lowercase letters, digits and dashes");
+  return value ? `${value}.` : "";
+}
+export const eventTopic = (producer: ServiceName) => `${kafkaNamespace()}${producer}.events.v1`;
+export const retryTopic = (group: ConsumerGroup) => `${kafkaNamespace()}${group}.retry.v1`;
+export const dlqTopic = (group: ConsumerGroup) => `${kafkaNamespace()}${group}.dlq.v1`;
+/** The Kafka consumer group id of a group. */
+export const groupId = (group: ConsumerGroup) => `${kafkaNamespace()}${group}`;
 /** The retry topic's own consumer group, so retries never hold back fresh events. */
-export const retryGroup = (group: ConsumerGroup) => `${group}.retry`;
+export const retryGroup = (group: ConsumerGroup) => `${groupId(group)}.retry`;
 
 /** Kafka user (SASL/SCRAM) of each process. The monolith (SERVICE=all) is one user that owns everything. */
 export const kafkaUser = (owner: ServiceName | "monolith") => `svc-${owner}`;

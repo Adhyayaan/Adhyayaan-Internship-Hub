@@ -8,6 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { connect as tlsConnect, type ConnectionOptions } from "node:tls";
 import test from "node:test";
+// Own topics and consumer groups (KAFKA_NAMESPACE), so a running local stack never sees this run's events.
+process.env.KAFKA_NAMESPACE ??= "test";
 
 // Phase 6: every internal hop over mutual TLS with certificates from deploy/pki/internal-ca.sh: gateway to
 // services (REST and WebSocket upgrades), service to service (gRPC), and what a listener refuses.

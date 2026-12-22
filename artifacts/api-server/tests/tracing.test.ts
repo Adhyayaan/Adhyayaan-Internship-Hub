@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import test from "node:test";
+// Own topics and consumer groups (KAFKA_NAMESPACE), so a running local stack never sees this run's events.
+process.env.KAFKA_NAMESPACE ??= "test";
 
 // One request through the gateway and two services produces one trace in Grafana Tempo.
 // Needs Tempo (deploy/local/compose.yaml): TEMPO_URL (query API) and OTEL_EXPORTER_OTLP_ENDPOINT (OTLP/HTTP).

@@ -2,13 +2,13 @@
 stream_over_http_enabled: true
 server:
   http_listen_address: ${TEMPO_HTTP_BIND:-127.0.0.1}
-  http_listen_port: 3200
+  http_listen_port: ${TEMPO_HTTP_PORT:-3200}
 distributor:
   receivers:
     otlp:
       protocols:
         http:
-          endpoint: ${TEMPO_OTLP_BIND:-127.0.0.1}:4318
+          endpoint: ${TEMPO_OTLP_BIND:-127.0.0.1}:${TEMPO_OTLP_PORT:-4318}
 ingester:
   max_block_duration: 5m
 compactor:

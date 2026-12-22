@@ -31,3 +31,22 @@ test("a key Resend already accepted with another body counts as sent; a key stil
   stubFetch(500, { name: "internal_server_error" });
   assert.equal(await sendMail(message, "digest", "k1"), false);
 });
+
+test("with EXTERNAL_SIDE_EFFECTS=off nothing reaches Resend: the email is written to LOCAL_MAIL_DIR", async () => {
+  const { mkdtempSync, readdirSync, readFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "mail-"));
+  const calls = stubFetch(200, { id: "e1" });
+  process.env.EXTERNAL_SIDE_EFFECTS = "off";
+  process.env.LOCAL_MAIL_DIR = dir;
+  try {
+    assert.equal(await sendMail(message, "account", "k-local"), true);
+  } finally {
+    delete process.env.EXTERNAL_SIDE_EFFECTS;
+    delete process.env.LOCAL_MAIL_DIR;
+  }
+  assert.equal(calls.length, 0);
+  const [file] = readdirSync(dir);
+  assert.equal(JSON.parse(readFileSync(join(dir, file), "utf8")).to, "learner@example.com");
+});

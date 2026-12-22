@@ -3,6 +3,8 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import test from "node:test";
+// Own topics and consumer groups (KAFKA_NAMESPACE), so a running local stack never sees this run's events.
+process.env.KAFKA_NAMESPACE ??= "test";
 
 // Load through the gateway on the split API (every process on its own database role), with failure injection:
 // a service killed and restarted under load must fail only its own routes, briefly, and nothing else.

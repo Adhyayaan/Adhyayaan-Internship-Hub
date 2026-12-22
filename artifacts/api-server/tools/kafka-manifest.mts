@@ -5,9 +5,11 @@
  * deployed without its topics and permissions.
  *
  *   node --experimental-strip-types --import ./test/ts-resolve.mjs tools/kafka-manifest.mts
+ *
+ * With KAFKA_NAMESPACE set (tests: "test"), every topic and group name carries that prefix.
  */
 import {
-  CONSUMER_GROUPS, dlqTopic, eventTopic, kafkaUser, PARTITIONS, retryGroup, retryTopic, SUBSCRIPTIONS,
+  CONSUMER_GROUPS, dlqTopic, eventTopic, groupId, kafkaUser, PARTITIONS, retryGroup, retryTopic, SUBSCRIPTIONS,
 } from "../src/services/messaging.ts";
 import { SERVICES, type ServiceName } from "../src/services/registry.ts";
 
@@ -32,7 +34,7 @@ export function kafkaManifest() {
       for (const producer of subscription.producers) acls.push({ user, resource: "topic", name: eventTopic(producer), operations: ["Read", "Describe"] });
       acls.push({ user, resource: "topic", name: retryTopic(group), operations: ["Read", "Write", "Describe"] });
       acls.push({ user, resource: "topic", name: dlqTopic(group), operations: ["Write", "Describe"] });
-      acls.push({ user, resource: "group", name: group, operations: ["Read", "Describe"] });
+      acls.push({ user, resource: "group", name: groupId(group), operations: ["Read", "Describe"] });
       acls.push({ user, resource: "group", name: retryGroup(group), operations: ["Read", "Describe"] });
     }
     return acls;

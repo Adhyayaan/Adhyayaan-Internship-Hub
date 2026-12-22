@@ -3,7 +3,7 @@ import type { KafkaJS } from "@confluentinc/kafka-javascript";
 import { and, eq, lt, sql } from "drizzle-orm";
 import { db, erasedSubjects, eventParkedKeys, eventProcessed } from "@workspace/db";
 import { lockSubject } from "../erasure/subject-lock";
-import { dlqTopic, eventTopic, retryGroup, retryTopic, SUBSCRIPTIONS, type ConsumerGroup } from "../../services/messaging";
+import { dlqTopic, eventTopic, groupId, retryGroup, retryTopic, SUBSCRIPTIONS, type ConsumerGroup } from "../../services/messaging";
 import { decodeEnvelope, type DeliveredEvent } from "../events";
 import { logger } from "../logger";
 import { extractTrace, tracer } from "../tracing";
@@ -269,7 +269,7 @@ export function startEventConsumer(group: ConsumerGroup, handle: EventHandler): 
     }
   };
 
-  void run(group, topics, (source) => handleMain(group, source, handle), {});
+  void run(groupId(group), topics, (source) => handleMain(group, source, handle), {});
   void run(retryGroup(group), [retryTopic(group)], (source, heartbeat) => handleRetry(group, source, handle, heartbeat, () => stopped),
     { "max.poll.interval.ms": RETRY_POLL_INTERVAL_MS });
   const prune = setInterval(() => {

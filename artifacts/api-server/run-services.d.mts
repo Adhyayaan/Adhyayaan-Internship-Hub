@@ -17,3 +17,18 @@ export declare function startServices(options?: {
   restart(name: string): Promise<void>;
   stop(): Promise<void>;
 }>;
+export declare function topology(options?: {
+  basePort?: number;
+  env?: Record<string, string | undefined>;
+  keysDir?: string;
+  inheritEnv?: boolean;
+}): {
+  gatewayPort: number;
+  httpPort(name: string): number;
+  grpcPort(name: string): number;
+  ports: Record<string, number>;
+  grpcPorts: Record<string, number>;
+  tlsOn: boolean;
+  scheme: "http" | "https";
+  processSpec(name: string): { args: string[]; env: Record<string, string | undefined>; port: number | null };
+};

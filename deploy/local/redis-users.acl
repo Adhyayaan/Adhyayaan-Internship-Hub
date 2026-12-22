@@ -1,0 +1,2 @@
+user default on >local-redis-password ~* &* +@all
+user adhyayaan on >local-redis-app-password resetkeys ~rl:* ~ai-lock:* resetchannels -@all +eval +get +set +del +incr +decr +pttl +pexpire +exists +ping +info +quit +select +client|setinfo +client|setname

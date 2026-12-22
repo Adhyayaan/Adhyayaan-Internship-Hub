@@ -21,18 +21,25 @@ set -euo pipefail
 check=0 monolith=0
 case "${1:-}" in --check) check=1 ;; --monolith) monolith=1 ;; "") ;; *) echo "Usage: $0 [--check|--monolith]" >&2; exit 2 ;; esac
 
-ETC=/etc/adhyayaan
+# The new installation (docs/production-deployment.md) runs with its own directories, users and units:
+#   ADHYAYAAN_ETC=/etc/adhyayaan-production LOCAL_STORAGE_ROOT=/var/lib/adhyayaan-production/storage \
+#   ADHYAYAAN_USER_PREFIX=adhyayaan-prod ADHYAYAAN_GATEWAY_UNIT=adhyayaan-prod-gateway.service install-users.sh
+# The defaults are the existing installation's, unchanged.
+ETC=${ADHYAYAAN_ETC:-/etc/adhyayaan}
 STORAGE=${LOCAL_STORAGE_ROOT:-/var/lib/adhyayaan/storage}
+PREFIX=${ADHYAYAAN_USER_PREFIX:-adhyayaan}
+GATEWAY_UNIT=${ADHYAYAAN_GATEWAY_UNIT:-adhyayaan.service}
+[[ "$PREFIX" =~ ^[a-z][a-z-]*$ ]] || { echo "Invalid ADHYAYAAN_USER_PREFIX" >&2; exit 2; }
 INSTANCES=(profile courses reels learning projects communication ai jobhunt jobhunt-worker)
 SERVICES=(profile courses reels learning projects communication ai jobhunt)
-gateway_user="$(systemctl show -p User --value adhyayaan.service 2>/dev/null || true)"
+gateway_user="$(systemctl show -p User --value "$GATEWAY_UNIT" 2>/dev/null || true)"
 gateway_user="${gateway_user:-root}"
 problems=0
 
 STORES=(mentor-chat:communication projects:projects speech:ai content:reels)
 if [[ $monolith == 1 ]]; then
   # The single process writes every store again.
-  for pair in "${STORES[@]}"; do [[ -d "$STORAGE/${pair%%:*}" ]] && chown -R "$gateway_user:adhyayaan" "$STORAGE/${pair%%:*}"; done
+  for pair in "${STORES[@]}"; do [[ -d "$STORAGE/${pair%%:*}" ]] && chown -R "$gateway_user:$PREFIX" "$STORAGE/${pair%%:*}"; done
   echo "Stores handed to $gateway_user."
   exit 0
 fi
@@ -52,52 +59,56 @@ own() {
 }
 
 if [[ $check == 0 ]]; then
-  getent group adhyayaan >/dev/null || groupadd --system adhyayaan
+  getent group "$PREFIX" >/dev/null || groupadd --system "$PREFIX"
+  # A dedicated installation's gateway has its own user too (its unit names it).
+  if [[ "$PREFIX" != adhyayaan && "$gateway_user" == "$PREFIX-gateway" ]] && ! id -u "$gateway_user" >/dev/null 2>&1; then
+    useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$gateway_user"
+  fi
   for instance in "${INSTANCES[@]}"; do
-    user="adhyayaan-$instance"
+    user="$PREFIX-$instance"
     id -u "$user" >/dev/null 2>&1 || useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$user"
-    usermod -a -G adhyayaan "$user"
+    usermod -a -G "$PREFIX" "$user"
   done
   # The worker runs JobHunt's schedules: it signs as jobhunt and uses jobhunt's Kafka user.
-  usermod -a -G adhyayaan-jobhunt adhyayaan-jobhunt-worker
-  [[ "$gateway_user" == root ]] || usermod -a -G adhyayaan "$gateway_user"
+  usermod -a -G "$PREFIX-jobhunt" "$PREFIX-jobhunt-worker"
+  [[ "$gateway_user" == root ]] || usermod -a -G "$PREFIX" "$gateway_user"
 else
-  for instance in "${INSTANCES[@]}"; do id -u "adhyayaan-$instance" >/dev/null 2>&1 || note "missing user adhyayaan-$instance"; done
+  for instance in "${INSTANCES[@]}"; do id -u "$PREFIX-$instance" >/dev/null 2>&1 || note "missing user $PREFIX-$instance"; done
 fi
 
-own "$ETC/app.env" root adhyayaan 0640
-for dir in "$ETC/keys" "$ETC/tls" "$ETC/kafka-users"; do own "$dir" root adhyayaan 0750; done
-own "$ETC/keys/jwks.json" root adhyayaan 0640
-own "$ETC/tls/ca.crt" root adhyayaan 0644
+own "$ETC/app.env" root "$PREFIX" 0640
+for dir in "$ETC/keys" "$ETC/tls" "$ETC/kafka-users"; do own "$dir" root "$PREFIX" 0750; done
+own "$ETC/keys/jwks.json" root "$PREFIX" 0640
+own "$ETC/tls/ca.crt" root "$PREFIX" 0644
 
 gateway_group="$(id -gn "$gateway_user")"
 for signer in gateway identity; do own "$ETC/keys/$signer.key.json" "$gateway_user" "$gateway_group" 0400; done
 own "$ETC/identity.db.env" "$gateway_user" "$gateway_group" 0400
 own "$ETC/tls/gateway.key" "$gateway_user" "$gateway_group" 0400
-own "$ETC/tls/gateway.crt" root adhyayaan 0644
+own "$ETC/tls/gateway.crt" root "$PREFIX" 0644
 own "$ETC/kafka-users/svc-identity.password" "$gateway_user" "$gateway_group" 0400
 
 for service in "${SERVICES[@]}"; do
-  own "$ETC/keys/$service.key.json" "adhyayaan-$service" "adhyayaan-$service" 0440
-  own "$ETC/kafka-users/svc-$service.password" "adhyayaan-$service" "adhyayaan-$service" 0440
+  own "$ETC/keys/$service.key.json" "$PREFIX-$service" "$PREFIX-$service" 0440
+  own "$ETC/kafka-users/svc-$service.password" "$PREFIX-$service" "$PREFIX-$service" 0440
 done
 for instance in "${INSTANCES[@]}"; do
-  own "$ETC/$instance.db.env" "adhyayaan-$instance" "adhyayaan-$instance" 0400
-  own "$ETC/tls/$instance.key" "adhyayaan-$instance" "adhyayaan-$instance" 0400
-  own "$ETC/tls/$instance.crt" root adhyayaan 0644
+  own "$ETC/$instance.db.env" "$PREFIX-$instance" "$PREFIX-$instance" 0400
+  own "$ETC/tls/$instance.key" "$PREFIX-$instance" "$PREFIX-$instance" 0400
+  own "$ETC/tls/$instance.crt" root "$PREFIX" 0644
 done
 
-if [[ $check == 0 ]]; then install -d -o root -g adhyayaan -m 0750 "$STORAGE"; fi
-own "$STORAGE" root adhyayaan 0750
+if [[ $check == 0 ]]; then install -d -o root -g "$PREFIX" -m 0750 "$STORAGE"; fi
+own "$STORAGE" root "$PREFIX" 0750
 for pair in "${STORES[@]}"; do
-  dir="$STORAGE/${pair%%:*}" user="adhyayaan-${pair#*:}"
+  dir="$STORAGE/${pair%%:*}" user="$PREFIX-${pair#*:}"
   if [[ $check == 0 ]]; then
-    install -d -o "$user" -g adhyayaan -m 2750 "$dir"
+    install -d -o "$user" -g "$PREFIX" -m 2750 "$dir"
     # Files written before the split (by the monolith's user) or by an operator's seed run.
-    chown -R "$user:adhyayaan" "$dir"
+    chown -R "$user:$PREFIX" "$dir"
     find "$dir" -type d -exec chmod 2750 {} + ; find "$dir" -type f -exec chmod 0640 {} +
   else
-    own "$dir" "$user" adhyayaan 2750
+    own "$dir" "$user" "$PREFIX" 2750
   fi
 done
 

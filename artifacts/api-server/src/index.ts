@@ -29,7 +29,7 @@ if (runtime.mode === "all") {
   useLocalRegistrations(RPC_REGISTRATIONS);
 } else if (runtime.mode !== "worker") {
   const owner: ServiceName = runtime.mode === "gateway" ? "identity" : runtime.service;
-  const port = Number(process.env["GRPC_PORT"] ?? DEFAULT_GRPC_PORTS[owner]);
+  const port = Number(process.env["GRPC_PORT"] ?? process.env[`SERVICE_GRPC_PORT_${owner.toUpperCase()}`] ?? DEFAULT_GRPC_PORTS[owner]);
   const rpcServer = startRpcServer(owner, RPC_REGISTRATIONS.filter((registration) => registration.owner === owner), { port, host: internalHost });
   stops.push(rpcServer.close);
 }
@@ -131,7 +131,8 @@ if (runtime.mode === "worker") {
   shutdownOn(() => clearInterval(heartbeat));
 } else {
   const { createApp } = await import("./app");
-  const fallbackPort = runtime.mode === "service" ? DEFAULT_PORTS[runtime.service] : 3000;
+  // SERVICE_PORT_<NAME> is the same setting discovery uses (src/lib/discovery.ts), so one env file sets every port.
+  const fallbackPort = runtime.mode === "service" ? Number(process.env[`SERVICE_PORT_${runtime.service.toUpperCase()}`] ?? DEFAULT_PORTS[runtime.service]) : 3000;
   const port = Number(process.env["API_PORT"] ?? process.env["PORT"] ?? fallbackPort);
   if (!Number.isInteger(port) || port <= 0) throw new Error(`Invalid PORT value: "${process.env["API_PORT"] ?? process.env["PORT"]}"`);
   // A service listens privately; only the gateway (or the single process) faces Nginx.
