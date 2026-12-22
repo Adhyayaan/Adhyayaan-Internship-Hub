@@ -28,6 +28,15 @@ pnpm --filter @workspace/api-server build
 )
 sudo -n install -d -o www-data -g www-data /var/www/demo-v1.adhyayaan.com
 sudo -n rsync -a --delete --chown=www-data:www-data artifacts/adhyayaan/dist/public/ /var/www/demo-v1.adhyayaan.com/
+services_mode=false
+if [[ -f /etc/systemd/system/adhyayaan.service.d/gateway.conf ]]; then
+  services_mode=true
+  sudo -n install -m 644 deploy/systemd/adhyayaan-svc@.service /etc/systemd/system/adhyayaan-svc@.service
+  # Users and ownership of any secrets added since the last deploy.
+  sudo -n deploy/systemd/install-users.sh
+  sudo -n systemctl daemon-reload
+fi
+# In services mode the service instances are PartOf adhyayaan.service, so this restarts them too.
 sudo -n systemctl restart adhyayaan.service
 for attempt in {1..20}; do
   if curl -fsS --max-time 5 http://127.0.0.1:3000/api/healthz >/dev/null; then
@@ -36,6 +45,10 @@ for attempt in {1..20}; do
   sleep 3
 done
 sudo -n systemctl is-active --quiet adhyayaan.service
+if [[ "$services_mode" == true ]]; then
+  # Over mutual TLS when INTERNAL_TLS=on.
+  scripts/services-mode.sh wait
+fi
 curl -fsS --max-time 10 http://127.0.0.1:3000/api/healthz >/dev/null
 curl -fsS --max-time 15 https://demo-v1.adhyayaan.com/ >/dev/null
 curl -fsS --max-time 15 https://demo-v1.adhyayaan.com/api/healthz >/dev/null

@@ -1,0 +1,47 @@
+# Local infrastructure for development and tests: Kafka (single KRaft node, same template as production),
+# Redis, Grafana Tempo and Grafana. Postgres is the developer's own local server.
+#   docker compose -f deploy/local/compose.yaml up -d
+#   node deploy/kafka/provision.mjs --local      # topics, service users, ACLs
+name: adhyayaan-local
+services:
+  kafka:
+    image: apache/kafka:4.1.1
+    entrypoint: ["/deploy/local/kafka-start.sh"]
+    ports: ["127.0.0.1:19092:9092"]
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+      - ../:/deploy:ro
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-metadata-quorum.sh --bootstrap-controller localhost:9093 --command-config /deploy/local/kafka-admin.properties describe --status >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+  redis:
+    image: redis:8.2
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory-policy", "noeviction", "--requirepass", "local-redis-password"]
+    ports: ["127.0.0.1:16379:6379"]
+  tempo:
+    image: grafana/tempo:2.9.0
+    command: ["-config.file=/etc/tempo.yaml", "-config.expand-env=true"]
+    environment:
+      TEMPO_HTTP_BIND: 0.0.0.0
+      TEMPO_OTLP_BIND: 0.0.0.0
+      TEMPO_DATA: /var/tempo
+      TEMPO_RETENTION: 48h
+    user: "0"
+    volumes:
+      - ../tempo/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    ports: ["127.0.0.1:4318:4318", "127.0.0.1:3200:3200"]
+  grafana:
+    image: grafana/grafana:12.3.0
+    environment:
+      TEMPO_URL: http://tempo:3200
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+    volumes:
+      - ../grafana/provisioning:/etc/grafana/provisioning:ro
+    ports: ["127.0.0.1:3300:3000"]
+volumes:
+  kafka-data:
+  tempo-data:

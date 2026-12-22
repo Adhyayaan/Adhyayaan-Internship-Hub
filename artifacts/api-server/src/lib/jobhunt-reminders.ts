@@ -1,6 +1,9 @@
 import { and, eq, gte, inArray, isNull, lt, lte, ne, or, type SQL } from "drizzle-orm";
-import { careerApplications, careerPreferences, db, jobhuntNotices, jobhuntPosts, learners, savedCareerJobs } from "@workspace/db";
-import type { NotificationDraft } from "./notifications";
+import { careerApplications, careerPreferences, db, jobhuntNotices, jobhuntPosts, savedCareerJobs } from "@workspace/db";
+import { identityV1 } from "@workspace/contracts";
+import type { NotificationDraft } from "./notify";
+import { requestReminders } from "./reminder-sweep";
+import { rpc } from "./rpc/client";
 import { addDays, DIGEST_DAYS, DIGEST_LEASE_MS, digestIdempotencyKey, digestItems, digestWeek, indiaDay, REMINDER_DAYS, reminderDrafts, type WatchedNotice } from "./jobhunt-reminder-rules";
 import { jobhuntDigestEmail, appOrigin } from "./password-reset";
 import { sendMail } from "./mailer";
@@ -78,7 +81,13 @@ export async function sendJobhuntDigests(now: Date): Promise<number> {
   const today = indiaDay(now);
   const byUser = digestItems(await watchedNotices(today, addDays(today, DIGEST_DAYS - 1), due), today);
   if (!byUser.size) return 0;
-  const people = await db.select({ id: learners.id, name: learners.name, email: learners.email }).from(learners).where(inArray(learners.id, [...byUser.keys()]));
+  // Name and address as Identity has them now (at most 1000 per call).
+  const ids = [...byUser.keys()];
+  const people: { id: string; name: string; email: string }[] = [];
+  for (let i = 0; i < ids.length; i += 1000) {
+    const { learners } = await rpc("jobhunt", "identity", identityV1.IdentityService).batchGetLearners({ learnerIds: ids.slice(i, i + 1000) });
+    people.push(...learners.map(({ id, name, email }) => ({ id, name, email })));
+  }
 
   let sent = 0;
   for (const person of people) {
@@ -101,4 +110,12 @@ export async function sendJobhuntDigests(now: Date): Promise<number> {
   }
   logger.info({ week, candidates: byUser.size, sent }, "JobHunt weekly digests sent");
   return sent;
+}
+
+/** JobHunt's scheduled work: deadline reminders (as notification.requested events), then the weekly email. */
+export async function runJobhuntReminderSweep(now = new Date()) {
+  const queued = await requestReminders("jobhunt", await collectJobhuntReminders(now));
+  // After the reminders, so email trouble never holds them up.
+  const emailed = await sendJobhuntDigests(now).catch((error) => { logger.warn({ err: error }, "JobHunt weekly digests could not be sent"); return 0; });
+  logger.info({ queued, emailed }, "JobHunt reminder sweep finished");
 }

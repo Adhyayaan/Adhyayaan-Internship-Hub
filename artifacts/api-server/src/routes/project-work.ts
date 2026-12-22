@@ -4,13 +4,14 @@ import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import { ai, AI_MODEL } from "../lib/openrouter";
 import {
   db,
-  enrollments,
   guideProjectAssignments,
   guideProjectSubmissionFiles,
   guideProjectSubmissions,
   guideProjectTargets,
-  learners,
+  projectsLearnerDirectory as learners,
 } from "@workspace/db";
+import { listLiveEnrollments, liveGuideAssignments } from "../lib/enrollment-client";
+import { emitEvent } from "../lib/events";
 import {
   CreateGuideProjectAssignmentBody,
   CreateGuideProjectAssignmentResponse,
@@ -48,7 +49,7 @@ import {
 } from "../lib/project-storage";
 import { evaluateProjectSubmission } from "../lib/project-evaluation";
 import { findCourse } from "../lib/catalog";
-import { notifyUser, notifyUsers } from "../lib/notifications";
+import { requestNotification, requestNotifications } from "../lib/notify";
 
 const router: IRouter = Router();
 
@@ -147,20 +148,26 @@ function submissionView(
   return includeEvaluation ? { ...base, evaluation: row.evaluation ? withCriteriaOverallScore(row.evaluation) : null } : base;
 }
 
+/** The guide's learners now (Learning, live), with names from Projects' learner directory. */
+async function guideLearners(guideId: string) {
+  const assigned = await listLiveEnrollments("projects", { guideId });
+  const ids = [...new Set(assigned.map((row) => row.userId))];
+  const people = ids.length
+    ? await db.select({ id: learners.id, name: learners.name, college: learners.college }).from(learners).where(inArray(learners.id, ids))
+    : [];
+  const byId = new Map(people.map((person) => [person.id, person]));
+  return assigned.flatMap((row) => {
+    const person = byId.get(row.userId);
+    return person ? [{ enrollmentId: row.id, learnerId: row.userId, courseId: row.courseId, name: person.name, college: person.college }] : [];
+  });
+}
+
 async function guideProjectsData(guideId: string) {
   const [assignments, guideEnrollments] = await Promise.all([
     db.select().from(guideProjectAssignments)
       .where(eq(guideProjectAssignments.guideId, guideId))
       .orderBy(desc(guideProjectAssignments.createdAt)),
-    db.select({
-      enrollmentId: enrollments.id,
-      learnerId: enrollments.userId,
-      courseId: enrollments.courseId,
-      name: learners.name,
-      college: learners.college,
-    }).from(enrollments)
-      .innerJoin(learners, eq(learners.id, enrollments.userId))
-      .where(eq(enrollments.guideId, guideId)),
+    guideLearners(guideId),
   ]);
   const assignmentIds = assignments.map((assignment) => assignment.id);
   const targets = assignmentIds.length
@@ -246,14 +253,14 @@ async function runEvaluation(submissionId: string, logError: (error: unknown) =>
       evaluatedAt: new Date(),
     }).where(eq(guideProjectSubmissions.id, submissionId));
     await Promise.all([
-      notifyUser({
+      requestNotification("projects", {
         recipientId: notificationDetails.studentId,
         type: "project_review_ready",
         title: "AI review is ready",
         body: `The review for “${notificationDetails.title}” is ready to read.`,
         href: "/projects",
       }),
-      notifyUser({
+      requestNotification("projects", {
         recipientId: notificationDetails.guideId,
         type: "project_review_ready",
         title: "AI review is ready",
@@ -272,14 +279,14 @@ async function runEvaluation(submissionId: string, logError: (error: unknown) =>
       }).where(eq(guideProjectSubmissions.id, submissionId));
       if (notificationDetails) {
         await Promise.all([
-          notifyUser({
+          requestNotification("projects", {
             recipientId: notificationDetails.studentId,
             type: "project_review_failed",
             title: "Project review needs another try",
             body: `The AI review for “${notificationDetails.title}” could not finish.`,
             href: "/projects",
           }),
-          notifyUser({
+          requestNotification("projects", {
             recipientId: notificationDetails.guideId,
             type: "project_review_failed",
             title: "AI review failed",
@@ -306,10 +313,7 @@ router.post("/guide/projects/generate", requireGuide, aiLimit, oneAtATime, async
     res.status(400).json({ error: "Choose a valid course." });
     return;
   }
-  const assignedLearners = await db.$count(enrollments, and(
-    eq(enrollments.guideId, req.learner!.id),
-    eq(enrollments.courseId, input.courseId),
-  ));
+  const assignedLearners = (await listLiveEnrollments("projects", { guideId: req.learner!.id, courseId: input.courseId })).length;
   if (!assignedLearners) {
     res.status(403).json({ error: "You can generate a project only for a course where you currently guide learners." });
     return;
@@ -410,12 +414,7 @@ router.post("/guide/projects", requireGuide, async (req, res): Promise<void> => 
   if (selectedIds.length !== input.enrollmentIds.length || !findCourse(input.courseId)) {
     res.status(400).json({ error: "Choose a valid course and select each learner only once." }); return;
   }
-  const enrolled = await db.select().from(enrollments)
-    .where(and(
-      inArray(enrollments.id, selectedIds),
-      eq(enrollments.guideId, req.learner!.id),
-      eq(enrollments.courseId, input.courseId),
-    ));
+  const enrolled = await liveGuideAssignments("projects", req.learner!.id, input.courseId, selectedIds);
   if (enrolled.length !== selectedIds.length) {
     res.status(400).json({ error: "One or more learners are not currently assigned to you in this course." }); return;
   }
@@ -441,7 +440,7 @@ router.post("/guide/projects", requireGuide, async (req, res): Promise<void> => 
     })));
     return [created];
   });
-  void notifyUsers(enrolled.map((row) => ({
+  void requestNotifications("projects", enrolled.map((row) => ({
     recipientId: row.userId,
     actorId: req.learner!.id,
     type: "project_assigned",
@@ -497,17 +496,8 @@ router.patch("/guide/projects/:assignmentId", requireGuide, async (req, res): Pr
       .where(eq(guideProjectTargets.assignmentId, assignment.id));
     const existingEnrollmentIds = new Set(existingTargets.map((target) => target.enrollmentId));
     const newEnrollmentIds = selectedEnrollmentIds.filter((id) => !existingEnrollmentIds.has(id));
-    const newEnrollments = newEnrollmentIds.length
-      ? await tx.select({
-        id: enrollments.id,
-        userId: enrollments.userId,
-      }).from(enrollments)
-        .where(and(
-          inArray(enrollments.id, newEnrollmentIds),
-          eq(enrollments.guideId, guideId),
-          eq(enrollments.courseId, assignment.courseId),
-        ))
-      : [];
+    // Asked of Learning live (a 2-second call inside this transaction): only learners assigned now may be added.
+    const newEnrollments = await liveGuideAssignments("projects", guideId, assignment.courseId, newEnrollmentIds);
     if (newEnrollments.length !== newEnrollmentIds.length) return "invalid_learners" as const;
 
     const selectedSet = new Set(selectedEnrollmentIds);
@@ -564,7 +554,7 @@ router.patch("/guide/projects/:assignmentId", requireGuide, async (req, res): Pr
     res.status(500).json({ error: "The project was updated but could not be loaded." });
     return;
   }
-  void notifyUsers(updated.targets.map((target) => ({
+  void requestNotifications("projects", updated.targets.map((target) => ({
     recipientId: target.learnerId,
     actorId: guideId,
     type: "project_updated",
@@ -760,13 +750,14 @@ router.post("/projects/assignments/:targetId/submissions", requireStudent, async
       size: claim.size,
       uploadedBy: req.learner!.id,
     }))).returning();
+    await emitEvent(tx, { type: "project.submitted", learnerId: req.learner!.id, key: submissionId, payload: { assignmentId: assignment.id, targetId: target.id, fileCount: files.length } });
     return { submission: submission!, files };
   });
   if (!inserted) {
     res.status(409).json({ error: "A submission has already been received for this project." });
     return;
   }
-  void notifyUser({
+  void requestNotification("projects", {
     recipientId: assignment.guideId,
     actorId: req.learner!.id,
     type: "project_submission",

@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
+  communicationLearnerDirectory,
   db,
-  learners,
   mentorshipNotificationPreferences,
   userNotifications,
   userNotificationPreferences,
@@ -22,7 +22,7 @@ import {
   UpdateNotificationPreferencesResponse,
 } from "@workspace/api-zod";
 import { requireLearner, requireSuperadmin } from "../lib/auth";
-import { getBrowserNotificationPreference, getLogNoteEmailPreference, notifyUsers } from "../lib/notifications";
+import { getBrowserNotificationPreference, getLogNoteEmailPreference, notifyUsers } from "../lib/communication/notifications";
 import { logNoteDedupeKey } from "../lib/logbook-note-rules";
 
 const router: IRouter = Router();
@@ -187,7 +187,9 @@ router.post("/notifications/announcements", requireSuperadmin, async (req, res):
     res.status(400).json({ error: "Enter a clear announcement title and message." });
     return;
   }
-  const recipients = await db.select({ id: learners.id }).from(learners);
+  // Everyone with an account, from Communication's learner directory (erased accounts left out).
+  const recipients = await db.select({ id: communicationLearnerDirectory.id }).from(communicationLearnerDirectory)
+    .where(eq(communicationLearnerDirectory.erased, false));
   const announcementId = randomUUID();
   const href = parsed.data.href && parsed.data.href.startsWith("/") && !parsed.data.href.startsWith("//")
     ? parsed.data.href

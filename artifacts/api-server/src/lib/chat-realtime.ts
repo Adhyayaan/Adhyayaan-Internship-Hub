@@ -1,13 +1,12 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { IncomingMessage, Server } from "node:http";
 import type { Socket } from "node:net";
 import { and, desc, eq } from "drizzle-orm";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
 import {
+  communicationMentorshipRooms,
   db,
   pool,
-  enrollments,
-  learners,
   mentorshipAttachments,
   mentorshipMessages,
   mentorshipMessageReactions,
@@ -24,7 +23,14 @@ import {
   type Learner,
 } from "@workspace/db";
 import { logger } from "./logger";
-import { getLearnerForSessionToken } from "./auth";
+import { peopleByIds } from "./communication/people";
+import { mentorshipRoom } from "./communication/rooms";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { identityV1 } from "@workspace/contracts";
+import { learnerFromWire } from "./learner-wire";
+import { rpc } from "./rpc/client";
+import { runtime } from "./runtime";
+import { learnerFromAssertion, USER_ASSERTION_HEADER, verifyUserAssertion } from "./service-identity";
 import { canAccessMentorshipThread } from "./mentorship-rules";
 import { supportGroupAccess } from "./support-group-rules";
 import { readPositionIncludesMessage, summarizeChatReactions } from "./chat-features";
@@ -40,9 +46,10 @@ function chatErrorDetails(error: unknown) {
   // Drizzle query errors include bound parameters in both the message and the stack.
   const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
   const code = cause && typeof cause === "object" && "code" in cause ? cause.code : undefined;
+  const rpcCode = error instanceof ConnectError ? Code[error.code] : undefined;
   return {
     errorType: error instanceof Error ? error.name : undefined,
-    errorCode: typeof code === "string" && /^[A-Z0-9_]{1,32}$/.test(code) ? code : undefined,
+    errorCode: rpcCode ?? (typeof code === "string" && /^[A-Z0-9_]{1,32}$/.test(code) ? code : undefined),
   };
 }
 
@@ -79,7 +86,8 @@ type ClientCommand =
 type Connection = {
   socket: WebSocket;
   user: Learner;
-  sessionToken: string;
+  /** SHA-256 of the session token, used to recheck the sign-in every heartbeat. */
+  sessionDigest: string;
   rooms: Set<string>;
   alive: boolean;
   typingWindowStart: number;
@@ -142,13 +150,14 @@ async function authorizeRoom(user: Learner, room: { kind: RoomKind; id: string }
   if (room.kind === "mentorship") {
     if (user.role !== "student" && user.role !== "guide") return false;
     if (user.role === "student" && user.assessmentRequired && !user.assessmentCompletedAt) return false;
-    const [enrollment] = await db.select({
-      userId: enrollments.userId,
-      guideId: enrollments.guideId,
-      assignmentStart: enrollments.mentorshipGuideAssignedAt,
-    }).from(enrollments).where(eq(enrollments.id, room.id)).limit(1);
+    // Asked of Learning live; if it cannot answer, the socket gets nothing (fails closed).
+    const enrollment = await mentorshipRoom(room.id).catch((error: unknown) => {
+      logger.warn({ err: error instanceof Error ? error.message : String(error) }, "Could not check a chat room; access refused");
+      return null;
+    });
+    const assignmentStart = enrollment?.mentorshipGuideAssignedAt;
     return !!enrollment && canAccessMentorshipThread(user, enrollment)
-      && !(user.role === "guide" && enrollment.assignmentStart && messageCreatedAt && messageCreatedAt < enrollment.assignmentStart);
+      && !(user.role === "guide" && assignmentStart && messageCreatedAt && messageCreatedAt < assignmentStart);
   }
 
   if (user.role !== "student" && user.role !== "guide") return false;
@@ -207,8 +216,14 @@ function canConnect(user: Learner | null): user is Learner {
     || (user.role === "student" && (!user.assessmentRequired || !!user.assessmentCompletedAt)));
 }
 
+/** The learner for a sign-in, asked of Identity every time (a revoked session must end the socket). */
+async function sessionLearner(sessionDigest: string): Promise<Learner | null> {
+  const { learner } = await rpc("communication", "identity", identityV1.IdentityService).getSession({ sessionDigest });
+  return learner ? learnerFromWire(learner) : null;
+}
+
 async function refreshConnection(connection: Connection): Promise<boolean> {
-  const user = await getLearnerForSessionToken(connection.sessionToken);
+  const user = await sessionLearner(connection.sessionDigest);
   if (!canConnect(user) || user.role !== connection.user.role) {
     removeConnection(connection);
     connection.socket.close(1008, "Chat session ended");
@@ -292,16 +307,18 @@ async function handleCommand(connection: Connection, command: ClientCommand) {
 }
 
 async function loadMentorshipMessage(messageId: string) {
-  const [row] = await db.select({
+  // Who to push to comes from Communication's room row; each recipient is then authorized live (refreshRoom).
+  const [found] = await db.select({
     message: mentorshipMessages,
-    senderName: learners.name,
-    studentId: enrollments.userId,
-    guideId: enrollments.guideId,
+    studentId: communicationMentorshipRooms.learnerId,
+    guideId: communicationMentorshipRooms.guideId,
   }).from(mentorshipMessages)
-    .innerJoin(learners, eq(learners.id, mentorshipMessages.senderId))
-    .innerJoin(enrollments, eq(enrollments.id, mentorshipMessages.enrollmentId))
+    .innerJoin(communicationMentorshipRooms, eq(communicationMentorshipRooms.enrollmentId, mentorshipMessages.enrollmentId))
     .where(eq(mentorshipMessages.id, messageId)).limit(1);
-  if (!row) return null;
+  if (!found) return null;
+  const sender = (await peopleByIds([found.message.senderId])).get(found.message.senderId);
+  if (!sender) return null;
+  const row = { ...found, senderName: sender.name };
   const [attachments, reactions, reads, questionRows] = await Promise.all([
     db.select().from(mentorshipAttachments).where(eq(mentorshipAttachments.messageId, messageId)),
     db.select().from(mentorshipMessageReactions).where(eq(mentorshipMessageReactions.messageId, messageId)),
@@ -344,13 +361,12 @@ function mentorshipMessageForViewer(
 }
 
 async function loadSupportGroupMessage(messageId: string) {
-  const [row] = await db.select({
-    message: supportGroupMessages,
-    senderName: learners.name,
-  }).from(supportGroupMessages)
-    .innerJoin(learners, eq(learners.id, supportGroupMessages.senderId))
+  const [found] = await db.select({ message: supportGroupMessages }).from(supportGroupMessages)
     .where(eq(supportGroupMessages.id, messageId)).limit(1);
-  if (!row) return null;
+  if (!found) return null;
+  const sender = (await peopleByIds([found.message.senderId])).get(found.message.senderId);
+  if (!sender) return null;
+  const row = { ...found, senderName: sender.name };
   const [attachments, reactions, reads, questionRows] = await Promise.all([
     db.select().from(supportGroupAttachments).where(eq(supportGroupAttachments.messageId, messageId)),
     db.select().from(supportGroupMessageReactions).where(eq(supportGroupMessageReactions.messageId, messageId)),
@@ -646,18 +662,31 @@ export function startChatRealtime(server: Server): () => void {
       rejectUpgrade(socket, 403, "WebSocket origin is not allowed.");
       return;
     }
-    const token = cookieValue(request, SESSION_COOKIE);
-    if (!token) {
-      rejectUpgrade(socket, 401, "Please sign in.");
-      return;
-    }
     let user: Learner | null;
-    try {
-      user = await getLearnerForSessionToken(token);
-    } catch (error) {
-      logger.warn(chatErrorDetails(error), "Could not authenticate a chat WebSocket");
-      rejectUpgrade(socket, 503, "Chat is temporarily unavailable.");
-      return;
+    let sessionDigest: string;
+    if (runtime.mode === "service") {
+      // Behind the gateway: it checked the cookie and signed who this is.
+      const claims = verifyUserAssertion(request.headers[USER_ASSERTION_HEADER]?.toString(), "communication");
+      if (!claims?.learner || !claims.sid) {
+        rejectUpgrade(socket, 401, "Please sign in.");
+        return;
+      }
+      user = learnerFromAssertion(claims.learner);
+      sessionDigest = claims.sid;
+    } else {
+      const token = cookieValue(request, SESSION_COOKIE);
+      if (!token) {
+        rejectUpgrade(socket, 401, "Please sign in.");
+        return;
+      }
+      sessionDigest = createHash("sha256").update(token).digest("hex");
+      try {
+        user = token.length < 128 ? await sessionLearner(sessionDigest) : null;
+      } catch (error) {
+        logger.warn(chatErrorDetails(error), "Could not authenticate a chat WebSocket");
+        rejectUpgrade(socket, 503, "Chat is temporarily unavailable.");
+        return;
+      }
     }
     if (!user || user.mustChangePassword || (user.role === "student" && user.assessmentRequired && !user.assessmentCompletedAt)) {
       rejectUpgrade(socket, 401, "Please sign in again.");
@@ -676,7 +705,7 @@ export function startChatRealtime(server: Server): () => void {
       const connection: Connection = {
         socket: webSocket,
         user,
-        sessionToken: token,
+        sessionDigest,
         rooms: new Set(),
         alive: true,
         typingWindowStart: Date.now(),

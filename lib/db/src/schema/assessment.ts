@@ -1,11 +1,10 @@
 import { sql } from "drizzle-orm";
 import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
-import { learners } from "./learning";
 
 export const assessmentAttempts = pgTable("learning_assessment_attempts", {
   id: text("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   version: integer("version").notNull(),
   answers: jsonb("answers").$type<{ questionId: string; choice: number }[]>().notNull().default([]),
   report: jsonb("report"),

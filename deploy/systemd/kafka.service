@@ -1,0 +1,25 @@
+# Apache Kafka, one KRaft node (broker + controller). docs/kafka-operations.md installs it to /opt/kafka and renders
+# /etc/kafka/server.properties from deploy/kafka/server.properties with /etc/adhyayaan/kafka.env.
+[Unit]
+Description=Apache Kafka (KRaft)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kafka
+Group=kafka
+Environment=KAFKA_HEAP_OPTS=-Xms1g -Xmx1g
+Environment=LOG_DIR=/var/log/kafka
+ExecStart=/opt/kafka/bin/kafka-server-start.sh /etc/kafka/server.properties
+ExecStop=/opt/kafka/bin/kafka-server-stop.sh
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=120
+LimitNOFILE=100000
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

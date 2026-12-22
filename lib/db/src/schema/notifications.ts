@@ -1,11 +1,10 @@
 import { boolean, index, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
-import { learners } from "./learning";
 
 export const userNotifications = pgTable("user_notifications", {
   id: text("id").primaryKey(),
-  recipientId: text("recipient_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
-  actorId: text("actor_id").references(() => learners.id, { onDelete: "set null" }),
+  recipientId: text("recipient_id").notNull(),
+  actorId: text("actor_id"),
   type: text("type").notNull(),
   title: text("title").notNull(),
   body: text("body").notNull().default(""),
@@ -20,7 +19,7 @@ export const userNotifications = pgTable("user_notifications", {
 ]);
 
 export const userNotificationPreferences = pgTable("user_notification_preferences", {
-  userId: text("user_id").primaryKey().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").primaryKey(),
   browserNotificationsEnabled: boolean("browser_notifications_enabled").notNull().default(false),
   /** Opt-in for the daily email listing guide notes on the student's logbook that are still unread. */
   logNoteEmailEnabled: boolean("log_note_email_enabled").notNull().default(false),

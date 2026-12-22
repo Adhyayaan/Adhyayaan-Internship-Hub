@@ -1,0 +1,9 @@
+# Renews internal TLS certificates that expire within 10 days (deploy/pki/renew-all.sh). Runs on the CA host.
+[Unit]
+Description=Adhyayaan internal certificate renewal
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/etc/apps/Adhyayaan-Internship-Hub/deploy/pki/renew-all.sh

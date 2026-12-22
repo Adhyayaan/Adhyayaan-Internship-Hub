@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package adhyayaan.jobhunt.v1;
+
+message SearchJobsRequest {
+  string learner_id = 1;
+  string query = 2;
+  // Only notices open, upcoming or of unknown state.
+  bool open_only = 3;
+  int32 limit = 4;
+}
+
+message JobMatch {
+  string job_id = 1;
+  string title = 2;
+  string authority = 3;
+  string last_date = 4;
+  string stage = 5;
+  double match = 6;
+  string eligibility = 7;
+  bool saved = 8;
+  // The learner's application status; empty when not tracked.
+  string tracked = 9;
+}
+
+message SearchJobsResponse {
+  int32 total = 1;
+  repeated JobMatch jobs = 2;
+}
+
+message GetMyJobhuntRequest {
+  string learner_id = 1;
+}
+
+message SavedJob {
+  string job_id = 1;
+  string title = 2;
+  string authority = 3;
+  string last_date = 4;
+}
+
+message TrackedJob {
+  string job_id = 1;
+  string title = 2;
+  string status = 3;
+}
+
+message GetMyJobhuntResponse {
+  repeated SavedJob saved = 1;
+  repeated TrackedJob tracked = 2;
+  int32 qualifications = 3;
+  bool date_of_birth_given = 4;
+  bool category_given = 5;
+  repeated string preferred_states = 6;
+}
+
+// The learner's job search, for the Adhya agent. Owned by JobHunt.
+service CareerService {
+  rpc SearchJobs(SearchJobsRequest) returns (SearchJobsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetMyJobhunt(GetMyJobhuntRequest) returns (GetMyJobhuntResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}

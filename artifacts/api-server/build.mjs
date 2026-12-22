@@ -15,7 +15,7 @@ async function buildAll() {
   await rm(distDir, { recursive: true, force: true });
 
   await esbuild({
-    entryPoints: [path.resolve(artifactDir, "src/index.ts")],
+    entryPoints: [path.resolve(artifactDir, "src/index.ts"), path.resolve(artifactDir, "src/tracing-preload.ts")],
     platform: "node",
     bundle: true,
     format: "esm",
@@ -30,6 +30,12 @@ async function buildAll() {
     // Bundle @opentelemetry/api so the Anthropic SDK's transitive import resolves under pnpm.
     external: [
       "*.node",
+      // Loaded at run time so OpenTelemetry instrumentation can hook them (src/tracing-preload.ts).
+      "pg",
+      "express",
+      "ioredis",
+      // Native librdkafka binding.
+      "@confluentinc/kafka-javascript",
       "pdf-parse",
       "pdfjs-dist",
       "@napi-rs/canvas",

@@ -8,6 +8,7 @@ import {
   jobhuntPosts,
   savedCareerJobs,
 } from "@workspace/db";
+import { emitEvent } from "../lib/events";
 import {
   GetJobhuntJobParams,
   GetJobhuntJobResponse,
@@ -122,8 +123,12 @@ router.post("/jobhunt/saved-jobs/:jobId", async (req, res): Promise<void> => {
   if (!params.success) { res.status(404).json({ error: "Verified job not found." }); return; }
   const row = await getVerifiedJobRecord(params.data.jobId);
   if (!row) { res.status(404).json({ error: "Verified job not found." }); return; }
-  const [saved] = await db.insert(savedCareerJobs).values({ userId: req.learner!.id, jobId: params.data.jobId })
-    .onConflictDoNothing().returning();
+  const [saved] = await db.transaction(async (tx) => {
+    const rows = await tx.insert(savedCareerJobs).values({ userId: req.learner!.id, jobId: params.data.jobId })
+      .onConflictDoNothing().returning();
+    if (rows.length) await emitEvent(tx, { type: "jobhunt.job_saved", learnerId: req.learner!.id, payload: { jobId: params.data.jobId } });
+    return rows;
+  });
   if (!saved) { res.status(409).json({ error: "This job is already saved." }); return; }
   // Start preparing the notice's syllabus, so it is ready when the student opens it.
   void syllabiFor([row.notice.id]).then((rows) => requestSyllabi([row.notice.id], rows)).catch(() => undefined);

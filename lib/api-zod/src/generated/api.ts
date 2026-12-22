@@ -10061,3 +10061,256 @@ export const UploadSuperadminReelVideoResponse = zod.object({
 })
 
 
+/**
+ * The signed-in learner's profile — details, personalisation consents and the patterns derived from their own activity
+ */
+export const getMyProfileResponseSignalsPreferredHoursItemMin = 0;
+export const getMyProfileResponseSignalsPreferredHoursItemMax = 23;
+
+
+
+export const GetMyProfileResponse = zod.object({
+  "details": zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "college": zod.string(),
+  "discipline": zod.string(),
+  "lifeStage": zod.string(),
+  "language": zod.string().describe('Preferred language (en, bn, hi), or empty until chosen'),
+  "studyWindow": zod.string().describe('When the learner prefers to study, or empty until chosen')
+}),
+  "consents": zod.array(zod.object({
+  "purpose": zod.enum(['courses_order', 'practice_level', 'ai_context', 'reels_feed']),
+  "granted": zod.boolean(),
+  "updatedAt": zod.coerce.date().nullable()
+})),
+  "signals": zod.object({
+  "activeDays30": zod.number().int().optional(),
+  "lastActiveAt": zod.coerce.date().nullish(),
+  "preferredHours": zod.array(zod.number().int().min(getMyProfileResponseSignalsPreferredHoursItemMin).max(getMyProfileResponseSignalsPreferredHoursItemMax)).optional(),
+  "weeklyLogHours": zod.number().nullish(),
+  "conceptAccuracy": zod.array(zod.object({
+  "concept": zod.string(),
+  "correct": zod.number().int(),
+  "total": zod.number().int()
+})).optional(),
+  "reelsFinished30": zod.number().int().optional()
+}).describe('Patterns derived only from the learner\'s own recorded activity. A field is missing until it has been computed.')
+})
+
+
+export const UpdateMyProfilePreferencesBody = zod.object({
+  "language": zod.enum(['', 'en', 'bn', 'hi']).optional(),
+  "studyWindow": zod.enum(['', 'morning', 'afternoon', 'evening', 'night']).optional()
+}).describe('Send one or both; a preference left out keeps its saved value.')
+
+export const updateMyProfilePreferencesResponseSignalsPreferredHoursItemMin = 0;
+export const updateMyProfilePreferencesResponseSignalsPreferredHoursItemMax = 23;
+
+
+
+export const UpdateMyProfilePreferencesResponse = zod.object({
+  "details": zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "college": zod.string(),
+  "discipline": zod.string(),
+  "lifeStage": zod.string(),
+  "language": zod.string().describe('Preferred language (en, bn, hi), or empty until chosen'),
+  "studyWindow": zod.string().describe('When the learner prefers to study, or empty until chosen')
+}),
+  "consents": zod.array(zod.object({
+  "purpose": zod.enum(['courses_order', 'practice_level', 'ai_context', 'reels_feed']),
+  "granted": zod.boolean(),
+  "updatedAt": zod.coerce.date().nullable()
+})),
+  "signals": zod.object({
+  "activeDays30": zod.number().int().optional(),
+  "lastActiveAt": zod.coerce.date().nullish(),
+  "preferredHours": zod.array(zod.number().int().min(updateMyProfilePreferencesResponseSignalsPreferredHoursItemMin).max(updateMyProfilePreferencesResponseSignalsPreferredHoursItemMax)).optional(),
+  "weeklyLogHours": zod.number().nullish(),
+  "conceptAccuracy": zod.array(zod.object({
+  "concept": zod.string(),
+  "correct": zod.number().int(),
+  "total": zod.number().int()
+})).optional(),
+  "reelsFinished30": zod.number().int().optional()
+}).describe('Patterns derived only from the learner\'s own recorded activity. A field is missing until it has been computed.')
+})
+
+
+/**
+ * The learner's activity timeline, newest first. Metadata only, never message or prompt text.
+ */
+
+export const listMyProfileActivityQueryLimitDefault = 50;
+export const listMyProfileActivityQueryLimitMax = 100;
+
+
+
+export const ListMyProfileActivityQueryParams = zod.object({
+  "before": zod.coerce.number().int().min(1).optional().describe('Show items older than this id'),
+  "limit": zod.coerce.number().int().min(1).max(listMyProfileActivityQueryLimitMax).default(listMyProfileActivityQueryLimitDefault)
+})
+
+export const ListMyProfileActivityResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "type": zod.string(),
+  "source": zod.string(),
+  "occurredAt": zod.coerce.date(),
+  "payload": zod.record(zod.string(), zod.unknown())
+})),
+  "nextBefore": zod.number().int().nullable()
+})
+
+
+/**
+ * Forgets the learner's activity timeline and derived patterns. Coursework, logs and chats stay where they are.
+ */
+export const EraseMyProfileActivityResponse = zod.void()
+
+
+export const SetMyProfileConsentParams = zod.object({
+  "purpose": zod.enum(['courses_order', 'practice_level', 'ai_context', 'reels_feed'])
+})
+
+export const SetMyProfileConsentBody = zod.object({
+  "granted": zod.boolean()
+})
+
+export const setMyProfileConsentResponseSignalsPreferredHoursItemMin = 0;
+export const setMyProfileConsentResponseSignalsPreferredHoursItemMax = 23;
+
+
+
+export const SetMyProfileConsentResponse = zod.object({
+  "details": zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "college": zod.string(),
+  "discipline": zod.string(),
+  "lifeStage": zod.string(),
+  "language": zod.string().describe('Preferred language (en, bn, hi), or empty until chosen'),
+  "studyWindow": zod.string().describe('When the learner prefers to study, or empty until chosen')
+}),
+  "consents": zod.array(zod.object({
+  "purpose": zod.enum(['courses_order', 'practice_level', 'ai_context', 'reels_feed']),
+  "granted": zod.boolean(),
+  "updatedAt": zod.coerce.date().nullable()
+})),
+  "signals": zod.object({
+  "activeDays30": zod.number().int().optional(),
+  "lastActiveAt": zod.coerce.date().nullish(),
+  "preferredHours": zod.array(zod.number().int().min(setMyProfileConsentResponseSignalsPreferredHoursItemMin).max(setMyProfileConsentResponseSignalsPreferredHoursItemMax)).optional(),
+  "weeklyLogHours": zod.number().nullish(),
+  "conceptAccuracy": zod.array(zod.object({
+  "concept": zod.string(),
+  "correct": zod.number().int(),
+  "total": zod.number().int()
+})).optional(),
+  "reelsFinished30": zod.number().int().optional()
+}).describe('Patterns derived only from the learner\'s own recorded activity. A field is missing until it has been computed.')
+})
+
+
+/**
+ * Everything the Profile service holds about the learner, including who opened their profile and when
+ */
+export const exportMyProfileResponseOneSignalsPreferredHoursItemMin = 0;
+export const exportMyProfileResponseOneSignalsPreferredHoursItemMax = 23;
+
+
+
+export const ExportMyProfileResponse = zod.object({
+  "details": zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "college": zod.string(),
+  "discipline": zod.string(),
+  "lifeStage": zod.string(),
+  "language": zod.string().describe('Preferred language (en, bn, hi), or empty until chosen'),
+  "studyWindow": zod.string().describe('When the learner prefers to study, or empty until chosen')
+}),
+  "consents": zod.array(zod.object({
+  "purpose": zod.enum(['courses_order', 'practice_level', 'ai_context', 'reels_feed']),
+  "granted": zod.boolean(),
+  "updatedAt": zod.coerce.date().nullable()
+})),
+  "signals": zod.object({
+  "activeDays30": zod.number().int().optional(),
+  "lastActiveAt": zod.coerce.date().nullish(),
+  "preferredHours": zod.array(zod.number().int().min(exportMyProfileResponseOneSignalsPreferredHoursItemMin).max(exportMyProfileResponseOneSignalsPreferredHoursItemMax)).optional(),
+  "weeklyLogHours": zod.number().nullish(),
+  "conceptAccuracy": zod.array(zod.object({
+  "concept": zod.string(),
+  "correct": zod.number().int(),
+  "total": zod.number().int()
+})).optional(),
+  "reelsFinished30": zod.number().int().optional()
+}).describe('Patterns derived only from the learner\'s own recorded activity. A field is missing until it has been computed.')
+}).and(zod.object({
+  "exportedAt": zod.coerce.date(),
+  "activity": zod.array(zod.object({
+  "type": zod.string(),
+  "source": zod.string(),
+  "occurredAt": zod.coerce.date(),
+  "payload": zod.record(zod.string(), zod.unknown())
+})),
+  "accessLog": zod.array(zod.object({
+  "viewerRole": zod.string(),
+  "viewedAt": zod.coerce.date()
+}))
+}))
+
+
+/**
+ * A learner's profile for staff. Admins may open any learner; guides only learners assigned to them. Every opening is recorded.
+ */
+export const GetLearnerProfileForStaffParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const getLearnerProfileForStaffResponseOneSignalsPreferredHoursItemMin = 0;
+export const getLearnerProfileForStaffResponseOneSignalsPreferredHoursItemMax = 23;
+
+
+
+export const GetLearnerProfileForStaffResponse = zod.object({
+  "details": zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "college": zod.string(),
+  "discipline": zod.string(),
+  "lifeStage": zod.string(),
+  "language": zod.string().describe('Preferred language (en, bn, hi), or empty until chosen'),
+  "studyWindow": zod.string().describe('When the learner prefers to study, or empty until chosen')
+}),
+  "consents": zod.array(zod.object({
+  "purpose": zod.enum(['courses_order', 'practice_level', 'ai_context', 'reels_feed']),
+  "granted": zod.boolean(),
+  "updatedAt": zod.coerce.date().nullable()
+})),
+  "signals": zod.object({
+  "activeDays30": zod.number().int().optional(),
+  "lastActiveAt": zod.coerce.date().nullish(),
+  "preferredHours": zod.array(zod.number().int().min(getLearnerProfileForStaffResponseOneSignalsPreferredHoursItemMin).max(getLearnerProfileForStaffResponseOneSignalsPreferredHoursItemMax)).optional(),
+  "weeklyLogHours": zod.number().nullish(),
+  "conceptAccuracy": zod.array(zod.object({
+  "concept": zod.string(),
+  "correct": zod.number().int(),
+  "total": zod.number().int()
+})).optional(),
+  "reelsFinished30": zod.number().int().optional()
+}).describe('Patterns derived only from the learner\'s own recorded activity. A field is missing until it has been computed.')
+}).and(zod.object({
+  "recentActivity": zod.array(zod.object({
+  "id": zod.number().int(),
+  "type": zod.string(),
+  "source": zod.string(),
+  "occurredAt": zod.coerce.date(),
+  "payload": zod.record(zod.string(), zod.unknown())
+}))
+}))
+
+

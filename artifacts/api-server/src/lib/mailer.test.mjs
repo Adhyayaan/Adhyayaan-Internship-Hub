@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 
 process.env.RESEND_API_KEY = "test-key";
 process.env.MAIL_FROM = "Adhyayaan <test@example.com>";
-const { sendMail } = await import("./mailer.ts");
+const { sendMail, setMailQuota } = await import("./mailer.ts");
+setMailQuota(async () => true);
 const message = { to: "learner@example.com", subject: "S", text: "t", html: "<p>t</p>" };
 
 function stubFetch(status, body) {

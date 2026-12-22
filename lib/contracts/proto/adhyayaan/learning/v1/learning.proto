@@ -1,0 +1,237 @@
+syntax = "proto3";
+
+package adhyayaan.learning.v1;
+
+message IsAssignedRequest {
+  string guide_id = 1;
+  string learner_id = 2;
+}
+
+message IsAssignedResponse {
+  bool assigned = 1;
+}
+
+// Guide to learner assignments (enrollments.guide_id). Owned by Learning. Authorization checks
+// call this every time: never a cached or projected answer.
+service AssignmentService {
+  rpc IsAssigned(IsAssignedRequest) returns (IsAssignedResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// An enrolment as other services see it (no project text or reflection).
+message Enrollment {
+  string id = 1;
+  string learner_id = 2;
+  string course_id = 3;
+  string guide_id = 4;
+  string status = 5;
+  int32 hours = 6;
+  string created_at = 7;
+  int64 version = 8;
+  // When the current guide was assigned (empty when there is none): chat history before it stays hidden.
+  string guide_assigned_at = 9;
+  // Seeds a new conversation's key epoch (Communication keeps it afterwards).
+  string mentorship_key_epoch = 10;
+}
+
+message SnapshotEnrollmentsRequest {
+  int32 page_size = 1;
+}
+
+message SnapshotEnrollmentsResponse {
+  repeated Enrollment enrollments = 1;
+}
+
+// Enrolments (owned by Learning), for services that keep a projection of them: the snapshot seeds a
+// new projection, then enrollment.changed events keep it current (newer versions win).
+service EnrollmentService {
+  rpc SnapshotEnrollments(SnapshotEnrollmentsRequest) returns (stream SnapshotEnrollmentsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListEnrollments(ListEnrollmentsRequest) returns (ListEnrollmentsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message ListEnrollmentsRequest {
+  // Any combination; empty means no filter on that field. At least one filter is required.
+  repeated string learner_ids = 1;
+  string guide_id = 2;
+  string course_id = 3;
+  bool unassigned_only = 4;
+  bool active_only = 5;
+  repeated string enrollment_ids = 6;
+}
+
+message ListEnrollmentsResponse {
+  repeated Enrollment enrollments = 1;
+}
+
+// The assignment pool: which internships a guide covers and whether they take new learners. Owned by
+// Learning (it assigns guides); Identity owns who is a guide.
+message GuidePool {
+  string guide_id = 1;
+  repeated string supported_course_ids = 2;
+  bool available_for_assignments = 3;
+  string last_assigned_at = 4;
+}
+
+message CourseLoad {
+  string course_id = 1;
+  int32 enrollment_count = 2;
+  int32 active_enrollment_count = 3;
+  int32 completed_enrollment_count = 4;
+  int32 active_learner_count = 5;
+}
+
+message GuideWorkload {
+  string guide_id = 1;
+  CourseLoad totals = 2;
+  repeated CourseLoad courses = 3;
+}
+
+message CourseDemand {
+  string course_id = 1;
+  int32 active = 2;
+  int32 unassigned = 3;
+}
+
+message ListGuidePoolsRequest {
+  // Empty: every guide in the pool.
+  repeated string guide_ids = 1;
+}
+
+message ListGuidePoolsResponse {
+  repeated GuidePool pools = 1;
+  repeated GuideWorkload workloads = 2;
+  repeated CourseDemand demand = 3;
+}
+
+message SetGuidePoolRequest {
+  string guide_id = 1;
+  repeated string supported_course_ids = 2;
+  bool set_courses = 3;
+  bool available_for_assignments = 4;
+  bool set_available = 5;
+  // Create the pool entry if missing (provisioning); otherwise only an existing entry changes.
+  bool create = 6;
+}
+
+message SetGuidePoolResponse {
+  bool found = 1;
+  GuidePool pool = 2;
+}
+
+message ReleaseGuideRequest {
+  string guide_id = 1;
+  // Identifies the role change, so notifications about it are sent once.
+  string change_id = 2;
+}
+
+message ReleaseGuideResponse {
+  int32 detached_enrollments = 1;
+}
+
+service GuidePoolService {
+  rpc ListGuidePools(ListGuidePoolsRequest) returns (ListGuidePoolsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetGuidePool(SetGuidePoolRequest) returns (SetGuidePoolResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Someone stopped being a guide: leave the pool, detach active learners. Identity calls it right
+  // after the role change; Learning's learner.changed consumer does the same if the call is lost.
+  rpc ReleaseGuide(ReleaseGuideRequest) returns (ReleaseGuideResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message HasAssessmentReportRequest {
+  string learner_id = 1;
+}
+
+message HasAssessmentReportResponse {
+  // A completed attempt of the older learning assessment exists.
+  bool has_report = 1;
+}
+
+message StudyProgress {
+  string lesson_id = 1;
+  bool read = 2;
+  bool bookmarked = 3;
+  string updated_at = 4;
+}
+
+message StudyTeaching {
+  string id = 1;
+  string module_id = 2;
+  string level = 3;
+  string answer = 4;
+  string feedback = 5;
+  string verdict = 6;
+  string next_level = 7;
+  string next_prompt = 8;
+  string revisit = 9;
+  string created_at = 10;
+}
+
+message GetStudyRecordsRequest {
+  string learner_id = 1;
+  string course_id = 2;
+}
+
+message GetStudyRecordsResponse {
+  repeated StudyProgress progress = 1;
+  // Newest first, at most 100.
+  repeated StudyTeaching teaching = 2;
+}
+
+message GetPracticeContextRequest {
+  string learner_id = 1;
+  // Empty: no course (no recent practice to read).
+  string course_id = 2;
+}
+
+message GetPracticeContextResponse {
+  int32 difficulty = 1;
+  repeated string weak_concepts = 2;
+  string reason = 3;
+  repeated string teaching_plan = 4;
+  // The learning-profile block for the system prompt; empty when the learner has none.
+  string profile_prompt = 5;
+}
+
+message Pathway {
+  string enrollment_id = 1;
+  string course_id = 2;
+  int32 hours = 3;
+  double logged_hours = 4;
+  int32 modules_done = 5;
+  string status = 6;
+}
+
+message ListPathwaysRequest {
+  string learner_id = 1;
+}
+
+message ListPathwaysResponse {
+  // Newest first.
+  repeated Pathway pathways = 1;
+}
+
+// A learner's records that other services show or reason over. Owned by Learning.
+service LearnerRecordsService {
+  rpc HasAssessmentReport(HasAssessmentReportRequest) returns (HasAssessmentReportResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetStudyRecords(GetStudyRecordsRequest) returns (GetStudyRecordsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetPracticeContext(GetPracticeContextRequest) returns (GetPracticeContextResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListPathways(ListPathwaysRequest) returns (ListPathwaysResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}

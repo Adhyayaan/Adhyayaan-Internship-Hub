@@ -1,11 +1,11 @@
 import { createInsertSchema } from "drizzle-zod";
 import { index, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
-import { enrollments, learners } from "./learning";
+import { enrollments } from "./learning";
 
 export const enrollmentPortfolioFiles = pgTable("learning_enrollment_portfolio_files", {
   id: text("id").primaryKey(),
   enrollmentId: text("enrollment_id").notNull().references(() => enrollments.id, { onDelete: "cascade" }),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   objectPath: text("object_path").notNull(),
   fileName: text("file_name").notNull(),
   contentType: text("content_type").notNull(),

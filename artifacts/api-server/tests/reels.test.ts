@@ -20,11 +20,14 @@ process.env.AI_INTEGRATIONS_OPENAI_BASE_URL = "http://127.0.0.1:1";
 process.env.AI_INTEGRATIONS_OPENAI_API_KEY = "test-config";
 delete process.env.S3_BUCKET; // Stored files use the temporary local folder below, never a real bucket.
 
-await (await import("../src/lib/content-loader")).loadContentFromDatabase();
-const [{ default: app }, schema, { hashPassword, createSession }, { eq, inArray }] = await Promise.all([
+await (await import("../src/single-process")).startSingleProcess();
+const { createSession } = await import("../src/lib/identity/sessions");
+const [{ default: app }, schema, { hashPassword }, { eq, inArray }] = await Promise.all([
   import("../src/app"), import("@workspace/db"), import("../src/lib/auth"), import("drizzle-orm"),
 ]);
 const { db, pool, learners, reels, reelComments } = schema;
+// Rate limits are shared in the database now; start each test file with fresh counters.
+await db.delete(schema.serviceRateLimits);
 
 const hasFfmpeg = (() => { try { execFileSync("ffprobe", ["-version"]); execFileSync("ffmpeg", ["-version"]); return true; } catch { return false; } })();
 

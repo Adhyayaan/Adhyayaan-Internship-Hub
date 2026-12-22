@@ -128,3 +128,8 @@ export async function portfolioObjectFile(objectPath: string): Promise<File | nu
   const [exists] = await file.exists();
   return exists ? file : null;
 }
+
+/** Removes a portfolio file from App Storage. A missing object counts as removed. */
+export async function deletePortfolioObject(objectPath: string): Promise<void> {
+  await getFile(objectPath).delete({ ignoreNotFound: true });
+}

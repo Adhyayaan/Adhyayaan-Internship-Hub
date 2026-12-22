@@ -1,5 +1,4 @@
 import { pgTable, text, timestamp, integer, jsonb } from "drizzle-orm/pg-core";
-import { learners } from "./learning";
 
 export type PracticeQuestion = {
   id: string;
@@ -14,7 +13,7 @@ export type PracticeQuestion = {
 };
 export const practiceAttempts = pgTable("learning_practice_attempts", {
   id: text("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   courseId: text("course_id").notNull(),
   difficulty: integer("difficulty").notNull(),
   language: text("language").notNull(),

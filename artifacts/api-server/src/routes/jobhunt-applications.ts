@@ -10,6 +10,7 @@ import {
   jobhuntPosts,
   savedCareerJobs,
 } from "@workspace/db";
+import { emitEvent } from "../lib/events";
 import {
   CreateJobhuntApplicationBody,
   CreateJobhuntApplicationResponse,
@@ -101,6 +102,8 @@ router.post("/jobhunt/applications", async (req, res): Promise<void> => {
       note: "Student-created tracker",
       occurredAt: now,
     });
+    // Career details stay in JobHunt; Profile hears only which job and which stage.
+    await emitEvent(tx, { type: "jobhunt.application_changed", learnerId: userId, payload: { jobId: application.jobId, status, previousStatus: null }, occurredAt: now });
     return application;
   });
   if (!created) { res.status(409).json({ error: "You already have an application tracker for this job." }); return; }
@@ -141,6 +144,7 @@ router.patch("/jobhunt/applications/:id", async (req, res): Promise<void> => {
         newStatus: nextStatus,
         note: "Student updated the tracker",
       });
+      await emitEvent(tx, { type: "jobhunt.application_changed", learnerId: userId, payload: { jobId: existing.jobId, status: nextStatus, previousStatus: existing.status } });
     }
     return updated ?? null;
   });

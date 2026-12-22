@@ -1,0 +1,14 @@
+# Adhyayaan service contracts: gRPC services and Kafka event payloads.
+# CI runs `buf lint` and `buf breaking` against main (see breaking.mjs).
+version: v2
+modules:
+  - path: proto
+lint:
+  use:
+    - STANDARD
+  ignore:
+    # The standard gRPC health protocol keeps its upstream names.
+    - proto/grpc/health/v1/health.proto
+breaking:
+  use:
+    - WIRE_JSON

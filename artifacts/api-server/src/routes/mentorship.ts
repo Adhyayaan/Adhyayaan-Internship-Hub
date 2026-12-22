@@ -1,11 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { pipeline } from "node:stream";
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
 import { and, asc, count, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import {
   db,
-  enrollments,
-  learners,
   mentorshipAttachments,
   mentorshipMessages,
   mentorshipMessageReactions,
@@ -20,6 +18,11 @@ import {
   type Learner,
   type MentorshipMessage,
 } from "@workspace/db";
+import { emitEvent } from "../lib/events";
+import { identityV1 } from "@workspace/contracts";
+import { lockMentorshipRoom, mentorshipRoom, mentorshipRoomsOf, RoomChangingError, type MentorshipRoom } from "../lib/communication/rooms";
+import { isUnavailable, rpc } from "../lib/rpc/client";
+import { activeParticipants, peopleByIds } from "../lib/communication/people";
 import {
   CreateMentorshipMeetEventBody,
   CreateMentorshipMeetEventParams,
@@ -65,7 +68,7 @@ import { chatUploadOrigin, localChatUpload } from "../lib/chat-upload-route";
 import { findCourse } from "../lib/catalog";
 import { CalendarNotConnectedError, createMeetEvent } from "../lib/google-calendar";
 import { logger } from "../lib/logger";
-import { getBrowserNotificationPreference, notifyUser } from "../lib/notifications";
+import { getBrowserNotificationPreference, notifyUser } from "../lib/communication/notifications";
 import {
   publishMentorshipMessage,
   publishMentorshipNotification,
@@ -124,7 +127,7 @@ router.put("/mentorship/devices/:deviceId", requireLearner, async (req, res): Pr
   const { deviceId } = params.data;
   const keys = { publicKey: parsed.data.publicKey, signingPublicKey: parsed.data.signingPublicKey };
   const outcome = await db.transaction(async (tx) => {
-    await tx.select({ id: learners.id }).from(learners).where(eq(learners.id, user.id)).for("no key update");
+    await lockChatAccount(tx, user.id);
     const [existing] = await tx.select().from(mentorshipChatDevices).where(eq(mentorshipChatDevices.id, deviceId)).limit(1);
     if (existing) return existing.userId === user.id && existing.publicKey === keys.publicKey
       && existing.signingPublicKey === keys.signingPublicKey ? "existing" : "conflict";
@@ -144,8 +147,14 @@ router.put("/mentorship/devices/:deviceId", requireLearner, async (req, res): Pr
 
 router.use("/mentorship", requireLearner, checkAssessment);
 
-type EnrollmentRow = typeof enrollments.$inferSelect;
-type PersonSummary = Pick<Learner, "id" | "name" | "role">;
+// A course conversation: Learning's live enrolment with Communication's room state (lib/communication/rooms).
+type EnrollmentRow = MentorshipRoom;
+
+/** One writer at a time for an account's chat keys and devices (the account row is Identity's). */
+async function lockChatAccount(tx: { execute: typeof db.execute }, userId: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`chat-account:${userId}`}))`);
+}
+type PersonSummary = { id: string; name: string; role: string };
 
 function roleCanUseMentorship(user: Learner): boolean {
   return user.role === "student" || user.role === "guide";
@@ -155,16 +164,12 @@ async function loadEnrollmentAccess(
   enrollmentId: string,
   user: Learner,
 ): Promise<{ enrollment: EnrollmentRow; student: PersonSummary; guide: PersonSummary | null } | null> {
-  const [enrollment] = await db.select().from(enrollments)
-    .where(eq(enrollments.id, enrollmentId)).limit(1);
+  const enrollment = await mentorshipRoom(enrollmentId);
   if (!enrollment || !canAccessMentorshipThread(user, enrollment)) return null;
-  const [student] = await db.select({ id: learners.id, name: learners.name, role: learners.role })
-    .from(learners).where(eq(learners.id, enrollment.userId)).limit(1);
+  const people = await peopleByIds([enrollment.userId, ...(enrollment.guideId ? [enrollment.guideId] : [])]);
+  const student = people.get(enrollment.userId);
   if (!student) return null;
-  const [guide] = enrollment.guideId
-    ? await db.select({ id: learners.id, name: learners.name, role: learners.role })
-      .from(learners).where(eq(learners.id, enrollment.guideId)).limit(1)
-    : [];
+  const guide = enrollment.guideId ? people.get(enrollment.guideId) : undefined;
   return {
     enrollment,
     student,
@@ -268,9 +273,7 @@ router.get("/mentorship/threads", async (req, res): Promise<void> => {
     res.status(403).json({ error: "Student or assigned guide access is required." });
     return;
   }
-  const rows = user.role === "student"
-    ? await db.select().from(enrollments).where(eq(enrollments.userId, user.id)).orderBy(desc(enrollments.createdAt))
-    : await db.select().from(enrollments).where(eq(enrollments.guideId, user.id)).orderBy(desc(enrollments.createdAt));
+  const rows = await mentorshipRoomsOf(user);
   if (rows.length === 0) {
     res.set("Cache-Control", "private, no-store");
     res.json(ListMentorshipThreadsResponse.parse([]));
@@ -282,9 +285,7 @@ router.get("/mentorship/threads", async (req, res): Promise<void> => {
     ? or(...rows.map((enrollment) => and(eq(mentorshipMessages.enrollmentId, enrollment.id), visibleHistory(enrollment, user))))
     : inArray(mentorshipMessages.enrollmentId, enrollmentIds);
   const personIds = [...new Set(rows.flatMap((row) => [row.userId, ...(row.guideId ? [row.guideId] : [])]))];
-  const people = await db.select({ id: learners.id, name: learners.name, role: learners.role })
-    .from(learners).where(inArray(learners.id, personIds));
-  const peopleById = new Map(people.map((person) => [person.id, person]));
+  const peopleById = await peopleByIds(personIds);
   const latestRows = await db.selectDistinctOn([mentorshipMessages.enrollmentId], {
     enrollmentId: mentorshipMessages.enrollmentId,
     ...lastMessageFields,
@@ -391,13 +392,15 @@ router.put("/mentorship/notification-preference", async (req, res): Promise<void
 async function getMessagesForEnrollment(enrollment: EnrollmentRow, viewer: Learner) {
   const enrollmentId = enrollment.id;
   const viewerId = viewer.id;
-  const rows = await db.select({
-    message: mentorshipMessages,
-    senderName: learners.name,
-  }).from(mentorshipMessages)
-    .innerJoin(learners, eq(learners.id, mentorshipMessages.senderId))
+  const messageRows = await db.select({ message: mentorshipMessages }).from(mentorshipMessages)
     .where(and(eq(mentorshipMessages.enrollmentId, enrollmentId), visibleHistory(enrollment, viewer)))
     .orderBy(asc(mentorshipMessages.createdAt), asc(mentorshipMessages.id));
+  // Messages of accounts that no longer exist are left out, as before.
+  const senders = await peopleByIds(messageRows.map((row) => row.message.senderId));
+  const rows = messageRows.flatMap((row) => {
+    const sender = senders.get(row.message.senderId);
+    return sender ? [{ ...row, senderName: sender.name }] : [];
+  });
   if (rows.length === 0) return [];
   const messageIds = rows.map((row) => row.message.id);
   const questionIds = rows.filter((row) => row.message.kind === "question").map((row) => row.message.id);
@@ -460,8 +463,7 @@ router.get("/mentorship/threads/:enrollmentId/messages", async (req, res): Promi
   }
   const access = await loadEnrollmentAccess(params.data.enrollmentId, req.learner!);
   if (!access) {
-    const [exists] = await db.select({ id: enrollments.id }).from(enrollments)
-      .where(eq(enrollments.id, params.data.enrollmentId)).limit(1);
+    const exists = await mentorshipRoom(params.data.enrollmentId);
     res.status(exists ? 403 : 404).json({ error: exists ? "You are not part of this conversation." : "Course conversation not found." });
     return;
   }
@@ -648,8 +650,8 @@ router.post("/mentorship/threads/:enrollmentId/meet-events", async (req, res): P
     res.status(400).json({ error: "Choose a start time from now up to a year ahead." });
     return;
   }
-  const [student] = await db.select({ email: learners.email, name: learners.name })
-    .from(learners).where(eq(learners.id, access.student.id)).limit(1);
+  // The invitation goes to the address Identity has now.
+  const { learners: [student] } = await rpc("communication", "identity", identityV1.IdentityService).batchGetLearners({ learnerIds: [access.student.id] });
   if (!student) {
     res.status(403).json({ error: "You are not part of this conversation." });
     return;
@@ -776,6 +778,8 @@ router.post("/mentorship/threads/:enrollmentId/messages", async (req, res): Prom
         replyToMessageId,
       }).returning();
       if (!message) throw new Error("Message insert did not return a row.");
+      // Metadata only: the message itself is end-to-end encrypted and never leaves this service.
+      await emitEvent(tx, { type: "message.sent", learnerId: user.id, key: message.id, payload: { channel: "mentorship", kind: message.kind, enrollmentId: access.enrollment.id, attachmentCount: claims.length } });
       const attachments = claims.length
         ? await tx.insert(mentorshipAttachments).values(claims.map((claim) => ({
           // The id is the stored object's id, which the sender's encrypted message refers to.
@@ -1035,7 +1039,7 @@ router.put("/mentorship/chat-key", async (req, res): Promise<void> => {
   }
   const { previousKeyId, ...input } = parsed.data;
   const row = await db.transaction(async (tx) => {
-    await tx.select({ id: learners.id }).from(learners).where(eq(learners.id, user.id)).for("no key update");
+    await lockChatAccount(tx, user.id);
     const [existing] = await tx.select().from(userChatKeys).where(eq(userChatKeys.userId, user.id)).limit(1);
     if (existing?.keyId === input.keyId && existing.recoveryCodeProtected) return existing;
     if ((existing?.keyId ?? null) !== previousKeyId || existing?.keyId === input.keyId) return null;
@@ -1059,8 +1063,7 @@ type Executor = Pick<typeof db, "select">;
 type WriteTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 async function publishChatDeviceChange(user: Learner) {
-  const rooms = await db.select({ id: enrollments.id }).from(enrollments)
-    .where(user.role === "guide" ? eq(enrollments.guideId, user.id) : eq(enrollments.userId, user.id));
+  const rooms = await mentorshipRoomsOf(user);
   for (const room of rooms) publishMentorshipKeys(room.id);
 }
 
@@ -1070,13 +1073,8 @@ async function threadDevices(executor: Executor, enrollment: EnrollmentRow) {
     userId: mentorshipChatDevices.userId,
     publicKey: mentorshipChatDevices.publicKey,
     signingPublicKey: mentorshipChatDevices.signingPublicKey,
-  }).from(mentorshipChatDevices).innerJoin(learners, eq(mentorshipChatDevices.userId, learners.id))
-    .where(or(
-      and(eq(mentorshipChatDevices.userId, enrollment.userId), eq(learners.role, "student")),
-      enrollment.guideId
-        ? and(eq(mentorshipChatDevices.userId, enrollment.guideId), eq(learners.role, "guide"))
-        : undefined,
-    ))
+  }).from(mentorshipChatDevices)
+    .where(inArray(mentorshipChatDevices.userId, [...await activeParticipants(enrollment), ""]))
     .orderBy(mentorshipChatDevices.id);
   const ready = devices.some((device) => device.userId === enrollment.userId)
     && devices.some((device) => device.userId === enrollment.guideId);
@@ -1100,7 +1098,7 @@ async function lockMessageContext(tx: WriteTransaction, expected: EnrollmentRow,
     const current = await lockVerifiedThread(tx, expected.id, user, encryption.threadKeyId);
     return current?.enrollment.mentorshipKeyEpoch === expected.mentorshipKeyEpoch;
   }
-  const [enrollment] = await tx.select().from(enrollments).where(eq(enrollments.id, expected.id)).for("update").limit(1);
+  const enrollment = await lockMentorshipRoom(tx, expected.id);
   if (!enrollment || !canAccessMentorshipThread(user, enrollment)
     || enrollment.mentorshipKeyEpoch !== expected.mentorshipKeyEpoch) return false;
   const { devices, deviceRosterId } = await threadDevices(tx, enrollment);
@@ -1114,11 +1112,8 @@ async function verifiedParticipants(executor: Executor, enrollment: EnrollmentRo
   const query = executor.select({
     userId: userChatKeys.userId, keyId: userChatKeys.keyId, publicKey: userChatKeys.publicKey,
     createdAt: userChatKeys.createdAt, replacedEarlierKey: userChatKeys.replacedEarlierKey,
-  }).from(userChatKeys).innerJoin(learners, eq(userChatKeys.userId, learners.id))
-    .where(and(eq(userChatKeys.recoveryCodeProtected, true), or(
-      and(eq(userChatKeys.userId, enrollment.userId), eq(learners.role, "student")),
-      and(eq(userChatKeys.userId, enrollment.guideId), eq(learners.role, "guide")),
-    )))
+  }).from(userChatKeys)
+    .where(and(eq(userChatKeys.recoveryCodeProtected, true), inArray(userChatKeys.userId, [...await activeParticipants(enrollment), ""])))
     .orderBy(userChatKeys.userId);
   const keys = await (lock ? query.for("share", { of: userChatKeys }) : query);
   return {
@@ -1130,7 +1125,7 @@ async function verifiedParticipants(executor: Executor, enrollment: EnrollmentRo
 }
 
 async function lockVerifiedThread(tx: WriteTransaction, enrollmentId: string, user: Learner, threadKeyId: string | null) {
-  const [enrollment] = await tx.select().from(enrollments).where(eq(enrollments.id, enrollmentId)).for("update").limit(1);
+  const enrollment = await lockMentorshipRoom(tx, enrollmentId);
   if (!enrollment || !threadKeyId || !canAccessMentorshipThread(user, enrollment) || !canSendMentorshipMessage(user, enrollment)) return null;
   const verified = await verifiedParticipants(tx, enrollment, true);
   return verified.threadKeyId === threadKeyId ? { enrollment, keys: verified.keys } : null;
@@ -1310,6 +1305,13 @@ router.get("/mentorship/attachments/:attachmentId", async (req, res): Promise<vo
   pipeline(file.createReadStream(), res, (error) => {
     if (error) req.log.warn({ err: error }, "Could not stream mentorship attachment");
   });
+});
+
+// A room caught mid-change asks the client to retry; Learning unreachable means no access decision can be made.
+router.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
+  if (error instanceof RoomChangingError) { res.status(409).json({ error: error.message }); return; }
+  if (isUnavailable(error)) { res.status(503).json({ error: "Conversations are unavailable right now. Try again shortly." }); return; }
+  next(error);
 });
 
 export default router;

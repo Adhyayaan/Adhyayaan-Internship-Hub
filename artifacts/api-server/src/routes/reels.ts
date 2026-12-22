@@ -1,7 +1,11 @@
 import { raw, Router, type IRouter, type NextFunction, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
+import { sharedStore } from "../lib/shared-limits";
 import { and, count, countDistinct, desc, eq, gte, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
-import { db, learners, reelComments, reelEvents, reelInteractions, reelLikes, reelSaves, reels, type Reel } from "@workspace/db";
+import { db, reelComments, reelEvents, reelInteractions, reelLikes, reelSaves, reels, type Reel } from "@workspace/db";
+import { coursesV1, identityV1 } from "@workspace/contracts";
+import { emitEvent } from "../lib/events";
+import { rpc } from "../lib/rpc/client";
 import {
   CreateSuperadminReelBody, CreateSuperadminReelResponse, ListReelsQueryParams, ListReelsResponse,
   ListSuperadminReelsQueryParams, ListSuperadminReelsResponse, UploadSuperadminReelVideoResponse,
@@ -22,12 +26,12 @@ const router: IRouter = Router();
 const STUDENT_PAGE = 10;
 const ADMIN_PAGE = 20;
 const COMMENT_PAGE = 20;
-const likeLimit = rateLimit({ windowMs: 60_000, limit: 60, keyGenerator: (req) => req.learner!.id, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "You are liking very quickly. Please wait a moment." } });
-const trackLimit = rateLimit({ windowMs: 60_000, limit: 120, keyGenerator: (req) => req.learner!.id, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many updates. Please wait a moment." } });
+const likeLimit = rateLimit({ store: sharedStore("reels-like"), windowMs: 60_000, limit: 60, keyGenerator: (req) => req.learner!.id, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "You are liking very quickly. Please wait a moment." } });
+const trackLimit = rateLimit({ store: sharedStore("reels-track"), windowMs: 60_000, limit: 120, keyGenerator: (req) => req.learner!.id, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many updates. Please wait a moment." } });
 const REEL_LANGUAGES = ["en", "bn", "hi"] as const;
 /** Midnight today, India time: the start of "today" for every learning rule. */
 const indiaMidnight = sql`(date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')`;
-const commentLimit = rateLimit({ windowMs: 60_000, limit: 6, keyGenerator: (req) => req.learner!.id, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Please wait a minute before posting another comment." } });
+const commentLimit = rateLimit({ store: sharedStore("reels-comment"), windowMs: 60_000, limit: 6, keyGenerator: (req) => req.learner!.id, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Please wait a minute before posting another comment." } });
 
 function requireReelViewer(req: Request, res: Response, next: NextFunction) {
   requireLearner(req, res, () => {
@@ -83,24 +87,12 @@ function linkedResource(reel: Reel) {
   return { type, id, courseId: reel.linkedCourseId, title: reel.linkedTitle ?? "", ctaLabel: ctaLabelFor(type, reel.linkedCtaLabel) };
 }
 
-const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-
-/** Lessons in published shared study books, with their course and module, optionally only those whose title matches or with one id. English titles first. */
+/** Lessons in published shared study books (Courses'), as rows with snake_case names. Courses down: the call fails. */
 async function findLessons(filter: { q?: string; courseId?: string; lessonId?: string }, limit: number) {
-  const conditions = [sql`e.guide_id is null`, sql`e.status = 'published'`];
-  if (filter.courseId) conditions.push(sql`e.course_id = ${filter.courseId}`);
-  if (filter.lessonId) conditions.push(sql`les->>'id' = ${filter.lessonId}`);
-  if (filter.q) conditions.push(sql`les->>'title' ilike ${likePattern(filter.q)}`);
-  const result = await db.execute<{ course_id: string; lesson_id: string; title: string; module_title: string }>(sql`
-    select distinct on (e.course_id, les->>'id') e.course_id, les->>'id' as lesson_id, les->>'title' as title, m->>'title' as module_title
-    from learning_study_book_editions e
-    join learning_study_book_locales l on l.edition_id = e.id
-    cross join lateral jsonb_array_elements(l.modules) m
-    cross join lateral jsonb_array_elements(m->'lessons') les
-    where ${sql.join(conditions, sql` and `)}
-    order by e.course_id, les->>'id', (l.language_code = 'en') desc
-    limit ${limit}`);
-  return result.rows;
+  const { lessons } = await rpc("reels", "courses", coursesV1.StudyBookService).findLessons({
+    query: filter.q ?? "", courseId: filter.courseId ?? "", lessonId: filter.lessonId ?? "", limit,
+  });
+  return lessons.map((row) => ({ course_id: row.courseId, lesson_id: row.lessonId, title: row.title, module_title: row.moduleTitle }));
 }
 
 type LinkInput = { type: ReelLinkType; courseId: string; lessonId?: string };
@@ -189,21 +181,29 @@ router.post("/reels/:id/track", requireReelViewer, trackLimit, async (req, res):
   const seconds = cleanWatchSeconds(body.data.watchDurationSec);
   const now = new Date();
   const watching = event === "view" || event === "complete";
-  await db.insert(reelInteractions).values({
-    userId, reelId: reel.id, language: reel.language,
-    viewedAt: watching ? now : null, completedAt: event === "complete" ? now : null,
-    watchDurationSec: seconds, sharedCount: event === "share" ? 1 : 0,
-  }).onConflictDoUpdate({
-    target: [reelInteractions.userId, reelInteractions.reelId],
-    set: {
-      viewedAt: watching ? sql`coalesce(${reelInteractions.viewedAt}, ${now})` : sql`${reelInteractions.viewedAt}`,
-      completedAt: event === "complete" ? sql`coalesce(${reelInteractions.completedAt}, ${now})` : sql`${reelInteractions.completedAt}`,
-      watchDurationSec: sql`greatest(${reelInteractions.watchDurationSec}, ${seconds})`,
-      sharedCount: event === "share" ? sql`${reelInteractions.sharedCount} + 1` : sql`${reelInteractions.sharedCount}`,
-      updatedAt: now,
-    },
+  const REEL_EVENT = { view: "reel.watched", complete: "reel.finished", share: "reel.shared", cta: "reel.cta_opened" } as const;
+  await db.transaction(async (tx) => {
+    await tx.insert(reelInteractions).values({
+      userId, reelId: reel.id, language: reel.language,
+      viewedAt: watching ? now : null, completedAt: event === "complete" ? now : null,
+      watchDurationSec: seconds, sharedCount: event === "share" ? 1 : 0,
+    }).onConflictDoUpdate({
+      target: [reelInteractions.userId, reelInteractions.reelId],
+      set: {
+        viewedAt: watching ? sql`coalesce(${reelInteractions.viewedAt}, ${now})` : sql`${reelInteractions.viewedAt}`,
+        completedAt: event === "complete" ? sql`coalesce(${reelInteractions.completedAt}, ${now})` : sql`${reelInteractions.completedAt}`,
+        watchDurationSec: sql`greatest(${reelInteractions.watchDurationSec}, ${seconds})`,
+        sharedCount: event === "share" ? sql`${reelInteractions.sharedCount} + 1` : sql`${reelInteractions.sharedCount}`,
+        updatedAt: now,
+      },
+    });
+    if (event === "share" || event === "cta") await tx.insert(reelEvents).values({ reelId: reel.id, userId, type: event });
+    await emitEvent(tx, {
+      type: REEL_EVENT[event], learnerId: userId, payload: { reelId: reel.id, watchSeconds: seconds },
+      // A reel counts as finished once per learner, however often it is replayed.
+      key: event === "complete" ? `${userId}:${reel.id}` : undefined,
+    });
   });
-  if (event === "share" || event === "cta") await db.insert(reelEvents).values({ reelId: reel.id, userId, type: event });
   const [[row], today] = await Promise.all([
     db.select({ completedAt: reelInteractions.completedAt }).from(reelInteractions)
       .where(and(eq(reelInteractions.userId, userId), eq(reelInteractions.reelId, reel.id))).limit(1),
@@ -224,7 +224,10 @@ router.get("/reels/:id", requireReelViewer, async (req, res): Promise<void> => {
 router.put("/reels/:id/like", requireReelViewer, likeLimit, async (req, res): Promise<void> => {
   const reel = await visibleReel(String(req.params.id));
   if (!reel) { res.status(404).json({ error: "This reel is not available." }); return; }
-  await db.insert(reelLikes).values({ reelId: reel.id, userId: req.learner!.id }).onConflictDoNothing();
+  await db.transaction(async (tx) => {
+    await tx.insert(reelLikes).values({ reelId: reel.id, userId: req.learner!.id }).onConflictDoNothing();
+    await emitEvent(tx, { type: "reel.liked", learnerId: req.learner!.id, key: `${req.learner!.id}:${reel.id}`, payload: { reelId: reel.id } });
+  });
   res.json(LikeReelResponse.parse({ liked: true, likeCount: await likeCountOf(reel.id) }));
 });
 
@@ -239,7 +242,10 @@ router.delete("/reels/:id/like", requireReelViewer, likeLimit, async (req, res):
 router.put("/reels/:id/save", requireReelViewer, likeLimit, async (req, res): Promise<void> => {
   const reel = await visibleReel(String(req.params.id));
   if (!reel) { res.status(404).json({ error: "This reel is not available." }); return; }
-  await db.insert(reelSaves).values({ reelId: reel.id, userId: req.learner!.id }).onConflictDoNothing();
+  await db.transaction(async (tx) => {
+    await tx.insert(reelSaves).values({ reelId: reel.id, userId: req.learner!.id }).onConflictDoNothing();
+    await emitEvent(tx, { type: "reel.saved", learnerId: req.learner!.id, key: `${req.learner!.id}:${reel.id}`, payload: { reelId: reel.id } });
+  });
   res.json(SaveReelResponse.parse({ saved: true }));
 });
 
@@ -251,10 +257,18 @@ router.delete("/reels/:id/save", requireReelViewer, likeLimit, async (req, res):
 });
 
 type CommentRow = { id: string; body: string; createdAt: Date; userId: string; authorName: string; authorRole: string };
-const commentColumns = {
-  id: reelComments.id, body: reelComments.body, createdAt: reelComments.createdAt, userId: reelComments.userId,
-  authorName: learners.name, authorRole: learners.role,
-};
+const commentColumns = { id: reelComments.id, body: reelComments.body, createdAt: reelComments.createdAt, userId: reelComments.userId };
+
+/** Adds each author's name and role (Identity's); comments whose author account is gone are left out. */
+async function withAuthors(rows: Omit<CommentRow, "authorName" | "authorRole">[]): Promise<CommentRow[]> {
+  const ids = [...new Set(rows.map((row) => row.userId))];
+  const { learners: people } = ids.length ? await rpc("reels", "identity", identityV1.IdentityService).batchGetLearners({ learnerIds: ids }) : { learners: [] };
+  const byId = new Map(people.map((person) => [person.id, person]));
+  return rows.flatMap((row) => {
+    const author = byId.get(row.userId);
+    return author ? [{ ...row, authorName: author.name, authorRole: author.role }] : [];
+  });
+}
 
 function commentView(row: CommentRow, viewer: { id: string; role: string }) {
   const mine = row.userId === viewer.id;
@@ -273,8 +287,9 @@ router.get("/reels/:id/comments", requireReelViewer, async (req, res): Promise<v
   const page = query.data.page ?? 1;
   const shown = and(eq(reelComments.reelId, reel.id), isNull(reelComments.removedAt));
   const [rows, [total]] = await Promise.all([
-    db.select(commentColumns).from(reelComments).innerJoin(learners, eq(learners.id, reelComments.userId)).where(shown)
-      .orderBy(desc(reelComments.createdAt), desc(reelComments.id)).limit(COMMENT_PAGE + 1).offset((page - 1) * COMMENT_PAGE),
+    db.select(commentColumns).from(reelComments).where(shown)
+      .orderBy(desc(reelComments.createdAt), desc(reelComments.id)).limit(COMMENT_PAGE + 1).offset((page - 1) * COMMENT_PAGE)
+      .then(withAuthors),
     db.select({ n: count() }).from(reelComments).where(shown),
   ]);
   res.set("Cache-Control", "private, no-store");
@@ -291,8 +306,13 @@ router.post("/reels/:id/comments", requireReelViewer, commentLimit, async (req, 
   if (!cleaned.ok) { res.status(400).json({ error: cleaned.error }); return; }
   const reel = await visibleReel(String(req.params.id));
   if (!reel) { res.status(404).json({ error: "This reel is not available." }); return; }
-  const [created] = await db.insert(reelComments).values({ reelId: reel.id, userId: req.learner!.id, body: cleaned.body }).returning({ id: reelComments.id });
-  const [row] = await db.select(commentColumns).from(reelComments).innerJoin(learners, eq(learners.id, reelComments.userId)).where(eq(reelComments.id, created!.id)).limit(1);
+  const [created] = await db.transaction(async (tx) => {
+    const inserted = await tx.insert(reelComments).values({ reelId: reel.id, userId: req.learner!.id, body: cleaned.body }).returning({ id: reelComments.id });
+    // The comment text stays in Reels; Profile learns only that a comment was written.
+    await emitEvent(tx, { type: "reel.commented", learnerId: req.learner!.id, key: inserted[0]!.id, payload: { reelId: reel.id, commentId: inserted[0]!.id } });
+    return inserted;
+  });
+  const [row] = await withAuthors(await db.select(commentColumns).from(reelComments).where(eq(reelComments.id, created!.id)).limit(1));
   res.status(201).json(CreateReelCommentResponse.parse(commentView(row!, req.learner!)));
 });
 

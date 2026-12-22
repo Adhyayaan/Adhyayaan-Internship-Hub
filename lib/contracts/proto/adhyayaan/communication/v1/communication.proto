@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package adhyayaan.communication.v1;
+
+message RevokeUserSessionsRequest {
+  string learner_id = 1;
+}
+
+message RevokeUserSessionsResponse {}
+
+// Live connections (chat WebSockets) are held by Communication. Identity calls this when a learner's
+// sessions end (sign-out, password change, role change), so their open sockets re-check at once.
+// If the call fails, each socket's heartbeat re-checks its session with Identity anyway.
+service RealtimeService {
+  rpc RevokeUserSessions(RevokeUserSessionsRequest) returns (RevokeUserSessionsResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}

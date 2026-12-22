@@ -29,13 +29,17 @@ delete process.env.RESEND_API_KEY;
 delete process.env.S3_BUCKET; // Stored files use the temporary local folder below, never a real bucket.
 
 // The app reads the catalogue at import time, so load content from the (seeded) test database first.
-await (await import("../src/lib/content-loader")).loadContentFromDatabase();
-const [{ default: app }, { startChatRealtime }, schema, { hashPassword, createSession }, { newResetToken }, { inArray, eq }, { putContentAsset }] = await Promise.all([
+await (await import("../src/single-process")).startSingleProcess();
+const { syncDirectories } = await import("./support/messaging");
+const { createSession } = await import("../src/lib/identity/sessions");
+const [{ default: app }, { startChatRealtime }, schema, { hashPassword }, { newResetToken }, { inArray, eq }, { putContentAsset }] = await Promise.all([
   import("../src/app"), import("../src/lib/chat-realtime"), import("@workspace/db"), import("../src/lib/auth"),
   import("../src/lib/password-reset"), import("drizzle-orm"), import("../src/lib/content-assets"),
 ]);
 
 const { db, pool, learners, enrollments, internshipGuides, mentorshipMessages, passwordResetTokens, contentAssets } = schema;
+// Rate limits are shared in the database now; start each test file with fresh counters.
+await db.delete(schema.serviceRateLimits);
 
 test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_000 }, async (t) => {
   const storageRoot = await mkdtemp(join(tmpdir(), "adhyayaan-chat-test-"));
@@ -300,17 +304,26 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     await expected(await request("/dashboard", fresh), 403);
     assert.equal((await (await request("/auth/me", fresh)).json()).user.assessmentRequired, true, "a new sign-in asks again");
 
-    const [{ runNotificationSweep }, { and }] = await Promise.all([import("../src/lib/notification-scheduler"), import("drizzle-orm")]);
-    const reminders = () => db.select().from(schema.userNotifications)
-      .where(and(eq(schema.userNotifications.recipientId, student.id), eq(schema.userNotifications.type, "learning_assessment_pending")));
-    await runNotificationSweep();
-    assert.equal((await reminders()).length, 0, "no reminder on the day of sign-up");
-    await db.update(learners).set({ createdAt: new Date(Date.now() - 2 * 24 * 60 * 60_000) }).where(eq(learners.id, student.id));
-    await runNotificationSweep();
-    await runNotificationSweep();
-    const sent = await reminders();
-    assert.equal(sent.length, 1, "one reminder a day");
-    assert.equal(sent[0]!.href, "/onboarding");
+    // Identity sweeps and requests the reminder; Communication's consumer stores it (once per recipient and day).
+    const [{ runAssessmentReminderSweep }, { and }, { startTestMessaging, eventually }] = await Promise.all([
+      import("../src/lib/identity/assessment-reminders"), import("drizzle-orm"), import("./support/messaging"),
+    ]);
+    const stopMessaging = await startTestMessaging();
+    try {
+      const reminders = () => db.select().from(schema.userNotifications)
+        .where(and(eq(schema.userNotifications.recipientId, student.id), eq(schema.userNotifications.type, "learning_assessment_pending")));
+      // Other students in the test database may owe the assessment too: look only at this one's reminders.
+      await runAssessmentReminderSweep();
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      assert.equal((await reminders()).length, 0, "no reminder on the day of sign-up");
+      await db.update(learners).set({ createdAt: new Date(Date.now() - 2 * 24 * 60 * 60_000) }).where(eq(learners.id, student.id));
+      assert.ok(await runAssessmentReminderSweep() >= 1);
+      await runAssessmentReminderSweep();
+      const sent = await eventually(async () => { const rows = await reminders(); return rows.length ? rows : null; }, "the assessment reminder");
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      assert.equal((await reminders()).length, 1, "one reminder a day");
+      assert.equal(sent[0]!.href, "/onboarding");
+    } finally { await stopMessaging(); }
   });
 
   await t.test("read receipts, archived content and reassignment are scoped to the current guide", async () => {
@@ -321,6 +334,7 @@ test("account recovery and verified mentorship with PostgreSQL", { timeout: 30_0
     const path = `/mentorship/threads/${enrollmentId}`;
     await db.insert(enrollments).values({ id: enrollmentId, userId: student.id, guideId: guide.id, courseId: "01", hours: 60 });
     await db.insert(internshipGuides).values({ userId: replacement.id, supportedCourseIds: ["01"] });
+    await syncDirectories(); // Fixtures skip events; copy them into the services' directories.
     const archiveId = randomUUID();
     await db.insert(mentorshipMessages).values({
       id: archiveId, enrollmentId, senderId: student.id, senderRole: "student", kind: "text", body: "Historical message",

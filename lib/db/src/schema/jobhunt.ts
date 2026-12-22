@@ -12,10 +12,9 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
-import { learners } from "./learning";
 
 export const careerProfiles = pgTable("jobhunt_career_profiles", {
-  userId: text("user_id").primaryKey().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").primaryKey(),
   dateOfBirth: date("date_of_birth", { mode: "string" }),
   nationality: text("nationality"),
   residenceState: text("residence_state"),
@@ -41,7 +40,7 @@ export const careerProfiles = pgTable("jobhunt_career_profiles", {
 
 export const careerQualifications = pgTable("jobhunt_qualifications", {
   id: text("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   level: text("level", {
     enum: ["below_class10", "class10", "class12", "iti", "vocational", "diploma", "undergraduate", "engineering", "postgraduate", "teaching", "professional", "other"],
   }).notNull(),
@@ -66,7 +65,7 @@ export const careerQualifications = pgTable("jobhunt_qualifications", {
 ]);
 
 export const careerPreferences = pgTable("jobhunt_career_preferences", {
-  userId: text("user_id").primaryKey().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").primaryKey(),
   governmentLevels: jsonb("government_levels").$type<string[]>().notNull().default([]),
   sectors: jsonb("sectors").$type<string[]>().notNull().default([]),
   preferredStates: jsonb("preferred_states").$type<string[]>().notNull().default([]),
@@ -123,7 +122,7 @@ export const jobhuntSources = pgTable("jobhunt_sources", {
   lastHttpStatus: integer("last_http_status"),
   lastIndexedCount: integer("last_indexed_count").notNull().default(0),
   lastError: text("last_error"),
-  createdBy: text("created_by").references(() => learners.id, { onDelete: "set null" }),
+  createdBy: text("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -133,8 +132,8 @@ export const jobhuntSources = pgTable("jobhunt_sources", {
 
 export const jobhuntNotices = pgTable("jobhunt_notices", {
   id: text("id").primaryKey(),
-  createdBy: text("created_by").references(() => learners.id, { onDelete: "set null" }),
-  reviewedBy: text("reviewed_by").references(() => learners.id, { onDelete: "set null" }),
+  createdBy: text("created_by"),
+  reviewedBy: text("reviewed_by"),
   sourceId: text("source_id").references(() => jobhuntSources.id, { onDelete: "set null" }),
   sourceFingerprint: text("source_fingerprint"),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
@@ -280,7 +279,7 @@ export const jobhuntNoticeSyllabi = pgTable("jobhunt_notice_syllabi", {
 });
 
 export const savedCareerJobs = pgTable("jobhunt_saved_jobs", {
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   jobId: text("job_id").notNull().references(() => jobhuntPosts.id, { onDelete: "cascade" }),
   savedAt: timestamp("saved_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -290,7 +289,7 @@ export const savedCareerJobs = pgTable("jobhunt_saved_jobs", {
 
 export const careerApplications = pgTable("jobhunt_applications", {
   id: text("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   jobId: text("job_id").notNull().references(() => jobhuntPosts.id, { onDelete: "cascade" }),
   status: text("status", { enum: ["interested", "planning", "started", "applied", "admit_card_available", "exam_completed", "result_awaited", "shortlisted", "selected", "not_selected", "withdrawn"] }).notNull().default("interested"),
   applicationDate: date("application_date", { mode: "string" }),

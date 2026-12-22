@@ -1,4 +1,4 @@
-import type { NotificationDraft } from "./notifications";
+import type { NotificationDraft } from "./notify";
 
 /** A notice a learner saved or tracks. `status` is the tracker stage, absent for saved-only rows. */
 export type WatchedNotice = {

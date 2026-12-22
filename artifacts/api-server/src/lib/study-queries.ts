@@ -74,3 +74,23 @@ export async function publishedLessonExists(courseId: string, guideId: string, l
   )` }).from(locales).where(localeFilter(edition.id, "en"));
   return !!row?.found;
 }
+
+const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+/** Lessons in published shared study books, with their course and module, optionally only those whose title matches or with one id. English titles first. */
+export async function findLessons(filter: { q?: string; courseId?: string; lessonId?: string }, limit: number) {
+  const conditions = [sql`e.guide_id is null`, sql`e.status = 'published'`];
+  if (filter.courseId) conditions.push(sql`e.course_id = ${filter.courseId}`);
+  if (filter.lessonId) conditions.push(sql`les->>'id' = ${filter.lessonId}`);
+  if (filter.q) conditions.push(sql`les->>'title' ilike ${likePattern(filter.q)}`);
+  const result = await db.execute<{ course_id: string; lesson_id: string; title: string; module_title: string }>(sql`
+    select distinct on (e.course_id, les->>'id') e.course_id, les->>'id' as lesson_id, les->>'title' as title, m->>'title' as module_title
+    from learning_study_book_editions e
+    join learning_study_book_locales l on l.edition_id = e.id
+    cross join lateral jsonb_array_elements(l.modules) m
+    cross join lateral jsonb_array_elements(m->'lessons') les
+    where ${sql.join(conditions, sql` and `)}
+    order by e.course_id, les->>'id', (l.language_code = 'en') desc
+    limit ${limit}`);
+  return result.rows;
+}

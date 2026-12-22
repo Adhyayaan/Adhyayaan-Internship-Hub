@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+package adhyayaan.profile.v1;
+
+message GetSignalsRequest {
+  string learner_id = 1;
+  // A personalisation purpose: courses_order, practice_level, ai_context, reels_feed.
+  string purpose = 2;
+}
+
+message GetSignalsResponse {
+  // False when the learner has not consented to this purpose; signals_json is then "{}".
+  bool consented = 1;
+  // The signals this purpose may use, JSON-encoded.
+  string signals_json = 2;
+}
+
+// Derived learner signals, consent-gated per purpose. Owned by Profile.
+service SignalsService {
+  rpc GetSignals(GetSignalsRequest) returns (GetSignalsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message GetAiProfileRequest {
+  string learner_id = 1;
+}
+
+message GetAiProfileResponse {
+  // False when the learner has no usable learning profile (none yet, or it needs a retake).
+  bool found = 1;
+  // The AI profile (language, reading level, scaffolding, ...), JSON-encoded.
+  string ai_profile_json = 2;
+  // The same profile as the block AI features add to their system prompt.
+  string prompt = 3;
+}
+
+message MatchCoursesRequest {
+  string learner_id = 1;
+  string discipline = 2;
+  repeated string exclude_course_ids = 3;
+  int32 limit = 4;
+}
+
+message CourseMatch {
+  string course_id = 1;
+  // best or good.
+  string fit = 2;
+  repeated string reasons = 3;
+}
+
+message MatchCoursesResponse {
+  // subject, partOne or full: how much of the profile the matches used.
+  string based_on = 1;
+  repeated CourseMatch matches = 2;
+}
+
+// The learning profile and what Profile derives from it. Owned by Profile.
+service LearnerProfileService {
+  rpc GetAiProfile(GetAiProfileRequest) returns (GetAiProfileResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc MatchCourses(MatchCoursesRequest) returns (MatchCoursesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}

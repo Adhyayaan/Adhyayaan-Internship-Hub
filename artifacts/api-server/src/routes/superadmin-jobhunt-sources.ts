@@ -16,7 +16,7 @@ import { isOfficialPortalUrl } from "../lib/jobhunt-source-parser";
 import { refreshJobhuntSource } from "../lib/jobhunt-indexer";
 import { readerProgress } from "../lib/jobhunt-notice-reader";
 import { requireSuperadmin } from "../lib/auth";
-import { notifyUser } from "../lib/notifications";
+import { requestNotification } from "../lib/notify";
 
 const router: IRouter = Router();
 router.use("/superadmin/jobhunt/sources", requireSuperadmin);
@@ -96,7 +96,7 @@ router.post("/superadmin/jobhunt/sources/:id/refresh", async (req, res): Promise
   const result = await refreshJobhuntSource(source.id);
   const eventKey = `jobhunt-refresh:${source.id}:${new Date().toISOString().slice(0, 16)}`;
   void Promise.all([
-    notifyUser({
+    requestNotification("jobhunt", {
       recipientId: req.learner!.id,
       actorId: req.learner!.id,
       type: result.error ? "jobhunt_refresh_failed" : "jobhunt_refresh_complete",
@@ -107,7 +107,7 @@ router.post("/superadmin/jobhunt/sources/:id/refresh", async (req, res): Promise
       href: "/superadmin/jobhunt/sources",
       dedupeKey: eventKey,
     }),
-    result.indexedCount > 0 ? notifyUser({
+    result.indexedCount > 0 ? requestNotification("jobhunt", {
       recipientId: req.learner!.id,
       actorId: req.learner!.id,
       type: "jobhunt_review_needed",

@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package adhyayaan.events.v1;
+
+// Account details other services may copy. Email is only in LearnerContact.
+// Fields have presence: an update carries only the details that changed.
+message LearnerDetails {
+  optional string name = 1;
+  optional string college = 2;
+  optional string discipline = 3;
+  optional string life_stage = 4;
+  optional string role = 5;
+}
+
+// learner.registered: a new account (student, guide or staff).
+message LearnerRegistered {
+  LearnerDetails details = 1;
+}
+
+// learner.details_updated: any field of LearnerDetails changed; carries the full new details.
+message LearnerDetailsUpdated {
+  LearnerDetails details = 1;
+}
+
+// session.started: a sign-in.
+message SessionStarted {}
+
+// identity.learner.changed: full current directory state of one account, versioned so consumers
+// keep only the newest. Emitted on every change to a directory field and on erasure (erased = true).
+message LearnerChanged {
+  string learner_id = 1;
+  // Increases by one with every change, under the learner row's lock: consumers ignore lower versions.
+  int64 version = 2;
+  LearnerDetails details = 3;
+  // Only Communication projects the email (it sends mail).
+  string email = 4;
+  bool erased = 5;
+  bool must_change_password = 6;
+  bool assessment_required = 7;
+  string assessment_completed_at = 8;
+  string created_at = 9;
+}
+
+// identity.sessions.revoked: every session of a learner ended (password change, role change, erasure).
+message SessionsRevoked {
+  string learner_id = 1;
+  string reason = 2;
+}
+
+// identity.guide.created: a guide account, with its internship guide profile.
+message GuideProfileChanged {
+  string guide_id = 1;
+  int64 version = 2;
+  string discipline = 3;
+  bool active = 4;
+}

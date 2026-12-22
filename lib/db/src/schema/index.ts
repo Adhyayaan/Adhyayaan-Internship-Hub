@@ -35,3 +35,8 @@ export * from "./notifications";
 export * from "./learning-profile";
 export * from "./content";
 export * from "./reels";
+export * from "./platform";
+export * from "./profile";
+export * from "./directories";
+export * from "./erasure";
+export * from "./references";

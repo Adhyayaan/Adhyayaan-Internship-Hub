@@ -15,6 +15,10 @@ export const learners = pgTable("learners", {
   assessmentCompletedAt: timestamp("assessment_completed_at", { withTimezone: true }),
   role: text("role", { enum: ["student", "admin", "guide", "superadmin"] }).notNull().default("student"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Bumped on every change, under the row lock; learner.changed carries it so projections apply only newer state. */
+  version: integer("version").notNull().default(0),
+  /** Set when the account's erasure is requested: details are blanked, sign-in is impossible, and the row is deleted once every service has erased. */
+  erasedAt: timestamp("erased_at", { withTimezone: true }),
 });
 export const learnerSessions = pgTable("learner_sessions", {
   tokenHash: text("token_hash").primaryKey(),
@@ -45,24 +49,26 @@ export const oauthAccounts = pgTable("oauth_accounts", {
 ]);
 export const enrollments = pgTable("learning_enrollments", {
   id: text("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   courseId: text("course_id").notNull(),
   hours: integer("hours").notNull(),
   completedModules: jsonb("completed_modules").$type<string[]>().notNull().default([]),
   projectUrl: text("project_url").notNull().default(""),
   reflection: text("reflection").notNull().default(""),
   status: text("status").notNull().default("in_progress"),
-  guideId: text("guide_id").references(() => learners.id, { onDelete: "set null" }),
+  guideId: text("guide_id"),
   mentorshipGuideAssignedAt: timestamp("mentorship_guide_assigned_at", { withTimezone: true }),
   mentorshipKeyEpoch: text("mentorship_key_epoch").notNull().default("initial"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Bumped on every change, under the row lock; enrollment.changed carries it (see learners.version). */
+  version: integer("version").notNull().default(0),
 }, (t) => [
   uniqueIndex("learning_enrollment_user_course").on(t.userId, t.courseId),
   index("learning_enrollment_guide").on(t.guideId),
 ]);
 export const workLogs = pgTable("learning_work_logs", {
   id: text("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   enrollmentId: text("enrollment_id").notNull().references(() => enrollments.id, { onDelete: "cascade" }),
   date: date("date", { mode: "string" }).notNull(),
   hours: doublePrecision("hours").notNull(),
@@ -76,14 +82,14 @@ export const workLogs = pgTable("learning_work_logs", {
 export const workLogNotes = pgTable("learning_work_log_notes", {
   id: text("id").primaryKey(),
   logId: text("log_id").notNull().references(() => workLogs.id, { onDelete: "cascade" }),
-  authorId: text("author_id").references(() => learners.id, { onDelete: "set null" }),
+  authorId: text("author_id"),
   body: text("body").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("learning_work_log_notes_log_created").on(t.logId, t.createdAt)]);
 /** A chat with the AI mentor: up to five questions and their answers. */
 export const aiConversations = pgTable("learning_ai_conversations", {
   id: text("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   title: text("title").notNull(),
   /** Where it started: studio, coach, adhya or live. */
   source: text("source").notNull().default("studio"),
@@ -93,7 +99,7 @@ export const aiConversations = pgTable("learning_ai_conversations", {
 
 export const aiMessages = pgTable("learning_ai_messages", {
   id: text("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   role: text("role").notNull(),
   content: text("content").notNull(),
   tool: text("tool").notNull(),
