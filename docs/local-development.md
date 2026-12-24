@@ -99,6 +99,20 @@ cp deploy/local/local.env.example .local/local.env    # then fill in development
 
 Only the names listed in that file are read. A database URL, S3, Resend or CloudFront setting copied into it is ignored, with a warning.
 
+## Remote infrastructure instead of Docker
+
+`.local/remote.env` (template: `deploy/local/remote.env.example`) points the same processes at existing servers instead of the compose stack. When it is present, Docker is not started. `REMOTE_PG_URL` plus `REMOTE_DB_PREFIX` name a login and its nine `<prefix>_<service>` databases.
+
+- **Migrations:** when the prefix is `adhyayaan` or that one login owns the databases, migrations run in single-login mode, with no `SET ROLE` and no runtime grants.
+- **Kafka:** `REMOTE_KAFKA_*` sets SASL/SCRAM with one user per process (`REMOTE_KAFKA_USER_FORMAT`, e.g. `{service}_service`) and that user's `<user>.password` from `REMOTE_KAFKA_PASSWORDS_DIR`. Topics and ACLs are provisioned on the broker host with `deploy/kafka/adhyayaan-kafka-provision.sh`. `provision.mjs --skip-users` leaves SCRAM users alone.
+- **Redis:** `REMOTE_REDIS_*` sets one ACL user per process in the same way.
+- **S3 and the CDN:** `REMOTE_S3_*`, `REMOTE_AWS_*`, `REMOTE_CDN_URL` and `REMOTE_CLOUDFRONT_*` serve lesson videos and images from the bucket, redirecting to signed CDN links. Setup's content seed never writes to that bucket.
+- **Tracing:** `REMOTE_OTLP_ENDPOINT` sends traces to that collector.
+
+Anything left out is off. `pnpm local env` refuses in this mode, and integration tests never run against it.
+
+`pnpm local import <plain .sql dump> --exact` copies a dump without sanitizing it, for a cutover rehearsal. It restores into a temporary database on the compose Postgres, then copies into the remote databases. A login that is not a superuser cannot pause foreign-key checks, so their constraints are dropped and re-added inside the load transaction. The import refuses `--exact` while `LOCAL_EMAIL=resend` is on.
+
 ## Importing a snapshot of the monolith's database
 
 The importer copies a **sanitized** `pg_dump` of the existing single database into the nine service databases. It only ever connects to the compose Postgres.

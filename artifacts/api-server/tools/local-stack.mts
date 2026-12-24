@@ -15,6 +15,10 @@
  *   pnpm local migrations [status|plan|check]                  the version-controlled migrations of the local databases
  *   pnpm local env                                             settings for running the integration tests against this stack
  *
+ * Remote infrastructure instead of Docker: .local/remote.env (deploy/local/remote.env.example) points the stack at
+ * existing Postgres, Kafka, Redis and OpenTelemetry servers. Only the nine <REMOTE_DB_PREFIX>_<service> databases are
+ * used; nothing is created on the server, and the integration-test commands refuse to run.
+ *
  * Never reads the repository's .env (it can point at a real database). Optional keys (AI providers, Google sign-in)
  * come from .local/local.env, copied from deploy/local/local.env.example. External side effects are off: email is
  * written to .local/mail, Google Calendar is refused, JobHunt's crawler of government sites stays off unless --jobhunt.
@@ -36,22 +40,53 @@ const compose = ["compose", "-f", path.join(repo, "deploy/local/compose.yaml")];
 const isWindows = process.platform === "win32";
 const pnpmCmd = isWindows ? "pnpm.cmd" : "pnpm";
 
-// Development-only credentials (deploy/local/compose.yaml). Never used outside this machine.
-export const LOCAL = {
-  pgHost: "127.0.0.1", pgPort: 15432, pgAdmin: "adhyayaan_local", pgAdminPassword: "local-postgres-password",
-  kafka: "127.0.0.1:19092",
-  redisApp: "redis://adhyayaan:local-redis-app-password@127.0.0.1:16379",
-  redisAdmin: "redis://default:local-redis-password@127.0.0.1:16379",
-  otlp: "http://127.0.0.1:4318",
-  web: "http://localhost:5173",
-} as const;
-const pgUrl = (user: string, password: string, database: string) =>
-  `postgresql://${user}:${encodeURIComponent(password)}@${LOCAL.pgHost}:${LOCAL.pgPort}/${database}`;
-export const adminUrl = (database = "postgres") => pgUrl(LOCAL.pgAdmin, LOCAL.pgAdminPassword, database);
-export const databaseOf = (service: Service, prefix = "adhyayaan") => `${prefix}_${service}`;
+export { adminUrl, databaseOf, LOCAL } from "./local-config.mts";
+import { adminUrl, databaseOf, LOCAL, pgUrl } from "./local-config.mts";
 export const appUrl = (service: Service, prefix = "adhyayaan") => pgUrl(`adhyayaan_${service}_app`, `local-adhyayaan_${service}_app-password`, databaseOf(service, prefix));
 export const migrateUrl = (service: Service, prefix = "adhyayaan") => pgUrl(`adhyayaan_${service}_migrate`, `local-adhyayaan_${service}_migrate-password`, databaseOf(service, prefix));
 export const TEST_DATABASE = "adhyayaan_test";
+
+/** .local/remote.env: existing servers instead of Docker. One Postgres login that owns the nine service databases. */
+type Remote = { pgUrl: URL; prefix: string; kafka?: string; kafkaPasswordsDir?: string; kafkaNamespace?: string; kafkaUserFormat?: string;
+  redis?: string; redisPasswordsDir?: string; redisUserFormat?: string; otlp?: string; s3?: Record<string, string> };
+let remoteCache: Remote | null | undefined;
+export function remote(): Remote | null {
+  if (remoteCache !== undefined) return remoteCache;
+  const file = path.join(state, "remote.env");
+  if (!existsSync(file)) return (remoteCache = null);
+  const values: Record<string, string> = {};
+  for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
+    const match = line.match(/^(REMOTE_[A-Z0-9_]+)=(.*)$/);
+    if (match) values[match[1]!] = match[2]!.trim().replace(/^["']|["']$/g, "");
+  }
+  if (!values.REMOTE_PG_URL) throw new Error(`${file}: REMOTE_PG_URL is required.`);
+  const pgUrl = new URL(values.REMOTE_PG_URL);
+  const prefix = values.REMOTE_DB_PREFIX ?? "";
+  // Only the nine service databases: never a database the prefix does not name (such as an existing monolith's).
+  if (!/^adhyayaan_[a-z0-9]+$/.test(prefix)) throw new Error(`${file}: REMOTE_DB_PREFIX must look like adhyayaan_<name> (e.g. adhyayaan_prod).`);
+  return (remoteCache = {
+    pgUrl, prefix, kafka: values.REMOTE_KAFKA_BROKERS || undefined, kafkaPasswordsDir: values.REMOTE_KAFKA_PASSWORDS_DIR || undefined,
+    kafkaNamespace: values.REMOTE_KAFKA_NAMESPACE || undefined, kafkaUserFormat: values.REMOTE_KAFKA_USER_FORMAT || undefined,
+    redisPasswordsDir: values.REMOTE_REDIS_PASSWORDS_DIR || undefined, redisUserFormat: values.REMOTE_REDIS_USER_FORMAT || undefined,
+    redis: values.REMOTE_REDIS_URL || undefined, otlp: values.REMOTE_OTLP_ENDPOINT || undefined,
+    // Lesson videos, captions and study-book images: S3 (plus signed CloudFront links when REMOTE_CDN_URL and the key pair are set)
+    // only when a bucket is named. The keys lose their REMOTE_ prefix.
+    s3: values.REMOTE_S3_BUCKET
+      ? Object.fromEntries(Object.entries(values).filter(([k, v]) => v && /^REMOTE_(S3_(BUCKET|REGION|ENDPOINT|FORCE_PATH_STYLE)|AWS_(ACCESS_KEY_ID|SECRET_ACCESS_KEY)|CDN_URL|CLOUDFRONT_(KEY_PAIR_ID|PRIVATE_KEY))$/.test(k)).map(([k, v]) => [k.slice(7), v]))
+      : undefined,
+  });
+}
+/** A service's database: the remote login on <prefix>_<service>, or the local runtime / migration login. */
+function serviceUrl(service: Service, kind: "app" | "migrate"): string {
+  const r = remote();
+  if (!r) return kind === "app" ? appUrl(service) : migrateUrl(service);
+  const url = new URL(r.pgUrl);
+  url.pathname = `/${databaseOf(service, r.prefix)}`;
+  return url.toString();
+}
+function refuseRemote(what: string) {
+  if (remote()) throw new Error(`${what} is not available with .local/remote.env (it would write to the shared server). Remove that file to use Docker.`);
+}
 
 /** Courses first (every other process copies the catalogue from it), the gateway last. */
 const API_PROCESSES = ["courses", "profile", "reels", "learning", "projects", "communication", "ai", "jobhunt", "jobhunt-worker", "gateway"] as const;
@@ -71,6 +106,7 @@ function sh(cmd: string, args: string[], opts: SpawnOptions & { quiet?: boolean 
 function prerequisites() {
   const [major] = process.versions.node.split(".").map(Number);
   if (major! < 24) throw new Error(`Node 24 or newer is required (this is ${process.versions.node}); with nvm: nvm install 24.`);
+  if (remote()) return;
   try { sh("docker", [...compose, "version"], { quiet: true }); } catch { throw new Error("Docker with the compose plugin is required and must be running (Docker Desktop on macOS and Windows)."); }
 }
 
@@ -91,6 +127,23 @@ function optionalSettings(): Record<string, string> {
   return out;
 }
 
+/** Kafka, Redis and tracing: Docker's, or what .local/remote.env names (one left out there is off). */
+function infraEnvironment(): Record<string, string> {
+  const r = remote();
+  if (!r) return { KAFKA_BROKERS: LOCAL.kafka, REDIS_URL: LOCAL.redisApp, OTEL_EXPORTER_OTLP_ENDPOINT: LOCAL.otlp };
+  return {
+    ...(r.kafka ? { KAFKA_BROKERS: r.kafka } : {}),
+    ...(r.kafkaPasswordsDir ? { KAFKA_PASSWORDS_DIR: r.kafkaPasswordsDir } : {}),
+    ...(r.kafkaNamespace ? { KAFKA_NAMESPACE: r.kafkaNamespace } : {}),
+    ...(r.kafkaUserFormat ? { KAFKA_USER_FORMAT: r.kafkaUserFormat } : {}),
+    ...(r.redisPasswordsDir ? { REDIS_PASSWORDS_DIR: r.redisPasswordsDir } : {}),
+    ...(r.redisUserFormat ? { REDIS_USER_FORMAT: r.redisUserFormat } : {}),
+    ...(r.redis ? { REDIS_URL: r.redis } : {}),
+    ...(r.otlp ? { OTEL_EXPORTER_OTLP_ENDPOINT: r.otlp } : {}),
+    ...r.s3,
+  };
+}
+
 /** The environment every process gets: the operating system's basics plus local settings, nothing else from the shell. */
 function processEnvironment(opts: { tls: boolean; jobhunt: boolean }): Record<string, string> {
   const keep = /^(PATH|Path|PATHEXT|HOME|USERPROFILE|USER|USERNAME|LOGNAME|SHELL|TMPDIR|TEMP|TMP|SystemRoot|SYSTEMROOT|windir|ComSpec|APPDATA|LOCALAPPDATA|ProgramData|ProgramFiles|LANG|LC_ALL|TERM|PNPM_HOME|NVM_DIR|COREPACK_HOME|XDG_[A-Z_]+)$/;
@@ -103,15 +156,13 @@ function processEnvironment(opts: { tls: boolean; jobhunt: boolean }): Record<st
     ...base,
     ...settings,
     NODE_ENV: "development",
-    ...Object.fromEntries(SERVICES.map((s) => [`DATABASE_URL_${s.toUpperCase()}`, appUrl(s)])),
+    ...Object.fromEntries(SERVICES.map((s) => [`DATABASE_URL_${s.toUpperCase()}`, serviceUrl(s, "app")])),
     PUBLIC_APP_ORIGIN: LOCAL.web,
     SESSION_SECRET: "local-development-session-secret-not-for-production",
     CHAT_KEY_SECRET: "local-development-chat-key-secret-not-for-production",
     STORAGE_PROVIDER: "local",
     LOCAL_STORAGE_ROOT: dirs.storage,
-    KAFKA_BROKERS: LOCAL.kafka,
-    REDIS_URL: LOCAL.redisApp,
-    OTEL_EXPORTER_OTLP_ENDPOINT: LOCAL.otlp,
+    ...infraEnvironment(),
     SERVICE_KEYS_DIR: dirs.keys,
     EXTERNAL_SIDE_EFFECTS: "off",
     LOCAL_MAIL_DIR: dirs.mail,
@@ -168,18 +219,19 @@ export async function createDatabases(prefix = "adhyayaan") {
 
 /** The same version-controlled migrations production applies; locally they are approved automatically. */
 export async function migrateAll(log = say, prefix = "adhyayaan") {
-  const targets = SERVICES.map((service) => ({ service, url: migrateUrl(service, prefix) }));
+  const singleLogin = Boolean(remote()) && prefix === "adhyayaan";
+  const targets = SERVICES.map((service) => ({ service, url: singleLogin ? serviceUrl(service, "migrate") : migrateUrl(service, prefix) }));
   const lines: string[] = [];
   await runMigrations("plan", targets, { log: (line) => lines.push(line) });
   const hash = lines.find((line) => line.startsWith("Plan hash: "))?.slice("Plan hash: ".length);
   if (!hash) { log("Migrations: every service database is up to date."); return; }
-  await runMigrations("apply", targets, { approve: hash, by: "pnpm local (development)", log });
+  await runMigrations("apply", targets, { approve: hash, by: "pnpm local (development)", singleLogin, log });
 }
 
-/** Idempotent: adds missing documents and stores missing image bytes in .local/storage (never S3: the env has no S3 settings). */
+/** Idempotent: adds missing documents and stores missing image bytes in .local/storage (never S3, even when remote.env names a bucket: setup never writes to it). */
 function seedContent() {
   say("Course catalogue and study books (Courses database, .local/storage)...");
-  const env = { ...processEnvironment({ tls: false, jobhunt: false }), DATABASE_URL: appUrl("courses") };
+  const env = { ...processEnvironment({ tls: false, jobhunt: false }), DATABASE_URL: serviceUrl("courses", "app"), S3_BUCKET: "" };
   sh(pnpmCmd, ["--silent", "--filter", "@workspace/scripts", "run", "content:seed"], { cwd: repo, env, quiet: true });
 }
 
@@ -212,11 +264,14 @@ function internalTls() {
 }
 
 async function checkRedis() {
+  const r = remote();
+  if (r && !r.redis) return;
   const { Redis } = await import("ioredis");
-  const client = new Redis(LOCAL.redisApp, { lazyConnect: true, maxRetriesPerRequest: 1 });
+  const client = new Redis(r?.redis ?? LOCAL.redisApp, { lazyConnect: true, maxRetriesPerRequest: 1 });
   try {
     await client.connect();
     if ((await client.ping()) !== "PONG") throw new Error("Redis did not answer PING");
+    if (r) return; // the remote server's ACLs are its own
     // The ACL keeps the app's user to its own keys and commands.
     const denied = await client.call("KEYS", "*").then(() => false, () => true);
     if (!denied) throw new Error("Redis ACL is not applied: the app user can run KEYS. Recreate the redis container.");
@@ -225,11 +280,19 @@ async function checkRedis() {
 
 export async function setup(opts: { tls?: boolean } = {}) {
   for (const dir of Object.values(dirs)) mkdirSync(dir, { recursive: true });
-  say("Postgres: roles and the nine service databases...");
-  await createDatabases();
+  const r = remote();
+  if (r) {
+    say(`Remote infrastructure (.local/remote.env): Postgres ${r.pgUrl.hostname}, databases ${r.prefix}_<service>.`);
+    // Topics, users and ACLs on a shared broker are provisioned there (deploy/kafka/provision.mjs), not from here.
+    if (!r.kafka) say("Kafka: not set (REMOTE_KAFKA_BROKERS); events wait in each service's outbox.");
+    if (!r.redis) say("Redis: not set (REMOTE_REDIS_URL); rate limits fall back to Postgres.");
+  } else {
+    say("Postgres: roles and the nine service databases...");
+    await createDatabases();
+  }
   await migrateAll();
   seedContent();
-  provisionKafka();
+  if (!r) provisionKafka();
   await checkRedis();
   serviceKeys();
   if (opts.tls) internalTls();
@@ -348,9 +411,14 @@ function build() {
 }
 
 async function status() {
-  say(sh("docker", [...compose, "ps", "--format", "table {{.Service}}\t{{.Status}}\t{{.Ports}}"], { quiet: true }).trim());
-  const collector = await fetch("http://127.0.0.1:13133/", { signal: AbortSignal.timeout(2_000) }).then((r) => (r.ok ? "healthy" : `HTTP ${r.status}`), () => "down");
-  say(`otel-collector health: ${collector}\n`);
+  const r = remote();
+  if (r) {
+    say(`Remote infrastructure (.local/remote.env): Postgres ${r.pgUrl.host} (${r.prefix}_<service>), Kafka ${r.kafka ?? "off"}, Redis ${r.redis ? new URL(r.redis).host : "off"}, tracing ${r.otlp ?? "off"}, S3 ${r.s3?.S3_BUCKET ?? "off"}, CDN ${r.s3?.CDN_URL ?? "off"}\n`);
+  } else {
+    say(sh("docker", [...compose, "ps", "--format", "table {{.Service}}\t{{.Status}}\t{{.Ports}}"], { quiet: true }).trim());
+    const collector = await fetch("http://127.0.0.1:13133/", { signal: AbortSignal.timeout(2_000) }).then((res) => (res.ok ? "healthy" : `HTTP ${res.status}`), () => "down");
+    say(`otel-collector health: ${collector}\n`);
+  }
   const tlsDir = tlsDirIfOn();
   for (const name of ALL_PROCESSES) {
     const info = readPid(name);
@@ -398,6 +466,7 @@ Databases      pnpm local psql <service>`);
 }
 
 function testEnv() {
+  refuseRemote("pnpm local env (integration tests)");
   say(`# Integration suites against this stack (docs/local-development.md):
 TEST_DATABASE_URL=${adminUrl(TEST_DATABASE)}
 TEST_REDIS_URL=${LOCAL.redisAdmin}
@@ -418,8 +487,10 @@ if (import.meta.filename === path.resolve(process.argv[1] ?? "")) {
       case "up": {
         prerequisites();
         const tls = has("tls");
-        say("Starting the containers (first run pulls images)...");
-        sh("docker", [...compose, "up", "-d", "--wait"]);
+        if (!remote()) {
+          say("Starting the containers (first run pulls images)...");
+          sh("docker", [...compose, "up", "-d", "--wait"]);
+        }
         await setup({ tls });
         if (!has("no-build")) build();
         if (tls) writeFileSync(path.join(state, "tls-on"), ""); else rmSync(path.join(state, "tls-on"), { force: true });
@@ -440,7 +511,7 @@ if (import.meta.filename === path.resolve(process.argv[1] ?? "")) {
       }
       case "stop":
         await stopProcesses();
-        say("Stopped every process; the containers are still running (pnpm local down stops them).");
+        say(remote() ? "Stopped every process." : "Stopped every process; the containers are still running (pnpm local down stops them).");
         break;
       case "restart": {
         const name = positional[0] as ProcessName | undefined;
@@ -454,6 +525,7 @@ if (import.meta.filename === path.resolve(process.argv[1] ?? "")) {
       }
       case "down":
         await stopProcesses();
+        if (remote()) { say("Stopped every process. Remote infrastructure is left as it is."); break; }
         sh("docker", [...compose, "down", ...(has("volumes") ? ["--volumes"] : [])]);
         if (has("volumes")) { rmSync(state, { recursive: true, force: true }); say("Removed the containers' data and .local."); }
         break;
@@ -467,15 +539,27 @@ if (import.meta.filename === path.resolve(process.argv[1] ?? "")) {
         const service = positional[0] as Service | undefined;
         const database = service === ("test" as Service) ? TEST_DATABASE : service && (SERVICES as readonly string[]).includes(service) ? databaseOf(service) : null;
         if (!database) throw new Error(`Usage: pnpm local psql <${SERVICES.join("|")}|test>`);
-        spawnSync("docker", [...compose, "exec", "postgres", "psql", "-U", LOCAL.pgAdmin, "-d", database], { stdio: "inherit" });
+        if (remote()) {
+          if (database === TEST_DATABASE) refuseRemote("The test database");
+          spawnSync("psql", [serviceUrl(service!, "app")], { stdio: "inherit" });
+        } else spawnSync("docker", [...compose, "exec", "postgres", "psql", "-U", LOCAL.pgAdmin, "-d", database], { stdio: "inherit" });
         break;
       }
       case "import": {
         const snapshot = positional[0];
-        if (!snapshot) throw new Error("Usage: pnpm local import <snapshot.dump|snapshot.sql> [--dev-password <password>] [--keep-temp]");
+        if (!snapshot) throw new Error("Usage: pnpm local import <snapshot.dump|snapshot.sql> [--dev-password <password>] [--exact] [--replace] [--keep-temp]");
+        // Real people's addresses must never meet real email: an exact copy needs email captured in .local/mail.
+        if (has("exact") && optionalSettings().LOCAL_EMAIL === "resend") throw new Error("--exact keeps real email addresses: turn LOCAL_EMAIL=resend off in .local/local.env first.");
+        if (remote()) {
+          say(`Target: the remote databases ${remote()!.prefix}_<service> on ${remote()!.pgUrl.hostname} (staging in the local Docker Postgres).`);
+          await migrateAll();
+        }
         if (API_PROCESSES.some((name) => { const info = readPid(name); return info && alive(info.pid); })) throw new Error("Stop the processes first: pnpm local stop");
         const { importSnapshot } = await import("./import-snapshot.mts");
-        await importSnapshot({ snapshot: path.resolve(process.env.INIT_CWD ?? process.cwd(), snapshot), devPassword: value("dev-password"), replace: has("replace"), keepTemp: has("keep-temp"), log: say });
+        await importSnapshot({
+          snapshot: path.resolve(process.env.INIT_CWD ?? process.cwd(), snapshot), devPassword: value("dev-password"), replace: has("replace"), keepTemp: has("keep-temp"),
+          exact: has("exact"), targetUrl: remote() ? (service) => serviceUrl(service, "app") : undefined, log: say,
+        });
         say("Starting the stack to fill the projections from Identity and Learning...");
         const tls = previousTls();
         if (!has("no-build")) build();
@@ -491,7 +575,7 @@ if (import.meta.filename === path.resolve(process.argv[1] ?? "")) {
         testEnv();
         break;
       case "migrations": {
-        await runMigrations(positional[0] ?? "status", SERVICES.map((service) => ({ service, url: migrateUrl(service) })));
+        await runMigrations(positional[0] ?? "status", SERVICES.map((service) => ({ service, url: serviceUrl(service, "migrate") })));
         break;
       }
       default:

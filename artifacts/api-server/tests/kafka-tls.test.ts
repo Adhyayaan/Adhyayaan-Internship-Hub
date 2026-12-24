@@ -52,9 +52,11 @@ test("Kafka over TLS with the internal CA: the services' client connects, others
   });
 
   await t.test("a client trusting the internal CA produces and consumes over SASL_SSL", async () => {
-    const admin = createKafka(settings({}), "tls-test").admin();
     const deadline = Date.now() + 120_000;
+    let admin;
     for (;;) {
+      // A fresh client each try: one whose connect timed out refuses every later connect ("already been called").
+      admin = createKafka(settings({}), "tls-test").admin();
       try { await within(admin.connect(), 10_000); await within(admin.listTopics(), 10_000); break; } catch (error) {
         if (Date.now() > deadline) throw error;
         await admin.disconnect().catch(() => {});

@@ -1,11 +1,12 @@
 /**
  * Imports a sanitized snapshot of the monolith's database into the local service databases (docs/local-development.md,
- * "Importing a snapshot"). Local only: every connection goes to the compose Postgres on 127.0.0.1:15432, nothing else.
+ * "Importing a snapshot"). The temporary copy always lives in the compose Postgres on 127.0.0.1:15432; the service
+ * databases are the compose ones too, or, with .local/remote.env, the remote <prefix>_<service> ones (targetUrl).
  *
  *   pnpm local import <snapshot.dump|snapshot.sql> [--dev-password <password>] [--replace] [--keep-temp]
  *
  * 1. Restores the snapshot (pg_dump custom format or plain SQL) into a new temporary database, adhyayaan_import_<time>.
- * 2. Sanitizes the temporary copy, whatever the snapshot claims: sessions, sign-up codes and reset tokens are deleted,
+ * 2. Sanitizes the temporary copy (unless exact: a cutover rehearsal, with local email capture on), whatever the snapshot claims: sessions, sign-up codes and reset tokens are deleted,
  *    Google tokens cleared, every email becomes learner-<hash>@example.invalid (the same address in every table).
  *    --dev-password sets every account's password to the given one (the same scrypt format the app uses).
  * 3. Builds Profile's tables from the existing activity (src/lib/profile-backfill.ts), which needs every table in one database.
@@ -25,7 +26,7 @@ import pg from "pg";
 import { CROSS_SERVICE_REFERENCES } from "@workspace/db/schema";
 import { TABLE_OWNERS } from "../src/services/data-ownership.ts";
 import { PLATFORM_SLICES } from "../src/services/platform-slices.ts";
-import { adminUrl, databaseOf, LOCAL } from "./local-stack.mts";
+import { adminUrl, databaseOf, LOCAL } from "./local-config.mts";
 import { SERVICES, type Service } from "./migrate.mts";
 
 const scrypt = promisify(scryptCallback) as (password: string, salt: string, length: number) => Promise<Buffer>;
@@ -45,6 +46,10 @@ export type ImportOptions = {
   composeFile?: string;
   /** Database name prefix of the service databases (default adhyayaan; the integration test uses its own). */
   prefix?: string;
+  /** Where each service's database is, when not in the compose Postgres (remote infrastructure). */
+  targetUrl?: (service: Service) => string;
+  /** Copy as it is: nothing masked or removed. Only with email captured locally (the CLI checks). */
+  exact?: boolean;
 };
 
 export type ImportReport = {
@@ -214,6 +219,23 @@ async function carrySequences(from: pg.Client, to: pg.Client, table: string) {
   return carried;
 }
 
+/** Inside the load's transaction: replica mode where allowed, otherwise the foreign keys dropped, to add back after. */
+async function withoutForeignKeyChecks(to: pg.Client): Promise<{ table: string; name: string; definition: string }[]> {
+  await to.query("SAVEPOINT replica");
+  try {
+    await to.query("SET LOCAL session_replication_role = replica");
+    await to.query("RELEASE SAVEPOINT replica");
+    return [];
+  } catch (error) {
+    if ((error as { code?: string }).code !== "42501") throw error;
+    await to.query("ROLLBACK TO SAVEPOINT replica");
+  }
+  const { rows } = await to.query(`SELECT conrelid::regclass::text AS table, conname AS name, pg_get_constraintdef(oid) AS definition
+    FROM pg_constraint WHERE contype = 'f' AND connamespace = 'public'::regnamespace ORDER BY conrelid::regclass::text, conname`);
+  for (const { table, name } of rows) await to.query(`ALTER TABLE ${table} DROP CONSTRAINT ${ident(name)}`);
+  return rows;
+}
+
 /** Every foreign key inside a service database still holds after a load that bypassed them. */
 async function brokenForeignKeys(client: pg.Client): Promise<string[]> {
   const { rows } = await client.query(`SELECT con.conname, con.conrelid::regclass::text AS child, con.confrelid::regclass::text AS parent,
@@ -255,7 +277,12 @@ export async function importSnapshot(options: ImportOptions): Promise<ImportRepo
   // Refuse before changing anything if the service databases hold data and --replace was not given.
   const targets = new Map<Service, pg.Client>();
   try {
-    for (const service of SERVICES) targets.set(service, await connect(databaseOf(service, options.prefix)));
+    for (const service of SERVICES) {
+      if (!options.targetUrl) { targets.set(service, await connect(databaseOf(service, options.prefix))); continue; }
+      const client = new pg.Client({ connectionString: options.targetUrl(service), application_name: "adhyayaan-import" });
+      await client.connect();
+      targets.set(service, client);
+    }
     const occupied: string[] = [];
     for (const [service, client] of targets) {
       for (const table of TABLE_OWNERS[service]) {
@@ -273,7 +300,10 @@ export async function importSnapshot(options: ImportOptions): Promise<ImportRepo
     await restore(options.snapshot, tempDatabase, options.composeFile);
     const temp = await connect(tempDatabase);
     try {
-      await sanitize(temp, options.devPassword, log);
+      if (options.exact) {
+        if (options.devPassword !== undefined) throw new ImportRefused("--dev-password changes the data; it cannot be combined with an exact copy.");
+        log("Exact copy: nothing is masked or removed.");
+      } else await sanitize(temp, options.devPassword, log);
       const brokenRefs = await brokenCrossServiceReferences(temp);
       if (brokenRefs.length) throw new ImportRefused(`The snapshot has references to missing rows:\n  ${brokenRefs.join("\n  ")}`);
       report.profileActivity = await buildProfile(temp, tempDatabase, log);
@@ -306,14 +336,16 @@ export async function importSnapshot(options: ImportOptions): Promise<ImportRepo
         const mine = plan.filter((p) => p.service === service);
         await to.query("BEGIN");
         try {
-          // Foreign keys are checked after the load (brokenForeignKeys), so the copy order does not matter.
-          await to.query("SET LOCAL session_replication_role = replica");
+          // Foreign keys are checked after the load (brokenForeignKeys), so the copy order does not matter. Without
+          // superuser (a shared server), the table owner drops them for the load and adds them back, which re-checks them.
+          const foreignKeys = await withoutForeignKeyChecks(to);
           for (const table of TABLE_OWNERS[service]) await to.query(`TRUNCATE ${ident(table)} CASCADE`).catch(() => {});
           for (const table of slices) await to.query(`TRUNCATE ${ident(table)}`).catch(() => {});
           for (const { table, columns, where } of mine) {
             const rows = await copyTable(temp, to, table, columns, where);
             if (!slices.has(table)) report.tables[table] = { service, rows };
           }
+          for (const { table, name, definition } of foreignKeys) await to.query(`ALTER TABLE ${table} ADD CONSTRAINT ${ident(name)} ${definition}`);
           await to.query("COMMIT");
         } catch (error) {
           await to.query("ROLLBACK").catch(() => {});

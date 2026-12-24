@@ -29,6 +29,8 @@ const args = process.argv.slice(2);
 const flag = (name, fallback) => { const at = args.indexOf(`--${name}`); return at >= 0 ? args[at + 1] : fallback; };
 const local = args.includes("--local");
 const dryRun = args.includes("--dry-run");
+// --skip-users: the broker's users already exist (created and given passwords elsewhere); only topics and ACLs.
+const skipUsers = args.includes("--skip-users");
 const container = flag("container", "adhyayaan-local-kafka-1");
 const bin = flag("bin", "/opt/kafka/bin");
 const bootstrap = flag("bootstrap", local ? "localhost:9094" : undefined);
@@ -37,7 +39,7 @@ const secretsDir = flag("secrets-dir", undefined);
 const replication = flag("replication-factor", "1");
 const minInsync = flag("min-insync", "1");
 const reassignmentPlan = flag("reassignment-plan", undefined);
-if (!bootstrap || !commandConfig || (!local && !secretsDir && !reassignmentPlan)) {
+if (!bootstrap || !commandConfig || (!local && !secretsDir && !reassignmentPlan && !skipUsers)) {
   console.error("Usage: provision.mjs --local | --bin DIR --bootstrap HOST:PORT --command-config FILE --secrets-dir DIR [--replication-factor N --min-insync N]");
   process.exit(2);
 }
@@ -103,7 +105,7 @@ await parallel(manifest.topics.map((topic) => async () => {
   }
 }));
 
-await parallel(manifest.users.map((user) => async () => {
+if (!skipUsers) await parallel(manifest.users.map((user) => async () => {
   await kafkaCli("kafka-configs.sh", [
     "--alter", "--entity-type", "users", "--entity-name", user, "--add-config", `SCRAM-SHA-512=[iterations=8192,password=${passwordFor(user)}]`,
   ]);

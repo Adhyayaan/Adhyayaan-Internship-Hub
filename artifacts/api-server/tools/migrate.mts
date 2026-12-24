@@ -86,16 +86,24 @@ export function planHash(states: ServiceState[]): string {
   return createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 16);
 }
 
-/** Applies a service's pending migrations, each in its own transaction, as the owner group. */
-export async function applyPending(client: pg.Client, state: ServiceState, opts: { plan: string; by: string; rolePrefix: string }) {
+/**
+ * Applies a service's pending migrations, each in its own transaction, as the owner group.
+ * singleLogin (local development on a shared server only, `pnpm local` with .local/remote.env): one login owns the
+ * database and runs everything, so there is no owner group to switch to and no runtime group to grant.
+ */
+export async function applyPending(client: pg.Client, state: ServiceState, opts: { plan: string; by: string; rolePrefix: string; singleLogin?: boolean }) {
   const owner = `${opts.rolePrefix}_${state.service}_owner`;
   const runtime = `${opts.rolePrefix}_${state.service}`;
-  const { rows: [roles] } = await client.query(
-    `SELECT pg_has_role(current_user, $1, 'MEMBER') AS owner_member, EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $2) AS runtime_exists`,
-    [owner, runtime]).catch(() => ({ rows: [{ owner_member: false, runtime_exists: false }] }));
-  if (!roles.owner_member) throw new MigrationRefused(`${state.service}: connect as the service's migration login (a member of ${owner}).`);
+  const { rows: [roles] } = opts.singleLogin
+    ? await client.query(`SELECT pg_get_userbyid(datdba) = current_user AS owner_member, false AS runtime_exists FROM pg_database WHERE datname = current_database()`)
+    : await client.query(
+      `SELECT pg_has_role(current_user, $1, 'MEMBER') AS owner_member, EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $2) AS runtime_exists`,
+      [owner, runtime]).catch(() => ({ rows: [{ owner_member: false, runtime_exists: false }] }));
+  if (!roles?.owner_member) {
+    throw new MigrationRefused(opts.singleLogin ? `${state.service}: the login must own the database.` : `${state.service}: connect as the service's migration login (a member of ${owner}).`);
+  }
   // Objects belong to the group, not to whichever operator login ran the migration.
-  await client.query(`SET ROLE ${ident(owner)}`);
+  if (!opts.singleLogin) await client.query(`SET ROLE ${ident(owner)}`);
   await ensureLedger(client);
   for (const migration of state.pending) {
     await client.query("BEGIN");
@@ -118,7 +126,7 @@ export async function applyPending(client: pg.Client, state: ServiceState, opts:
     await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${ident(runtime)}`);
     await client.query(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${ident(runtime)}`);
   }
-  await client.query("RESET ROLE");
+  if (!opts.singleLogin) await client.query("RESET ROLE");
 }
 
 function readEnvUrl(file: string): string {
@@ -134,7 +142,7 @@ async function withClient<T>(url: string, use: (client: pg.Client) => Promise<T>
 }
 
 /** Runs the command for the given services and database URLs; returns the exit code. */
-export async function run(command: string, targets: { service: Service; url: string }[], opts: { approve?: string; by?: string; rolePrefix?: string; log?: (line: string) => void; dir?: string } = {}) {
+export async function run(command: string, targets: { service: Service; url: string }[], opts: { approve?: string; by?: string; rolePrefix?: string; singleLogin?: boolean; log?: (line: string) => void; dir?: string } = {}) {
   const log = opts.log ?? ((line: string) => console.log(line));
   const states: ServiceState[] = [];
   for (const { service, url } of targets) states.push(await withClient(url, (client) => stateOf(client, service, repoMigrations(service, opts.dir))));
@@ -162,7 +170,7 @@ export async function run(command: string, targets: { service: Service; url: str
       if (!opts.by?.trim()) throw new MigrationRefused("Give --by <operator name>; it is recorded with each migration.");
       for (const state of states.filter((s) => s.pending.length)) {
         const url = targets.find((t) => t.service === state.service)!.url;
-        await withClient(url, (client) => applyPending(client, state, { plan: hash, by: opts.by!, rolePrefix: opts.rolePrefix ?? "adhyayaan" }));
+        await withClient(url, (client) => applyPending(client, state, { plan: hash, by: opts.by!, rolePrefix: opts.rolePrefix ?? "adhyayaan", singleLogin: opts.singleLogin }));
         log(`${state.service}: applied ${state.pending.map((m) => m.tag).join(", ")}`);
       }
       return 0;

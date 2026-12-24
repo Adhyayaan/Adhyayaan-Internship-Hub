@@ -71,11 +71,20 @@ export function topology({ basePort = 0, env = {}, keysDir, inheritEnv = true } 
     if (childEnv.KAFKA_BROKERS) {
       // Each service has its own Kafka user. KAFKA_PASSWORDS_DIR holds <user>.password (deploy/kafka/provision.mjs);
       // without it, the local broker's passwords (deploy/local) are used.
-      const user = `svc-${name === "jobhunt-worker" ? "jobhunt" : owner}`;
+      // KAFKA_USER_FORMAT as in src/services/messaging.ts (kafkaUser).
+      const user = (childEnv.KAFKA_USER_FORMAT?.trim() || "svc-{service}").replaceAll("{service}", name === "jobhunt-worker" ? "jobhunt" : owner);
       delete childEnv.KAFKA_PASSWORD;
       Object.assign(childEnv, { KAFKA_USERNAME: user }, childEnv.KAFKA_PASSWORDS_DIR
         ? { KAFKA_PASSWORD_FILE: path.join(childEnv.KAFKA_PASSWORDS_DIR, `${user}.password`) }
         : { KAFKA_PASSWORD: `local-${user}-password` });
+    }
+    if (childEnv.REDIS_URL && childEnv.REDIS_PASSWORDS_DIR) {
+      // One Redis ACL user per service: REDIS_USER_FORMAT (default "{service}"), its password in REDIS_PASSWORDS_DIR/<user>.password.
+      const user = (childEnv.REDIS_USER_FORMAT?.trim() || "{service}").replaceAll("{service}", name === "jobhunt-worker" ? "jobhunt" : owner);
+      const url = new URL(childEnv.REDIS_URL);
+      url.username = user;
+      url.password = encodeURIComponent(readFileSync(path.join(childEnv.REDIS_PASSWORDS_DIR, `${user}.password`), "utf8").trim());
+      childEnv.REDIS_URL = url.toString();
     }
     const args = ["--enable-source-maps", "--import", path.join(here, "dist/tracing-preload.mjs"), path.join(here, "dist/index.mjs")];
     return { args, env: childEnv, port: name === "jobhunt-worker" ? null : httpPort(owner) };

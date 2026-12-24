@@ -23,8 +23,12 @@ export const groupId = (group: ConsumerGroup) => `${kafkaNamespace()}${group}`;
 /** The retry topic's own consumer group, so retries never hold back fresh events. */
 export const retryGroup = (group: ConsumerGroup) => `${groupId(group)}.retry`;
 
-/** Kafka user (SASL/SCRAM) of each process. The monolith (SERVICE=all) is one user that owns everything. */
-export const kafkaUser = (owner: ServiceName | "monolith") => `svc-${owner}`;
+/**
+ * Kafka user (SASL/SCRAM) of each process. The monolith (SERVICE=all) is one user that owns everything.
+ * KAFKA_USER_FORMAT names them for a broker whose users were created otherwise, e.g. "{service}_service".
+ */
+export const kafkaUser = (owner: ServiceName | "monolith", env: NodeJS.ProcessEnv = process.env) =>
+  (env.KAFKA_USER_FORMAT?.trim() || "svc-{service}").replaceAll("{service}", owner);
 
 export const PARTITIONS = 6;
 
