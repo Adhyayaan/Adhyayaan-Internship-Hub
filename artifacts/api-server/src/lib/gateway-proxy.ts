@@ -57,6 +57,8 @@ export function proxyRequest(service: ServiceName, req: Request, res: Response) 
   const upstream = request({
     protocol: target.protocol, hostname: target.hostname, port: target.port, method: req.method,
     path: req.originalUrl, headers, agent, timeout: IDLE_TIMEOUT_MS,
+    // Node takes TLS SNI and certificate checks from the forwarded Host header (the public name) unless told otherwise.
+    ...(isIP(target.hostname) ? {} : { servername: target.hostname }),
   }, (answer) => {
     res.status(answer.statusCode ?? 502);
     for (const [name, value] of Object.entries(answer.headers)) {

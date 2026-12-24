@@ -1,7 +1,7 @@
 # The new production installation's edge: REST for Nginx (127.0.0.1:3400, app.adhyayaan.com) plus Identity.
 [Unit]
 Description=Adhyayaan production gateway (with Identity)
-After=network-online.target postgresql.service adhyayaan-prod-kafka.service adhyayaan-prod-redis.service adhyayaan-prod@courses.service
+After=network-online.target postgresql.service kafka.service redis-server.service adhyayaan-prod@courses.service
 Wants=network-online.target
 PartOf=adhyayaan-prod.target
 
