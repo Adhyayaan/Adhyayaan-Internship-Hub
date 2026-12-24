@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { Brain, BookOpen, BookOpenText, Compass, FolderGit2, GraduationCap, LayoutGrid, NotebookPen, Sparkles, UserRound, LogIn, MoreHorizontal, ShieldCheck, UsersRound, KeyRound, MessagesSquare, Users, BriefcaseBusiness, ChartNoAxesCombined, Clapperboard, Gamepad2 } from 'lucide-react';
+import { ArrowUpRight, Brain, BookOpen, BookOpenText, Compass, FolderGit2, GraduationCap, LayoutGrid, NotebookPen, Sparkles, UserRound, LogIn, MoreHorizontal, ShieldCheck, UsersRound, KeyRound, MessagesSquare, Users, BriefcaseBusiness, ChartNoAxesCombined, Clapperboard, Gamepad2 } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { authHref, useAuth } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
@@ -27,6 +27,13 @@ const NAV = [
   { href: '/logbook', label: 'Logbook', icon: NotebookPen },
   { href: '/ai', label: 'AI studio', icon: Sparkles },
 ];
+// Desktop sidebar grouping for students; NAV's own order still drives the mobile bar's first four tabs.
+const NAV_GROUPS = [
+  { title: 'Learning', hrefs: ['/', '/explore', '/my-learning', '/practice', '/ai'] },
+  { title: 'Workspace', hrefs: ['/projects', '/logbook'] },
+  { title: 'Community & career', hrefs: ['/mentorship', '/support-groups', '/jobhunt'] },
+  { title: 'More to explore', hrefs: ['/reels', '/games'] },
+].map((g) => ({ title: g.title, items: g.hrefs.map((h) => NAV.find((n) => n.href === h)!) }));
 const GUIDE_NAV = [
   { href: '/guide', label: 'Guide dashboard', icon: UsersRound },
   { href: '/guide/students', label: 'Students overview', icon: ChartNoAxesCombined },
@@ -154,40 +161,47 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="min-h-[100dvh] md:flex">
       {user && <NotificationRealtimeSync />}
       {user && (user.isGuide || (!user.isAdmin && !user.isSuperadmin)) && <MentorshipNotifications />}
-      <aside id="workspace-menu" className={`sticky top-0 hidden h-[100dvh] w-64 shrink-0 flex-col bg-sidebar p-5 text-sidebar-foreground ${hideMenu ? '' : 'xl:flex'}`}>
-        <Logo light />
-        <p className="mt-2 pl-0.5 font-mono text-[10px] uppercase tracking-[0.2em] text-sidebar-foreground/50">cognitive · adaptive learning</p>
-        <nav aria-label="Workspace destinations" className="mt-10 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-1">
-          {navigation.map((n) => (
-            <Link
-              key={n.href}
-              href={n.href}
-              data-testid={`link-nav-${n.label.toLowerCase().replace(/\s/g, '-')}`}
-              className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] transition-colors ${
-                active(n.href) ? 'bg-sidebar-foreground text-sidebar' : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground'
-              }`}
-            >
-              <n.icon className={`h-4 w-4 transition-transform group-hover:-rotate-6 ${active(n.href) ? 'text-accent' : ''}`} />
-              {n.label}
-            </Link>
+      <aside id="workspace-menu" className={`sticky top-0 hidden h-[100dvh] w-64 shrink-0 flex-col bg-[#111831] px-4 py-5 text-white ${hideMenu ? '' : 'xl:flex'}`}>
+        <div className="px-1">
+          <Logo light />
+          <p className="mt-1.5 pl-0.5 font-mono text-[10px] uppercase tracking-[0.2em] text-white/45">cognitive · adaptive learning</p>
+        </div>
+        <nav aria-label="Workspace destinations" className="mt-6 min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain pr-1">
+          {(navigation === NAV ? NAV_GROUPS : [{ title: '', items: navigation }]).map((group, gi) => (
+            <div key={group.title || 'all'} role={group.title ? 'group' : undefined} aria-labelledby={group.title ? `nav-group-${gi}` : undefined}>
+              {group.title && (
+                <p id={`nav-group-${gi}`} className="mb-1.5 flex items-center gap-2 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40">
+                  {group.title}<span aria-hidden className="h-px flex-1 bg-white/10" />
+                </p>
+              )}
+              <div className="space-y-0.5">
+                {group.items.map((n) => (
+                  <Link
+                    key={n.href}
+                    href={n.href}
+                    aria-current={active(n.href) ? 'page' : undefined}
+                    data-testid={`link-nav-${n.label.toLowerCase().replace(/\s/g, '-')}`}
+                    className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4E8CD] ${
+                      active(n.href) ? 'bg-[#F4E8CD] font-semibold text-[#111831]' : 'text-white/70 hover:bg-white/[.06] hover:text-white'
+                    }`}
+                  >
+                    <n.icon aria-hidden className="h-[18px] w-[18px] shrink-0" />
+                    {n.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
-        <div className="mt-auto">
-          <svg viewBox="0 0 200 40" className="mb-5 w-full text-sidebar-primary/60" aria-hidden>
-            {Array.from({ length: 11 }).map((_, i) => (
-              <g key={i} transform={`translate(${i * 19 + 5} 20)`}>
-                <circle r="6" fill="none" stroke="currentColor" />
-                <circle r="1.8" fill="currentColor" />
-              </g>
-            ))}
-          </svg>
+        <div className="mt-4 border-t border-white/10 pt-4">
           {user ? (
-            <Link href="/profile" className="flex items-center gap-3 rounded-xl bg-sidebar-accent p-3 hover:bg-sidebar-accent/70" data-testid="link-profile">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sidebar-primary text-sm font-semibold">{initials}</span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">{user.name}</span>
-                <span className="block truncate text-xs text-sidebar-foreground/60">{user.college}</span>
+            <Link href="/profile" className="flex items-center gap-3 rounded-xl bg-[#242D4D] p-3 transition-colors duration-200 hover:bg-[#2B3559] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4E8CD]" data-testid="link-profile">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--turmeric))] text-sm font-semibold text-[#111831]">{initials}</span>
+              <span className="min-w-0 grow">
+                <span className="block truncate text-sm font-medium text-white">{user.name}</span>
+                <span className="block truncate text-xs text-white/55">{user.college}</span>
               </span>
+              <ArrowUpRight aria-hidden className="h-4 w-4 shrink-0 text-[hsl(var(--turmeric))]" />
             </Link>
           ) : (
             <Link href={authHref('login', here)} className="flex items-center justify-center gap-2 rounded-xl bg-sidebar-primary px-3 py-2.5 text-sm font-semibold text-sidebar-primary-foreground hover:brightness-110" data-testid="link-signin">
