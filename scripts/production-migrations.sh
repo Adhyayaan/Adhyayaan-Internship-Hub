@@ -12,13 +12,15 @@ set -Eeuo pipefail
 me="$(id -un)"
 APP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ETC=/etc/adhyayaan-production
-[[ "$APP" == /etc/apps/adhyayaan-production ]] || { echo "Run the copy in /etc/apps/adhyayaan-production." >&2; exit 1; }
+[[ "$APP" == /etc/apps/Adhyayaan-Production ]] || { echo "Run the copy in /etc/apps/Adhyayaan-Production." >&2; exit 1; }
 cd "$APP/scripts"
 command="${1:-status}"; shift || true
 case "$command" in
   status|check|plan|apply)
     [[ "$me" == root ]] || { echo "Run as root (sudo)." >&2; exit 1; }
-    exec pnpm --silent exec tsx ../artifacts/api-server/tools/migrate.mts "$command" --env-dir "$ETC/db" --role-prefix adhyayaan_prod "$@" ;;
+    # create-databases.sh --shared-login leaves this marker: one existing login owns all nine databases.
+    if [[ -f "$ETC/db/shared-login" ]]; then roles=(--single-login); else roles=(--role-prefix adhyayaan_prod); fi
+    exec pnpm --silent exec tsx ../artifacts/api-server/tools/migrate.mts "$command" --env-dir "$ETC/db" "${roles[@]}" "$@" ;;
   content)
     [[ "$me" == root || "$me" == adhyayaan-prod-courses ]] || { echo "Run as root or adhyayaan-prod-courses." >&2; exit 1; }
     # As Courses' runtime login, with this installation's storage settings (S3 when S3_BUCKET is set).

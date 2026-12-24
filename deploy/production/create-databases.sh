@@ -3,6 +3,12 @@
 # (never inside) the existing installation's database. Run as root on the database host; idempotent.
 #
 #   deploy/production/create-databases.sh [--host 127.0.0.1] [--port 5432]
+#   deploy/production/create-databases.sh --shared-login <login> [--host ...] [--port ...]
+#
+# --shared-login: the nine databases already exist and are owned by one existing login (which may own other databases
+# too). No roles are created and nothing in Postgres changes: it asks for that login's password once (kept in
+# db/shared-login.password, 0600 root), checks the login owns each database, and writes the same env files with it.
+# Every process then uses that one login, so the database no longer keeps services out of each other's tables.
 #
 # Per service (identity profile courses reels learning projects communication ai jobhunt):
 #   database   adhyayaan_prod_<service>          owned by adhyayaan_prod_<service>_owner, CONNECT for its roles only
@@ -15,12 +21,13 @@
 set -Eeuo pipefail
 umask 077
 [[ "$(id -u)" == 0 ]] || { echo "Run as root." >&2; exit 1; }
-host=127.0.0.1 port=5432
+host=127.0.0.1 port=5432 shared=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --host) host="$2"; shift 2 ;;
     --port) port="$2"; shift 2 ;;
-    *) echo "Usage: $0 [--host h] [--port p]" >&2; exit 2 ;;
+    --shared-login) shared="$2"; shift 2 ;;
+    *) echo "Usage: $0 [--host h] [--port p] [--shared-login <login>]" >&2; exit 2 ;;
   esac
 done
 [[ "$host" =~ ^[A-Za-z0-9.-]+$ && "$port" =~ ^[0-9]+$ ]] || { echo "Invalid host or port" >&2; exit 2; }
@@ -29,6 +36,34 @@ ETC=/etc/adhyayaan-production
 SERVICES=(identity profile courses reels learning projects communication ai jobhunt)
 install -d -m 0700 "$ETC/db"
 psql_admin() { sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 "$@"; }
+
+if [[ -n "$shared" ]]; then
+  [[ "$shared" =~ ^[a-z_][a-z0-9_]*$ ]] || { echo "Invalid login name: $shared" >&2; exit 2; }
+  file="$ETC/db/shared-login.password"
+  if [[ ! -s "$file" ]]; then
+    read -r -s -p "Password for $shared: " pw; echo
+    [[ -n "$pw" ]] || { echo "No password given." >&2; exit 1; }
+    printf '%s' "$pw" > "$file"
+  fi
+  chmod 600 "$file"
+  encoded="$(node -e 'process.stdout.write(encodeURIComponent(require("fs").readFileSync(process.argv[1], "utf8")))' "$file")"
+  for service in "${SERVICES[@]}"; do
+    database="adhyayaan_prod_${service}"
+    owns="$(PGPASSWORD="$(cat "$file")" psql -X -At -h "$host" -p "$port" -U "$shared" -d "$database" \
+      -c "SELECT pg_get_userbyid(datdba) = current_user FROM pg_database WHERE datname = current_database()")" \
+      || { echo "$service: $shared cannot connect to $database on $host:$port (password, pg_hba.conf?)." >&2; exit 1; }
+    [[ "$owns" == t ]] || { echo "$service: $database is not owned by $shared." >&2; exit 1; }
+    printf 'DATABASE_URL=postgresql://%s:%s@%s:%s/%s\n' "$shared" "$encoded" "$host" "$port" "$database" > "$ETC/db/$service.env"
+    cp "$ETC/db/$service.env" "$ETC/db/$service.migrate.env"
+    chmod 600 "$ETC/db/$service.env" "$ETC/db/$service.migrate.env"
+    install -m 0400 "$ETC/db/$service.env" "$ETC/$service.db.env"
+    echo "$service: $database (owned by $shared) ready"
+  done
+  install -m 0400 "$ETC/db/jobhunt.env" "$ETC/jobhunt-worker.db.env"
+  touch "$ETC/db/shared-login"   # production-migrations.sh then runs migrations as this login (--single-login)
+  echo "Done. Next: sudo /etc/apps/Adhyayaan-Production/scripts/production-migrations.sh status"
+  exit 0
+fi
 
 password_for() {
   local file="$ETC/db/$1.password"

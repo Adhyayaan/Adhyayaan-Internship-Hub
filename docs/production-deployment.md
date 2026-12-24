@@ -15,7 +15,7 @@ Its CI deploy job has been removed in this version. It keeps the release it runs
 
 | What | Where |
 |---|---|
-| Checkout (deploys move it to the released commit) | `/etc/apps/adhyayaan-production` |
+| Checkout (deploys move it to the released commit) | `/etc/apps/Adhyayaan-Production` |
 | Settings and secrets | `/etc/adhyayaan-production`: `app.env`, `<process>.db.env`, `db/`, `keys/`, `tls/`, `pki/`, `kafka/`, `kafka-users/`, `redis/` |
 | Data | `/var/lib/adhyayaan-production`: `storage/`, `kafka/`, `redis/`, `tempo/` |
 | Database backups (each deploy) | `/var/backups/adhyayaan-production/<time>-<sha>/` |
@@ -58,7 +58,11 @@ Point an `A` record (and `AAAA` if the host has IPv6) for `app.adhyayaan.com` at
 ```bash
 git clone <repository URL> /tmp/adhyayaan-bootstrap && cd /tmp/adhyayaan-bootstrap && git checkout <approved commit>
 sudo deploy/production/bootstrap.sh --ref <approved commit>
+# or, when the nine adhyayaan_prod_<service> databases already exist and are owned by one existing login:
+sudo deploy/production/bootstrap.sh --ref <approved commit> --shared-db-login <login>
 ```
+
+With `--shared-db-login`, no database roles are created and nothing in Postgres changes. It asks for the login's password once, checks that the login owns each database, and writes every `<process>.db.env` with that login. It also leaves `db/shared-login`, so `production-migrations.sh` runs migrations as that login. The cost is isolation: one login reaches all nine databases, and every other database it owns.
 
 It creates only new things:
 - the checkout, directories, users and `/etc/hosts` names;
@@ -85,11 +89,11 @@ Leave `EXTERNAL_SIDE_EFFECTS` unset: production sends email.
 
 ### 5. Deploy user
 
-Use the existing deploy account, or a new one that owns `/etc/apps/adhyayaan-production`. The bootstrap installs the deploy's root actions as a root-owned helper outside the checkout (`/usr/local/sbin/adhyayaan-prod-deploy-root`, from `deploy/production/deploy-root.sh`), so nothing the deploy user can edit runs as root. The deploy account needs exactly these sudo rights, in `/etc/sudoers.d/adhyayaan-production` (edit with `sudo visudo -f /etc/sudoers.d/adhyayaan-production`):
+Use the existing deploy account, or a new one that owns `/etc/apps/Adhyayaan-Production`. The bootstrap installs the deploy's root actions as a root-owned helper outside the checkout (`/usr/local/sbin/adhyayaan-prod-deploy-root`, from `deploy/production/deploy-root.sh`), so nothing the deploy user can edit runs as root. The deploy account needs exactly these sudo rights, in `/etc/sudoers.d/adhyayaan-production` (edit with `sudo visudo -f /etc/sudoers.d/adhyayaan-production`):
 
 ```
 deploy ALL=(root) NOPASSWD: /usr/local/sbin/adhyayaan-prod-deploy-root
-deploy ALL=(adhyayaan-prod-courses) NOPASSWD: /etc/apps/adhyayaan-production/scripts/production-migrations.sh content
+deploy ALL=(adhyayaan-prod-courses) NOPASSWD: /etc/apps/Adhyayaan-Production/scripts/production-migrations.sh content
 deploy ALL=(root) NOPASSWD: /usr/bin/systemctl is-active --quiet adhyayaan-prod@jobhunt-worker.service
 ```
 
@@ -100,14 +104,14 @@ The helper's `check-migrations` compares each database's ledger (read as `postgr
 For CI, add a dedicated key to the deploy user's `~/.ssh/authorized_keys`, restricted to the deploy script:
 
 ```
-command="/etc/apps/adhyayaan-production/scripts/deploy-production.sh --from-ssh",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty ssh-ed25519 AAAA... ci-production-app
+command="/etc/apps/Adhyayaan-Production/scripts/deploy-production.sh --from-ssh",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty ssh-ed25519 AAAA... ci-production-app
 ```
 
 ### 6. Database schemas (operator approval)
 
 ```bash
-sudo /etc/apps/adhyayaan-production/scripts/production-migrations.sh plan       # read every statement
-sudo /etc/apps/adhyayaan-production/scripts/production-migrations.sh apply --approve <plan hash> --by "<your name>"
+sudo /etc/apps/Adhyayaan-Production/scripts/production-migrations.sh plan       # read every statement
+sudo /etc/apps/Adhyayaan-Production/scripts/production-migrations.sh apply --approve <plan hash> --by "<your name>"
 ```
 
 See [schema-migrations.md](schema-migrations.md) for the procedure and its rules.
@@ -129,14 +133,14 @@ Choose one, and record the decision with the release approval:
 
 ```bash
 sudo certbot certonly --webroot -w /var/www/app.adhyayaan.com -d app.adhyayaan.com
-sudo install -m 0644 /etc/apps/adhyayaan-production/deploy/production/nginx/app.adhyayaan.com.conf /etc/nginx/sites-available/app.adhyayaan.com
+sudo install -m 0644 /etc/apps/Adhyayaan-Production/deploy/production/nginx/app.adhyayaan.com.conf /etc/nginx/sites-available/app.adhyayaan.com
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
 ### 9. First release (after approval)
 
 ```bash
-sudo -iu deploy /etc/apps/adhyayaan-production/scripts/deploy-production.sh <approved 40-character sha>
+sudo -iu deploy /etc/apps/Adhyayaan-Production/scripts/deploy-production.sh <approved 40-character sha>
 ```
 
 It runs these steps, stopping at the first failure:
@@ -162,9 +166,9 @@ A push to `main` then validates the commit and waits for a reviewer before `depl
 ```bash
 systemctl status adhyayaan-prod.target 'adhyayaan-prod*'
 journalctl -u adhyayaan-prod@learning -f
-sudo /etc/apps/adhyayaan-production/scripts/production-migrations.sh status
+sudo /etc/apps/Adhyayaan-Production/scripts/production-migrations.sh status
 sudo ADHYAYAAN_ETC=/etc/adhyayaan-production LOCAL_STORAGE_ROOT=/var/lib/adhyayaan-production/storage ADHYAYAAN_USER_PREFIX=adhyayaan-prod \
-  ADHYAYAAN_GATEWAY_UNIT=adhyayaan-prod-gateway.service /etc/apps/adhyayaan-production/deploy/systemd/install-users.sh --check
+  ADHYAYAAN_GATEWAY_UNIT=adhyayaan-prod-gateway.service /etc/apps/Adhyayaan-Production/deploy/systemd/install-users.sh --check
 ```
 
 Kafka topics, consumer lag and dead letters work as in [kafka-operations.md](kafka-operations.md), with two differences: the bootstrap server is `127.0.0.1:9194`, and the admin config is `/etc/adhyayaan-production/kafka/admin.properties`. Redis works as in [redis-operations.md](redis-operations.md), on port 6390 with the ACL file `/etc/adhyayaan-production/redis/users.acl`. Certificates work as in [mtls.md](mtls.md), with `PKI_DIR=/etc/adhyayaan-production/pki` and `LOCAL_TLS_DIR=/etc/adhyayaan-production/tls`, renewed daily by `adhyayaan-prod-pki-renew.timer`.

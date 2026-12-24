@@ -20,8 +20,8 @@ Each service has its own database, and its migrations live in `deploy/migrations
 ## Applying in production (operator)
 
 ```bash
-sudo /etc/apps/adhyayaan-production/scripts/production-migrations.sh status
-sudo /etc/apps/adhyayaan-production/scripts/production-migrations.sh plan
+sudo /etc/apps/Adhyayaan-Production/scripts/production-migrations.sh status
+sudo /etc/apps/Adhyayaan-Production/scripts/production-migrations.sh plan
 ```
 
 `plan` prints every pending statement and a **plan hash** that covers exactly those files.
@@ -31,7 +31,7 @@ sudo /etc/apps/adhyayaan-production/scripts/production-migrations.sh plan
 3. Apply:
 
    ```bash
-   sudo /etc/apps/adhyayaan-production/scripts/production-migrations.sh apply --approve <plan hash> --by "<operator name>"
+   sudo /etc/apps/Adhyayaan-Production/scripts/production-migrations.sh apply --approve <plan hash> --by "<operator name>"
    ```
 
 4. Deploy the commit: `scripts/deploy-production.sh <sha>`. Its `check` now passes.

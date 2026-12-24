@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploys one commit of the new architecture to its own production installation (docs/production-deployment.md):
-# /etc/apps/adhyayaan-production, settings /etc/adhyayaan-production, units adhyayaan-prod-*, https://app.adhyayaan.com.
+# /etc/apps/Adhyayaan-Production, settings /etc/adhyayaan-production, units adhyayaan-prod-*, https://app.adhyayaan.com.
 # The existing installation (/etc/apps/Adhyayaan-Internship-Hub, adhyayaan.service, its database) is never touched.
 #
 #   scripts/deploy-production.sh <40-character commit sha>
@@ -12,12 +12,12 @@ set -Eeuo pipefail
 # Group-readable: the service users (group adhyayaan-prod) run what is built here.
 umask 027
 # CI's key is restricted on the host (authorized_keys) to
-#   command="/etc/apps/adhyayaan-production/scripts/deploy-production.sh --from-ssh",no-port-forwarding,no-pty ssh-ed25519 ...
+#   command="/etc/apps/Adhyayaan-Production/scripts/deploy-production.sh --from-ssh",no-port-forwarding,no-pty ssh-ed25519 ...
 # so the only thing it can send is a commit sha, read here from SSH_ORIGINAL_COMMAND.
 sha="${1:-}"
 [[ "$sha" == --from-ssh ]] && sha="${SSH_ORIGINAL_COMMAND:-}"
 [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "Usage: $0 <40-character commit sha>" >&2; exit 2; }
-APP=/etc/apps/adhyayaan-production
+APP=/etc/apps/Adhyayaan-Production
 ETC=/etc/adhyayaan-production
 WEB=/var/www/app.adhyayaan.com
 ORIGIN=https://app.adhyayaan.com

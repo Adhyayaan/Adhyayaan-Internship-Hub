@@ -14,7 +14,7 @@ Type=simple
 User=adhyayaan-prod-%i
 Group=adhyayaan-prod-%i
 SupplementaryGroups=adhyayaan-prod
-WorkingDirectory=/etc/apps/adhyayaan-production/artifacts/api-server
+WorkingDirectory=/etc/apps/Adhyayaan-Production/artifacts/api-server
 EnvironmentFile=/etc/adhyayaan-production/app.env
 EnvironmentFile=/etc/adhyayaan-production/%i.db.env
 # API_PORT/PORT/HOST in app.env belong to the gateway.

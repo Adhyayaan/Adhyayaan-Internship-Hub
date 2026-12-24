@@ -16,7 +16,7 @@
 set -Eeuo pipefail
 umask 077
 cd /
-APP=/etc/apps/adhyayaan-production
+APP=/etc/apps/Adhyayaan-Production
 ETC=/etc/adhyayaan-production
 DOMAIN=prod.adhyayaan.internal
 NODE=@NODE@  # a root-owned node, set by bootstrap.sh when it installs this helper

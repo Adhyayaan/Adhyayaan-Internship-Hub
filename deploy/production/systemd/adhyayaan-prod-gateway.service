@@ -10,7 +10,7 @@ Type=simple
 User=adhyayaan-prod-gateway
 Group=adhyayaan-prod-gateway
 SupplementaryGroups=adhyayaan-prod
-WorkingDirectory=/etc/apps/adhyayaan-production/artifacts/api-server
+WorkingDirectory=/etc/apps/Adhyayaan-Production/artifacts/api-server
 EnvironmentFile=/etc/adhyayaan-production/app.env
 EnvironmentFile=/etc/adhyayaan-production/identity.db.env
 ExecStart=/usr/bin/env NODE_ENV=production SERVICE=gateway node --enable-source-maps --import ./dist/tracing-preload.mjs ./dist/index.mjs
