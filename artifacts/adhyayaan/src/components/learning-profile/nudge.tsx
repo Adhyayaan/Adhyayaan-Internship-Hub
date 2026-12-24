@@ -1,9 +1,10 @@
 import { Link } from 'wouter';
-import { ArrowRight, Clock, Sparkles } from 'lucide-react';
+import { ArrowRight, Clock } from 'lucide-react';
 import { getGetLearningProfileQueryKey, useGetLearningProfile } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { profileNextStep } from '@/pages/learning-profile';
 import { fmtDate, tr } from '@/lib/learning-profile-i18n';
+import { coreProfilePercent } from '@/lib/learning-profile-progress';
 
 /**
  * Dashboard prompt for the learning profile. Existing students who only took the old assessment are invited,
@@ -16,18 +17,26 @@ export function ProfileNudge() {
   const lang = 'en' as const;
 
   if (step.kind === 'core') {
+    const pct = coreProfilePercent(q.data);
     return (
-      <section aria-labelledby="today-profile" className="flex flex-wrap items-center gap-3 rounded-xl border border-accent/30 bg-white px-4 py-3" data-testid="nudge-profile-core">
-        <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent"><Sparkles className="h-5 w-5" /></span>
-        <p className="min-w-0 grow basis-56 text-sm">
-          <strong id="today-profile" className="font-semibold text-primary">
-            {q.data.hasLegacyReport ? 'Try the new learning profile.' : 'Build your learning profile.'}
-          </strong>{' '}
-          <span className="text-muted-foreground">
-            About {q.data.sittings[0]?.minutes ?? 8} minutes. Adhya, practice and study help will then explain things the way that suits you.
-          </span>
-        </p>
-        <Button asChild size="sm" className="min-h-9"><Link href={step.href} data-testid="link-nudge-profile">{step.inProgress ? 'Continue' : 'Start'}<ArrowRight aria-hidden className="ml-1.5 h-4 w-4" /></Link></Button>
+      <section aria-labelledby="today-profile" className="pn-card flex flex-wrap items-center gap-3 rounded-xl bg-primary px-4 py-3 text-primary-foreground" data-testid="nudge-profile-core">
+        <span aria-hidden className="relative grid h-10 w-10 shrink-0 place-items-center">
+          <svg viewBox="0 0 48 48" className="absolute inset-0 -rotate-90">
+            <circle cx="24" cy="24" r="21" fill="none" strokeWidth="3.5" className="stroke-white/15" />
+            <circle cx="24" cy="24" r="21" fill="none" strokeWidth="3.5" strokeLinecap="round" pathLength={100} strokeDasharray="100" className="pn-ring stroke-[hsl(var(--turmeric))]" style={{ strokeDashoffset: 100 - pct }} />
+          </svg>
+          <span className="text-[11px] font-semibold tabular-nums">{pct}%</span>
+        </span>
+        <div className="min-w-0 grow basis-56">
+          <p className="text-sm">
+            <strong id="today-profile" className="font-semibold">Complete your profile.</strong>{' '}
+            <span className="text-primary-foreground/75">Help Adhya understand how you learn.</span>
+          </p>
+          <div role="progressbar" aria-label="Learning profile completed" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/15">
+            <div className="pn-bar h-full origin-left rounded-full bg-[hsl(var(--turmeric))]" style={{ transform: `scaleX(${pct / 100})` }} />
+          </div>
+        </div>
+        <Button asChild size="sm" className="pn-cta min-h-9 bg-[hsl(var(--turmeric))] font-semibold text-primary hover:bg-[hsl(var(--turmeric))]"><Link href={step.href} data-testid="link-nudge-profile">{step.inProgress ? 'Continue' : 'Start'}<ArrowRight aria-hidden className="pn-arrow ml-1.5 h-4 w-4" /></Link></Button>
       </section>
     );
   }

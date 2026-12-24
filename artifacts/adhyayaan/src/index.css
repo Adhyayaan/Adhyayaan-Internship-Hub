@@ -1477,3 +1477,14 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
 @keyframes nb-pulse{0%{box-shadow:0 0 0 0 hsl(var(--turmeric)/.6)}100%{box-shadow:0 0 0 12px hsl(var(--turmeric)/0)}}
 .nb-start{min-height:3.25rem;width:100%;max-width:20rem;margin-inline:auto;border-radius:9999px;font-size:1rem}
 @media (prefers-reduced-motion:reduce){.nb-miss{animation:none}.nb-progress span,.nb-tile,.nb-match{transition:none}}
+
+/* Today "Complete your profile" card: the ring and bar grow from zero to the real completion; the gold CTA glows and its arrow nudges on hover. */
+@keyframes pnRing{from{stroke-dashoffset:100}}
+@keyframes pnBar{from{transform:scaleX(0)}}
+.pn-ring{animation:pnRing 1s cubic-bezier(.2,.8,.2,1) .15s both}
+.pn-bar{animation:pnBar 1s cubic-bezier(.2,.8,.2,1) .15s both}
+.pn-cta{transition:box-shadow .25s ease}
+.pn-cta:hover,.pn-cta:focus-visible{box-shadow:0 0 0 3px hsl(var(--turmeric)/.25),0 4px 16px hsl(var(--turmeric)/.45)}
+.pn-arrow{transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.pn-cta:hover .pn-arrow,.pn-cta:focus-visible .pn-arrow{transform:translateX(3px)}
+@media (prefers-reduced-motion: reduce){.pn-ring,.pn-bar{animation:none}.pn-cta,.pn-arrow{transition:none}.pn-cta:hover .pn-arrow,.pn-cta:focus-visible .pn-arrow{transform:none}}
