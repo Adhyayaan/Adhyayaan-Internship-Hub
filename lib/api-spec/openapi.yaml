@@ -355,6 +355,34 @@ paths:
         "403": { description: Administrator access required }
         "404": { description: Enrolment not found }
         "409": { description: A guide is already assigned or no eligible guide is available }
+  /superadmin/ai-usage:
+    get:
+      operationId: getSuperadminAiUsage
+      parameters:
+        - { name: days, in: query, description: "Days to report, ending today (India time)", schema: { type: integer, enum: [7, 30, 90] } }
+      responses:
+        "200":
+          description: Text AI token usage by day, area, model and person
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuperadminAiUsage" }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
+  /superadmin/ai-usage/person:
+    get:
+      operationId: getSuperadminAiUsageUser
+      parameters:
+        - { name: userId, in: query, required: true, description: "An account id, or platform for calls no person asked for", schema: { type: string, minLength: 1, maxLength: 64 } }
+        - { name: days, in: query, schema: { type: integer, enum: [7, 30, 90] } }
+      responses:
+        "200":
+          description: One person's text AI token usage, with their most recent calls
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuperadminAiUsageUser" }
+        "400": { description: Not an account id }
+        "401": { description: Sign in first }
+        "403": { description: Superadmin access required }
   /superadmin/analytics:
     get:
       operationId: getSuperadminAnalytics
@@ -3797,6 +3825,94 @@ components:
         previousRole: { type: string, enum: [student, admin, guide, superadmin] }
         newRole: { type: string, enum: [student, admin, guide, superadmin] }
         createdAt: { type: string, format: date-time }
+    AiUsageTotals:
+      type: object
+      required: [calls, inputTokens, outputTokens]
+      properties:
+        calls: { type: integer }
+        inputTokens: { type: integer }
+        outputTokens: { type: integer }
+    AiUsageDay:
+      type: object
+      required: [day, calls, inputTokens, outputTokens]
+      properties:
+        day: { type: string, format: date, description: India date }
+        calls: { type: integer }
+        inputTokens: { type: integer }
+        outputTokens: { type: integer }
+    AiUsageArea:
+      type: object
+      required: [area, calls, inputTokens, outputTokens, people]
+      properties:
+        area: { type: string, description: "Feature key, e.g. mentor, study-teacher, jobhunt-notices" }
+        calls: { type: integer }
+        inputTokens: { type: integer }
+        outputTokens: { type: integer }
+        people: { type: integer, description: Distinct accounts that used it }
+    AiUsageModel:
+      type: object
+      required: [provider, model, calls, inputTokens, outputTokens]
+      properties:
+        provider: { type: string }
+        model: { type: string }
+        calls: { type: integer }
+        inputTokens: { type: integer }
+        outputTokens: { type: integer }
+    AiUsagePerson:
+      type: object
+      required: [userId, name, email, role, calls, inputTokens, outputTokens, topArea, lastUsedAt]
+      properties:
+        userId: { type: string, description: "The account id, or platform for calls no person asked for" }
+        name: { type: string, description: Empty when the account is gone }
+        email: { type: string }
+        role: { type: string }
+        calls: { type: integer }
+        inputTokens: { type: integer }
+        outputTokens: { type: integer }
+        topArea: { type: string, description: The area with the most tokens }
+        lastUsedAt: { type: string, format: date-time }
+    AiUsageCall:
+      type: object
+      required: [id, occurredAt, area, provider, model, inputTokens, outputTokens]
+      properties:
+        id: { type: string }
+        occurredAt: { type: string, format: date-time }
+        area: { type: string }
+        provider: { type: string }
+        model: { type: string }
+        inputTokens: { type: integer }
+        outputTokens: { type: integer }
+    SuperadminAiUsage:
+      type: object
+      required: [days, from, to, totals, previous, people, daily, areas, models, users]
+      properties:
+        days: { type: integer }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        totals: { $ref: "#/components/schemas/AiUsageTotals" }
+        previous: { $ref: "#/components/schemas/AiUsageTotals", description: The same number of days before this period }
+        people: { type: integer, description: Distinct accounts with any AI call in the period }
+        daily: { type: array, description: "Every day of the period, oldest first", items: { $ref: "#/components/schemas/AiUsageDay" } }
+        areas: { type: array, description: Most tokens first, items: { $ref: "#/components/schemas/AiUsageArea" } }
+        models: { type: array, description: Most tokens first, items: { $ref: "#/components/schemas/AiUsageModel" } }
+        users: { type: array, description: "The 200 heaviest users, most tokens first; platform calls are one row", items: { $ref: "#/components/schemas/AiUsagePerson" } }
+    SuperadminAiUsageUser:
+      type: object
+      required: [userId, name, email, role, college, days, from, to, totals, daily, areas, models, recent]
+      properties:
+        userId: { type: string }
+        name: { type: string, description: Empty when the account is gone or for platform calls }
+        email: { type: string }
+        role: { type: string }
+        college: { type: string }
+        days: { type: integer }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        totals: { $ref: "#/components/schemas/AiUsageTotals" }
+        daily: { type: array, items: { $ref: "#/components/schemas/AiUsageDay" } }
+        areas: { type: array, items: { $ref: "#/components/schemas/AiUsageArea" } }
+        models: { type: array, items: { $ref: "#/components/schemas/AiUsageModel" } }
+        recent: { type: array, description: "The 100 most recent calls in the period, newest first", items: { $ref: "#/components/schemas/AiUsageCall" } }
     SuperadminAnalytics:
       type: object
       required: [totalAccounts, studentCount, adminCount, guideCount, superadminCount, enrollmentCount, activeEnrollmentCount, completedEnrollmentCount, loggedPracticalHours, savedReportCount, adminReportViews, guideReportViews, courseTotals, recentRoleChanges, unassignedActiveEnrollmentCount, activeLearnersLast7Days, weeklyTrend]

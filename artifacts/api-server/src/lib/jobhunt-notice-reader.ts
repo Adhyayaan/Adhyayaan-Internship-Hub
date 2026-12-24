@@ -149,7 +149,7 @@ ${document.scannedPdf ? "The notice is a scanned PDF, attached as a file. Read i
       max_completion_tokens: 12_000,
       response_format: { type: "json_schema", json_schema: { name: "notice_facts", strict: true, schema: EXTRACTION_SCHEMA as unknown as Record<string, unknown> } },
       messages: [{ role: "system", content: INSTRUCTIONS }, { role: "user", content }],
-    }, { signal, timeout: 120_000 });
+    }, { signal, timeout: 120_000, usage: { area: "jobhunt-notices", userId: null } });
   } catch (error) {
     throw new ReaderError(`The AI service could not read the notice: ${error instanceof Error ? error.message : String(error)}`.slice(0, 400), true);
   }

@@ -29,7 +29,9 @@ async function mockGateway(t, reply) {
     return reply(call);
   });
   const { ai, BOOK_MODEL, textAiConfigured } = await import(`./openrouter.ts?${encodeURIComponent(t.name)}`);
-  return { create: ai.chat.completions.create, calls, BOOK_MODEL, textAiConfigured };
+  // Every call carries a usage tag; recording it is covered by ai-usage.test.mjs.
+  const create = (body, options = {}) => ai.chat.completions.create(body, { usage: { area: "mentor", userId: null }, ...options });
+  return { create, calls, BOOK_MODEL, textAiConfigured };
 }
 
 function claudeMessage(content, stopReason = "end_turn") {
@@ -163,7 +165,8 @@ test("a Claude stream completes and returns all text through the shared gateway"
   const { create, calls } = await mockGateway(t, () => sse([delta("Hello"), delta(" world"), { type: "message_stop" }]));
   const stream = await create({ ...prompt, stream: true });
   const output = [];
-  for await (const chunk of stream) output.push(chunk.choices[0].delta.content);
+  // The last chunk carries only the token usage, as OpenAI streams do with include_usage.
+  for await (const chunk of stream) output.push(chunk.choices[0]?.delta.content ?? "");
   assert.equal(output.join(""), "Hello world");
   assert.deepEqual(calls.map(({ host }) => host), [anthropic]);
 });

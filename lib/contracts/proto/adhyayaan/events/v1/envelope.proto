@@ -53,6 +53,7 @@ message EventEnvelope {
     ProjectSubmitted project_submitted = 80;
     MessageSent message_sent = 90;
     AiQuestionAsked ai_question_asked = 100;
+    AiUsageRecorded ai_usage_recorded = 101;
     JobhuntApplicationChanged jobhunt_application_changed = 110;
     JobhuntJobSaved jobhunt_job_saved = 111;
 

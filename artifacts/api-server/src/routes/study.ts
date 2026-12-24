@@ -112,7 +112,7 @@ router.post("/study/:courseId/teach", requireStudent, requireStudyAccess, aiLimi
           : `${plainLanguage} If helpful, use this teaching plan for the amount of guidance and type of example: ${JSON.stringify(signals?.teachingPlan ?? [])}. Grade only the current answer, not the profile. Use recent attempts and the current answer to choose the next task.` },
         { role: "user", content: answer },
       ],
-    }, { timeout: 90_000 });
+    }, { timeout: 90_000, usage: { area: "study-teacher", userId: req.learner!.id } });
     const content = completion.choices[0]?.message.content;
     if (!content) throw new Error("Empty teaching feedback.");
     const feedback = feedbackSchema.parse(JSON.parse(content));

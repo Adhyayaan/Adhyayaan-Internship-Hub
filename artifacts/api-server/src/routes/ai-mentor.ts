@@ -165,7 +165,7 @@ router.post("/ai/messages", requireStudent, aiLimit, oneAtATime, async (req, res
   const ask = await readAsk(req, res);
   if (!ask) return;
   try {
-    const completion = await ai.chat.completions.create(await promptFor(req, ask), { timeout: 90_000 });
+    const completion = await ai.chat.completions.create(await promptFor(req, ask), { timeout: 90_000, usage: { area: "mentor", userId: req.learner!.id } });
     const content = completion.choices[0]?.message.content;
     if (!content) throw new Error("AI returned no response.");
     res.json(await saveTurn(req, ask, content));
@@ -190,7 +190,7 @@ router.post("/ai/messages/stream", requireStudent, aiLimit, oneAtATime, async (r
   const line = (event: object) => res.write(`${JSON.stringify(event)}\n`);
   let content = "";
   try {
-    const stream = await ai.chat.completions.create({ ...(await promptFor(req, ask)), stream: true }, { timeout: 90_000, signal: abort.signal });
+    const stream = await ai.chat.completions.create({ ...(await promptFor(req, ask)), stream: true }, { timeout: 90_000, signal: abort.signal, usage: { area: "mentor", userId: req.learner!.id } });
     res.status(200);
     res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
     res.setHeader("X-Accel-Buffering", "no");

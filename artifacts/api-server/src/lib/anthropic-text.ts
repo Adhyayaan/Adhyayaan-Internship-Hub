@@ -141,9 +141,24 @@ export function anthropicCompletion(message: Anthropic.Message, format?: ChatCom
   };
 }
 
+/** Text deltas, then one last chunk with the message's token usage (in the OpenAI shape). */
 export async function* anthropicTextStream(events: AsyncIterable<Anthropic.RawMessageStreamEvent>) {
+  let model = "";
+  let inputTokens = 0;
+  let outputTokens = 0;
   for await (const event of events) {
-    if (event.type === "message_stop") return;
+    if (event.type === "message_start") {
+      const usage = event.message.usage;
+      model = event.message.model;
+      inputTokens = usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0);
+      outputTokens = usage.output_tokens;
+    }
+    // Cumulative for the message.
+    if (event.type === "message_delta") outputTokens = event.usage.output_tokens;
+    if (event.type === "message_stop") {
+      yield { choices: [], model, usage: { prompt_tokens: inputTokens, completion_tokens: outputTokens } };
+      return;
+    }
     if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
       yield { choices: [{ delta: { content: event.delta.text } }] };
     }

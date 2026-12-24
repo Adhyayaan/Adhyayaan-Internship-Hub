@@ -44,6 +44,7 @@ import SuperadminJobHuntSourcesPage from '@/pages/superadmin-jobhunt-sources';
 import SuperadminStudentsPage from '@/pages/superadmin-students';
 import SuperadminGuidesPage from '@/pages/superadmin-guides';
 import SuperadminReelsPage from '@/pages/superadmin-reels';
+import { SuperadminAiUsagePage, SuperadminAiUsagePersonPage } from '@/pages/superadmin-ai-usage';
 import { SuperadminCoursePage, SuperadminCoursesPage } from '@/pages/superadmin-courses';
 import ChangePasswordPage from '@/pages/change-password';
 import { MentorshipListPage } from '@/pages/mentorship';
@@ -178,6 +179,8 @@ function Router() {
           <Route path="/superadmin/guides" component={SuperadminGuidesPage} />
           <Route path="/superadmin/jobhunt/sources" component={SuperadminJobHuntSourcesPage} />
           <Route path="/superadmin/reels" component={SuperadminReelsPage} />
+          <Route path="/superadmin/ai-usage/:userId" component={SuperadminAiUsagePersonPage} />
+          <Route path="/superadmin/ai-usage" component={SuperadminAiUsagePage} />
           <Route path="/superadmin/jobhunt" component={SuperadminJobHuntPage} />
           <Route path="/superadmin" component={SuperadminPage} />
           <Route component={NotFound} />

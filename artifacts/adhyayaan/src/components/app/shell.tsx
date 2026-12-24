@@ -57,6 +57,7 @@ const SUPERADMIN_NAV = [
   { href: '/superadmin/reels', label: 'Reels', icon: Clapperboard },
   { href: '/superadmin/jobhunt', label: 'JobHunt catalogue', icon: BriefcaseBusiness },
   { href: '/superadmin/jobhunt/sources', label: 'JobHunt sources', icon: ShieldCheck },
+  { href: '/superadmin/ai-usage', label: 'AI usage', icon: Sparkles },
   { href: '/admin', label: 'Admin workspace', icon: ShieldCheck },
   { href: '/profile', label: 'Account', icon: UserRound },
 ];

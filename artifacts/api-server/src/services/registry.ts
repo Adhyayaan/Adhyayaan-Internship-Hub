@@ -65,6 +65,7 @@ export const ROUTE_OWNERS: Readonly<Record<string, ServiceName>> = {
   "/notifications": "communication",
 
   "/ai": "ai",
+  "/superadmin/ai-usage": "ai",
   "/adhya": "ai",
 
   "/jobhunt": "jobhunt",
@@ -83,7 +84,7 @@ export const SERVICE_ROUTERS: Readonly<Record<ServiceName, readonly RouterName[]
   learning: ["health", "assessment", "learning", "practice", "study", "adminEnrollments", "adminLearners", "superadminLearning", "guideLearning", "guideSupportReview", "guideReports"],
   projects: ["health", "projectWork"],
   communication: ["health", "mentorship", "supportGroups", "notifications"],
-  ai: ["health", "ai", "adhya", "speech", "live"],
+  ai: ["health", "ai", "adhya", "speech", "live", "superadminAiUsage"],
   jobhunt: ["health", "jobhuntProfile", "jobhuntJobs", "jobhuntApplications", "jobhuntExams", "jobhuntStudy", "superadminJobhunt", "superadminJobhuntSources"],
 };
 

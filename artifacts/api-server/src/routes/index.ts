@@ -31,6 +31,7 @@ import jobhuntApplicationsRouter from "./jobhunt-applications";
 import jobhuntExamsRouter from "./jobhunt-exams";
 import jobhuntStudyRouter from "./jobhunt-study";
 import adhyaRouter from "./adhya";
+import superadminAiUsageRouter from "./superadmin-ai-usage";
 import superadminJobhuntRouter from "./superadmin-jobhunt";
 import superadminJobhuntSourcesRouter from "./superadmin-jobhunt-sources";
 import notificationsRouter from "./notifications";
@@ -47,7 +48,7 @@ export const ROUTERS = {
   jobhuntProfile: jobhuntProfileRouter, jobhuntJobs: jobhuntJobsRouter, jobhuntApplications: jobhuntApplicationsRouter,
   jobhuntExams: jobhuntExamsRouter, jobhuntStudy: jobhuntStudyRouter, adhya: adhyaRouter, learning: learningRouter,
   ai: aiRouter, speech: speechRouter, live: liveRouter, study: studyRouter, studyBooks: studyBooksRouter,
-  studyMedia: studyMediaRouter, reels: reelsRouter, studyImages: studyImagesRouter,
+  studyMedia: studyMediaRouter, reels: reelsRouter, studyImages: studyImagesRouter, superadminAiUsage: superadminAiUsageRouter,
 } satisfies Record<string, IRouter>;
 export type RouterName = keyof typeof ROUTERS;
 
@@ -58,7 +59,7 @@ export const ASSESSMENT_PATHS = ["/dashboard", "/enrollments", "/logs", "/ai", "
 /** Mount order matters: each gate applies to every router mounted after it. */
 const ORDER: (RouterName | typeof PASSWORD_GATE | typeof ASSESSMENT_GATE)[] = [
   "health", "auth", PASSWORD_GATE, "assessment", "learningProfile", "profile", "adminLearners", "adminGuides", "adminEnrollments",
-  "superadminAccounts", "superadminLearning", "superadminJobhunt", "superadminJobhuntSources", "notifications", "guideLearning",
+  "superadminAccounts", "superadminLearning", "superadminJobhunt", "superadminJobhuntSources", "superadminAiUsage", "notifications", "guideLearning",
   "guideReports", "mentorship", "supportGroups", "guideSupportReview", "projectWork", ASSESSMENT_GATE,
   "jobhuntProfile", "jobhuntJobs", "jobhuntApplications", "jobhuntExams", "jobhuntStudy", "adhya", "courses", "learning", "ai", "practice",
   "speech", "live", "study", "studyBooks", "studyMedia", "reels", "studyImages",

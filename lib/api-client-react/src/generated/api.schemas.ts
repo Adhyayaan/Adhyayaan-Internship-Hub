@@ -1437,6 +1437,100 @@ export interface SuperadminRoleAuditEntry {
   createdAt: string;
 }
 
+export interface AiUsageTotals {
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export interface AiUsageDay {
+  /** India date */
+  day: string;
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export interface AiUsageArea {
+  /** Feature key, e.g. mentor, study-teacher, jobhunt-notices */
+  area: string;
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  /** Distinct accounts that used it */
+  people: number;
+}
+
+export interface AiUsageModel {
+  provider: string;
+  model: string;
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export interface AiUsagePerson {
+  /** The account id, or platform for calls no person asked for */
+  userId: string;
+  /** Empty when the account is gone */
+  name: string;
+  email: string;
+  role: string;
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  /** The area with the most tokens */
+  topArea: string;
+  lastUsedAt: string;
+}
+
+export interface AiUsageCall {
+  id: string;
+  occurredAt: string;
+  area: string;
+  provider: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export interface SuperadminAiUsage {
+  days: number;
+  from: string;
+  to: string;
+  totals: AiUsageTotals;
+  /** The same number of days before this period */
+  previous: AiUsageTotals;
+  /** Distinct accounts with any AI call in the period */
+  people: number;
+  /** Every day of the period, oldest first */
+  daily: AiUsageDay[];
+  /** Most tokens first */
+  areas: AiUsageArea[];
+  /** Most tokens first */
+  models: AiUsageModel[];
+  /** The 200 heaviest users, most tokens first; platform calls are one row */
+  users: AiUsagePerson[];
+}
+
+export interface SuperadminAiUsageUser {
+  userId: string;
+  /** Empty when the account is gone or for platform calls */
+  name: string;
+  email: string;
+  role: string;
+  college: string;
+  days: number;
+  from: string;
+  to: string;
+  totals: AiUsageTotals;
+  daily: AiUsageDay[];
+  areas: AiUsageArea[];
+  models: AiUsageModel[];
+  /** The 100 most recent calls in the period, newest first */
+  recent: AiUsageCall[];
+}
+
 export interface SuperadminAnalytics {
   totalAccounts: number;
   studentCount: number;
@@ -5640,6 +5734,41 @@ export type ListAdminLearnersDir = typeof ListAdminLearnersDir[keyof typeof List
 export const ListAdminLearnersDir = {
   asc: 'asc',
   desc: 'desc',
+} as const;
+
+export type GetSuperadminAiUsageParams = {
+/**
+ * Days to report, ending today (India time)
+ */
+days?: GetSuperadminAiUsageDays;
+};
+
+export type GetSuperadminAiUsageDays = typeof GetSuperadminAiUsageDays[keyof typeof GetSuperadminAiUsageDays];
+
+
+export const GetSuperadminAiUsageDays = {
+  NUMBER_7: 7,
+  NUMBER_30: 30,
+  NUMBER_90: 90,
+} as const;
+
+export type GetSuperadminAiUsageUserParams = {
+/**
+ * An account id, or platform for calls no person asked for
+ * @minLength 1
+ * @maxLength 64
+ */
+userId: string;
+days?: GetSuperadminAiUsageUserDays;
+};
+
+export type GetSuperadminAiUsageUserDays = typeof GetSuperadminAiUsageUserDays[keyof typeof GetSuperadminAiUsageUserDays];
+
+
+export const GetSuperadminAiUsageUserDays = {
+  NUMBER_7: 7,
+  NUMBER_30: 30,
+  NUMBER_90: 90,
 } as const;
 
 export type ListSuperadminEnrollmentsParams = {

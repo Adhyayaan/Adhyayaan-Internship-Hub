@@ -128,7 +128,7 @@ export async function runAdhyaAgent(input: AgentRequest): Promise<AgentReply> {
       tools: AGENT_TOOLS,
       tool_choice: last ? { type: "function", function: { name: "respond" } } : "required",
       parallel_tool_calls: true,
-    }, { timeout: 60_000 });
+    }, { timeout: 60_000, usage: { area: "adhya", userId: input.userId } });
     const message = completion.choices[0]?.message;
     if (!message) throw new Error("The agent returned no message.");
     const calls = (message.tool_calls ?? []).filter((call) => call.type === "function");

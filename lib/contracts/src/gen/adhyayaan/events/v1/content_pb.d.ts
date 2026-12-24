@@ -212,6 +212,47 @@ export declare type AiQuestionAsked = Message<"adhyayaan.events.v1.AiQuestionAsk
 export declare const AiQuestionAskedSchema: GenMessage<AiQuestionAsked>;
 
 /**
+ * ai.usage_recorded: the tokens one text AI call used, never the prompt or the answer.
+ * Emitted by whichever service made the call; the learner (if any) is the envelope's learner_id.
+ *
+ * @generated from message adhyayaan.events.v1.AiUsageRecorded
+ */
+export declare type AiUsageRecorded = Message<"adhyayaan.events.v1.AiUsageRecorded"> & {
+  /**
+   * Platform feature that made the call, e.g. "mentor", "study-teacher", "jobhunt-notices".
+   *
+   * @generated from field: string area = 1;
+   */
+  area: string;
+
+  /**
+   * @generated from field: string provider = 2;
+   */
+  provider: string;
+
+  /**
+   * @generated from field: string model = 3;
+   */
+  model: string;
+
+  /**
+   * @generated from field: uint32 input_tokens = 4;
+   */
+  inputTokens: number;
+
+  /**
+   * @generated from field: uint32 output_tokens = 5;
+   */
+  outputTokens: number;
+};
+
+/**
+ * Describes the message adhyayaan.events.v1.AiUsageRecorded.
+ * Use `create(AiUsageRecordedSchema)` to create a new message.
+ */
+export declare const AiUsageRecordedSchema: GenMessage<AiUsageRecorded>;
+
+/**
  * jobhunt.application_changed
  *
  * @generated from message adhyayaan.events.v1.JobhuntApplicationChanged

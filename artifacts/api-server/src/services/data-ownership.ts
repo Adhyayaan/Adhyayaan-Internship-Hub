@@ -39,7 +39,7 @@ export const TABLE_OWNERS: Readonly<Record<ServiceName | "platform", readonly st
     "learning_support_group_attachments", "user_notifications", "user_notification_preferences",
     "communication_learner_directory", "communication_enrollment_directory", "communication_mentorship_rooms",
   ],
-  ai: ["learning_ai_conversations", "learning_ai_messages", "conversations", "messages"],
+  ai: ["learning_ai_conversations", "learning_ai_messages", "conversations", "messages", "ai_usage"],
   jobhunt: [
     "jobhunt_career_profiles", "jobhunt_qualifications", "jobhunt_career_preferences", "jobhunt_examinations", "jobhunt_sources",
     "jobhunt_notices", "jobhunt_posts", "jobhunt_notice_readings", "jobhunt_notice_syllabi", "jobhunt_saved_jobs",

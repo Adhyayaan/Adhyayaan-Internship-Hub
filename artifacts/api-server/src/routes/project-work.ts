@@ -242,6 +242,7 @@ async function runEvaluation(submissionId: string, logError: (error: unknown) =>
     const files = await db.select().from(guideProjectSubmissionFiles)
       .where(eq(guideProjectSubmissionFiles.submissionId, submissionId));
     const evaluation = await evaluateProjectSubmission({
+      learnerId: row.target.userId,
       assignment: row.assignment,
       submission: row.submission,
       files,
@@ -361,7 +362,7 @@ router.post("/guide/projects/generate", requireGuide, aiLimit, oneAtATime, async
           }),
         },
       ],
-    }, { timeout: 90_000 });
+    }, { timeout: 90_000, usage: { area: "project-brief", userId: req.learner!.id } });
     const content = response.choices[0]?.message.content;
     if (!content) throw new Error("The project brief generator returned an empty result.");
     const generated = JSON.parse(content) as {

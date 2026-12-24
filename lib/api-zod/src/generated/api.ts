@@ -1040,6 +1040,114 @@ export const AssignAdminGuideResponse = zod.object({
 })
 
 
+export const GetSuperadminAiUsageQueryParams = zod.object({
+  "days": zod.union([zod.literal(7),zod.literal(30),zod.literal(90)]).optional().describe('Days to report, ending today (India time)')
+})
+
+export const GetSuperadminAiUsageResponse = zod.object({
+  "days": zod.number().int(),
+  "from": zod.coerce.date(),
+  "to": zod.coerce.date(),
+  "totals": zod.object({
+  "calls": zod.number().int(),
+  "inputTokens": zod.number().int(),
+  "outputTokens": zod.number().int()
+}),
+  "previous": zod.object({
+  "calls": zod.number().int(),
+  "inputTokens": zod.number().int(),
+  "outputTokens": zod.number().int()
+}).describe('The same number of days before this period'),
+  "people": zod.number().int().describe('Distinct accounts with any AI call in the period'),
+  "daily": zod.array(zod.object({
+  "day": zod.coerce.date().describe('India date'),
+  "calls": zod.number().int(),
+  "inputTokens": zod.number().int(),
+  "outputTokens": zod.number().int()
+})).describe('Every day of the period, oldest first'),
+  "areas": zod.array(zod.object({
+  "area": zod.string().describe('Feature key, e.g. mentor, study-teacher, jobhunt-notices'),
+  "calls": zod.number().int(),
+  "inputTokens": zod.number().int(),
+  "outputTokens": zod.number().int(),
+  "people": zod.number().int().describe('Distinct accounts that used it')
+})).describe('Most tokens first'),
+  "models": zod.array(zod.object({
+  "provider": zod.string(),
+  "model": zod.string(),
+  "calls": zod.number().int(),
+  "inputTokens": zod.number().int(),
+  "outputTokens": zod.number().int()
+})).describe('Most tokens first'),
+  "users": zod.array(zod.object({
+  "userId": zod.string().describe('The account id, or platform for calls no person asked for'),
+  "name": zod.string().describe('Empty when the account is gone'),
+  "email": zod.string(),
+  "role": zod.string(),
+  "calls": zod.number().int(),
+  "inputTokens": zod.number().int(),
+  "outputTokens": zod.number().int(),
+  "topArea": zod.string().describe('The area with the most tokens'),
+  "lastUsedAt": zod.coerce.date()
+})).describe('The 200 heaviest users, most tokens first; platform calls are one row')
+})
+
+
+export const getSuperadminAiUsageUserQueryUserIdMax = 64;
+
+
+
+export const GetSuperadminAiUsageUserQueryParams = zod.object({
+  "userId": zod.coerce.string().min(1).max(getSuperadminAiUsageUserQueryUserIdMax).describe('An account id, or platform for calls no person asked for'),
+  "days": zod.union([zod.literal(7),zod.literal(30),zod.literal(90)]).optional()
+})
+
+export const GetSuperadminAiUsageUserResponse = zod.object({
+  "userId": zod.string(),
+  "name": zod.string().describe('Empty when the account is gone or for platform calls'),
+  "email": zod.string(),
+  "role": zod.string(),
+  "college": zod.string(),
+  "days": zod.number().int(),
+  "from": zod.coerce.date(),
+  "to": zod.coerce.date(),
+  "totals": zod.object({
+  "calls": zod.number().int(),
+  "inputTokens": zod.number().int(),
+  "outputTokens": zod.number().int()
+}),
+  "daily": zod.array(zod.object({
+  "day": zod.coerce.date().describe('India date'),
+  "calls": zod.number().int(),
+  "inputTokens": zod.number().int(),
+  "outputTokens": zod.number().int()
+})),
+  "areas": zod.array(zod.object({
+  "area": zod.string().describe('Feature key, e.g. mentor, study-teacher, jobhunt-notices'),
+  "calls": zod.number().int(),
+  "inputTokens": zod.number().int(),
+  "outputTokens": zod.number().int(),
+  "people": zod.number().int().describe('Distinct accounts that used it')
+})),
+  "models": zod.array(zod.object({
+  "provider": zod.string(),
+  "model": zod.string(),
+  "calls": zod.number().int(),
+  "inputTokens": zod.number().int(),
+  "outputTokens": zod.number().int()
+})),
+  "recent": zod.array(zod.object({
+  "id": zod.string(),
+  "occurredAt": zod.coerce.date(),
+  "area": zod.string(),
+  "provider": zod.string(),
+  "model": zod.string(),
+  "inputTokens": zod.number().int(),
+  "outputTokens": zod.number().int()
+})).describe('The 100 most recent calls in the period, newest first')
+})
+
+
 export const GetSuperadminAnalyticsResponse = zod.object({
   "totalAccounts": zod.number().int(),
   "studentCount": zod.number().int(),

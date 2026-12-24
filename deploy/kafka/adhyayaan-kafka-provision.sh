@@ -69,6 +69,8 @@ jobhunt-erasure.retry.v1 6 604800000
 jobhunt-erasure.dlq.v1 6 7776000000
 identity-erasure.retry.v1 6 604800000
 identity-erasure.dlq.v1 6 7776000000
+ai-usage.retry.v1 6 604800000
+ai-usage.dlq.v1 6 7776000000
 identity-assessments.retry.v1 6 604800000
 identity-assessments.dlq.v1 6 7776000000
 TOPICS
@@ -195,6 +197,15 @@ TOPIC ai-erasure.retry.v1 ai_service Read,Write,Describe
 TOPIC ai-erasure.dlq.v1 ai_service Write,Describe
 GROUP ai-erasure ai_service Read,Describe
 GROUP ai-erasure.retry ai_service Read,Describe
+TOPIC ai.events.v1 ai_service Read,Describe
+TOPIC learning.events.v1 ai_service Read,Describe
+TOPIC projects.events.v1 ai_service Read,Describe
+TOPIC jobhunt.events.v1 ai_service Read,Describe
+TOPIC courses.events.v1 ai_service Read,Describe
+TOPIC ai-usage.retry.v1 ai_service Read,Write,Describe
+TOPIC ai-usage.dlq.v1 ai_service Write,Describe
+GROUP ai-usage ai_service Read,Describe
+GROUP ai-usage.retry ai_service Read,Describe
 CLUSTER kafka-cluster jobhunt_service IdempotentWrite
 TOPIC jobhunt.events.v1 jobhunt_service Write,Describe
 TOPIC identity.events.v1 jobhunt_service Read,Describe

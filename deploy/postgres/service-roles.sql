@@ -98,8 +98,8 @@ DO $$ BEGIN CREATE ROLE adhyayaan_ai_owner NOLOGIN; EXCEPTION WHEN duplicate_obj
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM adhyayaan_ai;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM adhyayaan_ai;
 GRANT USAGE ON SCHEMA public TO adhyayaan_ai;
-DO $$ BEGIN IF NOT pg_temp.adhyayaan_moved('ai') THEN GRANT SELECT, INSERT, UPDATE, DELETE ON "learning_ai_conversations", "learning_ai_messages", "conversations", "messages", "event_outbox", "event_processed", "event_parked_keys", "erased_subjects", "service_rate_limits", "mail_quota_days", "ai_active_requests", "storage_deletions" TO adhyayaan_ai; END IF; END $$;
-DO $$ DECLARE seq text; BEGIN IF pg_temp.adhyayaan_moved('ai') THEN RETURN; END IF; FOR seq IN SELECT pg_get_serial_sequence(format('%I', c.relname), a.attname) FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid WHERE c.relnamespace = 'public'::regnamespace AND c.relname = ANY (ARRAY['learning_ai_conversations', 'learning_ai_messages', 'conversations', 'messages', 'event_outbox', 'event_processed', 'event_parked_keys', 'erased_subjects', 'service_rate_limits', 'mail_quota_days', 'ai_active_requests', 'storage_deletions']) AND a.attnum > 0 AND NOT a.attisdropped AND pg_get_serial_sequence(format('%I', c.relname), a.attname) IS NOT NULL LOOP EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE %s TO adhyayaan_ai', seq); END LOOP; END $$;
+DO $$ BEGIN IF NOT pg_temp.adhyayaan_moved('ai') THEN GRANT SELECT, INSERT, UPDATE, DELETE ON "learning_ai_conversations", "learning_ai_messages", "conversations", "messages", "ai_usage", "event_outbox", "event_processed", "event_parked_keys", "erased_subjects", "service_rate_limits", "mail_quota_days", "ai_active_requests", "storage_deletions" TO adhyayaan_ai; END IF; END $$;
+DO $$ DECLARE seq text; BEGIN IF pg_temp.adhyayaan_moved('ai') THEN RETURN; END IF; FOR seq IN SELECT pg_get_serial_sequence(format('%I', c.relname), a.attname) FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid WHERE c.relnamespace = 'public'::regnamespace AND c.relname = ANY (ARRAY['learning_ai_conversations', 'learning_ai_messages', 'conversations', 'messages', 'ai_usage', 'event_outbox', 'event_processed', 'event_parked_keys', 'erased_subjects', 'service_rate_limits', 'mail_quota_days', 'ai_active_requests', 'storage_deletions']) AND a.attnum > 0 AND NOT a.attisdropped AND pg_get_serial_sequence(format('%I', c.relname), a.attname) IS NOT NULL LOOP EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE %s TO adhyayaan_ai', seq); END LOOP; END $$;
 GRANT adhyayaan_ai TO adhyayaan_monolith;
 
 -- jobhunt
@@ -186,7 +186,7 @@ CREATE POLICY adhyayaan_projects_rows ON "event_processed" TO adhyayaan_projects
 DROP POLICY IF EXISTS adhyayaan_communication_rows ON "event_processed";
 CREATE POLICY adhyayaan_communication_rows ON "event_processed" TO adhyayaan_communication USING (consumer = ANY (ARRAY['notifications', 'notifications.retry', 'communication-directory', 'communication-directory.retry', 'communication-erasure', 'communication-erasure.retry']::text[])) WITH CHECK (consumer = ANY (ARRAY['notifications', 'notifications.retry', 'communication-directory', 'communication-directory.retry', 'communication-erasure', 'communication-erasure.retry']::text[]));
 DROP POLICY IF EXISTS adhyayaan_ai_rows ON "event_processed";
-CREATE POLICY adhyayaan_ai_rows ON "event_processed" TO adhyayaan_ai USING (consumer = ANY (ARRAY['ai-erasure', 'ai-erasure.retry']::text[])) WITH CHECK (consumer = ANY (ARRAY['ai-erasure', 'ai-erasure.retry']::text[]));
+CREATE POLICY adhyayaan_ai_rows ON "event_processed" TO adhyayaan_ai USING (consumer = ANY (ARRAY['ai-erasure', 'ai-erasure.retry', 'ai-usage', 'ai-usage.retry']::text[])) WITH CHECK (consumer = ANY (ARRAY['ai-erasure', 'ai-erasure.retry', 'ai-usage', 'ai-usage.retry']::text[]));
 DROP POLICY IF EXISTS adhyayaan_jobhunt_rows ON "event_processed";
 CREATE POLICY adhyayaan_jobhunt_rows ON "event_processed" TO adhyayaan_jobhunt USING (consumer = ANY (ARRAY['jobhunt-erasure', 'jobhunt-erasure.retry']::text[])) WITH CHECK (consumer = ANY (ARRAY['jobhunt-erasure', 'jobhunt-erasure.retry']::text[]));
 ALTER TABLE "event_parked_keys" ENABLE ROW LEVEL SECURITY;
@@ -205,7 +205,7 @@ CREATE POLICY adhyayaan_projects_rows ON "event_parked_keys" TO adhyayaan_projec
 DROP POLICY IF EXISTS adhyayaan_communication_rows ON "event_parked_keys";
 CREATE POLICY adhyayaan_communication_rows ON "event_parked_keys" TO adhyayaan_communication USING (consumer = ANY (ARRAY['notifications', 'notifications.retry', 'communication-directory', 'communication-directory.retry', 'communication-erasure', 'communication-erasure.retry']::text[])) WITH CHECK (consumer = ANY (ARRAY['notifications', 'notifications.retry', 'communication-directory', 'communication-directory.retry', 'communication-erasure', 'communication-erasure.retry']::text[]));
 DROP POLICY IF EXISTS adhyayaan_ai_rows ON "event_parked_keys";
-CREATE POLICY adhyayaan_ai_rows ON "event_parked_keys" TO adhyayaan_ai USING (consumer = ANY (ARRAY['ai-erasure', 'ai-erasure.retry']::text[])) WITH CHECK (consumer = ANY (ARRAY['ai-erasure', 'ai-erasure.retry']::text[]));
+CREATE POLICY adhyayaan_ai_rows ON "event_parked_keys" TO adhyayaan_ai USING (consumer = ANY (ARRAY['ai-erasure', 'ai-erasure.retry', 'ai-usage', 'ai-usage.retry']::text[])) WITH CHECK (consumer = ANY (ARRAY['ai-erasure', 'ai-erasure.retry', 'ai-usage', 'ai-usage.retry']::text[]));
 DROP POLICY IF EXISTS adhyayaan_jobhunt_rows ON "event_parked_keys";
 CREATE POLICY adhyayaan_jobhunt_rows ON "event_parked_keys" TO adhyayaan_jobhunt USING (consumer = ANY (ARRAY['jobhunt-erasure', 'jobhunt-erasure.retry']::text[])) WITH CHECK (consumer = ANY (ARRAY['jobhunt-erasure', 'jobhunt-erasure.retry']::text[]));
 COMMIT;

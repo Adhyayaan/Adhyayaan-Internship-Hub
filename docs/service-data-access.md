@@ -15,7 +15,7 @@ A router file shared by two services counts for both, so this over-states some a
 | learning | 12 | none |
 | projects | 6 | none |
 | communication | 22 | none |
-| ai | 2 | none |
+| ai | 3 | none |
 | jobhunt | 12 | none |
 
-Totals: 93 tables, 0 cross-service table uses.
+Totals: 94 tables, 0 cross-service table uses.

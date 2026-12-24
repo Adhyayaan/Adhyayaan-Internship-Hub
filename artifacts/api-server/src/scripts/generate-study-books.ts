@@ -501,7 +501,7 @@ async function generateJson(prompt: string, name: string) {
           { role: "system", content: "Return valid JSON only. Do not use markdown fences. Do not invent accreditation, field data, institutional approval, legal advice, diagnoses, or guarantees. Follow the output shape exactly." },
           { role: "user", content: prompt },
         ],
-      }, { timeout: 180_000 });
+      }, { timeout: 180_000, usage: { area: "study-book-generation", userId: null } });
       const content = response.choices[0]?.message.content;
       if (!content) {
         const choice = response.choices[0];

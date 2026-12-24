@@ -75,6 +75,8 @@ import type {
   EnrollmentUpdate,
   GetGuideDashboardParams,
   GetGuideSupportReviewParams,
+  GetSuperadminAiUsageParams,
+  GetSuperadminAiUsageUserParams,
   GetSuperadminReelAnalyticsParams,
   GoogleAccount,
   GuideDashboard,
@@ -207,6 +209,8 @@ import type {
   Success,
   SuperadminAccount,
   SuperadminAccountDirectory,
+  SuperadminAiUsage,
+  SuperadminAiUsageUser,
   SuperadminAnalytics,
   SuperadminGuideDirectory,
   SuperadminGuideInput,
@@ -2211,6 +2215,210 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getAssignAdminGuideMutationOptions(options), queryClient);
     }
+
+export const getGetSuperadminAiUsageUrl = (params?: GetSuperadminAiUsageParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/superadmin/ai-usage?${stringifiedParams}` : `/api/superadmin/ai-usage`
+}
+
+export const getSuperadminAiUsage = async (params?: GetSuperadminAiUsageParams, options?: Parameters<typeof customFetch>[1]): Promise<SuperadminAiUsage> => {
+
+  return customFetch<SuperadminAiUsage>(getGetSuperadminAiUsageUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSuperadminAiUsageQueryKey = (params?: GetSuperadminAiUsageParams,) => {
+    return [
+    `/api/superadmin/ai-usage`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetSuperadminAiUsageQueryOptions = <TData = Awaited<ReturnType<typeof getSuperadminAiUsage>>, TError = ErrorType<void>>(params?: GetSuperadminAiUsageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSuperadminAiUsage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSuperadminAiUsageQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSuperadminAiUsage>>> = ({ signal }) => getSuperadminAiUsage(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSuperadminAiUsage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSuperadminAiUsageQueryResult = NonNullable<Awaited<ReturnType<typeof getSuperadminAiUsage>>>
+export type GetSuperadminAiUsageQueryError = ErrorType<void>
+
+
+export function useGetSuperadminAiUsage<TData = Awaited<ReturnType<typeof getSuperadminAiUsage>>, TError = ErrorType<void>>(
+ params: undefined |  GetSuperadminAiUsageParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSuperadminAiUsage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSuperadminAiUsage>>,
+          TError,
+          Awaited<ReturnType<typeof getSuperadminAiUsage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSuperadminAiUsage<TData = Awaited<ReturnType<typeof getSuperadminAiUsage>>, TError = ErrorType<void>>(
+ params?: GetSuperadminAiUsageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSuperadminAiUsage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSuperadminAiUsage>>,
+          TError,
+          Awaited<ReturnType<typeof getSuperadminAiUsage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSuperadminAiUsage<TData = Awaited<ReturnType<typeof getSuperadminAiUsage>>, TError = ErrorType<void>>(
+ params?: GetSuperadminAiUsageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSuperadminAiUsage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetSuperadminAiUsage<TData = Awaited<ReturnType<typeof getSuperadminAiUsage>>, TError = ErrorType<void>>(
+ params?: GetSuperadminAiUsageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSuperadminAiUsage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSuperadminAiUsageQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetSuperadminAiUsageUserUrl = (params: GetSuperadminAiUsageUserParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/superadmin/ai-usage/person?${stringifiedParams}` : `/api/superadmin/ai-usage/person`
+}
+
+export const getSuperadminAiUsageUser = async (params: GetSuperadminAiUsageUserParams, options?: Parameters<typeof customFetch>[1]): Promise<SuperadminAiUsageUser> => {
+
+  return customFetch<SuperadminAiUsageUser>(getGetSuperadminAiUsageUserUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSuperadminAiUsageUserQueryKey = (params?: GetSuperadminAiUsageUserParams,) => {
+    return [
+    `/api/superadmin/ai-usage/person`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetSuperadminAiUsageUserQueryOptions = <TData = Awaited<ReturnType<typeof getSuperadminAiUsageUser>>, TError = ErrorType<void>>(params: GetSuperadminAiUsageUserParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSuperadminAiUsageUser>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSuperadminAiUsageUserQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSuperadminAiUsageUser>>> = ({ signal }) => getSuperadminAiUsageUser(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSuperadminAiUsageUser>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSuperadminAiUsageUserQueryResult = NonNullable<Awaited<ReturnType<typeof getSuperadminAiUsageUser>>>
+export type GetSuperadminAiUsageUserQueryError = ErrorType<void>
+
+
+export function useGetSuperadminAiUsageUser<TData = Awaited<ReturnType<typeof getSuperadminAiUsageUser>>, TError = ErrorType<void>>(
+ params: GetSuperadminAiUsageUserParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSuperadminAiUsageUser>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSuperadminAiUsageUser>>,
+          TError,
+          Awaited<ReturnType<typeof getSuperadminAiUsageUser>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSuperadminAiUsageUser<TData = Awaited<ReturnType<typeof getSuperadminAiUsageUser>>, TError = ErrorType<void>>(
+ params: GetSuperadminAiUsageUserParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSuperadminAiUsageUser>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSuperadminAiUsageUser>>,
+          TError,
+          Awaited<ReturnType<typeof getSuperadminAiUsageUser>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSuperadminAiUsageUser<TData = Awaited<ReturnType<typeof getSuperadminAiUsageUser>>, TError = ErrorType<void>>(
+ params: GetSuperadminAiUsageUserParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSuperadminAiUsageUser>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetSuperadminAiUsageUser<TData = Awaited<ReturnType<typeof getSuperadminAiUsageUser>>, TError = ErrorType<void>>(
+ params: GetSuperadminAiUsageUserParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSuperadminAiUsageUser>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSuperadminAiUsageUserQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetSuperadminAnalyticsUrl = () => {
 
