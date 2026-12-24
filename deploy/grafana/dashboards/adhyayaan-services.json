@@ -1,0 +1,175 @@
+{
+  "uid": "adhyayaan-services",
+  "title": "Adhyayaan services",
+  "description": "Health and traffic of the gateway, the 8 services and the JobHunt worker, from their traces in Tempo (TraceQL metrics). Counts are of sampled traces: real traffic is about count / OTEL_TRACES_SAMPLER_ARG.",
+  "tags": ["adhyayaan", "production"],
+  "editable": true,
+  "schemaVersion": 41,
+  "version": 1,
+  "refresh": "1m",
+  "time": { "from": "now-3h", "to": "now" },
+  "timepicker": { "refresh_intervals": ["30s", "1m", "5m", "15m"] },
+  "templating": {
+    "list": [
+      {
+        "name": "service",
+        "label": "Process",
+        "type": "custom",
+        "query": "adhyayaan-gateway,adhyayaan-courses,adhyayaan-profile,adhyayaan-reels,adhyayaan-learning,adhyayaan-projects,adhyayaan-communication,adhyayaan-ai,adhyayaan-jobhunt,adhyayaan-jobhunt-worker",
+        "multi": true,
+        "includeAll": true,
+        "current": { "text": ["All"], "value": ["$__all"] },
+        "hide": 2
+      }
+    ]
+  },
+  "panels": [
+    { "type": "row", "title": "Health (last 10 minutes)", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }, "collapsed": false, "panels": [] },
+    {
+      "type": "stat",
+      "title": "$service",
+      "description": "UP when the process sent any span in the last 10 minutes. Every process polls its database and outbox, so a running process always sends spans; DOWN means it stopped or cannot reach the collector.",
+      "repeat": "service",
+      "repeatDirection": "h",
+      "maxPerRow": 5,
+      "timeFrom": "10m",
+      "hideTimeOverride": true,
+      "gridPos": { "h": 4, "w": 24, "x": 0, "y": 1 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "tempo", "uid": "tempo" }, "queryType": "traceql", "metricsQueryType": "instant", "query": "{resource.service.name=\"$service\"} | count_over_time()" }
+      ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "background", "graphMode": "none", "textMode": "value", "justifyMode": "center" },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "DOWN",
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 1 } ] },
+          "mappings": [
+            { "type": "special", "options": { "match": "null+nan", "result": { "text": "DOWN", "color": "red" } } },
+            { "type": "range", "options": { "from": 0, "to": 0.5, "result": { "text": "DOWN", "color": "red" } } },
+            { "type": "range", "options": { "from": 0.5, "to": null, "result": { "text": "UP", "color": "green" } } }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    { "type": "row", "title": "Requests", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 }, "collapsed": false, "panels": [] },
+    {
+      "type": "timeseries",
+      "title": "REST requests per second, by service",
+      "description": "Incoming HTTP requests each process served (the gateway's are the public ones; a service's are the ones the gateway forwarded). Sampled.",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 6 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "tempo", "uid": "tempo" }, "queryType": "traceql", "metricsQueryType": "range", "query": "{kind=server && span.http.request.method != nil} | rate() by (resource.service.name)" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 10, "spanNulls": false } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "calcs": ["mean", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    {
+      "type": "bargauge",
+      "title": "Requests handled in the selected range, by service",
+      "description": "REST requests plus gRPC calls each process served. Sampled.",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 6 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "tempo", "uid": "tempo" }, "queryType": "traceql", "metricsQueryType": "instant", "query": "{kind=server} | count_over_time() by (resource.service.name)" }
+      ],
+      "options": { "orientation": "horizontal", "displayMode": "basic", "showUnfilled": true, "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "fieldConfig": { "defaults": { "unit": "short", "decimals": 0, "min": 0, "color": { "mode": "continuous-BlPu" } }, "overrides": [] }
+    },
+    {
+      "type": "timeseries",
+      "title": "gRPC calls per second, by service and method",
+      "description": "Calls between services (server side). Sampled.",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 15 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "tempo", "uid": "tempo" }, "queryType": "traceql", "metricsQueryType": "range", "query": "{kind=server && span.rpc.method != nil} | rate() by (resource.service.name, span.rpc.method)" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "calcs": ["mean", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    {
+      "type": "timeseries",
+      "title": "p95 response time, by service",
+      "description": "95th percentile duration of the requests and calls each process served.",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 15 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "tempo", "uid": "tempo" }, "queryType": "traceql", "metricsQueryType": "range", "query": "{kind=server} | quantile_over_time(duration, .95) by (resource.service.name)" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s", "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 0 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "calcs": ["mean", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    { "type": "row", "title": "Errors", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 24 }, "collapsed": false, "panels": [] },
+    {
+      "type": "timeseries",
+      "title": "HTTP 4xx and 5xx per second, by service and status",
+      "description": "401 is normal (signed-out visitors); watch 5xx. Sampled.",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 25 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "tempo", "uid": "tempo" }, "queryType": "traceql", "metricsQueryType": "range", "query": "{kind=server && span.http.response.status_code >= 400} | rate() by (resource.service.name, span.http.response.status_code)" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "custom": { "drawStyle": "bars", "fillOpacity": 60, "stacking": { "mode": "normal" } } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "calcs": ["sum"] }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    {
+      "type": "timeseries",
+      "title": "Failed operations per second, by service",
+      "description": "Spans with error status: 5xx responses, failed gRPC calls, database and Redis errors. Sampled.",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 25 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "tempo", "uid": "tempo" }, "queryType": "traceql", "metricsQueryType": "range", "query": "{status=error} | rate() by (resource.service.name, name)" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops", "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "bars", "fillOpacity": 60, "stacking": { "mode": "normal" } } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "calcs": ["sum"] }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    {
+      "type": "table",
+      "title": "Recent failed traces",
+      "description": "Open a trace to see which service and step failed.",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 34 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "tempo", "uid": "tempo" }, "queryType": "traceql", "tableType": "traces", "limit": 20, "query": "{status=error}" }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Slow requests (over 1 second)",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 34 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "tempo", "uid": "tempo" }, "queryType": "traceql", "tableType": "traces", "limit": 20, "query": "{kind=server && duration > 1s}" }
+      ]
+    },
+    { "type": "row", "title": "Database", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 43 }, "collapsed": false, "panels": [] },
+    {
+      "type": "timeseries",
+      "title": "Postgres queries per second, by service",
+      "description": "Each service queries only its own database. Sampled.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 44 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "tempo", "uid": "tempo" }, "queryType": "traceql", "metricsQueryType": "range", "query": "{span.db.system.name != nil && name =~ \"pg.query.*\"} | rate() by (resource.service.name)" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops", "custom": { "drawStyle": "line", "lineWidth": 1, "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "calcs": ["mean"] }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    {
+      "type": "timeseries",
+      "title": "p95 Postgres query time, by service",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 44 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "tempo", "uid": "tempo" }, "queryType": "traceql", "metricsQueryType": "range", "query": "{span.db.system.name != nil && name =~ \"pg.query.*\"} | quantile_over_time(duration, .95) by (resource.service.name)" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s", "custom": { "drawStyle": "line", "lineWidth": 1, "fillOpacity": 0 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "calcs": ["mean", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    }
+  ]
+}

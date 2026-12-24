@@ -143,6 +143,8 @@ sudo nginx -t && sudo systemctl reload nginx
 sudo -iu deploy /etc/apps/Adhyayaan-Production/scripts/deploy-production.sh <approved 40-character sha>
 ```
 
+For later releases, `/etc/apps/Adhyayaan-Production/deploy.sh` (run as the deploy user) fetches `main` and runs the same script on its latest commit; it does nothing if that commit is already live, unless given `--force`.
+
 It runs these steps, stopping at the first failure:
 1. Checks out the commit, installs dependencies and builds the web app and the API.
 2. **Refuses if any migration is pending.** It never changes a schema.

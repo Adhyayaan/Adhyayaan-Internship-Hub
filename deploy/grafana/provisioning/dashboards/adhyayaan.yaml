@@ -1,0 +1,12 @@
+apiVersion: 1
+# Production: copy to /etc/grafana/provisioning/dashboards/ and the JSON to /etc/grafana/dashboards/adhyayaan/.
+# The panels use TraceQL metrics, which the production Tempo (3.x) serves; local Tempo has them off.
+providers:
+  - name: adhyayaan
+    folder: Adhyayaan
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: /etc/grafana/dashboards/adhyayaan
