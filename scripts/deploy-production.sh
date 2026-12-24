@@ -58,8 +58,10 @@ echo "Adding new course content (as Courses' own user)..."
 sudo -n -u adhyayaan-prod-courses "$APP/scripts/production-migrations.sh" content
 
 echo "Publishing the web app and checking file ownership..."
-# The web root is the deploy user's (group www-data, for Nginx); symlinks are skipped, certbot's challenge kept.
-rsync -rt --delete --exclude=/.well-known/ --chmod=D2750,F0640 "$APP/artifacts/adhyayaan/dist/public/" "$WEB/"
+# The public web build, world-readable for Nginx: the deploy user is not in www-data, so it cannot give new
+# files that group (a 0640 file it creates is unreadable to Nginx). -p re-applies the modes to existing files.
+# Symlinks are skipped, certbot's challenge kept.
+rsync -rtp --delete --exclude=/.well-known/ --chmod=D0755,F0644 "$APP/artifacts/adhyayaan/dist/public/" "$WEB/"
 sudo -n "$ROOT" users
 
 healthy() {
