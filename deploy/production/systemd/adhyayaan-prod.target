@@ -1,4 +1,4 @@
-# The new architecture's production installation (docs/production-deployment.md): /etc/apps/adhyayaan-production,
+# The new architecture's production installation (docs/production-deployment.md): /etc/apps/Adhyayaan-Production,
 # settings in /etc/adhyayaan-production. Independent of the existing adhyayaan.service, which it never touches.
 #   systemctl start adhyayaan-prod.target     every process and its infrastructure
 #   systemctl restart adhyayaan-prod.target   (scripts/deploy-production.sh does this)

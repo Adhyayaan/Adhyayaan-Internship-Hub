@@ -3,9 +3,12 @@
 # (docs/production-deployment.md). Run as root. It creates only new things and never modifies the existing
 # installation: /etc/apps/Adhyayaan-Internship-Hub, /etc/adhyayaan, adhyayaan.service, its database and its Nginx site.
 #
-#   sudo deploy/production/bootstrap.sh --ref <git ref to check out, e.g. feat/microservices>
+#   sudo deploy/production/bootstrap.sh --ref <git ref to check out, e.g. feat/microservices> [--shared-db-login <login>]
 #
-#   /etc/apps/adhyayaan-production          the checkout (deploys move it to the released commit)
+# --shared-db-login: the nine adhyayaan_prod_<service> databases already exist, owned by that login, and every process
+# uses it (create-databases.sh --shared-login) instead of a login of its own per service.
+#
+#   /etc/apps/Adhyayaan-Production          the checkout (deploys move it to the released commit)
 #   /etc/adhyayaan-production               app.env, <process>.db.env, db/, keys/, tls/, pki/, kafka/, kafka-users/, redis/
 #   /var/lib/adhyayaan-production           storage/, kafka/, redis/, tempo/
 #   /var/www/app.adhyayaan.com              the built web app
@@ -16,16 +19,17 @@
 set -Eeuo pipefail
 umask 027
 [[ "$(id -u)" == 0 ]] || { echo "Run as root." >&2; exit 1; }
-ref=""
+ref="" shared_login=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --ref) ref="$2"; shift 2 ;;
-    *) echo "Usage: $0 --ref <git ref>" >&2; exit 2 ;;
+    --shared-db-login) shared_login="$2"; shift 2 ;;
+    *) echo "Usage: $0 --ref <git ref> [--shared-db-login <login>]" >&2; exit 2 ;;
   esac
 done
 [[ -n "$ref" ]] || { echo "Usage: $0 --ref <git ref>" >&2; exit 2; }
 
-APP=/etc/apps/adhyayaan-production
+APP=/etc/apps/Adhyayaan-Production
 ETC=/etc/adhyayaan-production
 VAR=/var/lib/adhyayaan-production
 WEB=/var/www/app.adhyayaan.com
@@ -101,8 +105,13 @@ issue gateway "gateway.$DOMAIN,identity.$DOMAIN,localhost"
 for name in "${SERVICES[@]}" jobhunt-worker; do issue "$name" "$name.$DOMAIN,localhost"; done
 issue kafka "kafka.$DOMAIN,localhost" --bundle
 
-step "Databases (new ones only)"
-deploy/production/create-databases.sh
+if [[ -n "$shared_login" ]]; then
+  step "Databases (existing, owned by $shared_login)"
+  deploy/production/create-databases.sh --shared-login "$shared_login"
+else
+  step "Databases (new ones only)"
+  deploy/production/create-databases.sh
+fi
 
 step "Kafka (this installation's broker)"
 if [[ ! -s "$ETC/kafka/admin.password" ]]; then LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 40 > "$ETC/kafka/admin.password"; fi

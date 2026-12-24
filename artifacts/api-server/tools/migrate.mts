@@ -88,8 +88,8 @@ export function planHash(states: ServiceState[]): string {
 
 /**
  * Applies a service's pending migrations, each in its own transaction, as the owner group.
- * singleLogin (local development on a shared server only, `pnpm local` with .local/remote.env): one login owns the
- * database and runs everything, so there is no owner group to switch to and no runtime group to grant.
+ * singleLogin (`pnpm local` with .local/remote.env, or --single-login for an installation that shares one login): one
+ * login owns the database and runs everything, so there is no owner group to switch to and no runtime group to grant.
  */
 export async function applyPending(client: pg.Client, state: ServiceState, opts: { plan: string; by: string; rolePrefix: string; singleLogin?: boolean }) {
   const owner = `${opts.rolePrefix}_${state.service}_owner`;
@@ -185,12 +185,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const flag = (name: string) => { const i = rest.indexOf(`--${name}`); return i >= 0 ? rest[i + 1] : undefined; };
   const envDir = flag("env-dir");
   const only = flag("service");
-  if (!envDir) { console.error("Usage: migrate.mts status|plan|apply|check --env-dir <dir with <service>.migrate.env> [--service <s>] [--approve <hash> --by <name>] [--role-prefix p]"); process.exit(2); }
+  if (!envDir) { console.error("Usage: migrate.mts status|plan|apply|check --env-dir <dir with <service>.migrate.env> [--service <s>] [--approve <hash> --by <name>] [--role-prefix p | --single-login]"); process.exit(2); }
   if (only && !(SERVICES as readonly string[]).includes(only)) { console.error(`--service must be one of ${SERVICES.join(", ")}`); process.exit(2); }
   const services = only ? [only as Service] : [...SERVICES];
   try {
     const targets = services.map((service) => ({ service, url: readEnvUrl(path.join(envDir, `${service}.migrate.env`)) }));
-    process.exitCode = await run(command, targets, { approve: flag("approve"), by: flag("by"), rolePrefix: flag("role-prefix") });
+    process.exitCode = await run(command, targets, { approve: flag("approve"), by: flag("by"), rolePrefix: flag("role-prefix"), singleLogin: rest.includes("--single-login") });
   } catch (error) {
     if (!(error instanceof MigrationRefused)) throw error;
     console.error(error.message);
