@@ -1,10 +1,9 @@
 # The new architecture's production installation (docs/production-deployment.md): /etc/apps/Adhyayaan-Production,
 # settings in /etc/adhyayaan-production. Independent of the existing adhyayaan.service, which it never touches.
-#   systemctl start adhyayaan-prod.target     every process and its infrastructure
+#   systemctl start adhyayaan-prod.target     every application process (Kafka, Redis and tracing are the host's own services)
 #   systemctl restart adhyayaan-prod.target   (scripts/deploy-production.sh does this)
 [Unit]
 Description=Adhyayaan production (new architecture)
-Wants=adhyayaan-prod-kafka.service adhyayaan-prod-redis.service adhyayaan-prod-tempo.service
 Wants=adhyayaan-prod@courses.service adhyayaan-prod@profile.service adhyayaan-prod@reels.service adhyayaan-prod@learning.service
 Wants=adhyayaan-prod@projects.service adhyayaan-prod@communication.service adhyayaan-prod@ai.service adhyayaan-prod@jobhunt.service
 Wants=adhyayaan-prod@jobhunt-worker.service adhyayaan-prod-gateway.service

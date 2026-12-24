@@ -25,6 +25,7 @@ case "$command" in
     [[ "$me" == root || "$me" == adhyayaan-prod-courses ]] || { echo "Run as root or adhyayaan-prod-courses." >&2; exit 1; }
     # As Courses' runtime login, with this installation's storage settings (S3 when S3_BUCKET is set).
     set -a; source "$ETC/app.env"; source "$ETC/courses.db.env"; set +a
-    exec timeout 300 pnpm --silent run content:seed ;;
+    # tsx directly: pnpm 12 checks dependencies before a script and would try to write a store in this user's home.
+    exec timeout 300 ./node_modules/.bin/tsx ../artifacts/api-server/src/scripts/seed-content.ts ;;
   *) echo "Usage: $0 status|check|plan|apply|content" >&2; exit 2 ;;
 esac

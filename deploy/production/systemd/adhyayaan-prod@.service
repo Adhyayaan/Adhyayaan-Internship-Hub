@@ -5,7 +5,7 @@
 # Ports come from SERVICE_PORT_<NAME> / SERVICE_GRPC_PORT_<NAME> in app.env (3401-3408, 4401-4408).
 [Unit]
 Description=Adhyayaan production %i service
-After=network-online.target postgresql.service adhyayaan-prod-kafka.service adhyayaan-prod-redis.service
+After=network-online.target postgresql.service kafka.service redis-server.service
 Wants=network-online.target
 PartOf=adhyayaan-prod.target
 
