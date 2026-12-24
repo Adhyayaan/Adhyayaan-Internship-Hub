@@ -3,16 +3,16 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, studyProgress, studyTeaching } from "@workspace/db";
+import { emitEvent } from "../lib/events";
 import { GetStudyBookParams, GetStudyBookResponse, GetStudyBookBengaliParams, GetStudyBookBengaliResponse, SaveStudyProgressParams, SaveStudyProgressBody, SaveStudyProgressResponse, TeachStudyParams, TeachStudyBody, TeachStudyResponse } from "@workspace/api-zod";
 import { ai, AI_MODEL } from "../lib/openrouter";
 import { requireStudent } from "../lib/auth";
 import { aiLimit, oneAtATime } from "../lib/ai-guard";
 import { getStudyContent } from "../lib/study-content";
-import { getStudyBookModuleForLearner, requireStudyAccess } from "./study-books";
-import { publishedLessonExists } from "../lib/study-queries";
+import { lessonExistsInCourses, requireStudyAccess, studyModuleFromCourses } from "../lib/study-book-client";
 import { studyHtmlHeadings } from "../lib/study-book-html";
 import { teachingSignals } from "../lib/assessment";
-import { learnerAiProfilePrompt } from "../lib/learning-profile";
+import { aiProfilePromptOf } from "../lib/profile-client";
 import { plainLanguage } from "../lib/plain-language";
 
 const router: IRouter = Router();
@@ -47,12 +47,19 @@ router.get("/study/:courseId/bn", requireStudyAccess, async (req, res): Promise<
 router.patch("/study/:courseId/progress", requireStudent, requireStudyAccess, async (req, res): Promise<void> => {
   const params = SaveStudyProgressParams.safeParse(req.params);
   const input = SaveStudyProgressBody.safeParse(req.body);
-  if (!params.success || !input.success || !await publishedLessonExists(params.data.courseId, res.locals.studyGuideId, input.data.lessonId)) {
+  if (!params.success || !input.success || !await lessonExistsInCourses(params.data.courseId, res.locals.studyGuideId, input.data.lessonId)) {
     res.status(400).json({ error: "Choose a lesson in this course book." }); return;
   }
   const changes = { ...(input.data.read !== undefined ? { read: input.data.read } : {}), ...(input.data.bookmarked !== undefined ? { bookmarked: input.data.bookmarked } : {}), updatedAt: new Date() };
-  const [row] = await db.insert(studyProgress).values({ userId: req.learner!.id, courseId: params.data.courseId, lessonId: input.data.lessonId, ...changes })
-    .onConflictDoUpdate({ target: [studyProgress.userId, studyProgress.courseId, studyProgress.lessonId], set: changes }).returning();
+  const [row] = await db.transaction(async (tx) => {
+    const saved = await tx.insert(studyProgress).values({ userId: req.learner!.id, courseId: params.data.courseId, lessonId: input.data.lessonId, ...changes })
+      .onConflictDoUpdate({ target: [studyProgress.userId, studyProgress.courseId, studyProgress.lessonId], set: changes }).returning();
+    await emitEvent(tx, {
+      type: "study.progress_saved", learnerId: req.learner!.id,
+      payload: { courseId: params.data.courseId, lessonId: input.data.lessonId, read: input.data.read, bookmarked: input.data.bookmarked },
+    });
+    return saved;
+  });
   res.json(SaveStudyProgressResponse.parse({ ...row!, updatedAt: row!.updatedAt.toISOString() }));
 });
 
@@ -67,7 +74,7 @@ router.post("/study/:courseId/teach", requireStudent, requireStudyAccess, aiLimi
   const params = TeachStudyParams.safeParse(req.params);
   const input = TeachStudyBody.safeParse(req.body);
   const book = params.success && input.success
-    ? await getStudyBookModuleForLearner(params.data.courseId, res.locals.studyGuideId, input.data.language, input.data.moduleId)
+    ? await studyModuleFromCourses(params.data.courseId, res.locals.studyGuideId, input.data.language, input.data.moduleId)
     : null;
   const chapter = book?.module;
   if (!input.success || !book || !chapter || input.data.answer.trim().length < 15) { res.status(400).json({ error: "Choose a chapter and explain your reasoning in 15–4000 characters." }); return; }
@@ -88,9 +95,9 @@ router.post("/study/:courseId/teach", requireStudent, requireStudyAccess, aiLimi
         : new Intl.DisplayNames(["en"], { type: "language" }).of(language) ?? language;
   try {
     const [history, signals, profilePrompt] = await Promise.all([
-      db.select().from(studyTeaching).where(and(eq(studyTeaching.userId, req.learner!.id), eq(studyTeaching.courseId, book.edition.courseId), eq(studyTeaching.moduleId, chapter.id))).orderBy(desc(studyTeaching.createdAt)).limit(4),
+      db.select().from(studyTeaching).where(and(eq(studyTeaching.userId, req.learner!.id), eq(studyTeaching.courseId, book.courseId), eq(studyTeaching.moduleId, chapter.id))).orderBy(desc(studyTeaching.createdAt)).limit(4),
       teachingSignals(req.learner!.id),
-      learnerAiProfilePrompt(req.learner!.id),
+      aiProfilePromptOf("learning", req.learner!.id),
     ]);
     const completion = await ai.chat.completions.create({
       model: AI_MODEL, max_completion_tokens: 8192,
@@ -111,7 +118,7 @@ router.post("/study/:courseId/teach", requireStudent, requireStudyAccess, aiLimi
     const feedback = feedbackSchema.parse(JSON.parse(content));
     const index = levels.indexOf(level);
     const nextLevel = levels[Math.max(0, Math.min(2, index + (feedback.verdict === "secure" ? 1 : feedback.verdict === "revisit" ? -1 : 0)))]!;
-    const [saved] = await db.insert(studyTeaching).values({ id: randomUUID(), userId: req.learner!.id, courseId: book.edition.courseId, moduleId: chapter.id, level, answer: answer.trim(), ...feedback, nextLevel }).returning();
+    const [saved] = await db.insert(studyTeaching).values({ id: randomUUID(), userId: req.learner!.id, courseId: book.courseId, moduleId: chapter.id, level, answer: answer.trim(), ...feedback, nextLevel }).returning();
     res.json(TeachStudyResponse.parse({ ...saved!, createdAt: saved!.createdAt.toISOString() }));
   } catch (error) {
     req.log.error({ err: error }, "Lesson teaching feedback failed");

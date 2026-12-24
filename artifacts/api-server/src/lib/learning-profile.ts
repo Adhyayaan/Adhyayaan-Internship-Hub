@@ -3,8 +3,9 @@
  * and the derived AI profile and guide summary that other features read.
  */
 import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { learningV1 } from "@workspace/contracts";
 import {
-  assessmentAttempts, db, learningProfileAttempts, learningProfiles,
+  db, learningProfileAttempts, learningProfiles,
   type Learner, type LearningProfile, type LearningProfileAttempt,
 } from "@workspace/db";
 import {
@@ -19,6 +20,15 @@ import {
 import type { InterestResult, ProfileContext, ProfileResponse, Quality, ReasoningResult, ScenarioResult } from "./learning-profile-score";
 import { matchCourses } from "./course-match";
 import { courses } from "./catalog";
+import { logger } from "./logger";
+import { rpc } from "./rpc/client";
+
+/** Whether the older assessment left a report (Learning's). Only decides whether a link shows: unknown shows none. */
+async function hasLegacyReport(learnerId: string) {
+  return rpc("profile", "learning", learningV1.LearnerRecordsService).hasAssessmentReport({ learnerId })
+    .then((reply) => reply.hasReport)
+    .catch((error: unknown) => { logger.warn({ err: error instanceof Error ? error.message : String(error) }, "Could not ask Learning about the older report"); return false; });
+}
 
 export const CONSENT_VERSION = "2026-12";
 /** Sitting 2 is due this long after sitting 1. */
@@ -64,8 +74,7 @@ const sittingTotal = (sitting: 1 | 2) => partsForSitting(sitting).reduce((n, p) 
 export async function profileState(learner: Learner) {
   const profile = await loadProfile(db, learner.id);
   const lang: Lang = isLang(profile?.language) ? profile.language : "en";
-  const [legacy] = await db.select({ id: assessmentAttempts.id }).from(assessmentAttempts)
-    .where(and(eq(assessmentAttempts.userId, learner.id), isNotNull(assessmentAttempts.completedAt))).limit(1);
+  const legacy = await hasLegacyReport(learner.id);
   const sittings = [];
   for (const sitting of [1, 2] as const) {
     const [open, done] = await Promise.all([openAttempt(db, learner.id, sitting), latestCompleted(db, learner.id, sitting)]);
@@ -90,7 +99,7 @@ export async function profileState(learner: Learner) {
     prefill: { name: learner.name, college: learner.college, discipline: learner.discipline },
     sittings,
     coreCompletedAt: iso(profile?.coreCompletedAt), fullCompletedAt: iso(profile?.fullCompletedAt), dueAt: iso(profile?.dueAt),
-    hasLegacyReport: !!legacy,
+    hasLegacyReport: legacy,
   };
 }
 
@@ -196,10 +205,6 @@ export async function learnerAiProfile(userId: string): Promise<AiProfile | null
   return row.aiProfile as AiProfile;
 }
 
-export async function learnerAiProfilePrompt(userId: string): Promise<string | null> {
-  const profile = await learnerAiProfile(userId);
-  return profile ? aiProfilePrompt(profile) : null;
-}
 
 
 /**

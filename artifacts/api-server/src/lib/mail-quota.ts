@@ -7,9 +7,14 @@ export const DIGEST_MAIL_SHARE = 0.5;
 
 export type MailPriority = "account" | "welcome" | "digest";
 
+/** How many emails of this kind may go out today, out of the daily limit. */
+export function mailCap(limit: number, priority: MailPriority, welcomeShare = WELCOME_MAIL_SHARE): number {
+  return priority === "account" ? limit : Math.floor(limit * (priority === "welcome" ? welcomeShare : DIGEST_MAIL_SHARE));
+}
+
 /**
- * Counts emails per UTC day and says whether one more may be sent.
- * shortcut: the count lives in process memory, so a restart or a second API process resets it; move it to the database if the API ever runs more than one process.
+ * Counts emails per UTC day in this process and says whether one more may be sent. The server
+ * keeps the count in the database instead (claimMailQuota), shared by every process that sends mail.
  */
 export function createMailQuota(limit: number, welcomeShare = WELCOME_MAIL_SHARE) {
   let day = "";
@@ -17,7 +22,7 @@ export function createMailQuota(limit: number, welcomeShare = WELCOME_MAIL_SHARE
   return (priority: MailPriority, now = new Date()): boolean => {
     const today = now.toISOString().slice(0, 10);
     if (today !== day) { day = today; sent = 0; }
-    const cap = priority === "account" ? limit : Math.floor(limit * (priority === "welcome" ? welcomeShare : DIGEST_MAIL_SHARE));
+    const cap = mailCap(limit, priority, welcomeShare);
     if (sent >= cap) return false;
     sent++;
     return true;

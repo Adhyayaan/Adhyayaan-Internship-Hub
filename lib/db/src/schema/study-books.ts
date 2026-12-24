@@ -2,7 +2,6 @@ import { createInsertSchema } from "drizzle-zod";
 import { index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { learners } from "./learning";
 
 export type StudyBookBlock =
   | { type: "html"; html: string }
@@ -148,8 +147,8 @@ export const studyBookLocaleContentSchema = z.object({
 export const studyBookEditions = pgTable("learning_study_book_editions", {
   id: text("id").primaryKey(),
   courseId: text("course_id").notNull(),
-  guideId: text("guide_id").references(() => learners.id, { onDelete: "cascade" }),
-  createdBy: text("created_by").references(() => learners.id, { onDelete: "set null" }),
+  guideId: text("guide_id"),
+  createdBy: text("created_by"),
   version: integer("version").notNull(),
   status: text("status", { enum: ["draft", "published", "archived"] }).notNull().default("draft"),
   presentation: jsonb("presentation").$type<StudyBookPresentation>().notNull(),

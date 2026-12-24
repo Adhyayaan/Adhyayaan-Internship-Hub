@@ -1,0 +1,37 @@
+# One Adhyayaan service process per instance, e.g. adhyayaan-svc@courses.service.
+# Instances: profile courses reels learning projects communication ai jobhunt jobhunt-worker.
+# The gateway (with Identity) stays in adhyayaan.service; see adhyayaan.service.d/gateway.conf.
+# Installed by scripts/services-mode.sh, which also copies PATH from adhyayaan.service into
+# adhyayaan-svc@.service.d/from-adhyayaan.conf. Each instance runs as its own Linux user, adhyayaan-%i, created
+# with the file ownership it needs by deploy/systemd/install-users.sh; the shared group adhyayaan reads app.env.
+[Unit]
+Description=Adhyayaan %i service
+After=network-online.target postgresql.service
+Wants=network-online.target
+PartOf=adhyayaan.service
+
+[Service]
+Type=simple
+User=adhyayaan-%i
+Group=adhyayaan-%i
+SupplementaryGroups=adhyayaan
+WorkingDirectory=/etc/apps/Adhyayaan-Internship-Hub/artifacts/api-server
+EnvironmentFile=/etc/adhyayaan/app.env
+# The service's own database login (phases 3 and 4, deploy/postgres/create-logins.sh): its DATABASE_URL wins over app.env's.
+# jobhunt-worker reads jobhunt-worker.db.env, a copy of jobhunt's.
+EnvironmentFile=-/etc/adhyayaan/%i.db.env
+# app.env's API_PORT/PORT/HOST belong to the gateway; each service listens on its registry port on 127.0.0.1.
+ExecStart=/usr/bin/env -u API_PORT -u PORT -u HOST NODE_ENV=production SERVICE=%i node --enable-source-maps --import ./dist/tracing-preload.mjs ./dist/index.mjs
+Restart=on-failure
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+# /usr, /boot and /etc (the checkout included) read-only; stores live under /var/lib/adhyayaan/storage.
+ProtectSystem=full
+# Stored files readable by the adhyayaan group (the other services), writable only by their owner.
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

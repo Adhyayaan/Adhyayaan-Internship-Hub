@@ -2821,6 +2821,96 @@ paths:
         "404": { description: Reel not found }
         "409": { description: The reel already has a video }
         "413": { description: Larger than 60 MB }
+  /profile:
+    get:
+      operationId: getMyProfile
+      description: The signed-in learner's profile — details, personalisation consents and the patterns derived from their own activity
+      responses:
+        "200":
+          description: Own profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Profile" }
+        "401": { description: Sign in to view your profile }
+    patch:
+      operationId: updateMyProfilePreferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProfilePreferencesInput" }
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Profile" }
+        "400": { description: Not a valid preference }
+        "401": { description: Sign in to change your profile }
+  /profile/activity:
+    get:
+      operationId: listMyProfileActivity
+      description: The learner's activity timeline, newest first. Metadata only, never message or prompt text.
+      parameters:
+        - { name: before, in: query, description: "Show items older than this id", schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200":
+          description: One page of activity
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProfileActivityPage" }
+        "401": { description: Sign in to view your activity }
+    delete:
+      operationId: eraseMyProfileActivity
+      description: Forgets the learner's activity timeline and derived patterns. Coursework, logs and chats stay where they are.
+      responses:
+        "204": { description: Activity and patterns erased }
+        "401": { description: Sign in first }
+  /profile/consents/{purpose}:
+    put:
+      operationId: setMyProfileConsent
+      parameters:
+        - { name: purpose, in: path, required: true, schema: { $ref: "#/components/schemas/PersonalisationPurpose" } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProfileConsentInput" }
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Profile" }
+        "400": { description: Unknown purpose or invalid body }
+        "401": { description: Sign in first }
+  /profile/export:
+    get:
+      operationId: exportMyProfile
+      description: Everything the Profile service holds about the learner, including who opened their profile and when
+      responses:
+        "200":
+          description: Profile export
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProfileExport" }
+        "401": { description: Sign in first }
+  /profile/learners/{id}:
+    get:
+      operationId: getLearnerProfileForStaff
+      description: A learner's profile for staff. Admins may open any learner; guides only learners assigned to them. Every opening is recorded.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The learner's profile and recent activity
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffProfile" }
+        "401": { description: Sign in first }
+        "403": { description: Not assigned to this learner }
+        "404": { description: No profile for this learner yet }
 components:
   responses:
     AssessmentRetakeWait:
@@ -2829,6 +2919,109 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/AssessmentRetakeWait" }
   schemas:
+    PersonalisationPurpose:
+      type: string
+      enum: [courses_order, practice_level, ai_context, reels_feed]
+    ProfileDetails:
+      type: object
+      required: [id, name, college, discipline, lifeStage, language, studyWindow]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        college: { type: string }
+        discipline: { type: string }
+        lifeStage: { type: string }
+        language: { type: string, description: "Preferred language (en, bn, hi), or empty until chosen" }
+        studyWindow: { type: string, description: "When the learner prefers to study, or empty until chosen" }
+    ProfileConsent:
+      type: object
+      required: [purpose, granted, updatedAt]
+      properties:
+        purpose: { $ref: "#/components/schemas/PersonalisationPurpose" }
+        granted: { type: boolean }
+        updatedAt: { type: [string, "null"], format: date-time }
+    ConceptAccuracy:
+      type: object
+      required: [concept, correct, total]
+      properties:
+        concept: { type: string }
+        correct: { type: integer }
+        total: { type: integer }
+    ProfileSignals:
+      type: object
+      description: Patterns derived only from the learner's own recorded activity. A field is missing until it has been computed.
+      properties:
+        activeDays30: { type: integer }
+        lastActiveAt: { type: [string, "null"], format: date-time }
+        preferredHours: { type: array, items: { type: integer, minimum: 0, maximum: 23 } }
+        weeklyLogHours: { type: [number, "null"] }
+        conceptAccuracy: { type: array, items: { $ref: "#/components/schemas/ConceptAccuracy" } }
+        reelsFinished30: { type: integer }
+    Profile:
+      type: object
+      required: [details, consents, signals]
+      properties:
+        details: { $ref: "#/components/schemas/ProfileDetails" }
+        consents: { type: array, items: { $ref: "#/components/schemas/ProfileConsent" } }
+        signals: { $ref: "#/components/schemas/ProfileSignals" }
+    ProfilePreferencesInput:
+      type: object
+      additionalProperties: false
+      description: Send one or both; a preference left out keeps its saved value.
+      properties:
+        language: { type: string, enum: ["", en, bn, hi] }
+        studyWindow: { type: string, enum: ["", morning, afternoon, evening, night] }
+    ProfileConsentInput:
+      type: object
+      additionalProperties: false
+      required: [granted]
+      properties:
+        granted: { type: boolean }
+    ProfileActivityItem:
+      type: object
+      required: [id, type, source, occurredAt, payload]
+      properties:
+        id: { type: integer }
+        type: { type: string }
+        source: { type: string }
+        occurredAt: { type: string, format: date-time }
+        payload: { type: object, additionalProperties: true }
+    ProfileActivityPage:
+      type: object
+      required: [items, nextBefore]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ProfileActivityItem" } }
+        nextBefore: { type: [integer, "null"] }
+    StaffProfile:
+      allOf:
+        - { $ref: "#/components/schemas/Profile" }
+        - type: object
+          required: [recentActivity]
+          properties:
+            recentActivity: { type: array, items: { $ref: "#/components/schemas/ProfileActivityItem" } }
+    ProfileAccessRecord:
+      type: object
+      required: [viewerRole, viewedAt]
+      properties:
+        viewerRole: { type: string }
+        viewedAt: { type: string, format: date-time }
+    ProfileExportActivity:
+      type: object
+      required: [type, source, occurredAt, payload]
+      properties:
+        type: { type: string }
+        source: { type: string }
+        occurredAt: { type: string, format: date-time }
+        payload: { type: object, additionalProperties: true }
+    ProfileExport:
+      allOf:
+        - { $ref: "#/components/schemas/Profile" }
+        - type: object
+          required: [exportedAt, activity, accessLog]
+          properties:
+            exportedAt: { type: string, format: date-time }
+            activity: { type: array, items: { $ref: "#/components/schemas/ProfileExportActivity" } }
+            accessLog: { type: array, items: { $ref: "#/components/schemas/ProfileAccessRecord" } }
     Reel:
       type: object
       required: [id, title, caption, transcript, language, category, hashtags, durationSeconds, videoUrl, posterUrl, source, hasVideo, hidden, createdAt, likeCount, commentCount, likedByMe, savedByMe, linkedResource, isWatched]

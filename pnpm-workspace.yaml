@@ -37,6 +37,8 @@ minimumReleaseAgeExclude:
   - stripe-replit-sync
 
 allowBuilds:
+  '@bufbuild/buf': false
+  '@confluentinc/kafka-javascript': true
   '@swc/core': true
   esbuild: true
   msw: true

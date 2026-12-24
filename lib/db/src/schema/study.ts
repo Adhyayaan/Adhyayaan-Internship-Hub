@@ -1,9 +1,8 @@
 import { pgTable, text, boolean, timestamp, primaryKey } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
-import { learners } from "./learning";
 
 export const studyProgress = pgTable("learning_study_progress", {
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   courseId: text("course_id").notNull(),
   lessonId: text("lesson_id").notNull(),
   read: boolean("read").notNull().default(false),
@@ -15,7 +14,7 @@ export type StudyProgressRow = typeof studyProgress.$inferSelect;
 
 export const studyTeaching = pgTable("learning_study_teaching", {
   id: text("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   courseId: text("course_id").notNull(),
   moduleId: text("module_id").notNull(),
   level: text("level").notNull(),

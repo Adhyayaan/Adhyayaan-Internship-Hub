@@ -1,7 +1,7 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { File } from "@google-cloud/storage";
 import { createReadStream } from "node:fs";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { objectStorageClient } from "./app-storage-client";
 import { isAllowedProjectFile, sanitizeProjectFileName } from "./project-rules";
@@ -159,4 +159,10 @@ export async function projectObjectFile(objectPath: string) {
   const file = getFile(objectPath);
   const [exists] = await file.exists();
   return exists ? file : null;
+}
+
+/** Removes a project file from wherever projectObjectFile would read it. A missing file counts as removed. */
+export async function deleteProjectObject(objectPath: string): Promise<void> {
+  if (localEnabled()) { await rm(localPath(objectPath), { force: true }); return; }
+  await getFile(objectPath).delete({ ignoreNotFound: true });
 }

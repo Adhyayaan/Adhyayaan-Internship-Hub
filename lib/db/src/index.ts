@@ -18,4 +18,9 @@ pool.on("error", (error) => {
 });
 export const db = drizzle(pool, { schema });
 
+/** A connection outside the pool, for work that keeps one session open (advisory locks). */
+export function dedicatedClient(): pg.Client {
+  return new pg.Client({ connectionString: process.env.DATABASE_URL, keepAlive: true });
+}
+
 export * from "./schema";

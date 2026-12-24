@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": ".",
+    "tsBuildInfoFile": "tools.tsbuildinfo"
+  },
+  "include": ["src", "tools", "tests/erasure.test.ts", "tests/erasure-coverage.test.ts", "tests/database-move.test.ts", "tests/limits.test.ts", "tests/mtls.test.ts", "tests/kafka-tls.test.ts", "tests/stores-tls.test.ts", "tests/load.test.ts", "tests/local-architecture.test.ts", "tests/migrations.test.ts", "tests/support"]
+}

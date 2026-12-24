@@ -1,14 +1,13 @@
 import { sql } from "drizzle-orm";
 import { index, integer, jsonb, pgTable, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
-import { learners } from "./learning";
 
 export type ProfileResponseRow = { itemId: string; value: number | null; ms: number };
 
 /** One sitting of the learning profile test. Answers are saved as the student goes, so they can resume. */
 export const learningProfileAttempts = pgTable("learning_profile_attempts", {
   id: text("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   bankVersion: integer("bank_version").notNull(),
   sitting: smallint("sitting").notNull(),
   language: text("language").notNull().default("en"),
@@ -26,7 +25,7 @@ export const learningProfileAttempts = pgTable("learning_profile_attempts", {
 
 /** The student's current profile: the latest scored results plus what AI features and guides read. */
 export const learningProfiles = pgTable("learning_profiles", {
-  userId: text("user_id").primaryKey().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").primaryKey(),
   bankVersion: integer("bank_version").notNull(),
   language: text("language").notNull().default("en"),
   consentVersion: text("consent_version"),

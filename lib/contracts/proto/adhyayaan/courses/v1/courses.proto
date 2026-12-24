@@ -1,0 +1,82 @@
+syntax = "proto3";
+
+package adhyayaan.courses.v1;
+
+message ContentDocument {
+  string kind = 1;
+  string key = 2;
+  int32 position = 3;
+  // JSON body of the document.
+  string body_json = 4;
+}
+
+message GetSnapshotRequest {}
+
+message GetSnapshotResponse {
+  repeated ContentDocument documents = 1;
+}
+
+// Catalogue content (courses, study books). Owned by Courses.
+service CatalogueService {
+  rpc GetSnapshot(GetSnapshotRequest) returns (GetSnapshotResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message GetStudyModuleRequest {
+  string course_id = 1;
+  // The learner's guide: their published edition wins over the shared one.
+  string guide_id = 2;
+  string language_code = 3;
+  string module_id = 4;
+}
+
+message GetStudyModuleResponse {
+  bool found = 1;
+  string edition_id = 2;
+  // The module (StudyBookModuleContent), JSON-encoded; empty when the edition has no such module.
+  string module_json = 3;
+}
+
+message LessonExistsRequest {
+  string course_id = 1;
+  string guide_id = 2;
+  string lesson_id = 3;
+}
+
+message LessonExistsResponse {
+  bool exists = 1;
+}
+
+message FindLessonsRequest {
+  // Any combination; title match is case-insensitive.
+  string query = 1;
+  string course_id = 2;
+  string lesson_id = 3;
+  int32 limit = 4;
+}
+
+message StudyLesson {
+  string course_id = 1;
+  string lesson_id = 2;
+  string title = 3;
+  string module_title = 4;
+}
+
+message FindLessonsResponse {
+  repeated StudyLesson lessons = 1;
+}
+
+// Published study books. Owned by Courses.
+service StudyBookService {
+  rpc GetStudyModule(GetStudyModuleRequest) returns (GetStudyModuleResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc LessonExists(LessonExistsRequest) returns (LessonExistsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Lessons of published shared study books.
+  rpc FindLessons(FindLessonsRequest) returns (FindLessonsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}

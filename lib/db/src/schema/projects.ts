@@ -1,6 +1,5 @@
 import { createInsertSchema } from "drizzle-zod";
 import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
-import { enrollments, learners } from "./learning";
 
 export type ProjectCriterionEvaluation = {
   criterion: string;
@@ -22,7 +21,7 @@ export type ProjectAiEvaluation = {
 
 export const guideProjectAssignments = pgTable("learning_guide_project_assignments", {
   id: text("id").primaryKey(),
-  guideId: text("guide_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  guideId: text("guide_id").notNull(),
   courseId: text("course_id").notNull(),
   title: text("title").notNull(),
   instructions: text("instructions").notNull(),
@@ -37,8 +36,8 @@ export const guideProjectAssignments = pgTable("learning_guide_project_assignmen
 export const guideProjectTargets = pgTable("learning_guide_project_targets", {
   id: text("id").primaryKey(),
   assignmentId: text("assignment_id").notNull().references(() => guideProjectAssignments.id, { onDelete: "cascade" }),
-  enrollmentId: text("enrollment_id").notNull().references(() => enrollments.id, { onDelete: "cascade" }),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  enrollmentId: text("enrollment_id").notNull(),
+  userId: text("user_id").notNull(),
   assignedAt: timestamp("assigned_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex("learning_guide_project_targets_assignment_enrollment").on(table.assignmentId, table.enrollmentId),
@@ -69,7 +68,7 @@ export const guideProjectSubmissionFiles = pgTable("learning_guide_project_submi
   fileName: text("file_name").notNull(),
   contentType: text("content_type").notNull(),
   size: integer("size").notNull(),
-  uploadedBy: text("uploaded_by").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  uploadedBy: text("uploaded_by").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex("learning_guide_project_submission_files_object_path").on(table.objectPath),

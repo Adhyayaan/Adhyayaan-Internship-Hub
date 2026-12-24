@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package adhyayaan.events.v1;
+
+import "adhyayaan/events/v1/content.proto";
+import "adhyayaan/events/v1/identity.proto";
+import "adhyayaan/events/v1/learning.proto";
+import "adhyayaan/events/v1/platform.proto";
+
+// Every Kafka message value. Topics are "<producer>.events.v1", keyed by partition_key.
+// Adding a payload is a compatible change; changing one is not (buf breaking fails): add a new
+// message and type instead, and bump schema_version for the type.
+message EventEnvelope {
+  // Unique per event; consumers record it to apply each event once.
+  string event_id = 1;
+  // Dotted event type, e.g. "enrollment.created". Identifies the payload case.
+  string type = 2;
+  uint32 schema_version = 3;
+  // The producing service.
+  string producer = 4;
+  // ISO-8601 time the change happened.
+  string occurred_at = 5;
+  // The learner the event is about, or empty.
+  string learner_id = 6;
+  // Kafka message key: events with the same key are delivered in order.
+  string partition_key = 7;
+  // The producer's outbox id. Increases, but is not the delivery order (that is the partition offset).
+  int64 sequence = 8;
+  // W3C traceparent of the producing request, for distributed tracing.
+  string traceparent = 9;
+
+  oneof payload {
+    LearnerRegistered learner_registered = 20;
+    LearnerDetailsUpdated learner_details_updated = 21;
+    SessionStarted session_started = 22;
+    LearnerChanged learner_changed = 23;
+    SessionsRevoked sessions_revoked = 24;
+    GuideProfileChanged guide_profile_changed = 25;
+
+    EnrollmentCreated enrollment_created = 40;
+    WorklogCreated worklog_created = 41;
+    PracticeSubmitted practice_submitted = 42;
+    AssessmentSubmitted assessment_submitted = 43;
+    StudyProgressSaved study_progress_saved = 44;
+    EnrollmentChanged enrollment_changed = 45;
+    LearningProfileCompleted learning_profile_completed = 46;
+
+    CoursePublished course_published = 60;
+    ContentChanged content_changed = 61;
+    ReelEngagement reel_engagement = 70;
+    ReelReaction reel_reaction = 71;
+    ReelCommented reel_commented = 72;
+    ProjectSubmitted project_submitted = 80;
+    MessageSent message_sent = 90;
+    AiQuestionAsked ai_question_asked = 100;
+    JobhuntApplicationChanged jobhunt_application_changed = 110;
+    JobhuntJobSaved jobhunt_job_saved = 111;
+
+    ErasureRequested erasure_requested = 200;
+    ErasureCompleted erasure_completed = 201;
+    NotificationRequested notification_requested = 210;
+    NotificationWithdrawn notification_withdrawn = 211;
+  }
+}

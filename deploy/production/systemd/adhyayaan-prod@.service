@@ -1,0 +1,34 @@
+# One service process of the new production installation, e.g. adhyayaan-prod@courses.service.
+# Instances: courses profile reels learning projects communication ai jobhunt jobhunt-worker.
+# Runs as adhyayaan-prod-%i (deploy/systemd/install-users.sh with ADHYAYAAN_USER_PREFIX=adhyayaan-prod), reads the
+# shared app.env (group adhyayaan-prod) and its own database login %i.db.env (deploy/production/create-databases.sh).
+# Ports come from SERVICE_PORT_<NAME> / SERVICE_GRPC_PORT_<NAME> in app.env (3401-3408, 4401-4408).
+[Unit]
+Description=Adhyayaan production %i service
+After=network-online.target postgresql.service adhyayaan-prod-kafka.service adhyayaan-prod-redis.service
+Wants=network-online.target
+PartOf=adhyayaan-prod.target
+
+[Service]
+Type=simple
+User=adhyayaan-prod-%i
+Group=adhyayaan-prod-%i
+SupplementaryGroups=adhyayaan-prod
+WorkingDirectory=/etc/apps/adhyayaan-production/artifacts/api-server
+EnvironmentFile=/etc/adhyayaan-production/app.env
+EnvironmentFile=/etc/adhyayaan-production/%i.db.env
+# API_PORT/PORT/HOST in app.env belong to the gateway.
+ExecStart=/usr/bin/env -u API_PORT -u PORT -u HOST NODE_ENV=production SERVICE=%i node --enable-source-maps --import ./dist/tracing-preload.mjs ./dist/index.mjs
+Restart=on-failure
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/lib/adhyayaan-production/storage
+UMask=0027
+
+[Install]
+WantedBy=adhyayaan-prod.target

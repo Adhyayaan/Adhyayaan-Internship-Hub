@@ -1,5 +1,6 @@
 import { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
+import { sharedStore } from "../lib/shared-limits";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,8 +23,8 @@ const mentorAvatarPath = [
   path.resolve(process.cwd(), "artifacts/api-server/assets/mentor-avatar.png"),
 ].find(existsSync);
 if (!mentorAvatarPath) throw new Error("The Adhya mentor avatar asset is missing.");
-const limit = rateLimit({ windowMs: 60_000, limit: 90, standardHeaders: "draft-7", legacyHeaders: false });
-const videoLimit = rateLimit({
+const limit = rateLimit({ store: sharedStore("study-media"), windowMs: 60_000, limit: 90, standardHeaders: "draft-7", legacyHeaders: false });
+const videoLimit = rateLimit({ store: sharedStore("study-video"),
   windowMs: 15 * 60_000, limit: 32, standardHeaders: "draft-7", legacyHeaders: false,
   message: { error: "Too many lesson videos were requested. Please try again in a few minutes." },
 });

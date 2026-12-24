@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package adhyayaan.events.v1;
+
+// identity.erasure.requested: erase everything about a learner. Every service deletes or
+// anonymises its rows, records a tombstone so replayed events cannot restore them, and answers
+// with ErasureCompleted. Identity tracks completion per service.
+message ErasureRequested {
+  string request_id = 1;
+  string learner_id = 2;
+  // Services that must answer, as of the request.
+  repeated string services = 3;
+}
+
+// <service>.erasure.completed
+message ErasureCompleted {
+  string request_id = 1;
+  string learner_id = 2;
+  string service = 3;
+  int64 rows_deleted = 4;
+  int64 rows_anonymised = 5;
+}
+
+// notification.requested: a producer asks Communication to notify a user. Communication owns
+// delivery, preferences and the realtime push; producers own when and what.
+message NotificationRequested {
+  string user_id = 1;
+  string kind = 2;
+  string title = 3;
+  string body = 4;
+  string link = 5;
+  // Same key twice keeps one notification.
+  string dedupe_key = 6;
+  // Send by email too, if the user's preferences allow (e.g. log notes).
+  bool email = 7;
+  // JSON-encoded extra fields the notification kind needs.
+  string data_json = 8;
+  // Who caused it, or empty for system notifications.
+  string actor_id = 9;
+}
+
+// notification.withdrawn: what a notification was about is gone (a deleted guide note), so
+// Communication removes it. Matched by recipient and dedupe key.
+message NotificationWithdrawn {
+  string user_id = 1;
+  string dedupe_key = 2;
+}

@@ -1,0 +1,21 @@
+# Redis for the new production installation's rate limits and AI lock: 127.0.0.1:6390, ACL users in
+# /etc/adhyayaan-production/redis/users.acl. No persistence (limits rebuild from traffic).
+[Unit]
+Description=Adhyayaan production Redis
+After=network-online.target
+Wants=network-online.target
+PartOf=adhyayaan-prod.target
+
+[Service]
+Type=simple
+User=adhyayaan-prod-redis
+Group=adhyayaan-prod-redis
+ExecStart=/usr/bin/redis-server /etc/adhyayaan-production/redis/redis.conf
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=adhyayaan-prod.target

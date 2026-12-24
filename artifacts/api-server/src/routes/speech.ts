@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Router, type IRouter } from "express";
 import { rateLimit } from "express-rate-limit";
+import { sharedStore } from "../lib/shared-limits";
 import { z } from "zod";
 import { requireStudent } from "../lib/auth";
 import { SpeechError, TTS_MODEL, TTS_VOICE, speechConfigured, synthesize } from "../lib/speech-synth";
@@ -58,7 +59,7 @@ async function store(key: string, audio: Buffer) {
 }
 
 /* An answer of about a minute is ~6 pieces, so this allows several answers a minute. */
-const speechLimit = rateLimit({
+const speechLimit = rateLimit({ store: sharedStore("speech"),
   windowMs: 60_000, limit: 40, keyGenerator: (req) => req.learner!.id, standardHeaders: "draft-7", legacyHeaders: false,
   message: { error: "Please wait a moment before playing more answers aloud." },
 });

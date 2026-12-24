@@ -1,5 +1,4 @@
 import { index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
-import { learners } from "./learning";
 
 /** Short learning videos for students. A reel is ready once storageKey is set; until then it is pending (video not uploaded yet). Reels are never deleted: the superadmin hides them (hiddenAt set). */
 export const reels = pgTable("reels", {
@@ -11,7 +10,7 @@ export const reels = pgTable("reels", {
   category: text("category").notNull(),
   hashtags: text("hashtags").array().notNull().default([]),
   source: text("source").notNull(),
-  createdBy: text("created_by").references(() => learners.id, { onDelete: "set null" }),
+  createdBy: text("created_by"),
   storageKey: text("storage_key"),
   contentType: text("content_type"),
   sha256: text("sha256"),
@@ -37,14 +36,14 @@ export type Reel = typeof reels.$inferSelect;
 /** One student's like on a reel. Unliking deletes the row; a student can like a reel once. */
 export const reelLikes = pgTable("reel_likes", {
   reelId: text("reel_id").notNull().references(() => reels.id, { onDelete: "cascade" }),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.reelId, t.userId] }), index("reel_likes_user").on(t.userId)]);
 
 /** A reel a student saved to watch again. Unsaving deletes the row. */
 export const reelSaves = pgTable("reel_saves", {
   reelId: text("reel_id").notNull().references(() => reels.id, { onDelete: "cascade" }),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.reelId, t.userId] }), index("reel_saves_user_created").on(t.userId, t.createdAt.desc())]);
 
@@ -52,11 +51,11 @@ export const reelSaves = pgTable("reel_saves", {
 export const reelComments = pgTable("reel_comments", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
   reelId: text("reel_id").notNull().references(() => reels.id, { onDelete: "cascade" }),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   body: text("body").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   removedAt: timestamp("removed_at", { withTimezone: true }),
-  removedBy: text("removed_by").references(() => learners.id, { onDelete: "set null" }),
+  removedBy: text("removed_by"),
 }, (t) => [index("reel_comments_reel_created").on(t.reelId, t.createdAt.desc())]);
 
 export type ReelComment = typeof reelComments.$inferSelect;
@@ -64,7 +63,7 @@ export type ReelComment = typeof reelComments.$inferSelect;
 /** One student's watching of one reel: when they first watched it (2 seconds of play), when they finished it (90% or the end), the longest they watched, and how often they shared it. One row per student per reel. */
 export const reelInteractions = pgTable("reel_interactions", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   reelId: text("reel_id").notNull().references(() => reels.id, { onDelete: "cascade" }),
   /** The reel's language when it was watched. */
   language: text("language").notNull(),
@@ -83,7 +82,7 @@ export const reelInteractions = pgTable("reel_interactions", {
 export const reelEvents = pgTable("reel_events", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
   reelId: text("reel_id").notNull().references(() => reels.id, { onDelete: "cascade" }),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   /** "share" or "cta" (the student opened the linked lesson or practice). */
   type: text("type").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

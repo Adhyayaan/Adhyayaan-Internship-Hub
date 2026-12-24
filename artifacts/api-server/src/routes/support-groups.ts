@@ -4,10 +4,6 @@ import { Router, type IRouter } from "express";
 import { and, asc, count, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import {
   db,
-  enrollments,
-  internshipGuides,
-  learners,
-  studyTeaching,
   supportGroupAttachments,
   supportGroupMembers,
   supportGroupMessages,
@@ -17,6 +13,7 @@ import {
   supportGroups,
   type Learner,
 } from "@workspace/db";
+import { emitEvent } from "../lib/events";
 import {
   AnswerSupportGroupQuestionBody,
   AnswerSupportGroupQuestionParams,
@@ -29,8 +26,6 @@ import {
   EditSupportGroupMessageBody,
   EditSupportGroupMessageParams,
   EditSupportGroupMessageResponse,
-  GetGuideSupportReviewQueryParams,
-  GetGuideSupportReviewResponse,
   ListSupportGroupMessagesParams,
   ListSupportGroupMessagesResponse,
   ListSupportGroupsResponse,
@@ -49,7 +44,6 @@ import {
 import { ACTIVITY_DAYS, activityByDay, countFiles, recentSenders } from "../lib/support-group-insights";
 import { checkAssessment, requireGuide, requireLearner } from "../lib/auth";
 import { courses, findCourse } from "../lib/catalog";
-import { enrollmentViews } from "../lib/learning";
 import {
   isAllowedMentorshipAttachment,
   isGoogleMeetLink,
@@ -72,8 +66,9 @@ import {
   revokeSupportGroupMembers,
 } from "../lib/support-group-events";
 import { canPostSupportGroupKind, supportGroupAccess } from "../lib/support-group-rules";
-import { supportReviewSignals } from "../lib/support-review";
-import { notifyUser, notifyUsers } from "../lib/notifications";
+import { notifyUser, notifyUsers } from "../lib/communication/notifications";
+import { liveGuideAssignments } from "../lib/enrollment-client";
+import { peopleByIds } from "../lib/communication/people";
 import { CHAT_REACTIONS, readPositionIncludesMessage, summarizeChatReactions } from "../lib/chat-features";
 import { chatUploadOrigin, localChatUpload } from "../lib/chat-upload-route";
 
@@ -101,15 +96,17 @@ async function groupAccess(groupId: string, user: Learner) {
 }
 
 async function membersForGroup(groupId: string) {
-  return db.select({
-    userId: learners.id,
-    name: learners.name,
+  const rows = await db.select({
+    userId: supportGroupMembers.userId,
     enrollmentId: supportGroupMembers.enrollmentId,
     joinedAt: supportGroupMembers.joinedAt,
-  }).from(supportGroupMembers)
-    .innerJoin(learners, eq(learners.id, supportGroupMembers.userId))
-    .where(eq(supportGroupMembers.groupId, groupId))
-    .orderBy(asc(learners.name));
+  }).from(supportGroupMembers).where(eq(supportGroupMembers.groupId, groupId));
+  const people = await peopleByIds(rows.map((row) => row.userId));
+  // Members whose account no longer exists are left out, as before.
+  return rows.flatMap((row) => {
+    const person = people.get(row.userId);
+    return person ? [{ ...row, name: person.name }] : [];
+  }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function messagePreview(message: Pick<GroupMessageRow, "kind" | "body" | "meetingAgenda" | "deletedAt">) {
@@ -125,8 +122,7 @@ function messagePreview(message: Pick<GroupMessageRow, "kind" | "body" | "meetin
 async function groupView(group: GroupRow, user: Learner) {
   const course = findCourse(group.courseId);
   const [guideRow, memberCountRow, messageCountRow, unreadCountRow, latestRows] = await Promise.all([
-    db.select({ id: learners.id, name: learners.name }).from(learners)
-      .where(eq(learners.id, group.guideId)).limit(1),
+    peopleByIds([group.guideId]).then((people) => [...people.values()]),
     db.select({ total: count() }).from(supportGroupMembers)
       .where(eq(supportGroupMembers.groupId, group.id)),
     db.select({ total: count() }).from(supportGroupMessages)
@@ -194,9 +190,12 @@ async function groupInsights(groupId: string) {
     db.select({ startsAt: supportGroupMessages.meetingStartsAt }).from(supportGroupMessages)
       .where(and(live, eq(supportGroupMessages.kind, "meeting"), sql`${supportGroupMessages.meetingStartsAt} >= now()`))
       .orderBy(asc(supportGroupMessages.meetingStartsAt)).limit(1),
-    db.select({ name: learners.name }).from(supportGroupMessages)
-      .innerJoin(learners, eq(learners.id, supportGroupMessages.senderId))
-      .where(live).orderBy(desc(supportGroupMessages.createdAt)).limit(20),
+    db.select({ senderId: supportGroupMessages.senderId }).from(supportGroupMessages)
+      .where(live).orderBy(desc(supportGroupMessages.createdAt)).limit(20)
+      .then(async (rows) => {
+        const people = await peopleByIds(rows.map((row) => row.senderId));
+        return rows.flatMap((row) => people.has(row.senderId) ? [{ name: people.get(row.senderId)!.name }] : []);
+      }),
   ]);
   const kindTotal = (kind: string) => Number(kinds.find((row) => row.kind === kind)?.total ?? 0);
   return {
@@ -227,7 +226,7 @@ async function messageViews(groupId: string, viewerId: string, limit = 100) {
   const ids = rows.map((row) => row.id);
   const senderIds = [...new Set(rows.map((row) => row.senderId))];
   const [senderRows, questionRows, attachmentMap, reactionRows, readRows] = await Promise.all([
-    db.select({ id: learners.id, name: learners.name }).from(learners).where(inArray(learners.id, senderIds)),
+    peopleByIds(senderIds).then((people) => [...people.values()]),
     db.select().from(supportGroupQuestions).where(inArray(supportGroupQuestions.messageId, ids)),
     attachmentsForMessages(ids),
     db.select().from(supportGroupMessageReactions).where(inArray(supportGroupMessageReactions.messageId, ids)),
@@ -312,120 +311,6 @@ async function groupResponse(group: GroupRow, user: Learner) {
   };
 }
 
-router.get("/guide/support-review", requireGuide, async (req, res): Promise<void> => {
-  const parsed = GetGuideSupportReviewQueryParams.safeParse(req.query);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Choose a supported course." });
-    return;
-  }
-  const user = req.learner!;
-  const [guide] = await db.select({ supportedCourseIds: internshipGuides.supportedCourseIds })
-    .from(internshipGuides).where(eq(internshipGuides.userId, user.id)).limit(1);
-  if (!guide) {
-    res.status(403).json({ error: "Your guide account is not set up yet." });
-    return;
-  }
-  const allAssignments = await db.select().from(enrollments)
-    .where(eq(enrollments.guideId, user.id))
-    .orderBy(asc(enrollments.createdAt));
-  const supportedIds = new Set([
-    ...(Array.isArray(guide.supportedCourseIds) ? guide.supportedCourseIds : []),
-    ...allAssignments.map((row) => row.courseId),
-  ]);
-  const supportedCourses = courses.filter((course) => supportedIds.has(course.id))
-    .map(({ id, title }) => ({ id, title }));
-  if (parsed.data.courseId && !supportedIds.has(parsed.data.courseId)) {
-    res.status(400).json({ error: "That course is not in your guide coverage." });
-    return;
-  }
-  const selectedCourseId = parsed.data.courseId ?? allAssignments[0]?.courseId ?? supportedCourses[0]?.id ?? null;
-  if (!selectedCourseId) {
-    res.set("Cache-Control", "private, no-store");
-    res.json(GetGuideSupportReviewResponse.parse({
-      supportedCourses,
-      selectedCourseId: null,
-      learners: [],
-    }));
-    return;
-  }
-  if (!supportedIds.has(selectedCourseId)) {
-    res.status(400).json({ error: "That course is not in your guide coverage." });
-    return;
-  }
-  const assignments = allAssignments.filter((row) => row.courseId === selectedCourseId);
-  const course = findCourse(selectedCourseId);
-  if (!course) {
-    res.status(400).json({ error: "That course is not available." });
-    return;
-  }
-  if (!assignments.length) {
-    res.set("Cache-Control", "private, no-store");
-    res.json(GetGuideSupportReviewResponse.parse({
-      supportedCourses,
-      selectedCourseId,
-      learners: [],
-    }));
-    return;
-  }
-
-  const learnerIds = [...new Set(assignments.map((row) => row.userId))];
-  const [learnerRows, checkRows, pacingViews] = await Promise.all([
-    db.select({
-      id: learners.id,
-      name: learners.name,
-      email: learners.email,
-    }).from(learners).where(inArray(learners.id, learnerIds)),
-    db.select({
-      userId: studyTeaching.userId,
-      total: count(),
-      secure: sql<number>`count(*) filter (where ${studyTeaching.verdict} = 'secure')`.mapWith(Number),
-    }).from(studyTeaching)
-      .where(and(inArray(studyTeaching.userId, learnerIds), eq(studyTeaching.courseId, course.id)))
-      .groupBy(studyTeaching.userId),
-    enrollmentViews(assignments, []),
-  ]);
-  const learnersById = new Map(learnerRows.map((row) => [row.id, row]));
-  const checksById = new Map(checkRows.map((row) => [row.userId, row]));
-  const learnersForReview = assignments.flatMap((assignment, index) => {
-    const learner = learnersById.get(assignment.userId);
-    const pacing = pacingViews[index]?.pacing;
-    if (!learner || !pacing) return [];
-    const check = checksById.get(assignment.userId);
-    const signals = supportReviewSignals({
-      courseStatus: assignment.status,
-      paceStatus: pacing.status,
-      deltaDays: pacing.deltaDays,
-      studyChecks: Number(check?.total ?? 0),
-      secureChecks: Number(check?.secure ?? 0),
-    });
-    return [{
-      id: learner.id,
-      name: learner.name,
-      email: learner.email,
-      enrollmentId: assignment.id,
-      courseId: course.id,
-      courseTitle: course.title,
-      hours: assignment.hours,
-      courseStatus: assignment.status,
-      completedPercent: pacing.completedPercent,
-      expectedPercent: pacing.expectedPercent,
-      ...signals,
-    }];
-  }).sort((a, b) => {
-    if (a.needsSupportReview !== b.needsSupportReview) return a.needsSupportReview ? -1 : 1;
-    const aSignals = Number(a.pace.triggered) + Number(a.learningChecks.triggered);
-    const bSignals = Number(b.pace.triggered) + Number(b.learningChecks.triggered);
-    return bSignals - aSignals || a.name.localeCompare(b.name);
-  });
-
-  res.set("Cache-Control", "private, no-store");
-  res.json(GetGuideSupportReviewResponse.parse({
-    supportedCourses,
-    selectedCourseId: course.id,
-    learners: learnersForReview,
-  }));
-});
-
 router.post("/guide/support-groups", async (req, res): Promise<void> => {
   const parsed = CreateGuideSupportGroupBody.safeParse(req.body);
   if (!parsed.success) {
@@ -439,12 +324,7 @@ router.post("/guide/support-groups", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Select between 2 and 20 learners for a group." });
     return;
   }
-  const assignments = await db.select().from(enrollments)
-    .where(and(
-      inArray(enrollments.id, enrollmentIds),
-      eq(enrollments.guideId, user.id),
-      eq(enrollments.courseId, courseId),
-    ));
+  const assignments = await liveGuideAssignments("communication", user.id, courseId, enrollmentIds);
   const distinctLearners = new Set(assignments.map((row) => row.userId));
   if (assignments.length !== enrollmentIds.length || distinctLearners.size !== enrollmentIds.length) {
     res.status(400).json({ error: "Choose learners assigned to you in the same course." });
@@ -523,11 +403,7 @@ router.patch("/guide/support-groups/:groupId/members", async (req, res): Promise
     return;
   }
   const addRows = addIds.length
-    ? await db.select().from(enrollments).where(and(
-      inArray(enrollments.id, addIds),
-      eq(enrollments.guideId, user.id),
-      eq(enrollments.courseId, access.group.courseId),
-    ))
+    ? await liveGuideAssignments("communication", user.id, access.group.courseId, addIds)
     : [];
   if (addRows.length !== addIds.length || new Set(addRows.map((row) => row.userId)).size !== addRows.length) {
     res.status(400).json({ error: "New learners must be assigned to you in this course." });
@@ -797,6 +673,7 @@ router.post("/support-groups/:groupId/messages", async (req, res): Promise<void>
         replyToMessageId,
       }).returning();
       if (!message) throw new Error("Group message insert did not return a row.");
+      await emitEvent(tx, { type: "message.sent", learnerId: user.id, key: message.id, payload: { channel: "support_group", kind: message.kind, groupId: message.groupId, attachmentCount: claims.length } });
       if (questionData) {
         await tx.insert(supportGroupQuestions).values({
           messageId: message.id,

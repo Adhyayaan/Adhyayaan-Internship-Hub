@@ -1,20 +1,24 @@
 import { Router, type IRouter } from "express";
 import { rateLimit } from "express-rate-limit";
+import { sharedStore } from "../lib/shared-limits";
 import { randomUUID } from "node:crypto";
 import type { Request, Response } from "express";
 import { db, learnerSessions, learners, oauthAccounts, passwordResetTokens, signupCodes, type Learner } from "@workspace/db";
 import { and, count, eq, gt, isNull, lt, lte, ne, sql } from "drizzle-orm";
 import { RequestRegistrationCodeBody, RequestRegistrationCodeResponse, RegisterBody, LoginBody, GetSessionResponse, CompleteInitialPasswordChangeBody, CompleteProfileBody, RequestPasswordResetBody, CheckPasswordResetTokenBody, CheckPasswordResetTokenResponse, ResetPasswordBody, GetAuthProvidersResponse, GetGoogleAccountResponse, DisconnectGoogleAccountResponse } from "@workspace/api-zod";
-import { publicUser, hashPassword, verifyPassword, createSession, clearSession } from "../lib/auth";
+import { publicUser, hashPassword, verifyPassword } from "../lib/auth";
+import { clearSession, createSession } from "../lib/identity/sessions";
 import {
   OAUTH_STATE_COOKIE, OAUTH_STATE_MAX_AGE_MS, createOAuthState, encryptSecret, exchangeGoogleCode, fetchGoogleProfile,
   googleAuthorizationUrl, googleConfig, grantedScopes, hasCalendarScope, openOAuthState, safeNextPath, sealOAuthState, stateMatches,
   type GoogleIntent, type GoogleProfile, type GoogleTokens,
 } from "../lib/google-oauth";
+import { emitEvent, learnerDetails } from "../lib/events";
+import { publishLearnerChange } from "../lib/identity/learner-events";
 import { logger } from "../lib/logger";
-import { googleAccountStatus, unlinkGoogleAccount } from "../lib/google-calendar";
+import { googleAccountStatus, unlinkGoogleAccount } from "../lib/identity/google-account";
 import { sendMail } from "../lib/mailer";
-import { publishChatSessionRevocation } from "../lib/chat-realtime";
+import { revokeRealtimeSessions } from "../lib/identity/realtime";
 import {
   RESET_REQUESTED_MESSAGE, RESET_REQUESTS_PER_HOUR, RESET_TOKEN_TTL_MS, appOrigin, hashResetToken, isWellFormedResetToken,
   maskEmail, newResetToken, passwordChangedEmail, resetEmail, resetLink, signupCodeEmail, welcomeEmail,
@@ -24,11 +28,11 @@ import {
 } from "../lib/signup-code";
 
 const router: IRouter = Router();
-const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many attempts. Please try again in 15 minutes." } });
+const limiter = rateLimit({ store: sharedStore("auth"), windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many attempts. Please try again in 15 minutes." } });
 /** Signup has its own budget, so failed codes cannot lock out sign-in from the same network. */
-const registerLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many attempts. Please try again in 15 minutes." } });
+const registerLimiter = rateLimit({ store: sharedStore("auth-register"), windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many attempts. Please try again in 15 minutes." } });
 /** Per network; the per-address cap and cooldown live in signup_codes. */
-const codeLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many signup codes were requested from this network. Please try again in an hour." } });
+const codeLimiter = rateLimit({ store: sharedStore("auth-code"), windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many signup codes were requested from this network. Please try again in an hour." } });
 
 const trimmed = (value: unknown) => typeof value === "string" ? value.trim() : value;
 const normalEmail = (email: string) => email.toLowerCase().trim();
@@ -100,10 +104,17 @@ router.post("/auth/register", registerLimiter, async (req, res): Promise<void> =
   }
 
   const passwordHash = await hashPassword(data.password);
-  const [user] = await db.insert(learners).values({
-    id: randomUUID(), name: data.name, email, passwordHash,
-    lifeStage: data.lifeStage, college: data.college, discipline: data.discipline, assessmentRequired: true,
-  }).onConflictDoNothing({ target: learners.email }).returning();
+  const user = await db.transaction(async (tx) => {
+    const [inserted] = await tx.insert(learners).values({
+      id: randomUUID(), name: data.name, email, passwordHash,
+      lifeStage: data.lifeStage, college: data.college, discipline: data.discipline, assessmentRequired: true,
+    }).onConflictDoNothing({ target: learners.email }).returning();
+    if (inserted) {
+      await emitEvent(tx, { type: "learner.registered", learnerId: inserted.id, key: inserted.id, payload: learnerDetails(inserted) });
+      await publishLearnerChange(tx, inserted.id);
+    }
+    return inserted;
+  });
   await db.delete(signupCodes).where(eq(signupCodes.email, email));
   if (!user) { res.status(409).json({ error: "An account with this email already exists. Please sign in." }); return; }
   await createSession(req, res, user.id);
@@ -133,13 +144,17 @@ router.post("/auth/initial-password", limiter, async (req, res): Promise<void> =
     return;
   }
   const passwordHash = await hashPassword(parsed.data.newPassword);
-  const [user] = await db.update(learners)
-    .set({ passwordHash, mustChangePassword: false })
-    .where(and(eq(learners.id, req.learner.id), eq(learners.mustChangePassword, true)))
-    .returning();
+  const user = await db.transaction(async (tx) => {
+    const [changed] = await tx.update(learners)
+      .set({ passwordHash, mustChangePassword: false })
+      .where(and(eq(learners.id, req.learner!.id), eq(learners.mustChangePassword, true)))
+      .returning();
+    if (changed) await publishLearnerChange(tx, changed.id);
+    return changed;
+  });
   if (!user) { res.status(409).json({ error: "The initial password was already changed. Sign in again." }); return; }
   await db.delete(learnerSessions).where(eq(learnerSessions.userId, user.id));
-  await publishChatSessionRevocation(user.id);
+  await revokeRealtimeSessions(user.id);
   await createSession(req, res, user.id);
   res.json(GetSessionResponse.parse({ user: publicUser(user) }));
 });
@@ -147,7 +162,7 @@ router.post("/auth/initial-password", limiter, async (req, res): Promise<void> =
 /* Forgotten password                                                  */
 /* ------------------------------------------------------------------ */
 
-const resetLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many reset requests. Please try again in 15 minutes." } });
+const resetLimiter = rateLimit({ store: sharedStore("auth-reset"), windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many reset requests. Please try again in 15 minutes." } });
 
 /** Looks up the account and emails a link. Runs after the reply, so its timing says nothing about the account. */
 async function sendResetLink(email: string, requestedIp: string | undefined): Promise<void> {
@@ -224,12 +239,13 @@ router.post("/auth/password/reset", limiter, async (req, res): Promise<void> => 
     const [updated] = await tx.update(learners).set({ passwordHash, mustChangePassword: false })
       .where(eq(learners.id, claimed.userId)).returning();
     if (!updated) return null;
+    await publishLearnerChange(tx, updated.id);
     await tx.delete(passwordResetTokens).where(and(eq(passwordResetTokens.userId, updated.id), ne(passwordResetTokens.id, claimed.id)));
     await tx.delete(learnerSessions).where(eq(learnerSessions.userId, updated.id));
     return updated;
   });
   if (!user) { res.status(400).json({ error: invalid }); return; }
-  await publishChatSessionRevocation(user.id);
+  await revokeRealtimeSessions(user.id);
   await createSession(req, res, user.id);
   const origin = appOrigin();
   if (origin) void sendMail({ to: user.email, ...passwordChangedEmail(user.name, `${origin}/forgot-password`) });
@@ -264,8 +280,16 @@ router.post("/auth/profile", limiter, async (req, res): Promise<void> => {
   const parsed = CompleteProfileBody.safeParse({ lifeStage: req.body?.lifeStage, college: trimmed(req.body?.college), discipline: trimmed(req.body?.discipline) });
   if (!parsed.success) { res.status(400).json({ error: "Choose your current status and enter your course or qualification (at least 2 characters)." }); return; }
   if (STUDYING_STAGES.has(parsed.data.lifeStage) && parsed.data.college.length < 2) { res.status(400).json({ error: "Enter the name of your school, college or university." }); return; }
-  const [user] = await db.update(learners).set({ lifeStage: parsed.data.lifeStage, college: parsed.data.college, discipline: parsed.data.discipline })
-    .where(eq(learners.id, req.learner.id)).returning();
+  const learnerId = req.learner.id;
+  const user = await db.transaction(async (tx) => {
+    const [updated] = await tx.update(learners).set({ lifeStage: parsed.data.lifeStage, college: parsed.data.college, discipline: parsed.data.discipline })
+      .where(eq(learners.id, learnerId)).returning();
+    if (updated) {
+      await emitEvent(tx, { type: "learner.details_updated", learnerId, payload: learnerDetails(updated) });
+      await publishLearnerChange(tx, learnerId);
+    }
+    return updated;
+  });
   res.json(GetSessionResponse.parse({ user: publicUser(user!) }));
 });
 
@@ -334,10 +358,17 @@ async function accountForGoogle(profile: GoogleProfile): Promise<Learner> {
   const [byEmail] = await db.select().from(learners).where(eq(learners.email, profile.email)).limit(1);
   if (byEmail) return byEmail;
   // An empty password hash never verifies, so Google-created accounts sign in only with Google.
-  const [created] = await db.insert(learners).values({
-    id: randomUUID(), name: profile.name.slice(0, 100), email: profile.email, passwordHash: "",
-    college: "", discipline: "", assessmentRequired: true,
-  }).onConflictDoNothing({ target: learners.email }).returning();
+  const created = await db.transaction(async (tx) => {
+    const [inserted] = await tx.insert(learners).values({
+      id: randomUUID(), name: profile.name.slice(0, 100), email: profile.email, passwordHash: "",
+      college: "", discipline: "", assessmentRequired: true,
+    }).onConflictDoNothing({ target: learners.email }).returning();
+    if (inserted) {
+      await emitEvent(tx, { type: "learner.registered", learnerId: inserted.id, key: inserted.id, payload: learnerDetails(inserted) });
+      await publishLearnerChange(tx, inserted.id);
+    }
+    return inserted;
+  });
   if (created) { sendWelcomeEmail(created); return created; }
   const [raced] = await db.select().from(learners).where(eq(learners.email, profile.email)).limit(1);
   return raced!;
@@ -394,7 +425,7 @@ router.get("/auth/google/callback", async (req, res): Promise<void> => {
 
 router.post("/auth/logout", async (req, res): Promise<void> => {
   await clearSession(req, res);
-  if (req.learner) void publishChatSessionRevocation(req.learner.id);
+  if (req.learner) void revokeRealtimeSessions(req.learner.id);
   res.json({ success: true });
 });
 export default router;

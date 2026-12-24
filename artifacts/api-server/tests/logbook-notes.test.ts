@@ -15,11 +15,18 @@ process.env.PUBLIC_APP_ORIGIN = "https://example.test";
 process.env.AI_INTEGRATIONS_OPENAI_BASE_URL = "http://127.0.0.1:1";
 process.env.AI_INTEGRATIONS_OPENAI_API_KEY = "test-config";
 
-await (await import("../src/lib/content-loader")).loadContentFromDatabase();
-const [{ default: app }, schema, { hashPassword, createSession }, { and, eq, inArray, isNull }, { courses }] = await Promise.all([
+await (await import("../src/single-process")).startSingleProcess();
+const { eventually, startTestMessaging, syncDirectories } = await import("./support/messaging");
+// Notifications travel outbox -> Kafka -> Communication, as in production.
+const stopMessaging = await startTestMessaging();
+const { createSession } = await import("../src/lib/identity/sessions");
+const [{ default: app }, schema, { hashPassword }, { and, eq, inArray, isNull }, { courses }] = await Promise.all([
   import("../src/app"), import("@workspace/db"), import("../src/lib/auth"), import("drizzle-orm"), import("../src/lib/catalog"),
 ]);
 const { db, pool, learners, enrollments, internshipGuides, workLogs, workLogNotes, userNotifications, userNotificationPreferences } = schema;
+// Rate limits are shared in the database now; start each test file with fresh counters.
+await db.delete(schema.serviceRateLimits);
+await db.delete(schema.mailQuotaDays); // Earlier runs today must not use up the digest share of the daily email limit.
 const { sendLogNoteDigests } = await import("../src/lib/logbook-note-digest");
 
 type Note = { id: string; body: string; authorId: string | null; authorName: string };
@@ -32,6 +39,7 @@ test("guides leave notes on an assigned learner's logbook and the learner is not
       await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
       if (accounts.length) await db.delete(learners).where(inArray(learners.id, accounts));
     } finally {
+      await stopMessaging();
       await pool.end();
     }
   });
@@ -68,6 +76,7 @@ test("guides leave notes on an assigned learner's logbook and the learner is not
   await db.insert(enrollments).values({ id: enrollmentId, userId: student.id, courseId: courses[0]!.id, hours: 120, guideId: guide.id });
   const logId = randomUUID();
   await db.insert(workLogs).values({ id: logId, userId: student.id, enrollmentId, date: "2026-12-03", hours: 2, activity: "Interviewed five households.", learning: "Open questions get longer answers." });
+  await syncDirectories();
   const addNote = (body: string, who = guide) => call(`/guide/logs/${logId}/notes`, who.cookie, { method: "POST", json: { body } });
   const studentLog = async () => ((await (await expected(await call("/logs", student.cookie), 200)).json()) as { id: string; notes: Note[] }[]).find((log) => log.id === logId)!;
 
@@ -86,8 +95,8 @@ test("guides leave notes on an assigned learner's logbook and the learner is not
     const seen = await studentLog();
     assert.deepEqual(seen.notes.map((n) => [n.id, n.authorName]), [[noteId, "Anita Roy"]]);
 
-    const [notice] = await db.select().from(userNotifications).where(and(eq(userNotifications.recipientId, student.id), eq(userNotifications.type, "logbook_note")));
-    assert.ok(notice, "the learner was notified");
+    const notice = await eventually(async () => (await db.select().from(userNotifications)
+      .where(and(eq(userNotifications.recipientId, student.id), eq(userNotifications.type, "logbook_note"))))[0], "the learner's notification");
     assert.equal(notice.title, "Anita Roy left a note on your logbook");
     assert.equal(notice.href, `/logbook?entry=${logId}`);
     assert.equal(notice.actorId, guide.id);
@@ -117,8 +126,8 @@ test("guides leave notes on an assigned learner's logbook and the learner is not
     await expected(await call(`/guide/logs/${logId}/notes/${noteId}`, student.cookie, { method: "DELETE" }), 403);
     await expected(await call(`/guide/logs/${logId}/notes/${noteId}`, guide.cookie, { method: "DELETE" }), 200);
     assert.ok(!(await studentLog()).notes.some((n) => n.id === noteId));
-    const left = await db.select().from(userNotifications).where(eq(userNotifications.dedupeKey, `logbook-note:${noteId}`));
-    assert.equal(left.length, 0);
+    await eventually(async () => (await db.select().from(userNotifications).where(eq(userNotifications.dedupeKey, `logbook-note:${noteId}`))).length === 0,
+      "the notification to be withdrawn");
     await expected(await call(`/guide/logs/${logId}/notes/${noteId}`, guide.cookie, { method: "DELETE" }), 404);
   });
 
@@ -194,7 +203,7 @@ test("guides leave notes on an assigned learner's logbook and the learner is not
       for (let i = 0; i < 100; i++) {
         const [row] = await db.select().from(userNotifications).where(and(eq(userNotifications.recipientId, student.id), eq(userNotifications.dedupeKey, `logbook-note:${noteId}`)));
         if (row) return row;
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await new Promise((resolve) => setTimeout(resolve, 100));
       }
       assert.fail(`no notification for note ${noteId}`);
     };

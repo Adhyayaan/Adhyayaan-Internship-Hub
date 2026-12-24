@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Request } from "express";
+import { externalSideEffectsOff } from "./side-effects";
 
 /**
  * Google sign-in (OAuth 2.0 authorization code flow with PKCE).
@@ -234,6 +235,7 @@ export async function fetchGoogleProfile(accessToken: string): Promise<GooglePro
 
 /** Best effort: asks Google to drop the grant. Unlinking goes ahead even if Google cannot be reached. */
 export async function revokeGoogleToken(token: string) {
+  if (externalSideEffectsOff()) return;
   try {
     await fetch(REVOKE_URL, {
       method: "POST",

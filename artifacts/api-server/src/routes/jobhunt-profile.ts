@@ -6,7 +6,6 @@ import {
   careerProfiles,
   careerQualifications,
   db,
-  learners,
 } from "@workspace/db";
 import {
   CreateJobhuntQualificationBody,
@@ -94,10 +93,11 @@ async function ensureProfileRows(userId: string) {
   ]);
 }
 
-async function profileResponse(userId: string) {
+/** The signed-in learner's career profile; name and email come with their session (Identity's). */
+async function profileResponse(user: { id: string; name: string; email: string }) {
+  const userId = user.id;
   await ensureProfileRows(userId);
-  const [[user], [profile], qualifications, [preferences]] = await Promise.all([
-    db.select({ id: learners.id, name: learners.name, email: learners.email }).from(learners).where(eq(learners.id, userId)).limit(1),
+  const [[profile], qualifications, [preferences]] = await Promise.all([
     db.select().from(careerProfiles).where(eq(careerProfiles.userId, userId)).limit(1),
     db.select().from(careerQualifications).where(eq(careerQualifications.userId, userId)).orderBy(careerQualifications.createdAt),
     db.select().from(careerPreferences).where(eq(careerPreferences.userId, userId)).limit(1),
@@ -153,7 +153,7 @@ async function profileResponse(userId: string) {
 }
 
 router.get("/jobhunt/profile", async (req, res): Promise<void> => {
-  res.json(await profileResponse(req.learner!.id));
+  res.json(await profileResponse(req.learner!));
 });
 
 router.patch("/jobhunt/profile", async (req, res): Promise<void> => {
@@ -185,7 +185,7 @@ router.patch("/jobhunt/profile", async (req, res): Promise<void> => {
   // Disability details only make sense for a learner who has said they have one.
   if (values.pwbd === false) { update.disabilities = []; update.disabilityPercent = null; }
   await db.update(careerProfiles).set(update).where(eq(careerProfiles.userId, req.learner!.id));
-  res.json(await profileResponse(req.learner!.id));
+  res.json(await profileResponse(req.learner!));
 });
 
 router.put("/jobhunt/profile/preferences", async (req, res): Promise<void> => {

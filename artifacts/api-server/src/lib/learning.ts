@@ -1,4 +1,4 @@
-import { db, enrollmentPortfolioFiles, enrollments, learners, workLogNotes, workLogs, type LearningEnrollment } from "@workspace/db";
+import { db, enrollmentPortfolioFiles, enrollments, learningLearnerDirectory as learners, workLogNotes, workLogs, type LearningEnrollment } from "@workspace/db";
 import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { findCourse } from "./catalog";
 import { getProjectFileExtension } from "./project-rules";
@@ -29,7 +29,7 @@ export async function notesForLogs(logIds: string[]): Promise<Map<string, LogNot
     .orderBy(asc(workLogNotes.createdAt), asc(workLogNotes.id));
   for (const { logId, authorName, ...note } of rows) {
     const list = byLog.get(logId) ?? [];
-    list.push({ ...note, authorName: authorName ?? "Former guide" });
+    list.push({ ...note, authorName: authorName || "Former guide" });
     byLog.set(logId, list);
   }
   return byLog;

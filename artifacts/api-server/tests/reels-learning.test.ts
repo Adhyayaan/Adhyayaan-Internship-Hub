@@ -16,11 +16,14 @@ process.env.AI_INTEGRATIONS_OPENAI_BASE_URL = "http://127.0.0.1:1";
 process.env.AI_INTEGRATIONS_OPENAI_API_KEY = "test-config";
 delete process.env.S3_BUCKET;
 
-await (await import("../src/lib/content-loader")).loadContentFromDatabase();
-const [{ default: app }, schema, { hashPassword, createSession }, { inArray }, { courses }] = await Promise.all([
+await (await import("../src/single-process")).startSingleProcess();
+const { createSession } = await import("../src/lib/identity/sessions");
+const [{ default: app }, schema, { hashPassword }, { inArray }, { courses }] = await Promise.all([
   import("../src/app"), import("@workspace/db"), import("../src/lib/auth"), import("drizzle-orm"), import("../src/lib/catalog"),
 ]);
 const { db, pool, learners, reels } = schema;
+// Rate limits are shared in the database now; start each test file with fresh counters.
+await db.delete(schema.serviceRateLimits);
 
 type Reel = { id: string; isWatched: boolean; linkedResource: null | { type: string; id: string; courseId: string; title: string; ctaLabel: string } };
 type Analytics = {

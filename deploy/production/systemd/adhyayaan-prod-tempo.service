@@ -1,0 +1,22 @@
+# Grafana Tempo for the new production installation's traces: OTLP on 127.0.0.1:4328, query API on 127.0.0.1:3210.
+[Unit]
+Description=Adhyayaan production Tempo
+After=network-online.target
+Wants=network-online.target
+PartOf=adhyayaan-prod.target
+
+[Service]
+Type=simple
+User=adhyayaan-prod-tempo
+Group=adhyayaan-prod-tempo
+Environment=TEMPO_HTTP_BIND=127.0.0.1 TEMPO_HTTP_PORT=3210 TEMPO_OTLP_BIND=127.0.0.1 TEMPO_OTLP_PORT=4328 TEMPO_DATA=/var/lib/adhyayaan-production/tempo TEMPO_RETENTION=336h
+ExecStart=/usr/local/bin/tempo -config.file=/etc/adhyayaan-production/tempo.yaml -config.expand-env=true
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+ReadWritePaths=/var/lib/adhyayaan-production/tempo
+
+[Install]
+WantedBy=adhyayaan-prod.target

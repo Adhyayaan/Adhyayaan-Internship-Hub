@@ -1,11 +1,10 @@
-import { boolean, integer, jsonb, pgTable, text, timestamp, index, primaryKey, uniqueIndex, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { bigint, boolean, integer, jsonb, pgTable, text, timestamp, index, primaryKey, uniqueIndex, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
-import { enrollments, learners } from "./learning";
 
 export const mentorshipMessages = pgTable("learning_mentorship_messages", {
   id: text("id").primaryKey(),
-  enrollmentId: text("enrollment_id").notNull().references(() => enrollments.id, { onDelete: "cascade" }),
-  senderId: text("sender_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  enrollmentId: text("enrollment_id").notNull(),
+  senderId: text("sender_id").notNull(),
   senderRole: text("sender_role", { enum: ["student", "guide"] }).notNull(),
   kind: text("kind", { enum: ["text", "meeting", "question", "question_response"] }).notNull(),
   body: text("body").notNull().default(""),
@@ -25,7 +24,7 @@ export const mentorshipMessages = pgTable("learning_mentorship_messages", {
 
 export const mentorshipMessageReactions = pgTable("learning_mentorship_message_reactions", {
   messageId: text("message_id").notNull().references(() => mentorshipMessages.id, { onDelete: "cascade" }),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   reaction: text("reaction").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -46,7 +45,7 @@ export const mentorshipAttachments = pgTable("learning_mentorship_attachments", 
   fileName: text("file_name").notNull(),
   contentType: text("content_type").notNull(),
   size: integer("size").notNull(),
-  uploadedBy: text("uploaded_by").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  uploadedBy: text("uploaded_by").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   /** The stored file is encrypted; its real name, type and key are inside the message ciphertext. */
   encrypted: boolean("encrypted").notNull().default(false),
@@ -56,8 +55,8 @@ export const mentorshipAttachments = pgTable("learning_mentorship_attachments", 
 ]);
 
 export const mentorshipThreadReads = pgTable("learning_mentorship_thread_reads", {
-  enrollmentId: text("enrollment_id").notNull().references(() => enrollments.id, { onDelete: "cascade" }),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  enrollmentId: text("enrollment_id").notNull(),
+  userId: text("user_id").notNull(),
   lastReadAt: timestamp("last_read_at", { withTimezone: true }),
   lastReadMessageId: text("last_read_message_id"),
 }, (table) => [
@@ -65,7 +64,7 @@ export const mentorshipThreadReads = pgTable("learning_mentorship_thread_reads",
 ]);
 
 export const mentorshipNotificationPreferences = pgTable("learning_mentorship_notification_preferences", {
-  userId: text("user_id").primaryKey().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").primaryKey(),
   browserNotificationsEnabled: boolean("browser_notifications_enabled").notNull().default(false),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -75,7 +74,7 @@ export const mentorshipNotificationPreferences = pgTable("learning_mentorship_no
  * browser with a key derived from the user's chat PIN (PBKDF2), so the server cannot use it.
  */
 export const userChatKeys = pgTable("user_chat_keys", {
-  userId: text("user_id").primaryKey().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").primaryKey(),
   keyId: text("key_id").notNull(),
   publicKey: text("public_key").notNull(),
   encryptedPrivateKey: text("encrypted_private_key").notNull(),
@@ -89,14 +88,14 @@ export const userChatKeys = pgTable("user_chat_keys", {
 
 /** A conversation's message key, wrapped (encrypted) for one participant's chat key. */
 export const mentorshipThreadKeys = pgTable("learning_mentorship_thread_keys", {
-  enrollmentId: text("enrollment_id").notNull().references(() => enrollments.id, { onDelete: "cascade" }),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  enrollmentId: text("enrollment_id").notNull(),
+  userId: text("user_id").notNull(),
   threadKeyId: text("thread_key_id").notNull(),
   recipientKeyId: text("recipient_key_id").notNull(),
   ephemeralPublicKey: text("ephemeral_public_key").notNull(),
   iv: text("iv").notNull(),
   wrappedKey: text("wrapped_key").notNull(),
-  wrappedBy: text("wrapped_by").references(() => learners.id, { onDelete: "set null" }),
+  wrappedBy: text("wrapped_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   primaryKey({ columns: [table.enrollmentId, table.userId] }),
@@ -104,8 +103,8 @@ export const mentorshipThreadKeys = pgTable("learning_mentorship_thread_keys", {
 
 /** A participant's own encrypted backup of a verified conversation key. */
 export const mentorshipKeyBackups = pgTable("learning_mentorship_key_backups", {
-  enrollmentId: text("enrollment_id").notNull().references(() => enrollments.id, { onDelete: "cascade" }),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  enrollmentId: text("enrollment_id").notNull(),
+  userId: text("user_id").notNull(),
   threadKeyId: text("thread_key_id").notNull(),
   recipientKeyId: text("recipient_key_id").notNull(),
   iv: text("iv").notNull(),
@@ -117,7 +116,7 @@ export const mentorshipKeyBackups = pgTable("learning_mentorship_key_backups", {
 /** Only the public part of a browser's chat key is published. */
 export const mentorshipChatDevices = pgTable("learning_mentorship_chat_devices", {
   id: text("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   publicKey: text("public_key").notNull(),
   signingPublicKey: text("signing_public_key").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -133,3 +132,22 @@ export type MentorshipQuestion = typeof mentorshipQuestions.$inferSelect;
 export type MentorshipAttachment = typeof mentorshipAttachments.$inferSelect;
 export type MentorshipThreadRead = typeof mentorshipThreadReads.$inferSelect;
 export type MentorshipNotificationPreference = typeof mentorshipNotificationPreferences.$inferSelect;
+
+/**
+ * Communication's state of each course conversation (one per enrolment): who the guide of the room is, since
+ * when, and the key epoch its thread keys derive from. Seeded once from Learning's enrolments (operator backfill,
+ * keeping each epoch so existing keys stay valid); after that Communication alone changes it, under this row's
+ * lock, when Learning's live answer shows a new guide. Access is still asked of Learning on every request.
+ */
+export const communicationMentorshipRooms = pgTable("communication_mentorship_rooms", {
+  enrollmentId: text("enrollment_id").primaryKey(),
+  learnerId: text("learner_id").notNull(),
+  guideId: text("guide_id"),
+  /** Guides see the history from here; earlier messages belonged to an earlier guide. */
+  guideSince: timestamp("guide_since", { withTimezone: true }),
+  keyEpoch: text("key_epoch").notNull(),
+  /** Learning's enrolment version this row reflects: an older event never undoes a newer live answer. */
+  enrollmentVersion: bigint("enrollment_version", { mode: "number" }).notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("communication_mentorship_rooms_guide").on(t.guideId)]);
+export type CommunicationMentorshipRoom = typeof communicationMentorshipRooms.$inferSelect;

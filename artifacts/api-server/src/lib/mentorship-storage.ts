@@ -259,3 +259,14 @@ export async function mentorshipObjectFile(objectPath: string): Promise<Pick<Fil
   const [exists] = await file.exists();
   return exists ? file : null;
 }
+
+/** Removes a chat attachment from wherever mentorshipObjectFile would read it. Missing files count as removed. */
+export async function deleteMentorshipObject(objectPath: string): Promise<void> {
+  if (localChatStorageEnabled()) {
+    const path = localPath(objectPath);
+    await rm(path, { force: true });
+    await rm(path + ".parts", { recursive: true, force: true });
+    if (!process.env.PRIVATE_OBJECT_DIR) return;
+  }
+  await getFile(objectPath).delete({ ignoreNotFound: true });
+}

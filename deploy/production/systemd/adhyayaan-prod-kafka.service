@@ -1,0 +1,27 @@
+# Kafka (one KRaft node) for the new production installation only: loopback ports 9192-9194, data in
+# /var/lib/adhyayaan-production/kafka, settings rendered from /etc/adhyayaan-production/kafka.env (deploy/production/bootstrap.sh).
+[Unit]
+Description=Adhyayaan production Kafka (KRaft)
+After=network-online.target
+Wants=network-online.target
+PartOf=adhyayaan-prod.target
+
+[Service]
+Type=simple
+User=adhyayaan-prod-kafka
+Group=adhyayaan-prod-kafka
+Environment=KAFKA_HEAP_OPTS=-Xms512m -Xmx1g
+Environment=LOG_DIR=/var/log/adhyayaan-production/kafka
+ExecStart=/opt/kafka/bin/kafka-server-start.sh /etc/adhyayaan-production/kafka/server.properties
+ExecStop=/opt/kafka/bin/kafka-server-stop.sh
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=120
+LimitNOFILE=100000
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+ReadWritePaths=/var/lib/adhyayaan-production/kafka /var/log/adhyayaan-production/kafka
+
+[Install]
+WantedBy=adhyayaan-prod.target

@@ -112,6 +112,7 @@ import type {
   ListAdminLearnersParams,
   ListJobhuntExamsParams,
   ListJobhuntJobsParams,
+  ListMyProfileActivityParams,
   ListReelCommentsParams,
   ListReelsParams,
   ListSuperadminAccountsParams,
@@ -159,12 +160,18 @@ import type {
   PasswordResetRequested,
   PasswordResetTokenInput,
   PasswordResetTokenStatus,
+  PersonalisationPurpose,
   PortfolioUploadInput,
   PracticeAnswers,
   PracticeAttempt,
   PracticeInput,
+  Profile,
+  ProfileActivityPage,
   ProfileCompletionInput,
+  ProfileConsentInput,
   ProfileCourseMatches,
+  ProfileExport,
+  ProfilePreferencesInput,
   ProjectAssignmentInput,
   ProjectSubmissionInput,
   ProjectUploadInput,
@@ -186,6 +193,7 @@ import type {
   SavedCareerJobDirectory,
   SearchSuperadminReelLinkTargetsParams,
   Session,
+  StaffProfile,
   StudentProjectAssignment,
   StudentProjectSubmission,
   StudyBook,
@@ -16579,4 +16587,639 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getUploadSuperadminReelVideoMutationOptions(options), queryClient);
     }
+
+export const getGetMyProfileUrl = () => {
+
+
+
+
+  return `/api/profile`
+}
+
+/**
+ * The signed-in learner's profile — details, personalisation consents and the patterns derived from their own activity
+ */
+export const getMyProfile = async ( options?: Parameters<typeof customFetch>[1]): Promise<Profile> => {
+
+  return customFetch<Profile>(getGetMyProfileUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyProfileQueryKey = () => {
+    return [
+    `/api/profile`
+    ] as const;
+    }
+
+
+export const getGetMyProfileQueryOptions = <TData = Awaited<ReturnType<typeof getMyProfile>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyProfileQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyProfile>>> = ({ signal }) => getMyProfile({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMyProfileQueryResult = NonNullable<Awaited<ReturnType<typeof getMyProfile>>>
+export type GetMyProfileQueryError = ErrorType<void>
+
+
+export function useGetMyProfile<TData = Awaited<ReturnType<typeof getMyProfile>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyProfile>>,
+          TError,
+          Awaited<ReturnType<typeof getMyProfile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyProfile<TData = Awaited<ReturnType<typeof getMyProfile>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyProfile>>,
+          TError,
+          Awaited<ReturnType<typeof getMyProfile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyProfile<TData = Awaited<ReturnType<typeof getMyProfile>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetMyProfile<TData = Awaited<ReturnType<typeof getMyProfile>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMyProfileQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateMyProfilePreferencesUrl = () => {
+
+
+
+
+  return `/api/profile`
+}
+
+export const updateMyProfilePreferences = async (profilePreferencesInput: ProfilePreferencesInput, options?: Parameters<typeof customFetch>[1]): Promise<Profile> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Profile>(getUpdateMyProfilePreferencesUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(profilePreferencesInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateMyProfilePreferencesMutationKey = () => ['updateMyProfilePreferences'] as const;
+
+export const getUpdateMyProfilePreferencesMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMyProfilePreferences>>, TError,UpdateMyProfilePreferencesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMyProfilePreferences>>, TError,UpdateMyProfilePreferencesMutationVariables, TContext> => {
+
+const mutationKey = getUpdateMyProfilePreferencesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMyProfilePreferences>>, UpdateMyProfilePreferencesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateMyProfilePreferences(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMyProfilePreferencesMutationResult = NonNullable<Awaited<ReturnType<typeof updateMyProfilePreferences>>>
+    export type UpdateMyProfilePreferencesMutationBody = BodyType<ProfilePreferencesInput>
+    export type UpdateMyProfilePreferencesMutationError = ErrorType<void>
+    export type UpdateMyProfilePreferencesMutationVariables = {data: BodyType<ProfilePreferencesInput>}
+
+    export const useUpdateMyProfilePreferences = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMyProfilePreferences>>, TError,UpdateMyProfilePreferencesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateMyProfilePreferences>>,
+        TError,
+        UpdateMyProfilePreferencesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateMyProfilePreferencesMutationOptions(options), queryClient);
+    }
+
+export const getListMyProfileActivityUrl = (params?: ListMyProfileActivityParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/profile/activity?${stringifiedParams}` : `/api/profile/activity`
+}
+
+/**
+ * The learner's activity timeline, newest first. Metadata only, never message or prompt text.
+ */
+export const listMyProfileActivity = async (params?: ListMyProfileActivityParams, options?: Parameters<typeof customFetch>[1]): Promise<ProfileActivityPage> => {
+
+  return customFetch<ProfileActivityPage>(getListMyProfileActivityUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMyProfileActivityQueryKey = (params?: ListMyProfileActivityParams,) => {
+    return [
+    `/api/profile/activity`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListMyProfileActivityQueryOptions = <TData = Awaited<ReturnType<typeof listMyProfileActivity>>, TError = ErrorType<void>>(params?: ListMyProfileActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyProfileActivity>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMyProfileActivityQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyProfileActivity>>> = ({ signal }) => listMyProfileActivity(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMyProfileActivity>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMyProfileActivityQueryResult = NonNullable<Awaited<ReturnType<typeof listMyProfileActivity>>>
+export type ListMyProfileActivityQueryError = ErrorType<void>
+
+
+export function useListMyProfileActivity<TData = Awaited<ReturnType<typeof listMyProfileActivity>>, TError = ErrorType<void>>(
+ params: undefined |  ListMyProfileActivityParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyProfileActivity>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMyProfileActivity>>,
+          TError,
+          Awaited<ReturnType<typeof listMyProfileActivity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMyProfileActivity<TData = Awaited<ReturnType<typeof listMyProfileActivity>>, TError = ErrorType<void>>(
+ params?: ListMyProfileActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyProfileActivity>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMyProfileActivity>>,
+          TError,
+          Awaited<ReturnType<typeof listMyProfileActivity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMyProfileActivity<TData = Awaited<ReturnType<typeof listMyProfileActivity>>, TError = ErrorType<void>>(
+ params?: ListMyProfileActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyProfileActivity>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListMyProfileActivity<TData = Awaited<ReturnType<typeof listMyProfileActivity>>, TError = ErrorType<void>>(
+ params?: ListMyProfileActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyProfileActivity>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMyProfileActivityQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getEraseMyProfileActivityUrl = () => {
+
+
+
+
+  return `/api/profile/activity`
+}
+
+/**
+ * Forgets the learner's activity timeline and derived patterns. Coursework, logs and chats stay where they are.
+ */
+export const eraseMyProfileActivity = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getEraseMyProfileActivityUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getEraseMyProfileActivityMutationKey = () => ['eraseMyProfileActivity'] as const;
+
+export const getEraseMyProfileActivityMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof eraseMyProfileActivity>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof eraseMyProfileActivity>>, TError,void, TContext> => {
+
+const mutationKey = getEraseMyProfileActivityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof eraseMyProfileActivity>>, void> = () => {
+
+
+          return  eraseMyProfileActivity(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EraseMyProfileActivityMutationResult = NonNullable<Awaited<ReturnType<typeof eraseMyProfileActivity>>>
+
+    export type EraseMyProfileActivityMutationError = ErrorType<void>
+
+
+    export const useEraseMyProfileActivity = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof eraseMyProfileActivity>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof eraseMyProfileActivity>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getEraseMyProfileActivityMutationOptions(options), queryClient);
+    }
+
+export const getSetMyProfileConsentUrl = (purpose: PersonalisationPurpose,) => {
+
+
+
+
+  return `/api/profile/consents/${purpose}`
+}
+
+export const setMyProfileConsent = async (purpose: PersonalisationPurpose,
+    profileConsentInput: ProfileConsentInput, options?: Parameters<typeof customFetch>[1]): Promise<Profile> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Profile>(getSetMyProfileConsentUrl(purpose),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(profileConsentInput)
+  }
+);}
+
+
+
+
+
+export const getSetMyProfileConsentMutationKey = () => ['setMyProfileConsent'] as const;
+
+export const getSetMyProfileConsentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMyProfileConsent>>, TError,SetMyProfileConsentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setMyProfileConsent>>, TError,SetMyProfileConsentMutationVariables, TContext> => {
+
+const mutationKey = getSetMyProfileConsentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setMyProfileConsent>>, SetMyProfileConsentMutationVariables> = (props) => {
+          const {purpose,data} = props ?? {};
+
+          return  setMyProfileConsent(purpose,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetMyProfileConsentMutationResult = NonNullable<Awaited<ReturnType<typeof setMyProfileConsent>>>
+    export type SetMyProfileConsentMutationBody = BodyType<ProfileConsentInput>
+    export type SetMyProfileConsentMutationError = ErrorType<void>
+    export type SetMyProfileConsentMutationVariables = {purpose: PersonalisationPurpose;data: BodyType<ProfileConsentInput>}
+
+    export const useSetMyProfileConsent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMyProfileConsent>>, TError,SetMyProfileConsentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setMyProfileConsent>>,
+        TError,
+        SetMyProfileConsentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetMyProfileConsentMutationOptions(options), queryClient);
+    }
+
+export const getExportMyProfileUrl = () => {
+
+
+
+
+  return `/api/profile/export`
+}
+
+/**
+ * Everything the Profile service holds about the learner, including who opened their profile and when
+ */
+export const exportMyProfile = async ( options?: Parameters<typeof customFetch>[1]): Promise<ProfileExport> => {
+
+  return customFetch<ProfileExport>(getExportMyProfileUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportMyProfileQueryKey = () => {
+    return [
+    `/api/profile/export`
+    ] as const;
+    }
+
+
+export const getExportMyProfileQueryOptions = <TData = Awaited<ReturnType<typeof exportMyProfile>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMyProfile>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportMyProfileQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportMyProfile>>> = ({ signal }) => exportMyProfile({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportMyProfile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportMyProfileQueryResult = NonNullable<Awaited<ReturnType<typeof exportMyProfile>>>
+export type ExportMyProfileQueryError = ErrorType<void>
+
+
+export function useExportMyProfile<TData = Awaited<ReturnType<typeof exportMyProfile>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMyProfile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportMyProfile>>,
+          TError,
+          Awaited<ReturnType<typeof exportMyProfile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportMyProfile<TData = Awaited<ReturnType<typeof exportMyProfile>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMyProfile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportMyProfile>>,
+          TError,
+          Awaited<ReturnType<typeof exportMyProfile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportMyProfile<TData = Awaited<ReturnType<typeof exportMyProfile>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMyProfile>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useExportMyProfile<TData = Awaited<ReturnType<typeof exportMyProfile>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMyProfile>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportMyProfileQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetLearnerProfileForStaffUrl = (id: string,) => {
+
+
+
+
+  return `/api/profile/learners/${id}`
+}
+
+/**
+ * A learner's profile for staff. Admins may open any learner; guides only learners assigned to them. Every opening is recorded.
+ */
+export const getLearnerProfileForStaff = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<StaffProfile> => {
+
+  return customFetch<StaffProfile>(getGetLearnerProfileForStaffUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLearnerProfileForStaffQueryKey = (id: string,) => {
+    return [
+    `/api/profile/learners/${id}`
+    ] as const;
+    }
+
+
+export const getGetLearnerProfileForStaffQueryOptions = <TData = Awaited<ReturnType<typeof getLearnerProfileForStaff>>, TError = ErrorType<void>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearnerProfileForStaff>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLearnerProfileForStaffQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLearnerProfileForStaff>>> = ({ signal }) => getLearnerProfileForStaff(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLearnerProfileForStaff>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLearnerProfileForStaffQueryResult = NonNullable<Awaited<ReturnType<typeof getLearnerProfileForStaff>>>
+export type GetLearnerProfileForStaffQueryError = ErrorType<void>
+
+
+export function useGetLearnerProfileForStaff<TData = Awaited<ReturnType<typeof getLearnerProfileForStaff>>, TError = ErrorType<void>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearnerProfileForStaff>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLearnerProfileForStaff>>,
+          TError,
+          Awaited<ReturnType<typeof getLearnerProfileForStaff>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLearnerProfileForStaff<TData = Awaited<ReturnType<typeof getLearnerProfileForStaff>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearnerProfileForStaff>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLearnerProfileForStaff>>,
+          TError,
+          Awaited<ReturnType<typeof getLearnerProfileForStaff>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLearnerProfileForStaff<TData = Awaited<ReturnType<typeof getLearnerProfileForStaff>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearnerProfileForStaff>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetLearnerProfileForStaff<TData = Awaited<ReturnType<typeof getLearnerProfileForStaff>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLearnerProfileForStaff>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLearnerProfileForStaffQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 

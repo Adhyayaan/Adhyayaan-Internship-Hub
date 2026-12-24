@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
-import { and, eq, isNull } from "drizzle-orm";
-import { db, enrollments, learners, learningProfileAttempts, learningProfiles } from "@workspace/db";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { db, learningProfileAttempts, learningProfiles, profileEnrollmentDirectory } from "@workspace/db";
+import { reportAssessmentCompleted } from "../lib/assessment-gate";
+import { emitEvent } from "../lib/events";
+import { guideAssignedTo } from "../lib/profile";
 import {
   GetLearnerProfileSummaryResponse, GetProfileCourseMatchesResponse, GetLearningProfileReportResponse, GetLearningProfileResponse, SaveLearningProfileConsentBody,
   SaveLearningProfileContextBody, SaveLearningProfileFeedbackBody, SaveLearningProfileResponsesBody, SaveLearningProfileResponsesParams,
@@ -19,17 +22,17 @@ import {
 } from "../lib/learning-profile";
 
 const router: IRouter = Router();
+/** One learning-profile write per learner at a time. */
 const lockLearner = (tx: Parameters<Parameters<typeof db.transaction>[0]>[0], userId: string) =>
-  tx.select({ id: learners.id }).from(learners).where(eq(learners.id, userId)).for("update");
+  tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`learning-profile:${userId}`}))`);
 
 // Guides and admins read a support summary; registered before the student-only gate below.
 router.get("/learning-profile/learners/:id", requireLearner, async (req, res): Promise<void> => {
   const viewer = req.learner!;
   const learnerId = String(req.params.id ?? "");
   if (viewer.role === "guide") {
-    const [link] = await db.select({ id: enrollments.id }).from(enrollments)
-      .where(and(eq(enrollments.userId, learnerId), eq(enrollments.guideId, viewer.id))).limit(1);
-    if (!link) { res.status(403).json({ error: "Only this learner's guide can view their profile." }); return; }
+    // Asked live of Learning; if it cannot answer, access is refused (fails closed).
+    if (!await guideAssignedTo(viewer.id, learnerId)) { res.status(403).json({ error: "Only this learner's guide can view their profile." }); return; }
   } else if (viewer.role !== "admin" && viewer.role !== "superadmin") {
     res.status(403).json({ error: "Only the learner's guide or an admin can view this." }); return;
   }
@@ -45,12 +48,13 @@ router.get("/learning-profile", async (req, res): Promise<void> => {
 });
 
 router.get("/learning-profile/recommendations", async (req, res): Promise<void> => {
-  const joined = (await db.select({ courseId: enrollments.courseId }).from(enrollments).where(eq(enrollments.userId, req.learner!.id))).map((r) => r.courseId);
+  const joined = (await db.select({ courseId: profileEnrollmentDirectory.courseId }).from(profileEnrollmentDirectory)
+    .where(and(eq(profileEnrollmentDirectory.learnerId, req.learner!.id), eq(profileEnrollmentDirectory.deleted, false)))).map((r) => r.courseId);
   res.json(GetProfileCourseMatchesResponse.parse(await profileCourseMatches(req.learner!, joined)));
 });
 
 router.post("/learning-profile/skip", async (req, res): Promise<void> => {
-  await skipAssessmentForSession(req);
+  await skipAssessmentForSession(req, "profile");
   res.json(SkipLearningProfileResponse.parse({ user: publicUser(req.learner!) }));
 });
 
@@ -144,7 +148,7 @@ router.post("/learning-profile/attempts/:id/submit", async (req, res): Promise<v
     await lockLearner(tx, userId);
     const [row] = await tx.select().from(learningProfileAttempts).where(where).for("update");
     if (!row) return { status: 404 as const, body: { error: "Test not found." } };
-    if (row.completedAt) return { status: 200 as const };
+    if (row.completedAt) return { status: 200 as const, gate: null };
     const sitting = row.sitting as 1 | 2;
     const responses = row.responses as ProfileResponse[];
     if (!sittingComplete(sitting, responses)) {
@@ -175,11 +179,12 @@ router.post("/learning-profile/attempts/:id/submit", async (req, res): Promise<v
     }).where(eq(learningProfiles.userId, userId));
     // Sitting 1 is enough to use the platform, so it satisfies the existing assessment gate.
     if (sitting === 1) {
-      await tx.update(learners).set({ assessmentCompletedAt: now }).where(eq(learners.id, userId));
+      await emitEvent(tx, { type: "profile.core_completed", learnerId: userId, key: `${userId}:${now.getTime()}`, payload: { sitting, completedAt: now.toISOString() } });
     }
-    return { status: 200 as const };
+    return { status: 200 as const, gate: sitting === 1 ? now : null };
   });
   if (result.status !== 200) { res.status(result.status).json(result.body); return; }
+  if (result.gate) await reportAssessmentCompleted("profile", userId, result.gate);
   res.json(GetLearningProfileReportResponse.parse(await profileReport(userId)));
 });
 

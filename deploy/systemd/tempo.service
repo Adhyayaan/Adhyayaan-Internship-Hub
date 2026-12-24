@@ -1,0 +1,22 @@
+# Grafana Tempo (single binary) for the services' traces. deploy/tempo/tempo.yaml, values from /etc/tempo/tempo.env
+# (TEMPO_OTLP_BIND, TEMPO_HTTP_BIND, TEMPO_DATA, TEMPO_RETENTION). Runbook: docs/kafka-operations.md, "Tracing".
+[Unit]
+Description=Grafana Tempo
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tempo
+Group=tempo
+EnvironmentFile=-/etc/tempo/tempo.env
+ExecStart=/usr/local/bin/tempo -config.file=/etc/tempo/tempo.yaml -config.expand-env=true
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+ReadWritePaths=/var/lib/tempo
+
+[Install]
+WantedBy=multi-user.target

@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 
 process.env.RESEND_API_KEY = "test-key";
 process.env.MAIL_FROM = "Adhyayaan <test@example.com>";
-const { sendMail } = await import("./mailer.ts");
+const { sendMail, setMailQuota } = await import("./mailer.ts");
+setMailQuota(async () => true);
 const message = { to: "learner@example.com", subject: "S", text: "t", html: "<p>t</p>" };
 
 function stubFetch(status, body) {
@@ -29,4 +30,35 @@ test("a key Resend already accepted with another body counts as sent; a key stil
   assert.equal(await sendMail(message, "digest", "k1"), false);
   stubFetch(500, { name: "internal_server_error" });
   assert.equal(await sendMail(message, "digest", "k1"), false);
+});
+
+test("with EXTERNAL_SIDE_EFFECTS=off nothing reaches Resend: the email is written to LOCAL_MAIL_DIR", async () => {
+  const { mkdtempSync, readdirSync, readFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "mail-"));
+  const calls = stubFetch(200, { id: "e1" });
+  process.env.EXTERNAL_SIDE_EFFECTS = "off";
+  process.env.LOCAL_MAIL_DIR = dir;
+  try {
+    assert.equal(await sendMail(message, "account", "k-local"), true);
+  } finally {
+    delete process.env.EXTERNAL_SIDE_EFFECTS;
+    delete process.env.LOCAL_MAIL_DIR;
+  }
+  assert.equal(calls.length, 0);
+  const [file] = readdirSync(dir);
+  assert.equal(JSON.parse(readFileSync(join(dir, file), "utf8")).to, "learner@example.com");
+});
+
+test("LOCAL_EMAIL=resend sends through Resend even with external side effects off", async () => {
+  const calls = stubFetch(200, { id: "e2" });
+  Object.assign(process.env, { EXTERNAL_SIDE_EFFECTS: "off", LOCAL_EMAIL: "resend" });
+  try {
+    assert.equal(await sendMail(message, "account", "k-resend"), true);
+  } finally {
+    delete process.env.EXTERNAL_SIDE_EFFECTS;
+    delete process.env.LOCAL_EMAIL;
+  }
+  assert.equal(calls.length, 1);
 });

@@ -1,0 +1,67 @@
+syntax = "proto3";
+
+package adhyayaan.events.v1;
+
+// course.published: a guide published a study book edition.
+message CoursePublished {
+  string course_id = 1;
+  string edition_id = 2;
+}
+
+// courses.content.changed: catalogue content changed; holders of a content copy refresh it.
+message ContentChanged {
+  // Kinds changed, e.g. "course", "study-book". Empty means everything.
+  repeated string kinds = 1;
+}
+
+// reel.watched, reel.finished, reel.shared, reel.cta_opened
+message ReelEngagement {
+  string reel_id = 1;
+  double watch_seconds = 2;
+}
+
+// reel.liked, reel.saved
+message ReelReaction {
+  string reel_id = 1;
+}
+
+// reel.commented
+message ReelCommented {
+  string reel_id = 1;
+  string comment_id = 2;
+}
+
+// project.submitted
+message ProjectSubmitted {
+  string assignment_id = 1;
+  string target_id = 2;
+  int32 file_count = 3;
+}
+
+// message.sent: metadata only, never the text.
+message MessageSent {
+  string channel = 1;
+  string kind = 2;
+  string enrollment_id = 3;
+  string group_id = 4;
+  int32 attachment_count = 5;
+}
+
+// ai.question_asked: metadata only, never the question.
+message AiQuestionAsked {
+  string tool = 1;
+  string course_id = 2;
+  string source = 3;
+}
+
+// jobhunt.application_changed
+message JobhuntApplicationChanged {
+  string job_id = 1;
+  string status = 2;
+  string previous_status = 3;
+}
+
+// jobhunt.job_saved
+message JobhuntJobSaved {
+  string job_id = 1;
+}

@@ -70,3 +70,5 @@ CLAUDE.md
 /scripts/src/course-books/
 # Study-book sources: books are imported into the database. Files already tracked stay tracked.
 /artifacts/api-server/src/content-seed/course-books/
+.tsbuildinfo-tools
+.playwright-mcp/

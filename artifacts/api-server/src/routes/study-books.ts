@@ -5,15 +5,12 @@ import { json, Router, type IRouter, type NextFunction, type Request, type Respo
 import { and, desc, eq, isNull, max } from "drizzle-orm";
 import {
   db,
-  enrollments,
-  internshipGuides,
   studyBookEditions,
   studyBookLocales,
-  studyProgress,
-  studyTeaching,
   studyBookModulesContentSchema,
   type StudyBookModuleContent,
 } from "@workspace/db";
+import { emitEvent } from "../lib/events";
 import {
   CreateGuideStudyBookDraftParams,
   CreateGuideStudyBookDraftResponse,
@@ -45,6 +42,8 @@ import { findCourse } from "../lib/catalog";
 import { readerLesson } from "../lib/study-reader";
 import { editionLanguages, publishedEdition, studyLesson, studyModule, studyOutline } from "../lib/study-queries";
 import { validateStudyModuleHtml } from "../lib/study-book-html";
+import { studyAccess } from "../lib/study-access";
+import { guideCoverage, guideHasCourse, studyEnrollmentFromLearning, studyRecordsFromLearning } from "../lib/courses-learning-client";
 
 const gzipJson = promisify(gzip);
 const router: IRouter = Router();
@@ -94,11 +93,10 @@ async function buildBookResponse(edition: NonNullable<Awaited<ReturnType<typeof 
   if (!locale) return null;
 
   const languages = await editionLanguages(edition.id);
-  const [progress, teaching] = userId ? await Promise.all([
-    db.select().from(studyProgress).where(and(eq(studyProgress.userId, userId), eq(studyProgress.courseId, edition.courseId))),
-    db.select().from(studyTeaching).where(and(eq(studyTeaching.userId, userId), eq(studyTeaching.courseId, edition.courseId)))
-      .orderBy(desc(studyTeaching.createdAt)).limit(100),
-  ]) : [[], []];
+  // A student's progress and study checks are Learning's records; guides and editors see the book alone.
+  const { progress, teaching } = userId && audience === "student"
+    ? await studyRecordsFromLearning(userId, edition.courseId)
+    : { progress: [], teaching: [] };
   const modules = locale.modules.map((module) => ({
     ...module,
     lessons: module.lessons.map((lesson) => readerLesson(lesson, audience)),
@@ -119,18 +117,9 @@ async function buildBookResponse(edition: NonNullable<Awaited<ReturnType<typeof 
     presentation: edition.presentation,
     frontMatter: locale.frontMatter ?? null,
     modules,
-    progress: progress.map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() })),
-    teaching: teaching.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })),
+    progress,
+    teaching,
   };
-}
-
-async function guideHasCourse(guideId: string, courseId: string) {
-  const [guide] = await db.select({ supportedCourseIds: internshipGuides.supportedCourseIds })
-    .from(internshipGuides).where(eq(internshipGuides.userId, guideId)).limit(1);
-  if (Array.isArray(guide?.supportedCourseIds) && guide.supportedCourseIds.includes(courseId)) return true;
-  const [assignment] = await db.select({ id: enrollments.id }).from(enrollments)
-    .where(and(eq(enrollments.guideId, guideId), eq(enrollments.courseId, courseId))).limit(1);
-  return !!assignment;
 }
 
 async function editorResponse(guideId: string, courseId: string, languageCode: string) {
@@ -176,39 +165,15 @@ async function handleStudentBook(courseId: string, languageCode: string, userId:
   return buildBookResponse(edition, languageCode, userId, userId ? "student" : "editor");
 }
 
-export async function getStudyBookModuleForLearner(courseId: string, guideId: string, languageCode: string, moduleId: string) {
-  if (!findCourse(courseId) || !languageCodePattern.test(languageCode)) return null;
-  const edition = await publishedEdition(courseId, guideId);
-  if (!edition) return null;
-  const module = await studyModule(edition.id, languageCode, moduleId);
-  return { edition, module, course: findCourse(courseId)! };
-}
-
-/** Lessons open to Superadmins and to students enrolled in the course once a guide is assigned; everyone else gets the preview. */
-async function studyAccessDenied(courseId: string, learner: Request["learner"], res: Response): Promise<{ status: number; error: string } | null> {
-  if (!learner) return { status: 401, error: "Sign in to read the study book." };
-  if (learner.role === "superadmin") return null;
-  if (learner.role !== "student") return { status: 403, error: "Student or Superadmin access is required." };
-  const [enrollment] = await db.select({ guideId: enrollments.guideId }).from(enrollments)
-    .where(and(eq(enrollments.courseId, courseId), eq(enrollments.userId, learner.id))).limit(1);
-  if (!enrollment) return { status: 403, error: "Enroll in this internship to read its study book." };
-  if (!enrollment.guideId) return { status: 403, error: "The study book opens once a guide is assigned to your internship." };
-  res.locals.studyGuideId = enrollment.guideId;
-  return null;
-}
-
-export async function requireStudyAccess(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const denied = await studyAccessDenied(String(req.params.courseId ?? ""), req.learner, res);
-  if (denied) { res.status(denied.status).json({ error: denied.error }); return; }
-  next();
-}
+/** Lessons open to Superadmins and to students enrolled in the course once a guide is assigned (Learning says, live). */
+export const requireStudyAccess = studyAccess(studyEnrollmentFromLearning);
 
 // Guides can read their own published material here. Drafts stay in the editor.
 async function readerAccess(req: Request, res: Response, next: NextFunction) {
   const courseId = String(req.params.courseId);
   if (!findCourse(courseId)) { res.status(404).json({ error: "Course book not found." }); return; }
   res.set("Cache-Control", "private, no-store");
-  if (req.learner?.role !== "guide") return requireStudyAccess(req, res, next);
+  if (req.learner?.role !== "guide") { await requireStudyAccess(req, res, next); return; }
   if (!await guideHasCourse(req.learner.id, courseId)) {
     res.status(403).json({ error: "This course is not assigned to you." });
     return;
@@ -243,7 +208,7 @@ router.get("/study-books/:courseId/reader", readerAccess, async (req, res): Prom
   const studentId = req.learner?.role === "student" ? req.learner.id : undefined;
   const [edition, progress] = await Promise.all([
     publishedEdition(courseId, res.locals.studyGuideId),
-    studentId ? db.select().from(studyProgress).where(and(eq(studyProgress.userId, studentId), eq(studyProgress.courseId, courseId))) : [],
+    studentId ? studyRecordsFromLearning(studentId, courseId).then((records) => records.progress) : [],
   ]);
   if (!edition) { res.status(404).json({ error: "No published book is available." }); return; }
   const languages = await editionLanguages(edition.id);
@@ -251,7 +216,7 @@ router.get("/study-books/:courseId/reader", readerAccess, async (req, res): Prom
     courseId, editionId: edition.id, version: edition.version,
     scope: edition.guideId ? "guide" : "shared", presentation: edition.presentation,
     availableLanguages: languages.map((row) => row.languageCode),
-    progress: progress.map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() })),
+    progress,
   }));
 });
 
@@ -308,16 +273,8 @@ router.get("/study-books/:courseId/locales/:language", requireStudyAccess, async
 
 router.get("/guide/study-books", requireGuide, async (req, res): Promise<void> => {
   const guideId = req.learner!.id;
-  const [guide, assignments] = await Promise.all([
-    db.select({ supportedCourseIds: internshipGuides.supportedCourseIds }).from(internshipGuides)
-      .where(eq(internshipGuides.userId, guideId)).limit(1),
-    db.select({ courseId: enrollments.courseId, userId: enrollments.userId }).from(enrollments)
-      .where(eq(enrollments.guideId, guideId)),
-  ]);
-  const ids = new Set<string>([
-    ...(Array.isArray(guide[0]?.supportedCourseIds) ? guide[0]!.supportedCourseIds : []),
-    ...assignments.map((row) => row.courseId),
-  ]);
+  const { supportedCourseIds, assignments } = await guideCoverage(guideId);
+  const ids = new Set<string>([...supportedCourseIds, ...assignments.map((row) => row.courseId)]);
   const summaries = await Promise.all([...ids].map(async (courseId) => {
     const course = findCourse(courseId);
     if (!course) return null;
@@ -478,6 +435,7 @@ router.post("/guide/study-books/:courseId/publish", requireGuide, async (req, re
     await tx.update(studyBookEditions)
       .set({ status: "published", publishedAt: new Date(), updatedAt: new Date() })
       .where(eq(studyBookEditions.id, draft.id));
+    await emitEvent(tx, { type: "course.published", learnerId: guideId, key: draft.id, payload: { courseId: params.data.courseId, editionId: draft.id } });
   });
   const published = await buildBookResponse({ ...draft, status: "published", publishedAt: new Date() }, "en", guideId);
   if (!published) { res.status(500).json({ error: "The published edition could not be loaded." }); return; }

@@ -2,8 +2,7 @@ import { db, practiceAttempts, type PracticeQuestion } from "@workspace/db";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { teachingSignals } from "./assessment";
-import { learnerAiProfile } from "./learning-profile";
-import { aiProfilePrompt } from "./learning-profile-derive";
+import { aiProfileOf } from "./profile-client";
 import { plainLanguage } from "./plain-language";
 import {
   cognitiveMix, createRepeatGuard, LEVEL_GUIDE, missingLevels, moduleUsage, planBatches, type BatchPlan, type CognitiveLevel,
@@ -30,13 +29,14 @@ export function practiceView(row: Attempt) {
   };
 }
 export async function learnerProfile(userId: string, courseId?: string) {
-  const [recent, legacySignals, aiProfile] = await Promise.all([
+  const [recent, legacySignals, fromProfile] = await Promise.all([
     courseId ? db.select().from(practiceAttempts)
       .where(and(eq(practiceAttempts.userId, userId), eq(practiceAttempts.courseId, courseId), isNotNull(practiceAttempts.score)))
       .orderBy(desc(practiceAttempts.createdAt)).limit(5) : [],
     teachingSignals(userId),
-    learnerAiProfile(userId),
+    aiProfileOf("learning", userId),
   ]);
+  const aiProfile = fromProfile?.profile ?? null;
   // The learning profile replaces the older assessment's teaching plan when the student has one.
   const signals = aiProfile ? null : legacySignals;
   const last = recent[0];
@@ -48,7 +48,7 @@ export async function learnerProfile(userId: string, courseId?: string) {
     ? `Your latest score was ${last.score}/${last.questions.length} at level ${last.difficulty}. ${difficulty > last.difficulty ? "Try a harder set." : difficulty < last.difficulty ? "Review the basics first." : "Practise at this level again."}${weakConcepts.length ? ` Topics to review: ${weakConcepts.join(", ")}.` : ""}`
     : aiProfile || signals ? `Your learning profile helps set your first practice level. ${difficulty === 2 ? "Start by applying a concept to a new example." : "Start with short examples and build up."} Your practice answers will set the next level.`
       : "Start with basic ideas and practical examples. The next set will use your answers to choose a level.";
-  return { difficulty, weakConcepts, reason, teachingPlan: signals?.teachingPlan ?? [], profilePrompt: aiProfile ? aiProfilePrompt(aiProfile) : null };
+  return { difficulty, weakConcepts, reason, teachingPlan: signals?.teachingPlan ?? [], profilePrompt: fromProfile?.prompt ?? null };
 }
 
 const questionSet = z.object({

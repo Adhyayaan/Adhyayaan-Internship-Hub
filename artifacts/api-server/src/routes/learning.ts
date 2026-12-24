@@ -1,6 +1,8 @@
 import { Router, type IRouter } from "express";
 import { randomUUID } from "node:crypto";
-import { db, enrollmentPortfolioFiles, enrollments, learners, workLogs } from "@workspace/db";
+import { db, enrollmentPortfolioFiles, enrollments, learningLearnerDirectory, workLogs } from "@workspace/db";
+import { publishEnrollmentChange } from "../lib/learning-events";
+import { emitEvent } from "../lib/events";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   GetCourseParams, GetCourseResponse, ListCoursesResponse, GetDashboardResponse,
@@ -13,7 +15,7 @@ import { requireLearner, requireStudent, publicUser } from "../lib/auth";
 import { assignNextGuide, lockGuideAssignmentPool } from "../lib/guide-assignment";
 import { userEnrollments, userLogs, userLogsWithNotes, enrollmentViewWithPacing } from "../lib/learning";
 import { pathwayModuleWeights } from "../lib/pacing";
-import { notifyUser, notifyUsers } from "../lib/notifications";
+import { requestNotification, requestNotifications } from "../lib/notify";
 import {
   MAX_PORTFOLIO_FILES,
   MAX_PORTFOLIO_TOTAL_BYTES,
@@ -28,21 +30,14 @@ import {
   verifyPortfolioUploadToken,
   verifyUploadedPortfolioFile,
 } from "../lib/portfolio-storage";
-import { profileCourseMatches } from "../lib/learning-profile";
+import { courseMatchesOf } from "../lib/profile-client";
 
 const router: IRouter = Router();
-router.get("/courses", (_req, res) => { res.json(ListCoursesResponse.parse(courses)); });
-router.get("/courses/:id", (req, res): void => {
-  const params = GetCourseParams.safeParse(req.params);
-  const course = params.success ? findCourse(params.data.id) : undefined;
-  if (!course) { res.status(404).json({ error: "Internship not found." }); return; }
-  res.json(GetCourseResponse.parse(course));
-});
 router.get("/dashboard", requireStudent, async (req, res): Promise<void> => {
   const user = req.learner!;
   const [items, logs] = await Promise.all([userEnrollments(user.id), userLogs(user.id)]);
   // Same ranking as the profile page: subject, then the learning profile when there is one.
-  const relevant = (await profileCourseMatches(user, items.map((e) => e.course.id), 3)).items.map((m) => m.course);
+  const relevant = await courseMatchesOf("learning", user, items.map((e) => e.course.id), 3);
   const activity = [
     ...logs.slice(0, 8).map((l) => ({ id: l.id, text: `Logged ${l.hours}h: ${l.activity}`, date: l.date, type: "log" })),
     ...items.map((e) => ({ id: e.id, text: `Started ${e.course.title}`, date: e.createdAt.slice(0, 10), type: "enrollment" })),
@@ -70,14 +65,18 @@ router.post("/enrollments", requireStudent, async (req, res): Promise<void> => {
     [created] = await tx.insert(enrollments)
       .values({ id: randomUUID(), userId: req.learner!.id, ...parsed.data, guideId })
       .onConflictDoNothing().returning();
+    if (created) {
+      await emitEvent(tx, { type: "enrollment.created", learnerId: created.userId, key: created.id, payload: { courseId: created.courseId, hours: created.hours } });
+      created = (await publishEnrollmentChange(tx, created.id)) ?? created;
+    }
   });
   if (alreadyEnrolled || !created) { res.status(409).json({ error: "You already have a pathway for this internship. Open My learning to continue." }); return; }
   const courseTitle = findCourse(created.courseId)?.title ?? "your learning pathway";
   if (created.guideId) {
-    const [guide] = await db.select({ name: learners.name }).from(learners)
-      .where(eq(learners.id, created.guideId)).limit(1);
+    const [guide] = await db.select({ name: learningLearnerDirectory.name }).from(learningLearnerDirectory)
+      .where(eq(learningLearnerDirectory.id, created.guideId)).limit(1);
     void Promise.all([
-      notifyUser({
+      requestNotification("learning", {
         recipientId: created.userId,
         type: "guide_assigned",
         title: "A guide has been assigned",
@@ -85,7 +84,7 @@ router.post("/enrollments", requireStudent, async (req, res): Promise<void> => {
         href: "/my-learning",
         dedupeKey: `guide-assigned:${created.id}`,
       }),
-      notifyUser({
+      requestNotification("learning", {
         recipientId: created.guideId,
         actorId: created.userId,
         type: "learner_assigned",
@@ -96,8 +95,9 @@ router.post("/enrollments", requireStudent, async (req, res): Promise<void> => {
       }),
     ]);
   } else {
-    const admins = await db.select({ id: learners.id }).from(learners).where(eq(learners.role, "superadmin"));
-    void notifyUsers(admins.map(({ id }) => ({
+    const admins = await db.select({ id: learningLearnerDirectory.id }).from(learningLearnerDirectory)
+      .where(and(eq(learningLearnerDirectory.role, "superadmin"), eq(learningLearnerDirectory.erased, false)));
+    void requestNotifications("learning", admins.map(({ id }) => ({
       recipientId: id,
       actorId: req.learner!.id,
       type: "enrollment_awaiting_guide",
@@ -201,15 +201,17 @@ router.patch("/enrollments/:id", requireStudent, async (req, res): Promise<void>
         size: claim.size,
       })));
     }
-    return tx.update(enrollments).set({
+    const changed = await tx.update(enrollments).set({
       projectUrl,
       reflection,
       completedModules,
       status: data.submit ? "submitted" : "in_progress",
     }).where(owner).returning();
+    for (const row of changed) await publishEnrollmentChange(tx, row.id);
+    return changed;
   });
   if (data.submit && updated?.guideId) {
-    void notifyUser({
+    void requestNotification("learning", {
       recipientId: updated.guideId,
       actorId: req.learner!.id,
       type: "pathway_reflection_submitted",
@@ -275,6 +277,7 @@ router.post("/logs", requireStudent, async (req, res): Promise<void> => {
     const logs = await tx.select().from(workLogs).where(eq(workLogs.userId, req.learner!.id));
     if (logs.filter((l) => l.date === data.date).reduce((s, l) => s + l.hours, 0) + data.hours > 12) { failure = "Daily practical work cannot exceed 12 hours across all internships."; return; }
     [created] = await tx.insert(workLogs).values({ id: randomUUID(), userId: req.learner!.id, ...data }).returning();
+    if (created) await emitEvent(tx, { type: "worklog.created", learnerId: created.userId, key: created.id, payload: { courseId: enrollment.courseId, hours: created.hours, date: created.date } });
   });
   if (!created) { res.status(400).json({ error: failure }); return; }
   const [enrollment] = await db.select({
@@ -283,7 +286,7 @@ router.post("/logs", requireStudent, async (req, res): Promise<void> => {
   }).from(enrollments).where(eq(enrollments.id, created.enrollmentId)).limit(1);
   if (enrollment?.guideId) {
     const courseTitle = findCourse(enrollment.courseId)?.title ?? "a learning pathway";
-    void notifyUser({
+    void requestNotification("learning", {
       recipientId: enrollment.guideId,
       actorId: req.learner!.id,
       type: "logbook_entry",
@@ -301,7 +304,10 @@ router.delete("/logs/:id", requireStudent, async (req, res): Promise<void> => {
   // Answer only after the transaction commits, so a client that reloads straight away sees the entry gone.
   const deleted = await db.transaction(async (tx) => {
     const [row] = await tx.delete(workLogs).where(and(eq(workLogs.id, params.data.id), eq(workLogs.userId, req.learner!.id))).returning();
-    if (row) await tx.update(enrollments).set({ status: "in_progress" }).where(eq(enrollments.id, row.enrollmentId));
+    if (row) {
+      await tx.update(enrollments).set({ status: "in_progress" }).where(eq(enrollments.id, row.enrollmentId));
+      await publishEnrollmentChange(tx, row.enrollmentId);
+    }
     return row;
   });
   if (!deleted) { res.status(404).json({ error: "Work log not found." }); return; }

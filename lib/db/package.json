@@ -13,7 +13,10 @@
     "export-study-books": "node ./scripts/export-study-books.mjs",
     "transfer-study-books": "node ./scripts/transfer-study-books.mjs",
     "push": "drizzle-kit push --config ./drizzle.config.ts",
-    "push-force": "drizzle-kit push --force --config ./drizzle.config.ts"
+    "push-force": "drizzle-kit push --force --config ./drizzle.config.ts",
+    "push:service": "drizzle-kit push --config ./drizzle.service.config.ts",
+    "migrations:generate": "drizzle-kit generate --config ./drizzle.migrations.config.ts",
+    "migrations:check": "drizzle-kit check --config ./drizzle.migrations.config.ts"
   },
   "dependencies": {
     "drizzle-orm": "catalog:",

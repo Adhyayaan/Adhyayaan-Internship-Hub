@@ -1,0 +1,11 @@
+# Daily, with a random delay; a missed run (host down) runs at the next boot.
+[Unit]
+Description=Daily Adhyayaan internal certificate renewal
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

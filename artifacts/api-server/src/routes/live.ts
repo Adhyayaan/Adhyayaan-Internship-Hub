@@ -1,13 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { Router, type IRouter, type Request } from "express";
 import { rateLimit } from "express-rate-limit";
+import { sharedStore } from "../lib/shared-limits";
 import type { z } from "zod";
 import { ai, AI_MODEL } from "../lib/openrouter";
-import { db, aiConversations, aiMessages, enrollments } from "@workspace/db";
+import { db, aiConversations, aiMessages } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { learningV1 } from "@workspace/contracts";
+import { rpc } from "../lib/rpc/client";
 import { GetLiveUsageResponse, ReportLiveSessionBody, ReportLiveSessionParams, ReportLiveSessionResponse, StartLiveSessionBody, StartLiveSessionResponse } from "@workspace/api-zod";
 import { requireStudent } from "../lib/auth";
-import { learnerAiProfilePrompt } from "../lib/learning-profile";
+import { aiProfilePromptOf } from "../lib/profile-client";
 import { findCourse } from "../lib/catalog";
 
 /**
@@ -67,11 +70,11 @@ setInterval(() => {
   for (const [id, s] of sessions) if (s.startedAt < cutoff) sessions.delete(id);
 }, 10 * 60 * 1000).unref();
 
-const startLimit = rateLimit({
+const startLimit = rateLimit({ store: sharedStore("live-start"),
   windowMs: 60_000, limit: 6, keyGenerator: (req) => req.learner!.id, standardHeaders: "draft-7", legacyHeaders: false,
   message: { error: "Please wait a minute before starting another live session." },
 });
-const reportLimit = rateLimit({
+const reportLimit = rateLimit({ store: sharedStore("live-report"),
   windowMs: 60_000, limit: 6, keyGenerator: (req) => req.learner!.id, standardHeaders: "draft-7", legacyHeaders: false,
   message: { error: "Please wait a minute before asking for another report." },
 });
@@ -80,14 +83,17 @@ const LANG_NAME = { en: "English", bn: "Bangla (Bengali)", hi: "Hindi" } as cons
 
 async function learnerContext(req: Request) {
   const learner = req.learner!;
-  const rows = await db.select({ courseId: enrollments.courseId }).from(enrollments).where(eq(enrollments.userId, learner.id));
+  // The internships only shape the conversation; without Learning the practice still runs, without them.
+  const rows = await rpc("ai", "learning", learningV1.EnrollmentService).listEnrollments({ learnerIds: [learner.id] })
+    .then((reply) => reply.enrollments)
+    .catch((error: unknown) => { req.log.warn({ err: error instanceof Error ? error.message : String(error) }, "Enrolments unavailable for live practice"); return []; });
   const courses = rows.map((r) => findCourse(r.courseId)?.title).filter((t): t is string => !!t).slice(0, 6);
   return {
     firstName: (learner.name || "").trim().split(/\s+/)[0] || "there",
     discipline: learner.discipline || "",
     college: learner.college || "",
     courses,
-    profilePrompt: await learnerAiProfilePrompt(learner.id).catch(() => null),
+    profilePrompt: await aiProfilePromptOf("ai", learner.id).catch(() => null),
   };
 }
 

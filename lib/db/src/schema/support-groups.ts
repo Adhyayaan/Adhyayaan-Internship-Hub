@@ -10,12 +10,11 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
-import { enrollments, learners } from "./learning";
 
 export const supportGroups = pgTable("learning_support_groups", {
   id: text("id").primaryKey(),
   courseId: text("course_id").notNull(),
-  guideId: text("guide_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  guideId: text("guide_id").notNull(),
   name: text("name").notNull(),
   purpose: text("purpose").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -26,8 +25,8 @@ export const supportGroups = pgTable("learning_support_groups", {
 
 export const supportGroupMembers = pgTable("learning_support_group_members", {
   groupId: text("group_id").notNull().references(() => supportGroups.id, { onDelete: "cascade" }),
-  enrollmentId: text("enrollment_id").notNull().references(() => enrollments.id, { onDelete: "cascade" }),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  enrollmentId: text("enrollment_id").notNull(),
+  userId: text("user_id").notNull(),
   joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   primaryKey({ columns: [table.groupId, table.userId] }),
@@ -38,7 +37,7 @@ export const supportGroupMembers = pgTable("learning_support_group_members", {
 export const supportGroupMessages = pgTable("learning_support_group_messages", {
   id: text("id").primaryKey(),
   groupId: text("group_id").notNull().references(() => supportGroups.id, { onDelete: "cascade" }),
-  senderId: text("sender_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  senderId: text("sender_id").notNull(),
   senderRole: text("sender_role", { enum: ["student", "guide"] }).notNull(),
   kind: text("kind", { enum: ["text", "meeting", "question", "question_response"] }).notNull(),
   body: text("body").notNull().default(""),
@@ -55,7 +54,7 @@ export const supportGroupMessages = pgTable("learning_support_group_messages", {
 
 export const supportGroupMessageReactions = pgTable("learning_support_group_message_reactions", {
   messageId: text("message_id").notNull().references(() => supportGroupMessages.id, { onDelete: "cascade" }),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   reaction: text("reaction").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -65,7 +64,7 @@ export const supportGroupMessageReactions = pgTable("learning_support_group_mess
 
 export const supportGroupReads = pgTable("learning_support_group_reads", {
   groupId: text("group_id").notNull().references(() => supportGroups.id, { onDelete: "cascade" }),
-  userId: text("user_id").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
   lastReadAt: timestamp("last_read_at", { withTimezone: true }),
   lastReadMessageId: text("last_read_message_id"),
 }, (table) => [
@@ -85,7 +84,7 @@ export const supportGroupAttachments = pgTable("learning_support_group_attachmen
   fileName: text("file_name").notNull(),
   contentType: text("content_type").notNull(),
   size: integer("size").notNull(),
-  uploadedBy: text("uploaded_by").notNull().references(() => learners.id, { onDelete: "cascade" }),
+  uploadedBy: text("uploaded_by").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex("learning_support_group_attachments_object_path").on(table.objectPath),

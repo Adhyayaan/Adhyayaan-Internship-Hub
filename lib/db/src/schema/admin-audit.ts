@@ -5,16 +5,16 @@ import { assessmentAttempts } from "./assessment";
 
 export const adminReportAccess = pgTable("learning_admin_report_access", {
   id: text("id").primaryKey(),
-  adminId: text("admin_id").references(() => learners.id, { onDelete: "set null" }),
-  learnerId: text("learner_id").references(() => learners.id, { onDelete: "set null" }),
+  adminId: text("admin_id"),
+  learnerId: text("learner_id"),
   reportId: text("report_id").references(() => assessmentAttempts.id, { onDelete: "set null" }),
   viewedAt: timestamp("viewed_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const guideReportAccess = pgTable("learning_guide_report_access", {
   id: text("id").primaryKey(),
-  guideId: text("guide_id").references(() => learners.id, { onDelete: "set null" }),
-  learnerId: text("learner_id").references(() => learners.id, { onDelete: "set null" }),
+  guideId: text("guide_id"),
+  learnerId: text("learner_id"),
   reportId: text("report_id").references(() => assessmentAttempts.id, { onDelete: "set null" }),
   viewedAt: timestamp("viewed_at", { withTimezone: true }).notNull().defaultNow(),
 });

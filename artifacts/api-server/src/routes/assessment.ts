@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
-import { and, eq, isNull } from "drizzle-orm";
-import { assessmentAttempts, db, learners } from "@workspace/db";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { assessmentAttempts, db } from "@workspace/db";
+import { reportAssessmentCompleted } from "../lib/assessment-gate";
+import { emitEvent } from "../lib/events";
 import {
   GetAssessmentResponse, GetLearningReportParams, GetLearningReportResponse, SaveAssessmentAnswerBody,
   SaveAssessmentAnswerParams, SaveAssessmentAnswerResponse, StartAssessmentResponse, SubmitAssessmentParams, SubmitAssessmentResponse,
@@ -33,7 +35,8 @@ router.post("/assessment/attempts", async (req, res): Promise<void> => {
   const userId = req.learner!.id;
   const result = await db.transaction(async (tx) => {
     // All mutations take the learner lock before touching an attempt.
-    await tx.select({ id: learners.id }).from(learners).where(eq(learners.id, userId)).for("update");
+    // One submission per learner at a time (the retake wait reads their latest completion).
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`assessment:${userId}`}))`);
     const wait = retakeWait(await latestCompletion(tx, userId));
     if (wait) return { wait };
     const [open] = await tx.select().from(assessmentAttempts).where(openDraft(userId)).limit(1);
@@ -60,7 +63,8 @@ router.patch("/assessment/attempts/:id", async (req, res): Promise<void> => {
   const where = owned(userId, params.data.id);
   const { questionId, choice, replaceFollowUps } = input.data;
   const result = await db.transaction(async (tx) => {
-    await tx.select({ id: learners.id }).from(learners).where(eq(learners.id, userId)).for("update");
+    // One submission per learner at a time (the retake wait reads their latest completion).
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`assessment:${userId}`}))`);
     const [row] = await tx.select().from(assessmentAttempts).where(where).for("update");
     if (!row) return { status: 404 as const, body: { error: "Assessment not found." } };
     if (row.completedAt) return { status: 409 as const, body: { code: "ASSESSMENT_SUBMITTED", error: "You have already submitted this assessment." } };
@@ -92,7 +96,8 @@ router.post("/assessment/attempts/:id/submit", async (req, res): Promise<void> =
   const userId = req.learner!.id;
   const where = owned(userId, params.data.id);
   const result = await db.transaction(async (tx) => {
-    await tx.select({ id: learners.id }).from(learners).where(eq(learners.id, userId)).for("update");
+    // One submission per learner at a time (the retake wait reads their latest completion).
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`assessment:${userId}`}))`);
     const [row] = await tx.select().from(assessmentAttempts).where(where).for("update");
     if (!row) return { status: 404 as const, body: { error: "Assessment not found." } };
     if (row.completedAt) return { status: 200 as const, report: SubmitAssessmentResponse.parse(row.report) };
@@ -103,10 +108,11 @@ router.post("/assessment/attempts/:id/submit", async (req, res): Promise<void> =
     if (!scored) return { status: 400 as const, body: { error: "Answer all questions before you submit." } };
     const report = SubmitAssessmentResponse.parse(scored);
     await tx.update(assessmentAttempts).set({ report, completedAt, updatedAt: completedAt }).where(where);
-    await tx.update(learners).set({ assessmentCompletedAt: completedAt }).where(eq(learners.id, userId));
-    return { status: 200 as const, report };
+    await emitEvent(tx, { type: "assessment.submitted", learnerId: userId, key: row.id, payload: { version: row.version }, occurredAt: completedAt });
+    return { status: 200 as const, report, completedAt };
   });
   if (result.status !== 200) { res.status(result.status).json(result.body); return; }
+  if (result.completedAt) await reportAssessmentCompleted("learning", userId, result.completedAt);
   res.json(result.report);
 });
 

@@ -5,6 +5,138 @@
  * Adhyayaan internship learning API
  * OpenAPI spec version: 1.0.0
  */
+export type PersonalisationPurpose = typeof PersonalisationPurpose[keyof typeof PersonalisationPurpose];
+
+
+export const PersonalisationPurpose = {
+  courses_order: 'courses_order',
+  practice_level: 'practice_level',
+  ai_context: 'ai_context',
+  reels_feed: 'reels_feed',
+} as const;
+
+export interface ProfileDetails {
+  id: string;
+  name: string;
+  college: string;
+  discipline: string;
+  lifeStage: string;
+  /** Preferred language (en, bn, hi), or empty until chosen */
+  language: string;
+  /** When the learner prefers to study, or empty until chosen */
+  studyWindow: string;
+}
+
+export interface ProfileConsent {
+  purpose: PersonalisationPurpose;
+  granted: boolean;
+  /** @nullable */
+  updatedAt: string | null;
+}
+
+export interface ConceptAccuracy {
+  concept: string;
+  correct: number;
+  total: number;
+}
+
+/**
+ * Patterns derived only from the learner's own recorded activity. A field is missing until it has been computed.
+ */
+export interface ProfileSignals {
+  activeDays30?: number;
+  /** @nullable */
+  lastActiveAt?: string | null;
+  /**
+     * @items.minimum 0
+     * @items.maximum 23
+     */
+  preferredHours?: number[];
+  /** @nullable */
+  weeklyLogHours?: number | null;
+  conceptAccuracy?: ConceptAccuracy[];
+  reelsFinished30?: number;
+}
+
+export interface Profile {
+  details: ProfileDetails;
+  consents: ProfileConsent[];
+  signals: ProfileSignals;
+}
+
+export type ProfilePreferencesInputLanguage = typeof ProfilePreferencesInputLanguage[keyof typeof ProfilePreferencesInputLanguage];
+
+
+export const ProfilePreferencesInputLanguage = {
+  '': '',
+  en: 'en',
+  bn: 'bn',
+  hi: 'hi',
+} as const;
+
+export type ProfilePreferencesInputStudyWindow = typeof ProfilePreferencesInputStudyWindow[keyof typeof ProfilePreferencesInputStudyWindow];
+
+
+export const ProfilePreferencesInputStudyWindow = {
+  '': '',
+  morning: 'morning',
+  afternoon: 'afternoon',
+  evening: 'evening',
+  night: 'night',
+} as const;
+
+/**
+ * Send one or both; a preference left out keeps its saved value.
+ */
+export interface ProfilePreferencesInput {
+  language?: ProfilePreferencesInputLanguage;
+  studyWindow?: ProfilePreferencesInputStudyWindow;
+}
+
+export interface ProfileConsentInput {
+  granted: boolean;
+}
+
+export type ProfileActivityItemPayload = { [key: string]: unknown };
+
+export interface ProfileActivityItem {
+  id: number;
+  type: string;
+  source: string;
+  occurredAt: string;
+  payload: ProfileActivityItemPayload;
+}
+
+export interface ProfileActivityPage {
+  items: ProfileActivityItem[];
+  /** @nullable */
+  nextBefore: number | null;
+}
+
+export type StaffProfile = Profile & {
+  recentActivity: ProfileActivityItem[];
+};
+
+export interface ProfileAccessRecord {
+  viewerRole: string;
+  viewedAt: string;
+}
+
+export type ProfileExportActivityPayload = { [key: string]: unknown };
+
+export interface ProfileExportActivity {
+  type: string;
+  source: string;
+  occurredAt: string;
+  payload: ProfileExportActivityPayload;
+}
+
+export type ProfileExport = Profile & {
+  exportedAt: string;
+  activity: ProfileExportActivity[];
+  accessLog: ProfileAccessRecord[];
+};
+
 export type ReelCategory = typeof ReelCategory[keyof typeof ReelCategory];
 
 
@@ -5784,4 +5916,17 @@ export const SearchSuperadminReelLinkTargetsType = {
   lesson: 'lesson',
   practice: 'practice',
 } as const;
+
+export type ListMyProfileActivityParams = {
+/**
+ * Show items older than this id
+ * @minimum 1
+ */
+before?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+};
 
