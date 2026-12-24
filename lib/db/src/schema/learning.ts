@@ -108,6 +108,24 @@ export const aiMessages = pgTable("learning_ai_messages", {
   conversationId: text("conversation_id").references(() => aiConversations.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("learning_ai_message_conversation").on(t.conversationId, t.createdAt)]);
+
+/**
+ * Tokens each text AI call used, for the Superadmin usage report. AI keeps it from the ai.usage_recorded
+ * events every calling service emits (one row per event). No prompt or answer text is stored.
+ */
+export const aiUsage = pgTable("ai_usage", {
+  eventId: text("event_id").primaryKey(),
+  /** Null for calls no person asked for (scheduled notice reading) and for erased accounts. */
+  userId: text("user_id"),
+  area: text("area").notNull(),
+  /** The service that made the call. */
+  service: text("service").notNull(),
+  provider: text("provider").notNull(),
+  model: text("model").notNull(),
+  inputTokens: integer("input_tokens").notNull(),
+  outputTokens: integer("output_tokens").notNull(),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+}, (t) => [index("ai_usage_occurred").on(t.occurredAt), index("ai_usage_user_occurred").on(t.userId, t.occurredAt)]);
 export const insertLearnerSchema = createInsertSchema(learners);
 export const insertEnrollmentSchema = createInsertSchema(enrollments);
 export const insertWorkLogSchema = createInsertSchema(workLogs);

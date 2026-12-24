@@ -11,6 +11,8 @@ export type CrossServiceReference = {
 };
 
 export const CROSS_SERVICE_REFERENCES: readonly CrossServiceReference[] = [
+  // Token totals stay in the report after erasure; only the link to the person goes.
+  { table: "ai_usage", column: "user_id", references: "learners", onDelete: "set null" },
   { table: "jobhunt_applications", column: "user_id", references: "learners", onDelete: "cascade" },
   { table: "jobhunt_career_preferences", column: "user_id", references: "learners", onDelete: "cascade" },
   { table: "jobhunt_career_profiles", column: "user_id", references: "learners", onDelete: "cascade" },

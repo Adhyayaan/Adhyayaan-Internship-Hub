@@ -47,6 +47,7 @@ export const EVENT_CATALOG = {
   "project.submitted": entry("projects", "projectSubmitted", events.ProjectSubmittedSchema),
   "message.sent": entry("communication", "messageSent", events.MessageSentSchema),
   "ai.question_asked": entry("ai", "aiQuestionAsked", events.AiQuestionAskedSchema),
+  "ai.usage_recorded": entry("any", "aiUsageRecorded", events.AiUsageRecordedSchema),
   "jobhunt.application_changed": entry("jobhunt", "jobhuntApplicationChanged", events.JobhuntApplicationChangedSchema),
   "jobhunt.job_saved": entry("jobhunt", "jobhuntJobSaved", events.JobhuntJobSavedSchema),
   "notification.requested": entry("any", "notificationRequested", events.NotificationRequestedSchema, 1, true),

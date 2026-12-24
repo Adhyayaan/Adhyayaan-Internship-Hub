@@ -54,6 +54,17 @@ message AiQuestionAsked {
   string source = 3;
 }
 
+// ai.usage_recorded: the tokens one text AI call used, never the prompt or the answer.
+// Emitted by whichever service made the call; the learner (if any) is the envelope's learner_id.
+message AiUsageRecorded {
+  // Platform feature that made the call, e.g. "mentor", "study-teacher", "jobhunt-notices".
+  string area = 1;
+  string provider = 2;
+  string model = 3;
+  uint32 input_tokens = 4;
+  uint32 output_tokens = 5;
+}
+
 // jobhunt.application_changed
 message JobhuntApplicationChanged {
   string job_id = 1;

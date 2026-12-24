@@ -2,6 +2,8 @@
 -- On the shared database: rows that point at a learner or enrolment that no longer exists, per column that used to be a
 -- cross-service foreign key (lib/db/src/schema/references.ts). Read-only. Every count should be 0: the erasure path removes
 -- such rows. Run: psql "$OWNER_URL" -X -f deploy/postgres/orphans.sql
+SELECT 'ai_usage.user_id' AS reference, count(*) AS orphans FROM "ai_usage" t WHERE t."user_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "learners" r WHERE r.id = t."user_id")
+UNION ALL
 SELECT 'jobhunt_applications.user_id' AS reference, count(*) AS orphans FROM "jobhunt_applications" t WHERE t."user_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "learners" r WHERE r.id = t."user_id")
 UNION ALL
 SELECT 'jobhunt_career_preferences.user_id' AS reference, count(*) AS orphans FROM "jobhunt_career_preferences" t WHERE t."user_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "learners" r WHERE r.id = t."user_id")

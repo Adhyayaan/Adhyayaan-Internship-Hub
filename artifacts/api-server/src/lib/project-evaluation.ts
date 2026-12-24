@@ -219,6 +219,8 @@ function shortText(value: string, maxChars = 12000): string {
 }
 
 export async function evaluateProjectSubmission(input: {
+  /** The student whose submission it is; their account carries the AI usage. */
+  learnerId: string;
   assignment: GuideProjectAssignment;
   submission: GuideProjectSubmission;
   files: GuideProjectSubmissionFile[];
@@ -255,7 +257,7 @@ export async function evaluateProjectSubmission(input: {
         ...imageParts,
       ] },
     ],
-  }, { timeout: 90_000 });
+  }, { timeout: 90_000, usage: { area: "project-evaluation", userId: input.learnerId } });
   const content = response.choices[0]?.message.content;
   if (!content) throw new Error("The project evaluator returned an empty result.");
   const result = evaluationSchema.parse(JSON.parse(content));

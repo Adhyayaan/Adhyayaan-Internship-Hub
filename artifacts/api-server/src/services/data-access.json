@@ -175,6 +175,7 @@
   },
   "ai": {
     "owned": [
+      "ai_usage",
       "learning_ai_conversations",
       "learning_ai_messages"
     ],

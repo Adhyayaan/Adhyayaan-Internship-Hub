@@ -68,6 +68,8 @@ export const SUBSCRIPTIONS = {
   "ai-erasure": { owner: "ai", producers: ["identity"], types: ["erasure.requested"] },
   "jobhunt-erasure": { owner: "jobhunt", producers: ["identity"], types: ["erasure.requested"] },
   "identity-erasure": { owner: "identity", producers: others("identity"), types: ["erasure.completed"] },
+  /** AI keeps the token usage of every text AI call, from the services that make them (lib/ai-usage.ts). */
+  "ai-usage": { owner: "ai", producers: ["ai", "learning", "projects", "jobhunt", "courses"], types: ["ai.usage_recorded"] },
   /** Identity opens the assessment gate from the results Learning and Profile record. */
   "identity-assessments": { owner: "identity", producers: ["learning", "profile"], types: ["assessment.submitted", "profile.core_completed"] },
 } as const satisfies Record<string, { owner: ServiceName; producers: readonly ServiceName[]; types?: readonly EventType[] }>;

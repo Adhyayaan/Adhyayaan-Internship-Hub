@@ -19,5 +19,6 @@ export const CONSUMER_HANDLERS: Record<ConsumerGroup, () => Promise<EventHandler
   "ai-erasure": async () => (await import("../erasure/plans/ai")).handler,
   "jobhunt-erasure": async () => (await import("../erasure/plans/jobhunt")).handler,
   "identity-erasure": async () => (await import("../identity/erasure")).handleErasureCompleted,
+  "ai-usage": async () => (await import("../ai-usage-store")).handleAiUsage,
   notifications: async () => (await import("../communication/notifications")).handleNotificationRequested,
 };

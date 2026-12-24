@@ -3,6 +3,7 @@ import OpenAI from "openai";
 import type { ChatCompletion, ChatCompletionCreateParams } from "openai/resources/chat/completions";
 import { anthropicCompletion, anthropicRequest, anthropicTextStream } from "./anthropic-text";
 import { isAccountProblem, openAIModel, shouldFallBack } from "./ai-fallback";
+import { recordAiUsage, type AiUsageTag, type TokenUsage } from "./ai-usage";
 import { logger } from "./logger";
 
 export const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
@@ -15,7 +16,10 @@ const accountCooldownMs = 10 * 60_000;
 
 type Body = ChatCompletionCreateParams;
 type Options = Pick<NonNullable<Parameters<OpenAI["chat"]["completions"]["create"]>[1]>, "timeout" | "signal">;
-type TextChunk = { choices: Array<{ delta: { content?: string | null } }> };
+/** Every call says what it is for and who it is for, so its tokens reach the Superadmin usage report. */
+type CallOptions = Options & { usage: AiUsageTag };
+/** A stream's last chunk carries the call's token usage (OpenAI with include_usage; Anthropic, see anthropicTextStream). */
+type TextChunk = { choices: Array<{ delta: { content?: string | null } }>; usage?: TokenUsage; model?: string };
 type Provider = {
   name: "Anthropic" | "OpenRouter" | "OpenAI";
   skipUntil: number;
@@ -28,7 +32,9 @@ function compatibleProvider(name: Provider["name"], client: OpenAI, modelFor: (m
     name,
     skipUntil: 0,
     complete: async (body, options) => client.chat.completions.create({ ...body, model: modelFor(body.model), stream: false }, options),
-    stream: async (body, options) => client.chat.completions.create({ ...body, model: modelFor(body.model), stream: true }, options),
+    stream: async (body, options) => client.chat.completions.create({
+      ...body, model: modelFor(body.model), stream: true, stream_options: { include_usage: true },
+    }, options),
   };
 }
 
@@ -92,8 +98,12 @@ async function withFallback<T>(run: (provider: Provider) => Promise<T>, options?
   throw new Error("Text AI is unavailable. Configure ANTHROPIC_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY.");
 }
 
-/** Resolve only after the first text delta so a provider can fail over before the route sends headers. */
-async function startTextStream(stream: AsyncIterable<TextChunk>): Promise<AsyncIterable<TextChunk>> {
+/**
+ * Resolve only after the first text delta so a provider can fail over before the route sends headers.
+ * Records the stream's usage when it ends. shortcut: a stream the learner stops early reports no usage, so
+ * its tokens are not counted; count them from the provider's own billing if that gap ever matters.
+ */
+async function startTextStream(stream: AsyncIterable<TextChunk>, record: (chunk: TextChunk) => void): Promise<AsyncIterable<TextChunk>> {
   const iterator = stream[Symbol.asyncIterator]();
   let first = await iterator.next();
   while (!first.done && !first.value.choices[0]?.delta.content) first = await iterator.next();
@@ -102,18 +112,28 @@ async function startTextStream(stream: AsyncIterable<TextChunk>): Promise<AsyncI
   return (async function* () {
     try {
       yield firstChunk;
-      for (let chunk = await iterator.next(); !chunk.done; chunk = await iterator.next()) yield chunk.value;
+      for (let chunk = await iterator.next(); !chunk.done; chunk = await iterator.next()) {
+        if (chunk.value.usage) record(chunk.value);
+        yield chunk.value;
+      }
     } finally {
       await iterator.return?.();
     }
   })();
 }
 
-function create(body: Body & { stream: true }, options?: Options): Promise<AsyncIterable<TextChunk>>;
-function create(body: Body, options?: Options): Promise<ChatCompletion>;
-function create(body: Body, options?: Options) {
-  if (body.stream) return withFallback(async (provider) => startTextStream(await provider.stream(body, options)), options);
-  return withFallback((provider) => provider.complete(body, options), options);
+function create(body: Body & { stream: true }, options: CallOptions): Promise<AsyncIterable<TextChunk>>;
+function create(body: Body, options: CallOptions): Promise<ChatCompletion>;
+function create(body: Body, { usage: tag, ...options }: CallOptions) {
+  if (body.stream) {
+    return withFallback(async (provider) => startTextStream(await provider.stream(body, options),
+      (chunk) => void recordAiUsage(tag, provider.name, chunk.model ?? body.model, chunk.usage)), options);
+  }
+  return withFallback(async (provider) => {
+    const completion = await provider.complete(body, options);
+    void recordAiUsage(tag, provider.name, completion.model, completion.usage);
+    return completion;
+  }, options);
 }
 
 /** Shared text generation for platform features. Voice and speech use their own APIs. */

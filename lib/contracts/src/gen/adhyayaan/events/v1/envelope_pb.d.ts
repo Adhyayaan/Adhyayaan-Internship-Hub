@@ -6,7 +6,7 @@ import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 import type { GuideProfileChanged, LearnerChanged, LearnerDetailsUpdated, LearnerRegistered, SessionsRevoked, SessionStarted } from "./identity_pb.js";
 import type { AssessmentSubmitted, EnrollmentChanged, EnrollmentCreated, LearningProfileCompleted, PracticeSubmitted, StudyProgressSaved, WorklogCreated } from "./learning_pb.js";
-import type { AiQuestionAsked, ContentChanged, CoursePublished, JobhuntApplicationChanged, JobhuntJobSaved, MessageSent, ProjectSubmitted, ReelCommented, ReelEngagement, ReelReaction } from "./content_pb.js";
+import type { AiQuestionAsked, AiUsageRecorded, ContentChanged, CoursePublished, JobhuntApplicationChanged, JobhuntJobSaved, MessageSent, ProjectSubmitted, ReelCommented, ReelEngagement, ReelReaction } from "./content_pb.js";
 import type { ErasureCompleted, ErasureRequested, NotificationRequested, NotificationWithdrawn } from "./platform_pb.js";
 
 /**
@@ -212,6 +212,12 @@ export declare type EventEnvelope = Message<"adhyayaan.events.v1.EventEnvelope">
      */
     value: AiQuestionAsked;
     case: "aiQuestionAsked";
+  } | {
+    /**
+     * @generated from field: adhyayaan.events.v1.AiUsageRecorded ai_usage_recorded = 101;
+     */
+    value: AiUsageRecorded;
+    case: "aiUsageRecorded";
   } | {
     /**
      * @generated from field: adhyayaan.events.v1.JobhuntApplicationChanged jobhunt_application_changed = 110;

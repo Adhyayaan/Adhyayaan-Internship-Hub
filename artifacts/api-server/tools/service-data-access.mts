@@ -35,6 +35,7 @@ const HANDLER_FILES: Record<string, string> = { profile: "src/lib/profile.ts", n
   "learning-directory": "src/lib/learning-directory.ts",
   "communication-directory": "src/lib/communication/directory.ts",
   "projects-directory": "src/lib/projects-directory.ts",
+  "ai-usage": "src/lib/ai-usage-store.ts",
   ...Object.fromEntries(["profile", "courses", "reels", "learning", "projects", "communication", "ai", "jobhunt"]
     .map((service) => [`${service}-erasure`, `src/lib/erasure/plans/${service}.ts`])),
   "identity-erasure": "src/lib/identity/erasure.ts",
