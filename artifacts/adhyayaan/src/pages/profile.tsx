@@ -11,6 +11,7 @@ import {
   useDisconnectGoogleAccount, useGetAssessment, useGetLearningProfile, useGetLearningProfileReport, getGetLearningProfileQueryKey, getGetLearningProfileReportQueryKey, useGetDashboard, useGetGoogleAccount,
 } from '@workspace/api-client-react';
 import { profileNextStep } from '@/pages/learning-profile';
+import { coreProfilePercent } from '@/lib/learning-profile-progress';
 import { CourseMatches } from '@/components/learning-profile/course-matches';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -230,6 +231,7 @@ function LearningProfileCard() {
   const reports = assessment.data?.reports ?? [];
   const next = profileNextStep(state.data);
   const r = profile.data;
+  const pct = state.data ? coreProfilePercent(state.data) : 0;
   return (
     <section id="learning-reports" aria-labelledby="profile-learning-reports" className="ink-card rise min-w-0 scroll-mt-20 overflow-hidden [animation-delay:180ms]">
       <div className="p-5 sm:p-7">
@@ -237,12 +239,18 @@ function LearningProfileCard() {
         {state.isLoading || (hasCore && profile.isLoading) ? <Skeleton className="mt-5 h-40 rounded-xl" /> : state.error ? (
           <div className="mt-5"><ErrorPanel error={state.error} onRetry={() => state.refetch()} /></div>
         ) : !hasCore || !r ? (
-          <div className="relative mt-5 overflow-hidden rounded-xl bg-secondary p-5 text-center">
-            <div className="alpona-dots absolute inset-0 opacity-40" aria-hidden />
-            <div className="relative">
-              <Ring size={64} />
-              <p className="mt-3 font-semibold text-primary">{reports.length ? 'Try the new learning profile' : 'No profile yet'}</p>
-              <p className="mt-1 text-sm text-muted-foreground">About {state.data?.sittings[0]?.minutes ?? 8} minutes. Adhyayaan then adapts explanations, pace and practice to you.</p>
+          <div className="mt-5 rounded-xl bg-primary px-5 py-7 text-center text-primary-foreground" data-testid="profile-learning-incomplete">
+            <span aria-hidden className="relative mx-auto grid h-28 w-28 place-items-center">
+              <svg viewBox="0 0 48 48" className="absolute inset-0 -rotate-90">
+                <circle cx="24" cy="24" r="21" fill="none" strokeWidth="3" className="stroke-white/15" />
+                <circle cx="24" cy="24" r="21" fill="none" strokeWidth="3" strokeLinecap="round" pathLength={100} strokeDasharray="100" className="pn-ring stroke-[hsl(var(--turmeric))]" style={{ strokeDashoffset: 100 - pct }} />
+              </svg>
+              <span className="text-2xl font-semibold tabular-nums">{pct}%</span>
+            </span>
+            <p className="mt-4 text-lg font-semibold">Complete your profile</p>
+            <p className="mt-1 text-sm text-primary-foreground/75">Help Adhya understand how you learn. It takes about {state.data?.sittings[0]?.minutes ?? 8} minutes.</p>
+            <div role="progressbar" aria-label="Learning profile completed" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="mx-auto mt-4 h-1.5 max-w-xs overflow-hidden rounded-full bg-white/15">
+              <div className="pn-bar h-full origin-left rounded-full bg-[hsl(var(--turmeric))]" style={{ transform: `scaleX(${pct / 100})` }} />
             </div>
           </div>
         ) : (
@@ -275,7 +283,9 @@ function LearningProfileCard() {
         {!state.isLoading && !state.error && (
           <div className="mt-6 flex flex-wrap gap-2">
             {hasCore && <Button asChild className="min-h-11"><Link href="/learning-profile" data-testid="link-profile-learning-profile">Open learning profile <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
-            {next && <Button asChild variant={hasCore ? 'outline' : 'default'} className="min-h-11"><Link href={next.href} data-testid="link-profile-assessment">{next.kind === 'core' ? (next.inProgress ? 'Continue part 1' : 'Start part 1') : next.inProgress ? 'Continue part 2' : 'Start part 2'}</Link></Button>}
+            {next && (next.kind === 'core' && !r
+              ? <Button asChild className="pn-cta min-h-11 bg-[hsl(var(--turmeric))] font-semibold text-primary hover:bg-[hsl(var(--turmeric))]"><Link href={next.href} data-testid="link-profile-assessment">{next.inProgress ? 'Continue part 1' : 'Start part 1'}<ArrowRight aria-hidden className="pn-arrow ml-2 h-4 w-4" /></Link></Button>
+              : <Button asChild variant={hasCore ? 'outline' : 'default'} className="min-h-11"><Link href={next.href} data-testid="link-profile-assessment">{next.kind === 'core' ? (next.inProgress ? 'Continue part 1' : 'Start part 1') : next.inProgress ? 'Continue part 2' : 'Start part 2'}</Link></Button>)}
           </div>
         )}
       </div>
