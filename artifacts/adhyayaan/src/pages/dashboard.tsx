@@ -95,7 +95,7 @@ function Header({ d, e, rows, loading, today, range, onRange, onFocus }: { d?: D
             </Select>
           )}
           <div className="ml-auto flex gap-2 lg:ml-0">
-            <Button asChild size="sm" className="h-9 bg-accent hover:bg-accent/90" data-testid="button-hero-log"><Link href="/logbook">Log hours</Link></Button>
+            <Button asChild size="sm" className="h-9 border border-accent/30 bg-accent/10 text-[hsl(12_78%_36%)] shadow-none hover:border-accent/45 hover:bg-accent/15" data-testid="button-hero-log"><Link href="/logbook">Log hours</Link></Button>
           </div>
         </div>
       </div>
