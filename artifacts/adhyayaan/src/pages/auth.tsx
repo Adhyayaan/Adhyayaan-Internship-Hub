@@ -39,19 +39,19 @@ export function AuthSplash() {
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-background" data-testid="status-session-loading" aria-busy="true">
       <div className="flex flex-col items-center gap-4">
-        <img src={`${import.meta.env.BASE_URL}adhyayaan-logo.png`} alt="Adhyayaan" className="h-12 w-auto object-contain" />
+        <img src={`${import.meta.env.BASE_URL}adhyayaan-logo-trim.png`} alt="Adhyayaan" width={680} height={137} className="h-10 w-auto" />
         <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-muted-foreground">Opening your workspace</span>
       </div>
     </div>
   );
 }
 
-/** The original logo. There is no light-on-dark version yet, so it sits on a slim ivory chip trimmed to the artwork. */
+/** The original logo. There is no light-on-dark version yet, so it sits on a slim ivory chip. */
 function Brand() {
   return (
     <div className="auth-brand">
       <Link href="/" className="auth-logo focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFBF40] focus-visible:ring-offset-2 focus-visible:ring-offset-[#191F4D]" data-testid="link-home-mobile">
-        <img src={`${import.meta.env.BASE_URL}adhyayaan-logo.png`} alt="Adhyayaan home" width={2172} height={724} />
+        <img src={`${import.meta.env.BASE_URL}adhyayaan-logo-trim.png`} alt="Adhyayaan home" width={680} height={137} />
       </Link>
       <p className="auth-tagline">Cognitive · Adaptive · Learning</p>
     </div>

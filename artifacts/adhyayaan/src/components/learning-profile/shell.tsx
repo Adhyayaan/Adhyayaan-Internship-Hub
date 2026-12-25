@@ -20,7 +20,7 @@ export function FocusShell({ lang, step, right, children, wide = false }: { lang
       <header className="sticky top-0 z-30 border-b border-border/70 bg-background/90 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2.5 sm:px-6">
           <Link href="/" className="flex shrink-0 items-center" data-testid="link-logo">
-            <img src={logoSrc} alt="Adhyayaan home" className="h-9 w-auto object-contain sm:h-10" />
+            <img src={logoSrc} alt="Adhyayaan home" className="h-7 w-auto sm:h-8" />
           </Link>
           {step && <StepBar lang={lang} step={step} />}
           <div className="ml-auto flex shrink-0 items-center gap-2">{right}</div>

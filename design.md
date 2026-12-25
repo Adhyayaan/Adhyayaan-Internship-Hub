@@ -36,6 +36,7 @@ Keep text contrast strong. Do not use coral, turmeric, or pale muted colours for
 ### Logo
 
 - Use the approved `artifacts/adhyayaan/public/adhyayaan-logo.png` or `adhyayaan-mark.png` asset. Do not redraw, recolour, crop, stretch, or add effects to the logo.
+- In the app, use `adhyayaan-logo-trim.png`: the same artwork with the empty transparent margin removed, so the logo's height is the artwork's height. Size it by height with `w-auto`; never wrap it in a box sized for the padded original.
 - Preserve its aspect ratio and leave clear space around it. Use the mark when the full wordmark cannot fit.
 - Give the logo useful alternative text when it links home; use empty alternative text when it is purely decorative beside an equivalent text label.
 - Check the logo at narrow mobile widths and on both warm and dark surfaces before changing its container or background.
