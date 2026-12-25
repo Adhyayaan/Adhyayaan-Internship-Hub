@@ -27,13 +27,16 @@ const NAV = [
   { href: '/logbook', label: 'Logbook', icon: NotebookPen },
   { href: '/ai', label: 'AI studio', icon: Sparkles },
 ];
-// Desktop sidebar grouping for students; NAV's own order still drives the mobile bar's first four tabs.
-const NAV_GROUPS = [
+type NavItem = (typeof NAV)[number];
+// Desktop sidebar grouping; each list's own order still drives the mobile bar's first four tabs.
+const groupNav = (nav: NavItem[], groups: { title: string; hrefs: string[] }[]) =>
+  groups.map((g) => ({ title: g.title, items: g.hrefs.map((h) => nav.find((n) => n.href === h)!) }));
+const NAV_GROUPS = groupNav(NAV, [
   { title: 'Learning', hrefs: ['/', '/explore', '/my-learning', '/practice', '/ai'] },
   { title: 'Workspace', hrefs: ['/projects', '/logbook'] },
   { title: 'Community & career', hrefs: ['/mentorship', '/support-groups', '/jobhunt'] },
   { title: 'More to explore', hrefs: ['/reels', '/games'] },
-].map((g) => ({ title: g.title, items: g.hrefs.map((h) => NAV.find((n) => n.href === h)!) }));
+]);
 const GUIDE_NAV = [
   { href: '/guide', label: 'Guide dashboard', icon: UsersRound },
   { href: '/guide/students', label: 'Students overview', icon: ChartNoAxesCombined },
@@ -61,6 +64,19 @@ const SUPERADMIN_NAV = [
   { href: '/admin', label: 'Admin workspace', icon: ShieldCheck },
   { href: '/profile', label: 'Account', icon: UserRound },
 ];
+const GUIDE_NAV_GROUPS = groupNav(GUIDE_NAV, [
+  { title: 'Learners', hrefs: ['/guide', '/guide/students', '/guide/logbook', '/guide/projects'] },
+  { title: 'Support', hrefs: ['/guide/support', '/support-groups', '/mentorship'] },
+  { title: 'Content', hrefs: ['/guide/curriculum'] },
+  { title: 'Settings', hrefs: ['/profile'] },
+]);
+const SUPERADMIN_NAV_GROUPS = groupNav(SUPERADMIN_NAV, [
+  { title: 'Platform', hrefs: ['/superadmin', '/superadmin/enrollments', '/superadmin/guides', '/superadmin/ai-usage'] },
+  { title: 'Content', hrefs: ['/superadmin/courses', '/superadmin/reels'] },
+  { title: 'JobHunt', hrefs: ['/superadmin/jobhunt', '/superadmin/jobhunt/sources'] },
+  { title: 'Settings', hrefs: ['/admin', '/profile'] },
+]);
+const GROUPS = new Map([[NAV, NAV_GROUPS], [GUIDE_NAV, GUIDE_NAV_GROUPS], [SUPERADMIN_NAV, SUPERADMIN_NAV_GROUPS]]);
 
 /** Velocity menu icon: three left-aligned navy strokes, each shorter than the one above; they extend on hover. */
 function VelocityMenuIcon() {
@@ -168,7 +184,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <p className="mt-1.5 pl-0.5 font-mono text-[10px] uppercase tracking-[0.2em] text-white/45">cognitive · adaptive learning</p>
         </div>
         <nav aria-label="Workspace destinations" className="mt-6 min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain pr-1">
-          {(navigation === NAV ? NAV_GROUPS : [{ title: '', items: navigation }]).map((group, gi) => (
+          {(GROUPS.get(navigation) ?? [{ title: '', items: navigation }]).map((group, gi) => (
             <div key={group.title || 'all'} role={group.title ? 'group' : undefined} aria-labelledby={group.title ? `nav-group-${gi}` : undefined}>
               {group.title && (
                 <p id={`nav-group-${gi}`} className="mb-1.5 flex items-center gap-2 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40">
