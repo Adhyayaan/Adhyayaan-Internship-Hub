@@ -4,7 +4,7 @@ import { AlertCircle, BookOpenCheck, Check, Compass, Lightbulb, RotateCcw, Shiel
 import type { LearningReport, LearningReportSummary } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 
-export const logoSrc = `${import.meta.env.BASE_URL}adhyayaan-logo.png`;
+export const logoSrc = `${import.meta.env.BASE_URL}adhyayaan-logo-trim.png`;
 
 export function fmtDate(s: string | null | undefined) {
   if (!s) return '';
@@ -22,7 +22,7 @@ export function FocusHeader({ right }: { right?: ReactNode }) {
     <header className="sticky top-0 z-30 border-b border-border/70 bg-background/90 backdrop-blur">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <Link href="/" className="flex items-center" data-testid="link-logo">
-          <img src={logoSrc} alt="Adhyayaan home" className="h-10 w-auto object-contain sm:h-11" />
+          <img src={logoSrc} alt="Adhyayaan home" className="h-7 w-auto sm:h-8" />
         </Link>
         <div className="flex items-center gap-2">{right}</div>
       </div>

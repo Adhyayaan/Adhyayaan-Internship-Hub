@@ -101,13 +101,15 @@ function Logo({ light }: { light?: boolean }) {
   return (
     <Link
       href="/"
-      className={`flex w-fit items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${light ? 'bg-[hsl(40_45%_95%)] px-2.5 py-2' : ''}`}
+      className={`flex w-fit items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${light ? 'bg-[hsl(40_45%_95%)] px-3 py-2' : ''}`}
       data-testid="link-logo"
     >
       <img
-        src={`${import.meta.env.BASE_URL}adhyayaan-logo.png`}
+        src={`${import.meta.env.BASE_URL}adhyayaan-logo-trim.png`}
         alt="Adhyayaan home"
-        className={light ? 'h-9 w-[174px] object-contain object-left' : 'h-8 w-[154px] object-contain object-left'}
+        width={680}
+        height={137}
+        className={light ? 'h-8 w-auto' : 'h-7 w-auto'}
       />
     </Link>
   );

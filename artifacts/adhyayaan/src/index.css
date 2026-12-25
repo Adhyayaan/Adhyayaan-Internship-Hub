@@ -454,8 +454,8 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;op
 .auth-curve-fill{fill:var(--auth-ivory)}
 /* Brand and headline (both sizes) */
 .auth-brand{display:flex;align-items:center;gap:calc(32*var(--u))}
-.auth-logo{display:block;flex:none;width:calc(198*var(--u));height:calc(51*var(--u));overflow:hidden;border-radius:calc(12*var(--u));background:#FAF6EE;box-shadow:0 6px 18px -10px rgb(0 0 0/.55)}
-.auth-logo img{display:block;width:calc(220*var(--u));max-width:none;height:auto;margin:calc(-9.4*var(--u)) 0 0 calc(-10.8*var(--u))}
+.auth-logo{display:block;flex:none;padding:calc(8*var(--u)) calc(12*var(--u));border-radius:calc(12*var(--u));background:#FAF6EE;box-shadow:0 6px 18px -10px rgb(0 0 0/.55)}
+.auth-logo img{display:block;height:calc(34*var(--u));width:auto}
 .auth-tagline{display:none;padding-left:calc(32*var(--u));border-left:1px solid rgb(255 255 255/.4);font-size:max(10px,calc(13*var(--u)));font-weight:700;letter-spacing:.26em;text-transform:uppercase;white-space:nowrap;color:rgb(255 255 255/.88)}
 @media(min-width:640px){.auth-tagline{display:block}}
 .auth-headline{font-family:var(--app-font-sans);font-size:30px;font-weight:900;line-height:1.02;letter-spacing:-.015em;color:#FBF7EF}
