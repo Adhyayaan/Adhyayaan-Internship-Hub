@@ -27,6 +27,12 @@ test("Google's redirect back to the sign-in callback is allowed", () => {
   assert.equal(apiRequestAllowed({ path: "/api/auth/google/start", fetchSite: "cross-site" }), false);
 });
 
+test("the native mobile app is allowed without browser headers, but a browser cross-site request is still refused", () => {
+  assert.equal(apiRequestAllowed({ path: "/api/auth/login", nativeApp: true }), true);
+  assert.equal(apiRequestAllowed({ path: "/api/dashboard", nativeApp: true }), true);
+  assert.equal(apiRequestAllowed({ path: "/api/dashboard", fetchSite: "cross-site", nativeApp: true }), false);
+});
+
 test("the health check stays open for deploy smoke tests", () => {
   assert.equal(apiRequestAllowed({ path: "/api/healthz" }), true);
   assert.equal(apiRequestAllowed({ path: "/api/healthz", fetchSite: "none" }), true);

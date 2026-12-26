@@ -8,9 +8,18 @@ import { emitEvent } from "../events";
 const cookieName = "adhyayaan_session";
 export const sessionDigest = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export async function createSession(req: Request, res: Response, userId: string) {
-  const old = req.cookies?.[cookieName];
-  if (typeof old === "string") await db.delete(learnerSessions).where(eq(learnerSessions.tokenHash, sessionDigest(old)));
+/** The session token from the cookie (web) or a Bearer header (native apps). */
+function presentedToken(req: Request): string | undefined {
+  const cookie = req.cookies?.[cookieName];
+  if (typeof cookie === "string") return cookie;
+  const bearer = /^Bearer (.+)$/.exec(req.get("authorization") ?? "")?.[1];
+  return bearer;
+}
+
+/** Creates a session. Returns the token so a native app can keep it; the web keeps it in the httpOnly cookie. */
+export async function createSession(req: Request, res: Response, userId: string): Promise<string> {
+  const old = presentedToken(req);
+  if (old) await db.delete(learnerSessions).where(eq(learnerSessions.tokenHash, sessionDigest(old)));
   const token = randomBytes(32).toString("base64url");
   const maxAge = 7 * 24 * 60 * 60 * 1000;
   await db.transaction(async (tx) => {
@@ -20,19 +29,20 @@ export async function createSession(req: Request, res: Response, userId: string)
   const secure = req.secure || process.env.NODE_ENV === "production";
   // HTTPS previews can be embedded cross-site; Origin checks protect mutations.
   res.cookie(cookieName, token, { httpOnly: true, secure, sameSite: secure ? "none" : "lax", maxAge, path: "/" });
+  return token;
 }
 
 export async function clearSession(req: Request, res: Response) {
-  const token = req.cookies?.[cookieName];
-  if (typeof token === "string") await db.delete(learnerSessions).where(eq(learnerSessions.tokenHash, sessionDigest(token)));
+  const token = presentedToken(req);
+  if (token) await db.delete(learnerSessions).where(eq(learnerSessions.tokenHash, sessionDigest(token)));
   const secure = req.secure || process.env.NODE_ENV === "production";
   res.clearCookie(cookieName, { path: "/", httpOnly: true, sameSite: secure ? "none" : "lax", secure });
 }
 
-/** Gateway: the learner from the session cookie. */
+/** Gateway: the learner from the session cookie or a Bearer token. */
 export async function loadLearner(req: Request, _res: Response, next: NextFunction) {
   try {
-    const token = req.cookies?.[cookieName];
+    const token = presentedToken(req);
     if (typeof token === "string" && token.length < 128) {
       const learner = await getLearnerForSessionToken(token);
       if (learner) {

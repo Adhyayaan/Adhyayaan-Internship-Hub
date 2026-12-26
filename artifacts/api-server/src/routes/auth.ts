@@ -128,8 +128,10 @@ router.post("/auth/login", limiter, async (req, res): Promise<void> => {
   // A dummy hash performs equivalent work when the email is unknown.
   const valid = await verifyPassword(parsed.data.password, user?.passwordHash ?? `${"0".repeat(32)}:${"0".repeat(128)}`);
   if (!user || !valid) { res.status(401).json({ error: "The email or password is incorrect." }); return; }
-  await createSession(req, res, user.id);
-  res.json(GetSessionResponse.parse({ user: publicUser(user) }));
+  const token = await createSession(req, res, user.id);
+  // Native apps cannot read the httpOnly cookie, so they get the token in the body (opt-in; web stays cookie-only).
+  const body = GetSessionResponse.parse({ user: publicUser(user) });
+  res.json(req.get("x-client") === "mobile" ? { ...body, sessionToken: token } : body);
 });
 router.post("/auth/initial-password", limiter, async (req, res): Promise<void> => {
   if (!req.learner) { res.status(401).json({ error: "Please sign in first." }); return; }
