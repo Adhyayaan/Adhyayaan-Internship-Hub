@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 process.env.SESSION_SECRET = "test-session-secret-for-google-oauth";
 const {
   safeNextPath, encryptSecret, decryptSecret, createOAuthState, sealOAuthState, openOAuthState, stateMatches,
-  grantedScopes, hasCalendarScope, GOOGLE_CALENDAR_SCOPE, googleAuthorizationUrl,
+  grantedScopes, hasCalendarScope, GOOGLE_CALENDAR_SCOPE, googleAuthorizationUrl, validMobileNonce,
 } = await import("./google-oauth.ts");
 
 test("only same-site relative paths are allowed after sign-in", () => {
@@ -95,4 +95,11 @@ test("Meet link is read from hangoutLink, else from the video entry point", () =
     { entryPointType: "phone", uri: "tel:+1" }, { entryPointType: "video", uri: "https://meet.google.com/xyz-abcd-efg" },
   ] } }), "https://meet.google.com/xyz-abcd-efg");
   assert.equal(meetUrlOf({ id: "c", conferenceData: { createRequest: { status: { statusCode: "pending" } } } }), null);
+});
+
+test("the phone app's sign-in nonce must be a random URL-safe token", () => {
+  assert.equal(validMobileNonce("abcDEF123_-abcDEF123"), "abcDEF123_-abcDEF123");
+  for (const bad of ["short", "has space in it 12345", "a/b/c/d/e/f/g/h/i/j/k", "", null, 42, "x".repeat(129)]) {
+    assert.equal(validMobileNonce(bad), null, `should reject ${JSON.stringify(bad)}`);
+  }
 });

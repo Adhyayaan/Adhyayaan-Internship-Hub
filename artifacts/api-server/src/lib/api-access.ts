@@ -19,7 +19,10 @@ export type ApiAccessRequest = {
 
 // Google redirects the browser back to the callback from accounts.google.com, so it is never same-origin;
 // the signed OAuth state cookie protects it instead.
-const OPEN_PATHS = new Set(["/api/healthz", "/api/auth/google/callback"]);
+// The phone app opens Google sign-in in the system browser, and browsers label that visit differently ("none",
+// or "cross-site" with the app as referrer). The start route only sets the sealed OAuth state cookie and sends the
+// person to Google's consent screen for their own account, so it is open like the callback.
+const OPEN_PATHS = new Set(["/api/healthz", "/api/auth/google/start", "/api/auth/google/callback"]);
 
 function hostOf(url: string | undefined): string | null {
   if (!url) return null;
@@ -27,7 +30,8 @@ function hostOf(url: string | undefined): string | null {
 }
 
 export function apiRequestAllowed(req: ApiAccessRequest): boolean {
-  if (OPEN_PATHS.has(req.path.replace(/\/$/, ""))) return true;
+  const path = req.path.replace(/\/$/, "");
+  if (OPEN_PATHS.has(path)) return true;
   if (req.fetchSite) return req.fetchSite === "same-origin";
   // Browsers cannot send X-Client cross-site without a CORS preflight, which this API never grants.
   if (req.nativeApp) return true;

@@ -24,7 +24,6 @@ test("without fetch metadata, a same-host Origin or Referer is required", () => 
 
 test("Google's redirect back to the sign-in callback is allowed", () => {
   assert.equal(apiRequestAllowed({ path: "/api/auth/google/callback", fetchSite: "cross-site", referer: "https://accounts.google.com/" }), true);
-  assert.equal(apiRequestAllowed({ path: "/api/auth/google/start", fetchSite: "cross-site" }), false);
 });
 
 test("the native mobile app is allowed without browser headers, but a browser cross-site request is still refused", () => {
@@ -36,4 +35,12 @@ test("the native mobile app is allowed without browser headers, but a browser cr
 test("the health check stays open for deploy smoke tests", () => {
   assert.equal(apiRequestAllowed({ path: "/api/healthz" }), true);
   assert.equal(apiRequestAllowed({ path: "/api/healthz", fetchSite: "none" }), true);
+});
+
+test("Google sign-in may be opened by the phone app in the system browser, however the browser labels it", () => {
+  for (const fetchSite of ["none", "same-origin", "cross-site", undefined]) {
+    assert.equal(apiRequestAllowed({ path: "/api/auth/google/start", fetchSite, referer: "android-app://com.adhyayaan.app/" }), true);
+  }
+  assert.equal(apiRequestAllowed({ path: "/api/auth/session", fetchSite: "none" }), false);
+  assert.equal(apiRequestAllowed({ path: "/api/auth/session", fetchSite: "cross-site" }), false);
 });
