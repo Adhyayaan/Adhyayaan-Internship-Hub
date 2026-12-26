@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
-import { Coach, CoachMark, CoachToggle, type CoachMove } from '@/components/app/coach';
+import { Coach, CoachMark, CoachToggle } from '@/components/app/coach';
+import type { CoachMove } from '@/components/app/coach-prompt';
 import type { Dashboard as DashboardData, Enrollment } from '@workspace/api-client-react';
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Clock, FolderOpen, RotateCw, TrendingUp, UserRound } from 'lucide-react';
 import {

@@ -35,10 +35,16 @@ function closeSocket() {
   if (current && current.readyState < WebSocket.CLOSING) current.close(1000, 'No active chat listeners');
 }
 
+let openSocket = (): WebSocket => {
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return new WebSocket(`${protocol}//${window.location.host}/ws`);
+};
+/** Lets the mobile app open the socket its own way (the API's host, its token as the session cookie). */
+export function setChatSocketFactory(factory: () => WebSocket) { openSocket = factory; }
+
 function connect() {
   if (stopped || !activeUserId || !listeners.size || socket) return;
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const current = new WebSocket(`${protocol}//${window.location.host}/ws`);
+  const current = openSocket();
   socket = current;
 
   current.onopen = () => {

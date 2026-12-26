@@ -1,15 +1,10 @@
 import { Mountain, Sprout, Workflow } from 'lucide-react';
+import { SKILLS, conceptState, type ConceptStat } from './stats';
 
 /** Visual pieces for the Practice page. Every shape is drawn from the learner's own practice data. */
 
-export type ConceptStat = { name: string; correct: number; total: number };
-
 const INK = { navy: 'hsl(var(--primary))', teal: 'hsl(var(--ledger))', coral: 'hsl(var(--accent))', turmeric: 'hsl(var(--turmeric))', rule: 'hsl(var(--border))' };
 
-export const conceptState = (c: ConceptStat) => {
-  const r = c.correct / Math.max(1, c.total);
-  return r >= 0.67 ? 'secure' : r < 0.5 ? 'review' : 'building';
-};
 const STATE_COLOUR = { secure: INK.teal, building: INK.turmeric, review: INK.coral } as const;
 
 /**
@@ -129,12 +124,6 @@ export function ScoreRing({ value, label, size = 112 }: { value: number | null; 
     </div>
   );
 }
-
-export const SKILLS = [
-  { key: 'understand', label: 'Understand' },
-  { key: 'apply', label: 'Apply' },
-  { key: 'analyze', label: 'Analyse' },
-] as const;
 
 /** A three-axis radar of accuracy by question type. With no data it shows a dashed outline. */
 export function SkillRadar({ stats }: { stats: Record<string, { c: number; t: number }> }) {

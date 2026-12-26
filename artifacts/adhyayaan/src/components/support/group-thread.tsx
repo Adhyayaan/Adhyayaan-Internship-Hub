@@ -3,7 +3,8 @@ import {
   ArrowLeft, CalendarClock, Check, FileText, Image as ImageIcon, LockKeyhole, Mic, ShieldCheck, Sparkles, Table2, UsersRound, X,
 } from 'lucide-react';
 import type { Enrollment, SupportGroup, SupportGroupMember, SupportGroupMessage } from '@workspace/api-client-react';
-import { ActivityChart, AVATAR_TONES, Change, Fact, initials, plural, shortDate } from '@/components/support/group-list';
+import { ActivityChart, AVATAR_TONES, Change, Fact } from '@/components/support/group-list';
+import { initials, plural, shelves, shortDate } from '@/components/support/format';
 
 /**
  * The pieces of a group's chat and its info page. Everything shown is counted from the group's own messages, members and
@@ -123,9 +124,6 @@ export function ThreadStatus({ group }: { group: SupportGroup }) {
     ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[hsl(var(--support-wash))] px-2.5 py-1 text-[11px] font-bold text-[hsl(var(--support-moss))]"><span className="h-1.5 w-1.5 rounded-full bg-[hsl(var(--support-moss))]" aria-hidden />Active discussion</span>
     : <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">Quiet lately</span>;
 }
-
-const shelves = (files: SupportGroup['insights']['files']) => ([['documents', 'document'], ['datasets', 'dataset'], ['images', 'image'], ['audio', 'voice note']] as const)
-  .filter(([k]) => files[k] > 0).map(([k, word]) => plural(files[k], word));
 
 /** A short, dismissible note about what this shared space holds. */
 export function SharedSpaceNote({ group }: { group: SupportGroup }) {

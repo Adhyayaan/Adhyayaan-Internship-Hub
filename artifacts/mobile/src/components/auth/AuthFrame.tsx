@@ -38,9 +38,11 @@ export function AuthFrame({ children, principles = true }: { children: ReactNode
               Learn, practise and{'\n'}<T style={[styles.headline, { color: auth.gold }]}>build your project.</T>
             </T>
           </SafeAreaView>
-          <Svg viewBox="0 0 1000 60" preserveAspectRatio="none" style={styles.curve} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Path d="M0 60V44C220 4 520 0 1000 38V60Z" fill={auth.ivory} />
-          </Svg>
+          <View style={styles.curve} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Svg viewBox="0 0 1000 60" preserveAspectRatio="none" width="100%" height="100%">
+              <Path d="M0 60V44C220 4 520 0 1000 38V60Z" fill={auth.ivory} />
+            </Svg>
+          </View>
         </View>
         <View style={styles.formSide}>
           <View style={styles.panel}>{children}</View>
@@ -159,7 +161,8 @@ const styles = StyleSheet.create({
   logoChip: { backgroundColor: '#FAF6EE', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12 },
   logo: { height: 28, width: 28 * (680 / 137) },
   headline: { marginTop: 24, fontFamily: fonts.black, fontSize: 30, lineHeight: 32, letterSpacing: -0.45, color: '#FBF7EF' },
-  curve: { position: 'absolute', left: 0, right: 0, bottom: -1, height: 40, width: '100%' },
+  // left/right span the whole band; width '100%' would only cover its padded content box.
+  curve: { position: 'absolute', left: 0, right: 0, bottom: -1, height: 40 },
   formSide: { paddingHorizontal: 20, gap: 24 },
   panel: { gap: 16 },
   title: { fontFamily: fonts.black, fontSize: 30, lineHeight: 34, letterSpacing: -0.6, color: auth.ink },

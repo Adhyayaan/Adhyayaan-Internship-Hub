@@ -6,7 +6,7 @@ export type Block =
   | { kind: 'heading'; level: number; inline: Inline[] }
   | { kind: 'para' | 'quote'; inline: Inline[] }
   | { kind: 'item'; marker: string; inline: Inline[] }
-  | { kind: 'code'; text: string }
+  | { kind: 'code'; text: string; lang?: string }
   | { kind: 'row'; header: boolean; cells: Inline[][] };
 
 /** Splits **bold** and `code` runs; [text](url) keeps only its text. */
@@ -34,9 +34,10 @@ export function markdownBlocks(markdown: string): Block[] {
     let m: RegExpMatchArray | null;
     if (/^\s*```/.test(line)) {
       flush();
+      const lang = line.match(/^\s*```\s*([\w-]+)/)?.[1];
       const code: string[] = [];
       while (++i < lines.length && !/^\s*```/.test(lines[i]!)) code.push(lines[i]!);
-      blocks.push({ kind: 'code', text: code.join('\n') });
+      blocks.push({ kind: 'code', text: code.join('\n'), ...(lang ? { lang } : {}) });
     } else if (!line.trim()) flush();
     else if ((m = line.match(/^\s*(#{1,6})\s+(.*)$/))) { flush(); blocks.push({ kind: 'heading', level: m[1]!.length, inline: inline(m[2]!.replace(/#+\s*$/, '')) }); }
     else if ((m = line.match(/^\s*([-*+]|\d+[.)])\s+(.*)$/))) { flush(); blocks.push({ kind: 'item', marker: /\d/.test(m[1]!) ? m[1]! : '•', inline: inline(m[2]!) }); }

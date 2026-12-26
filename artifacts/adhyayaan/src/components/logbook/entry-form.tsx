@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type Form
 import { Lightbulb, Loader2, Plus, Sparkles } from 'lucide-react';
 import { useCreateLog, type Enrollment } from '@workspace/api-client-react';
 import { Coach } from '@/components/app/coach';
+import { LOGBOOK_MOVES, logContext } from '@/components/app/coach-prompt';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -137,17 +138,8 @@ export const LogbookEntryForm = forwardRef<EntryFormHandle, { enrollments: Enrol
             contextLabel={`Logbook · ${pe?.course.title ?? 'Pathway'}`}
             courseId={pe?.course.id}
             tool="review"
-            moves={[
-              { id: 'deepen', level: 'Reflect', label: 'Help me reflect deeper', request: 'Based on my current activity and learning notes, ask me 2 or 3 reflective questions that move from what I did to why it worked and what I would change. Do not write the log entry for me.' },
-              { id: 'link', level: 'Apply', label: 'Connect to my modules', request: 'Which concepts from this internship does my activity connect to? Name them and ask me to explain one connection in my own words.' },
-              { id: 'clarity', level: 'Analyse', label: 'Is my learning note specific?', request: 'Tell me whether my learning note is specific and evidence-based or vague. Point to the vague phrases and ask what evidence I could add. Do not invent activities or hours.' },
-            ]}
-            getContext={() => [
-              `Pathway: ${pe?.course.title ?? 'unknown'} (${pe?.hours ?? '?'}-hour, ${pe?.loggedHours ?? 0} hrs logged so far)`,
-              `Draft entry (not yet saved): date ${f.date}, ${f.hours} hours`,
-              `Activity: ${f.activity.trim() || '(not written yet)'}`,
-              `What I learned: ${f.learning.trim() || '(not written yet)'}`,
-            ].join('\n')}
+            moves={LOGBOOK_MOVES}
+            getContext={() => logContext({ courseTitle: pe?.course.title, hours: pe?.hours, loggedHours: pe?.loggedHours, date: f.date, entryHours: f.hours, activity: f.activity, learning: f.learning })}
             intro="Reads the draft above as it is right now. It will not save or write entries for you."
             onClose={() => setCoach(false)}
             testId="coach-log"

@@ -1,3 +1,4 @@
+import '../src/lib/crypto';
 import '../src/lib/api';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';

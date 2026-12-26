@@ -2,55 +2,25 @@ import { useId, useMemo, useState } from 'react';
 import { Link } from 'wouter';
 import { Check, Circle, LockKeyhole, MessagesSquare, Plus, RefreshCw, Search, X } from 'lucide-react';
 import type { SupportGroup } from '@workspace/api-client-react';
+import { DAY, filterGroups, initials, isActive, listTime, plural, shortDate, toneIndex, type GroupTab } from './format';
 
 /**
  * The Course groups sidebar (every group the person can open, like a messenger's chat list) and the small helpers
  * the group screens share. Every figure is counted from the group's own messages and files (`group.insights`).
  */
 
-const DAY = 86_400_000;
 export const groupHref = (group: SupportGroup) => `/support-groups/${encodeURIComponent(group.id)}`;
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
+export { plural, initials, shortDate };
 export const AVATAR_TONES = ['bg-[hsl(var(--turmeric))] text-primary', 'bg-[hsl(var(--support-moss))] text-white', 'bg-accent text-accent-foreground'];
 const GROUP_TONES = ['bg-[hsl(var(--support-moss))] text-white', 'bg-primary text-primary-foreground', 'bg-[hsl(var(--turmeric))] text-primary', 'bg-[hsl(var(--ledger))] text-white'];
-export function groupTone(id: string) { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return GROUP_TONES[h % GROUP_TONES.length]!; }
-
-export function shortDate(iso: string | null | undefined, withTime = false) {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const date = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
-  return withTime ? `${date} · ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` : date;
-}
-/** Messenger-style time for the chat list: a time today, "Yesterday", a weekday this week, then a date. */
-function listTime(iso: string | null | undefined) {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const now = new Date();
-  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
-  if (d.toDateString() === new Date(Date.now() - DAY).toDateString()) return 'Yesterday';
-  if (Date.now() - d.getTime() < 6 * DAY) return d.toLocaleDateString('en-IN', { weekday: 'short' });
-  return shortDate(iso);
-}
-const lastActive = (group: SupportGroup) => new Date(group.lastMessageAt ?? group.createdAt).getTime();
-const isActive = (group: SupportGroup) => group.insights.activity.some((n) => n > 0) || Date.now() - lastActive(group) < 14 * DAY;
+export function groupTone(id: string) { return GROUP_TONES[toneIndex(id, GROUP_TONES.length)]!; }
 
 /* --------------------------------------------------------------- sidebar */
-
-type GroupTab = 'all' | 'unread' | 'active';
 
 function useGroupFilters(all: SupportGroup[]) {
   const [tab, setTab] = useState<GroupTab>('all');
   const [search, setSearch] = useState('');
-  const shown = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase();
-    return all
-      .filter((g) => tab === 'all' || (tab === 'active' ? isActive(g) : g.unreadCount > 0))
-      .filter((g) => !term || [g.name, g.courseTitle, g.purpose, g.lastMessagePreview, g.guideName].join(' ').toLocaleLowerCase().includes(term))
-      .sort((a, b) => lastActive(b) - lastActive(a));
-  }, [all, tab, search]);
+  const shown = useMemo(() => filterGroups(all, tab, search), [all, tab, search]);
   return { tab, setTab, search, setSearch, shown };
 }
 

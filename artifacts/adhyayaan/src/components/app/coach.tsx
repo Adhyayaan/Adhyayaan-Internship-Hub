@@ -4,7 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowUp, Loader2, Lock, RotateCw, Square, X } from 'lucide-react';
 import { getListAiMessagesQueryKey, type AiInputTool } from '@workspace/api-client-react';
 import { isAbort, isConversationFull, streamAi } from '@/lib/ai-stream';
-import { AI_LANGS, replyIn, type AiLang } from '@/lib/ai-languages';
+import { AI_LANGS, type AiLang } from '@/lib/ai-languages';
+import { coachMessage, followUp, type CoachMove } from './coach-prompt';
 import { VoiceButton, voiceSupported } from '@/components/app/voice-input';
 import { ReadAloudButton, readAloudSupported } from '@/components/app/read-aloud';
 import { Button } from '@/components/ui/button';
@@ -13,15 +14,7 @@ import { Md } from '@/components/app/bits';
 import { authHref, errMsg, useAuth } from '@/lib/app';
 import { useHere } from '@/lib/use-here';
 
-export type CoachMove = { id: string; label: string; level?: string; request: string; tool?: AiInputTool };
-
 type Turn = { q: string; a: string; stopped?: boolean };
-
-const MAX = 11800;
-
-function clip(s: string, n: number) {
-  return s.length > n ? `${s.slice(0, n)}\n[...trimmed for length]` : s;
-}
 
 /** Small mark used across the app so AI looks like part of the same visual family. */
 export function CoachMark({ className = 'h-4 w-4' }: { className?: string }) {
@@ -132,20 +125,8 @@ export function Coach({
   const run = async (q: string, req: string, t: AiInputTool) => {
     if (!uid || pending) return;
     const id = ++seq.current;
-    const ctx = ctxRef.current().trim();
     const last = turns[turns.length - 1];
-    const parts = [
-      'You are a formative learning coach inside Adhyayaan, a practical internship companion for final-year students in West Bengal.',
-      'Use cognitive and adaptive principles: check understanding, connect to application, invite reasoning. Ask the student to think before revealing everything. Be concise and concrete.',
-      'Do not award grades, do not claim progress was marked, do not write log entries or reflections on the student\'s behalf, and do not claim to have opened any link.',
-      `Respond in ${replyIn(lang)}.`,
-      '',
-      `--- Context (${contextLabel}) ---`,
-      clip(ctx || '(no additional context)', 7000),
-    ];
-    if (last) parts.push('', '--- Your previous answer in this conversation ---', clip(last.a, 2500));
-    parts.push('', '--- Student request ---', req);
-    const message = clip(parts.join('\n'), MAX);
+    const message = coachMessage({ lang, contextLabel, context: ctxRef.current(), lastAnswer: last?.a, request: req });
     setErr(null);
     setPending(q);
     setLive('');
@@ -184,7 +165,7 @@ export function Coach({
     const m = follow.trim();
     if (!m || pending) return;
     setFollow('');
-    run(m, `Follow-up question: ${clip(m, 2000)}`, tool);
+    run(m, followUp(m), tool);
   };
 
   return (
@@ -296,21 +277,4 @@ export function Coach({
       </div>
     </div>
   );
-}
-
-export const MODULE_MOVES: CoachMove[] = [
-  { id: 'understand', level: 'Understand', label: 'Explain the core idea', request: 'Explain the core idea of this module in plain language with one everyday analogy, then ask me one short check-question to confirm I understood. Do not give the answer to your check-question yet.' },
-  { id: 'apply', level: 'Apply', label: 'How would I use this?', request: 'Show how I would apply this module in a small practical task for this internship. Give a step outline and let me attempt the key step myself before you reveal it.' },
-  { id: 'analyse', level: 'Analyse', label: 'Probe my reasoning', request: 'Give me one realistic scenario where this module\'s idea can go wrong. Ask me to reason about the cause and trade-offs, with a hint ladder (hint 1, hint 2) rather than the full answer.' },
-];
-
-export function moduleContext(course: { title: string; category: string; deliverable: string }, m: { title: string; type: string; content: string }, hours: number, extra = '') {
-  return [
-    `Internship: ${course.title} (${course.category})`,
-    `Pathway: ${hours}-hour`,
-    `Module: ${m.title} [${m.type}]`,
-    `Module draft notes: ${m.content || '(no draft notes yet)'}`,
-    `Final deliverable of the internship: ${course.deliverable}`,
-    extra,
-  ].filter(Boolean).join('\n');
 }

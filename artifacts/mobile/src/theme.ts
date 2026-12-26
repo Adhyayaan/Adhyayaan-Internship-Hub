@@ -34,6 +34,9 @@ export const colors = {
   paper: '#fcf9f3',
   rule: '#e6ded1',
   white: '#ffffff',
+  // Course groups' own greens (--support-moss, --support-wash).
+  supportMoss: '#346a5c',
+  supportWash: '#e5f0ed',
 } as const;
 
 // Lato is the interface font (design.md). Weights map to the loaded font files.

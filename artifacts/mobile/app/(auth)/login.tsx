@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Mail } from 'lucide-react-native';
 import { useLogin } from '@workspace/api-client-react';
 import { AuthButton, AuthField, AuthFrame, AuthLink, AuthSub, AuthTitle, ErrorNote, PasswordField } from '../../src/components/auth/AuthFrame';
+import { GoogleSignIn } from '../../src/components/auth/GoogleSignIn';
 import { useResetForSession } from '../../src/lib/auth';
+import { googleErrorText } from '../../src/lib/google-sign-in';
 import { errMsg } from '../../src/shared';
 
 // Port of Login in artifacts/adhyayaan/src/pages/auth.tsx. After sign-in the root Gate sends the
@@ -12,7 +14,8 @@ export default function Login() {
   const login = useLogin();
   const reset = useResetForSession();
   const [f, setF] = useState({ email: '', password: '' });
-  const [err, setErr] = useState<string | null>(null);
+  const { google } = useLocalSearchParams<{ google?: string }>();
+  const [err, setErr] = useState<string | null>(googleErrorText(google));
 
   const submit = async () => {
     setErr(null);
@@ -30,6 +33,7 @@ export default function Login() {
       <AuthLink onPress={() => router.push({ pathname: '/forgot-password', params: f.email.trim() ? { email: f.email.trim() } : {} })} strong>Forgot password?</AuthLink>
       <ErrorNote err={err} />
       <AuthButton onPress={submit} busy={login.isPending} busyLabel="Signing in" disabled={!f.email.trim() || !f.password}>Sign in</AuthButton>
+      <GoogleSignIn label="Continue with Google" onError={setErr} />
       <AuthSub>New to Adhyayaan?</AuthSub>
       <AuthLink onPress={() => router.push('/register')} strong>Create a free account</AuthLink>
     </AuthFrame>

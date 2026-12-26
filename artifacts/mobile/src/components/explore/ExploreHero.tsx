@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, Line, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { Info } from 'lucide-react-native';
 import { fonts } from '../../theme';
@@ -16,15 +16,18 @@ export function ExploreHero({ internships, disciplines, enrolled, loading, unava
     ...(enrolled !== undefined ? [{ label: 'Enrolled', value: enrolled, gold: true }] : []),
   ];
   const hidden = unavailable || (!loading && internships === 0);
+  // As on the web's narrow layout: the eyebrow shares the first row with the compass, and the title gets the full width.
+  const { width } = useWindowDimensions();
+  const art = Math.min(118, Math.max(88, (width - 72) * 0.3));
   return (
     <View style={s.wrap}>
       <View style={s.row}>
-        <View style={s.body}>
-          <T style={s.eyebrow}>Your next chapter starts here</T>
-          <T style={s.title}>Discover your</T>
-          <T style={[s.title, { color: XH.gold }]}>next possibility.</T>
-        </View>
-        <View style={s.art}><Compass /></View>
+        <T style={s.eyebrow}>Your next chapter starts here</T>
+        <View style={{ width: art, height: art * (236 / 260) }}><Compass /></View>
+      </View>
+      <View>
+        <T style={s.title}>Discover your</T>
+        <T style={[s.title, { color: XH.gold }]}>next possibility.</T>
       </View>
       <T style={s.sub}>Explore practical experiences. Build skills. Find your direction.</T>
       {!hidden && (
@@ -106,13 +109,11 @@ function Compass() {
 
 const s = StyleSheet.create({
   wrap: { backgroundColor: XH.bg, borderRadius: 20, padding: 20, gap: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  body: { flex: 1, gap: 2 },
-  eyebrow: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase', color: XH.gold, marginBottom: 6 },
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  eyebrow: { flex: 1, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase', color: XH.gold, paddingBottom: 4 },
   title: { fontFamily: fonts.black, fontSize: 28, lineHeight: 32, color: '#fff' },
-  art: { width: 112, height: 102 },
   sub: { fontSize: 15, lineHeight: 22, color: XH.sub },
-  metrics: { flexDirection: 'row', marginTop: 4 },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8, marginTop: 4 },
   metric: { paddingRight: 18 },
   metricRule: { borderLeftWidth: 1, borderLeftColor: 'rgba(255,255,255,0.15)', paddingLeft: 18 },
   num: { fontFamily: fonts.black, fontSize: 28, lineHeight: 32, color: '#fff' },

@@ -56,7 +56,7 @@ export function Button({
       {loading ? <ActivityIndicator size="small" color={l.fg} /> : Icon ? <Icon size={16} color={l.fg} /> : null}
       {typeof children === 'string' ? (
         <T style={[styles.text, size === 'sm' && styles.smText, { color: l.fg }, variant === 'link' && styles.link]}>{children}</T>
-      ) : children ? <View>{children}</View> : null}
+      ) : children ? <View style={styles.shrink}>{children}</View> : null}
     </Pressable>
   );
 }
@@ -64,12 +64,13 @@ export function Button({
 const styles = StyleSheet.create({
   base: {
     minHeight: touch, paddingHorizontal: 16, borderRadius: radius.md, borderWidth: 1,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 6,
   },
   sm: { minHeight: 36, paddingHorizontal: 12 },
   lg: { minHeight: 50, paddingHorizontal: 28 },
   icon: { width: touch, paddingHorizontal: 0 },
-  text: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 20 },
+  text: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 20, textAlign: 'center' },
+  shrink: { flexShrink: 1 },
   smText: { fontSize: 13 },
   link: { textDecorationLine: 'underline' },
   off: { opacity: 0.5 },

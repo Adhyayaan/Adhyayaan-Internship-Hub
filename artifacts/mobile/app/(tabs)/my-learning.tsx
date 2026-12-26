@@ -8,15 +8,16 @@ import {
 } from 'lucide-react-native';
 import { getListEnrollmentsQueryKey, useListEnrollments, useUpdateEnrollment, type Enrollment } from '@workspace/api-client-react';
 import { Screen } from '../../src/ui/Screen';
+import { Coach, CoachToggle } from '../../src/components/app/Coach';
 import { T } from '../../src/ui/Text';
 import { Button } from '../../src/ui/Button';
 import { Card } from '../../src/ui/Card';
 import { CardSkeletons, Empty, ErrorPanel, PageHeader } from '../../src/ui/bits';
 import { colors, fonts } from '../../src/theme';
 import { useAuth } from '../../src/lib/auth';
-import { errMsg, formatHours, formatIndiaDate, ordinal, outlineOptions, pacingLabel, progressOf, readerOptions, savedLanguage, statusLabel } from '../../src/shared';
+import { errMsg, formatHours, formatIndiaDate, MODULE_MOVES, moduleContext, ordinal, outlineOptions, pacingLabel, progressOf, readerOptions, savedLanguage, statusLabel } from '../../src/shared';
 
-// Port of pages/my-learning.tsx. shortcut: the per-module coach is left out until the coach panel is ported (phase 2).
+// Port of pages/my-learning.tsx.
 
 /* Each pathway gets one brand colour. Turmeric is only a fill; text beside it stays navy. */
 type Tone = 'ledger' | 'accent' | 'primary' | 'turmeric';
@@ -69,6 +70,7 @@ function Pathway({ e, tone, userId }: { e: Enrollment; tone: Tone; userId: strin
   const upd = useUpdateEnrollment();
   const qc = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
+  const [coachFor, setCoachFor] = useState<string | null>(null);
   const p = progressOf(e);
   const t = TONE[tone];
   const locked = statusLabel(e.status) === 'Awaiting mentor review';
@@ -180,7 +182,8 @@ function Pathway({ e, tone, userId }: { e: Enrollment; tone: Tone; userId: strin
             const isNext = m.id === nextId;
             const sch = moduleSchedule.get(m.id);
             return (
-              <Pressable key={m.id} onPress={() => toggle(m.id)} disabled={!!busy || locked} accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled: !!busy || locked }}
+              <View key={m.id}>
+              <Pressable onPress={() => toggle(m.id)} disabled={!!busy || locked} accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled: !!busy || locked }}
                 style={[s.mod, isNext && { backgroundColor: t.soft }]}>
                 <View style={[s.modDot, done ? { backgroundColor: t.fill, borderColor: 'transparent' } : isNext && { borderColor: colors.primary }]}>
                   {busy === m.id ? <ActivityIndicator size="small" color={done ? t.onFill : colors.primary} />
@@ -195,6 +198,15 @@ function Pathway({ e, tone, userId }: { e: Enrollment; tone: Tone; userId: strin
                   </T>
                 </View>
               </Pressable>
+              <View style={s.modCoach}>
+                <View style={s.modCoachToggle}><CoachToggle size="sm" open={coachFor === m.id} onPress={() => setCoachFor((x) => (x === m.id ? null : m.id))} label="Coach" /></View>
+                {coachFor === m.id ? (
+                  <Coach contextKey={`learn:${e.id}:${m.id}`} contextLabel={m.title} courseId={e.course.id} moves={MODULE_MOVES}
+                    getContext={() => moduleContext(e.course, m, e.hours, `Student marked this module as ${done ? 'done' : 'not yet done'}. Modules done: ${p.done}/${p.mods.length}. Hours logged: ${e.loggedHours}/${e.hours}.`)}
+                    intro="Use this before you tick the module: can you explain it back?" onClose={() => setCoachFor(null)} />
+                ) : null}
+              </View>
+              </View>
             );
           })}
         </View>
@@ -286,6 +298,8 @@ export default function MyLearning() {
 }
 
 const s = StyleSheet.create({
+  modCoach: { gap: 10, paddingHorizontal: 12, paddingBottom: 10 },
+  modCoachToggle: { paddingLeft: 48 },
   ringText: { position: 'absolute', fontFamily: fonts.black, fontSize: 14, color: colors.primary },
   switch: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
   switchOn: { borderColor: colors.primary },

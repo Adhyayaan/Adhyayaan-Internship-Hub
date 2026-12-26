@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Mail, MailCheck, UserRound } from 'lucide-react-native';
 import { useRegister, useRequestRegistrationCode } from '@workspace/api-client-react';
 import { AboutYou } from '../../src/components/auth/AboutYou';
+import { GoogleSignIn } from '../../src/components/auth/GoogleSignIn';
 import { AuthButton, AuthField, AuthFrame, AuthLink, AuthSub, AuthTitle, ErrorNote, PasswordField, PasswordMeter } from '../../src/components/auth/AuthFrame';
 import { auth } from '../../src/components/auth/palette';
 import { useResetForSession } from '../../src/lib/auth';
@@ -95,6 +96,7 @@ export default function Register() {
         </View>
         <ErrorNote err={err} />
         <AuthButton onPress={submitAccount} busy={requestCode.isPending} busyLabel="Sending code">Next: about you</AuthButton>
+        <GoogleSignIn label="Sign up with Google" onError={setErr} />
         <AuthSub>Already registered?</AuthSub>
         <AuthLink onPress={() => router.replace('/login')} strong>Sign in</AuthLink>
       </> : null}

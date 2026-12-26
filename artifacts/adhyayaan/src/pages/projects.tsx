@@ -9,6 +9,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Coach, CoachToggle } from '@/components/app/coach';
+import { PROJECT_MOVES, projectContext } from '@/components/app/coach-prompt';
 import { ProjectMarkdown } from '@/components/app/project-markdown';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -375,19 +376,12 @@ function ProjectCard({ e, onSubmitted }: { e: Enrollment; onSubmitted?: (enrollm
             contextLabel={`Project draft · ${e.course.title}`}
             courseId={e.course.id}
             tool="review"
-            moves={[
-              { id: 'reflection', level: 'Reflect', label: 'Feedback on my reflection', request: 'Give formative feedback on my current reflection draft against the deliverable: what is specific and strong, what is vague, and two questions that would push it toward analysis. Do not rewrite it for me.' },
-              { id: 'deliverable', level: 'Apply', label: 'Does my description fit the deliverable?', request: 'Compare what my reflection says I built with the stated deliverable. List gaps I should check or explain. You cannot see my repository; base this only on my written text.' },
-              { id: 'viva', level: 'Analyse', label: 'One viva question', tool: 'viva', request: 'Based only on my reflection text, ask me one probing viva question a mentor might ask about this project. Wait for my answer.' },
-            ]}
-            getContext={() => [
-              `Internship: ${e.course.title}`,
-              `Deliverable: ${e.course.deliverable}`,
-              `Status: ${statusLabel(e.status)}. Modules ${p.done}/${p.mods.length}. Hours ${e.loggedHours}/${e.hours}.`,
-              `Project link entered (as text only; the coach has NOT opened it and must not claim to have seen its contents): ${url.trim() || '(none yet)'}`,
-              `Attached project files (file contents are NOT visible to this coach): ${[...e.portfolioFiles.map((file) => file.fileName), ...files.map((file) => file.name)].join(', ') || '(none)'}`,
-              `Current reflection draft (may be unsaved):\n${refl.trim() || '(empty)'}`,
-            ].join('\n')}
+            moves={PROJECT_MOVES}
+            getContext={() => projectContext({
+              courseTitle: e.course.title, deliverable: e.course.deliverable, status: statusLabel(e.status),
+              modulesDone: p.done, modules: p.mods.length, loggedHours: e.loggedHours, hours: e.hours, url,
+              fileNames: [...e.portfolioFiles.map((file) => file.fileName), ...files.map((file) => file.name)], reflection: refl,
+            })}
             intro="The coach reads your reflection text, including unsaved edits. It cannot open project links or read attached file contents."
             onClose={() => setCoach(false)}
             testId={`coach-project-${e.id}`}

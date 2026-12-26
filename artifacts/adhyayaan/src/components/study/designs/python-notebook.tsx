@@ -1,9 +1,9 @@
 import { Link } from 'wouter';
 import { FolderTree, LockKeyhole } from 'lucide-react';
 import { Intro } from './default';
-import { pad, readingTime, type BookDesign, type CoverProps } from './types';
+import { readingTime, type BookDesign, type CoverProps } from './types';
+import { pythonNotebookWords } from './words';
 
-const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').split('_').slice(0, 4).join('_');
 
 function Cell({ n, out, children }: { n: number; out?: boolean; children: React.ReactNode }) {
   return <div className="nb-cell grid grid-cols-[3.6rem_minmax(0,1fr)] gap-3 sm:grid-cols-[4.4rem_minmax(0,1fr)]">
@@ -61,13 +61,7 @@ function NotebookCover({ book, stats, primaryAction, contentsHref, nextUp, isSig
 }
 
 export const pythonNotebookDesign: BookDesign = {
-  id: 'python-notebook',
+  ...pythonNotebookWords,
   fonts: 'family=IBM+Plex+Sans:wght@400;600;700&family=JetBrains+Mono:wght@400;600',
   Cover: NotebookCover,
-  contentsTitle: 'Project files',
-  chapterLabel: (i) => `chapter_${pad(i + 1)}/`,
-  lessonLabel: (_mi, li) => `In [${li + 1}]`,
-  lessonName: (title, mi, li) => `${pad(mi + 1)}_${li + 1}_${slug(title)}.ipynb`,
-  blockLabels: { quiz: 'Quick check', glossary: 'Glossary', checklist: 'To-do', video: 'Screencast', code: 'Code cell' },
-  beforeYouBegin: 'README · before you start',
 };

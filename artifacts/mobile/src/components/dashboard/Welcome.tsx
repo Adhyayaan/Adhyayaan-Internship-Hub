@@ -65,14 +65,13 @@ export function WelcomeBanner({ firstName, week, weeks, daysLeft }: { firstName:
   const hasWeek = week !== null && weeks !== null;
   return (
     <View style={styles.banner}>
+      {/* The art shares the eyebrow's row so the headline gets the full width on narrow phones. */}
       <View style={styles.bannerTop}>
-        <View style={styles.flex}>
-          <T style={styles.eyebrow}>A little better every day</T>
-          <T style={styles.headline} accessibilityRole="header">{copy.lead}{'\n'}<T style={[styles.headline, { color: WB.gold }]}>{copy.headline}</T></T>
-          <T style={styles.support}>{copy.message}</T>
-        </View>
+        <T style={[styles.eyebrow, styles.flex]}>A little better every day</T>
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Art night={part === 'night'} /></View>
       </View>
+      <T style={styles.headline} accessibilityRole="header">{copy.lead}{'\n'}<T style={[styles.headline, { color: WB.gold }]}>{copy.headline}</T></T>
+      <T style={styles.support}>{copy.message}</T>
       <View style={styles.meta}>
         <View style={styles.metaItem}><CalendarDays size={16} color={WB.eyebrow} strokeWidth={1.75} /><T style={styles.metaText}>{dateLabel}</T></View>
         {hasWeek || daysLeft !== null ? (
@@ -113,8 +112,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   bold: { fontFamily: fonts.bold },
   banner: { backgroundColor: WB.bg, borderRadius: 20, padding: 16, overflow: 'hidden' },
-  bannerTop: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
-  eyebrow: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase', color: WB.eyebrow },
+  bannerTop: { flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginBottom: -6 },
+  eyebrow: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 16, paddingBottom: 6, letterSpacing: 1.2, textTransform: 'uppercase', color: WB.eyebrow },
   headline: { marginTop: 8, fontFamily: fonts.black, fontSize: 24, lineHeight: 28, color: '#fff' },
   support: { marginTop: 8, fontSize: 14, lineHeight: 20, color: WB.support },
   meta: { marginTop: 16, backgroundColor: WB.panel, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 6, columnGap: 16 },

@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { setAuthTokenGetter, setBaseUrl } from '@workspace/api-client-react';
+import { setChatSocketFactory } from '../../../adhyayaan/src/lib/chat-realtime';
 
 // The site's origin; the generated client adds /api itself. Set EXPO_PUBLIC_API_URL to use another server.
 export const ORIGIN = (process.env.EXPO_PUBLIC_API_URL ?? 'https://app.adhyayaan.com').replace(/\/+$/, '');
@@ -37,6 +38,13 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   if (issued && issued !== token) await saveToken(issued);
   return res;
 };
+
+// Chat realtime (support groups, mentorship) uses the web's socket module. The server reads the sign-in
+// from the session cookie on /ws, so the app sends its token as that cookie; React Native sets Origin to the
+// API's own host, which passes the server's same-host check.
+setChatSocketFactory(() => new (WebSocket as unknown as new (url: string, protocols: string[] | undefined, options: { headers: Record<string, string> }) => WebSocket)(
+  `${ORIGIN.replace(/^http/, 'ws')}/ws`, undefined, { headers: { Cookie: `${KEY}=${token ?? ''}`, 'X-Client': 'mobile' } },
+));
 
 /** An absolute URL for a server path such as /api/files/… (images, downloads). */
 export const apiUrl = (path: string) => (path.startsWith('http') ? path : `${ORIGIN}${path}`);

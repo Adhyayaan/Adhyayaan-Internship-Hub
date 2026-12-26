@@ -1,7 +1,8 @@
 import { Link } from 'wouter';
 import { Glasses, Hand, ListOrdered, LockKeyhole, ShieldAlert, Shirt, Footprints } from 'lucide-react';
 import { Intro } from './default';
-import { pad, readingTime, type BookDesign, type CoverProps } from './types';
+import { readingTime, type BookDesign, type CoverProps } from './types';
+import { labSopWords } from './words';
 
 /** A petri dish: one colony appears for each lesson read, placed by a fixed pattern so it never jumps. */
 function PetriDish({ read, total }: { read: number; total: number }) {
@@ -71,12 +72,7 @@ function SopCover({ book, stats, primaryAction, contentsHref, nextUp, isSignedIn
 }
 
 export const labSopDesign: BookDesign = {
-  id: 'lab-sop',
+  ...labSopWords,
   fonts: 'family=IBM+Plex+Sans+Condensed:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600',
   Cover: SopCover,
-  contentsTitle: 'Protocol index',
-  chapterLabel: (i) => `Protocol ${pad(i + 1)}`,
-  lessonLabel: (mi, li) => `Step ${mi + 1}.${li + 1}`,
-  blockLabels: { quiz: 'Competency check', glossary: 'Definitions', checklist: 'Sign-off checklist', video: 'Demonstration video', code: 'Calculation' },
-  beforeYouBegin: 'Scope, prerequisites and approvals',
 };

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Adhyayaan",
     "slug": "adhyayaan",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "orientation": "portrait",
     "scheme": "adhyayaan",
     "userInterfaceStyle": "light",
@@ -15,11 +15,32 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.adhyayaan.app"
+      "package": "com.adhyayaan.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
+      },
+      "versionCode": 3
     },
     "plugins": [
       "expo-router",
-      "expo-font"
-    ]
+      "expo-font",
+      "expo-video",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Adhyayaan uses the microphone for voice notes in course groups and for live voice practice with Adhya.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "microphonePermission": "Adhyayaan uses the microphone for live voice practice with Adhya."
+        }
+      ],
+      "react-native-quick-crypto"
+    ],
+    "icon": "./assets/icon.png"
   }
 }

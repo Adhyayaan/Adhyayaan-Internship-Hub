@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronLeft, ChevronRight, Lightbulb, Plus } from 'lucide-react-native';
+import { Check, ChevronLeft, ChevronRight, Lightbulb, Plus, Sparkles } from 'lucide-react-native';
 import { useCreateLog, type Enrollment } from '@workspace/api-client-react';
 import { colors, fonts, touch } from '../../theme';
 import { T } from '../../ui/Text';
 import { FilterSelect } from '../explore/Filters';
-import { errMsg, localToday, shiftDay } from '../../shared';
+import { errMsg, localToday, LOGBOOK_MOVES, logContext, shiftDay } from '../../shared';
+import { Coach } from '../app/Coach';
 
 // Port of LogbookEntryForm (components/logbook/entry-form.tsx): same fields, rules and API call.
 // The draft is cleared only after the server saved the entry.
-// shortcut: the web's native date input is a ‹ date › stepper here (no picker module in the app yet);
-// the "Reflect on this entry" coach comes with the coach panel in phase 2.
+// shortcut: the web's native date input is a ‹ date › stepper here (no picker module in the app yet).
 
 type Field = 'enrollmentId' | 'hours' | 'activity' | 'learning';
 const LINE = '#E2DFD5';
@@ -27,6 +27,7 @@ export function LogbookEntryForm({ enrollments }: { enrollments: Enrollment[] })
   const [err, setErr] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [coach, setCoach] = useState(false);
   useEffect(() => { if (!saved) return; const t = setTimeout(() => setSaved(false), 2400); return () => clearTimeout(t); }, [saved]);
 
   const set = (k: keyof typeof f, v: string) => {
@@ -62,8 +63,10 @@ export function LogbookEntryForm({ enrollments }: { enrollments: Enrollment[] })
 
   const eid = f.enrollmentId || enrollments[0].id;
   const pending = busy || create.isPending;
+  const pe = enrollments.find((e) => e.id === eid);
 
   return (
+    <View style={{ gap: 14 }}>
     <View style={s.card}>
       <T variant="h2">Write an entry</T>
       <T style={s.hint}>Each entry counts toward the pathway's hours.</T>
@@ -119,6 +122,18 @@ export function LogbookEntryForm({ enrollments }: { enrollments: Enrollment[] })
           : saved ? <><Check size={18} color="#fff" strokeWidth={2.6} /><T style={s.addText}>Entry recorded</T></>
           : <><Plus size={18} color="#fff" /><T style={s.addText}>Add entry</T></>}
       </Pressable>
+      <View style={s.reflectRow}>
+        <Pressable onPress={() => setCoach((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: coach }} style={[s.reflect, coach && s.reflectOn]}>
+          <Sparkles size={16} color={coach ? '#fff' : '#2C6B5D'} />
+          <T style={[s.reflectText, coach && { color: '#fff' }]}>{coach ? 'Hide coach' : 'Reflect on this entry'}</T>
+        </Pressable>
+      </View>
+    </View>
+    {coach ? (
+      <Coach contextKey={`log:${eid}`} contextLabel={`Logbook · ${pe?.course.title ?? 'Pathway'}`} courseId={pe?.course.id} tool="review" moves={LOGBOOK_MOVES}
+        getContext={() => logContext({ courseTitle: pe?.course.title, hours: pe?.hours, loggedHours: pe?.loggedHours, date: f.date, entryHours: f.hours, activity: f.activity, learning: f.learning })}
+        intro="Reads the draft above as it is right now. It will not save or write entries for you." onClose={() => setCoach(false)} />
+    ) : null}
     </View>
   );
 }
@@ -128,6 +143,10 @@ function FieldError({ msg }: { msg?: string }) {
 }
 
 const s = StyleSheet.create({
+  reflectRow: { borderTopWidth: 1, borderStyle: 'dashed', borderTopColor: LINE, paddingTop: 14 },
+  reflect: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, minHeight: 40, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: '#34796A59', backgroundColor: '#EDF4EF' },
+  reflectOn: { backgroundColor: '#34796A', borderColor: '#34796A' },
+  reflectText: { fontFamily: fonts.bold, fontSize: 14, color: '#2C6B5D' },
   card: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: LINE, padding: 18, gap: 14 },
   hint: { fontSize: 13, lineHeight: 18, color: '#777487', marginTop: -10 },
   field: { gap: 6 },
