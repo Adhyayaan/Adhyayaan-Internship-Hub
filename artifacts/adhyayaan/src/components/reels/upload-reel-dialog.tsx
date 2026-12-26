@@ -8,7 +8,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { errMsg } from '@/lib/app';
-import { REEL_LANGUAGES, apiAsset } from '@/lib/reels';
+import { REEL_LANGUAGES } from '@/lib/reels';
+import { apiAsset } from '@/lib/reels-asset';
 import { linkInput, type ReelLinkChoice } from '@/lib/reel-learning';
 import { ReelLinkPicker } from './reel-link-picker';
 

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { BookOpen, Clock3, Layers, ListTree, LockKeyhole } from 'lucide-react';
-import { defaultBlockLabels } from '@/components/study/blocks';
 import { useStudyText } from '@/lib/study-i18n';
-import { pad, readingTime, type BookDesign, type CoverProps } from './types';
+import { readingTime, type BookDesign, type CoverProps } from './types';
+import { defaultWords } from './words';
 
 export function ProgressRing({ value, color, track = 'rgb(255 255 255 / .18)' }: { value: number; color: string; track?: string }) {
   const r = 26;
@@ -83,11 +83,6 @@ function DefaultCover({ book, stats, primaryAction, contentsHref, nextUp, isSign
 }
 
 export const defaultDesign: BookDesign = {
-  id: 'default',
+  ...defaultWords,
   Cover: DefaultCover,
-  contentsTitle: 'Contents',
-  chapterLabel: (i) => `Chapter ${pad(i + 1)}`,
-  lessonLabel: (_mi, li) => `Lesson ${li + 1}`,
-  blockLabels: defaultBlockLabels,
-  beforeYouBegin: 'Before you begin',
 };

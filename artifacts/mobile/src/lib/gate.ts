@@ -14,6 +14,8 @@ export type GateUser = {
 };
 
 const AUTH = ['/login', '/register', '/forgot-password', '/reset-password'];
+/** Reached from the browser after Google sign-in; it signs the phone in itself. */
+const GOOGLE_RETURN = '/auth/google-done';
 const ONBOARDING = ['/onboarding', '/learning-profile/test/1', '/learning-profile/test/2'];
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 
@@ -27,7 +29,7 @@ export function homeFor(user: GateUser): string {
 export function gate(user: GateUser | null, path: string): string | null {
   const recovering = path === '/reset-password' || path === '/forgot-password';
   // The app has no signed-out browsing yet: everything but the auth screens needs an account.
-  if (!user) return AUTH.includes(path) ? null : '/login';
+  if (!user) return AUTH.includes(path) || path === GOOGLE_RETURN ? null : '/login';
   if (recovering) return null;
   if (user.mustChangePassword) return path === '/change-password' ? null : '/change-password';
   const needsProfile = !user.isGuide && !user.isAdmin && !user.isSuperadmin && !user.lifeStage && (!user.college.trim() || !user.discipline.trim());

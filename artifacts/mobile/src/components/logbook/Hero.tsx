@@ -16,13 +16,12 @@ export function LearningJournalHero({ totals, loading }: { totals: JournalTotals
   ] : [];
   return (
     <View style={s.wrap}>
+      {/* The title gets the full width below the art row, as the web does on narrow screens (Explore hero likewise). */}
       <View style={s.row}>
-        <View style={{ flex: 1 }}>
-          <T style={s.eyebrow}>Your practical learning journey</T>
-          <T style={s.title}>Every experience <T style={[s.title, { color: LJ.gold }]}>counts.</T></T>
-        </View>
+        <T style={[s.eyebrow, { flex: 1 }]}>Your practical learning journey</T>
         <View style={s.art}><Notebook /></View>
       </View>
+      <T style={s.title}>Every experience <T style={[s.title, { color: LJ.gold }]}>counts.</T></T>
       <T style={s.sub}>Capture what you did. Reflect on what you learned.</T>
       {(loading || totals) && (
         <View style={s.metrics} accessibilityLabel={loading ? 'Loading your totals' : undefined}>
@@ -121,12 +120,12 @@ export function NotebookMark({ size = 64 }: { size?: number }) {
 
 const s = StyleSheet.create({
   wrap: { backgroundColor: LJ.bg, borderRadius: 20, padding: 20, gap: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  eyebrow: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase', color: LJ.gold, marginBottom: 6 },
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  eyebrow: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 17, letterSpacing: 1.8, textTransform: 'uppercase', color: LJ.gold, marginBottom: 6 },
   title: { fontFamily: fonts.black, fontSize: 28, lineHeight: 33, color: '#fff' },
   art: { width: 120, height: 92 },
   sub: { fontSize: 15, lineHeight: 22, color: LJ.sub },
-  metrics: { flexDirection: 'row', marginTop: 4 },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10, marginTop: 4 },
   metric: { paddingRight: 16 },
   metricRule: { borderLeftWidth: 1, borderLeftColor: 'rgba(255,255,255,0.15)', paddingLeft: 16 },
   num: { fontFamily: fonts.black, fontSize: 28, lineHeight: 32, color: LJ.gold },

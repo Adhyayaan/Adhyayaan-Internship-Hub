@@ -20,3 +20,8 @@ test('blocks: heading, paragraph joined across lines, list, quote, code, table',
   assert.equal(b[7].header, false);
   assert.deepEqual(b[7].cells.map((c) => c[0].text), ['Analysis', '25']);
 });
+
+test('code fences keep their language, so ```visual can be drawn', () => {
+  const b = markdownBlocks('Intro\n```visual\n{"type":"flow"}\n```\n```\nplain\n```');
+  assert.deepEqual(b.slice(1), [{ kind: 'code', text: '{"type":"flow"}', lang: 'visual' }, { kind: 'code', text: 'plain' }]);
+});

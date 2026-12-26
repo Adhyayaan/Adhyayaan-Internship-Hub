@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { StudyReader, StudyOutline } from '@workspace/api-client-react';
-import type { BlockLabels } from '@/components/study/blocks';
+import type { DesignWords } from './words';
 
 export type CoverStats = {
   chapters: number;
@@ -33,22 +33,13 @@ export type CoverProps = {
  * coaching) is shared; a design changes the cover, the words used for parts of the book, its fonts,
  * and, through CSS scoped to [data-design], how every block looks.
  */
-export type BookDesign = {
-  id: string;
+export type BookDesign = DesignWords & {
   /** Google Fonts css2 family query, loaded only when this book is open. */
   fonts?: string;
   Cover: (props: CoverProps) => ReactNode;
-  contentsTitle: string;
-  chapterLabel: (moduleIndex: number) => string;
-  lessonLabel: (moduleIndex: number, lessonIndex: number) => string;
-  /** Optional per-lesson name shown in the contents (for example a notebook file name). */
-  lessonName?: (title: string, moduleIndex: number, lessonIndex: number) => string;
-  blockLabels: BlockLabels;
-  /** Heading of the "before you begin" front matter on the cover page. */
-  beforeYouBegin: string;
 };
 
-export const pad = (n: number) => String(n).padStart(2, '0');
+export { pad } from './words';
 
 export function readingTime(minutes: number) {
   if (minutes < 60) return `${minutes} min`;

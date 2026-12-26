@@ -5,7 +5,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight, BadgeCheck, BookOpenText, CalendarDays, Check, ChevronDown, Clapperboard, Clock3, Dumbbell, FileWarning, GraduationCap, Layers, MapPin, Target,
 } from 'lucide-react-native';
-import type { Module } from '@workspace/api-client-react';
+import type { Course, Module } from '@workspace/api-client-react';
+import { Coach, CoachToggle } from '../../src/components/app/Coach';
 import {
   getGetCourseStudyBookPreviewQueryKey, getListEnrollmentsQueryKey, useEnroll, useGetCourse, useGetCourseStudyBookPreview, useListEnrollments,
 } from '@workspace/api-client-react';
@@ -16,10 +17,9 @@ import { Card } from '../../src/ui/Card';
 import { BackLink, ErrorPanel, Skeleton } from '../../src/ui/bits';
 import { colors, fonts, radius } from '../../src/theme';
 import { useAuth } from '../../src/lib/auth';
-import { errMsg, estimateIndiaTargetDate, fmtINR, formatHours, formatIndiaDate, pathwayModulePlan } from '../../src/shared';
+import { errMsg, estimateIndiaTargetDate, fmtINR, formatHours, formatIndiaDate, MODULE_MOVES, moduleContext, pathwayModulePlan } from '../../src/shared';
 
-// Port of pages/course.tsx. shortcut: the per-module coach ("Think this module through") is left out
-// until the coach panel is ported in phase 2.
+// Port of pages/course.tsx.
 
 // The web's toneFor (components/app/course-card.tsx): same hash, same four tones, as hex.
 const TONES = [
@@ -154,7 +154,7 @@ export default function CoursePage() {
           <T variant="small">{mods.length} modules across {weeks} weeks on the {track}-hour pathway{existing ? ' you joined' : ''}. Open one to see what it covers.</T>
         </View>
         {mods.map(({ module: m, estimatedHours, startWeek, endWeek }, i) => (
-          <ModuleRow key={m.id} m={m} index={i} estimatedHours={estimatedHours} startWeek={startWeek} endWeek={endWeek} />
+          <ModuleRow key={m.id} course={c} hours={track} coachable={!!user} m={m} index={i} estimatedHours={estimatedHours} startWeek={startWeek} endWeek={endWeek} />
         ))}
       </View>
     </Screen>
@@ -222,8 +222,9 @@ function Readiness({ courseId }: { courseId: string }) {
   );
 }
 
-function ModuleRow({ m, index, estimatedHours, startWeek, endWeek }: { m: Module; index: number; estimatedHours: number; startWeek: number; endWeek: number }) {
+function ModuleRow({ course, hours, coachable, m, index, estimatedHours, startWeek, endWeek }: { course: Course; hours: number; coachable: boolean; m: Module; index: number; estimatedHours: number; startWeek: number; endWeek: number }) {
   const [open, setOpen] = useState(false);
+  const [coach, setCoach] = useState(false);
   return (
     <Card style={{ padding: 0, overflow: 'hidden' }}>
       <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={s.modHead}>
@@ -238,7 +239,17 @@ function ModuleRow({ m, index, estimatedHours, startWeek, endWeek }: { m: Module
         </View>
         <ChevronDown size={16} color={colors.mutedForeground} style={open ? { transform: [{ rotate: '180deg' }] } : undefined} />
       </Pressable>
-      {open && <View style={s.modBody}><T variant="small">{m.content || 'No draft notes for this module yet.'}</T></View>}
+      {open && (
+        <View style={[s.modBody, { gap: 12 }]}>
+          <T variant="small">{m.content || 'No draft notes for this module yet.'}</T>
+          {coachable ? <CoachToggle open={coach} onPress={() => setCoach((o) => !o)} label="Think this module through" /> : null}
+          {coachable && coach ? (
+            <Coach contextKey={`course:${course.id}:${m.id}:${hours}`} contextLabel={m.title} courseId={course.id} moves={MODULE_MOVES}
+              getContext={() => moduleContext(course, m, hours)} intro="Pick a way in. The coach asks before it tells, so expect a question back."
+              onClose={() => setCoach(false)} />
+          ) : null}
+        </View>
+      )}
     </Card>
   );
 }

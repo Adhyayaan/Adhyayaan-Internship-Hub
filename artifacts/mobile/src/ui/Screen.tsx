@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, space } from '../theme';
@@ -8,9 +8,10 @@ import { colors, space } from '../theme';
  * `scroll={false}` for screens that manage their own list (FlatList).
  */
 export function Screen({
-  children, onRefresh, refreshing = false, scroll = true, edges = ['top'],
+  children, onRefresh, refreshing = false, scroll = true, edges = ['top'], scrollRef,
 }: {
   children: ReactNode;
+  scrollRef?: Ref<ScrollView>;
   onRefresh?: () => void;
   refreshing?: boolean;
   scroll?: boolean;
@@ -20,6 +21,7 @@ export function Screen({
     <SafeAreaView style={styles.safe} edges={edges}>
       {scroll ? (
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} /> : undefined}

@@ -23,9 +23,9 @@ import { ErrorPanel } from '@/components/app/bits';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { KpiCard, Panel } from '@/components/dashboard/parts';
 import {
-  BarList, ColumnChart, DeadlineChip, EligibilityChip, EmptyNotice, JobCard, LoadingRows, MatchBadge, PageFrame, PHASES, SectionHeading, SectionTitle,
-  STATUS_LABELS, VerificationChip, dateFor, eligibilityLabel, labelFor, lifecycleLabel, shortDate, textOr,
+  BarList, ColumnChart, DeadlineChip, EligibilityChip, EmptyNotice, JobCard, LoadingRows, MatchBadge, PageFrame, SectionHeading, SectionTitle, VerificationChip,
 } from '@/components/jobhunt/ui';
+import { PHASES, STATUS_LABELS, dateFor, eligibilityLabel, labelFor, lifecycleLabel, shortDate, textOr } from '@/components/jobhunt/format';
 import { NoticeSyllabusView } from '@/components/jobhunt/syllabus';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth, useTitle } from '@/lib/app';

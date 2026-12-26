@@ -12,7 +12,8 @@ import { ReelAnalytics } from '@/components/reels/reel-analytics';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from '@/hooks/use-toast';
 import { errMsg, useAuth, useTitle } from '@/lib/app';
-import { apiAsset, formatCount, formatReelDuration, hashtagText, reelLanguageLabel } from '@/lib/reels';
+import { apiAsset } from '@/lib/reels-asset';
+import { formatCount, formatReelDuration, hashtagText, reelLanguageLabel } from '@/lib/reels';
 
 export default function SuperadminReelsPage() {
   useTitle('Reels');

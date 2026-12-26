@@ -9,7 +9,8 @@ export function T({ variant = 'body', style, ...props }: TextProps & { variant?:
 }
 
 const styles = StyleSheet.create({
-  base: { fontFamily: fonts.regular, color: colors.foreground, fontSize: 16, lineHeight: 24 },
+  // flexShrink: text in a row wraps inside the screen instead of running off its edge (React Native's default is 0).
+  base: { fontFamily: fonts.regular, color: colors.foreground, fontSize: 16, lineHeight: 24, flexShrink: 1 },
   body: {},
   muted: { color: colors.mutedForeground, fontSize: 15, lineHeight: 23 },
   small: { color: colors.mutedForeground, fontSize: 13, lineHeight: 19 },

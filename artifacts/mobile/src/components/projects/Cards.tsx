@@ -6,7 +6,8 @@ import {
   getListStudentProjectAssignmentsQueryKey, useRequestPortfolioUpload, useRequestStudentProjectUpload, useSubmitStudentProject, useUpdateEnrollment,
   type Enrollment, type StudentProjectAssignment,
 } from '@workspace/api-client-react';
-import { checkBriefFiles, checkPortfolioFiles, errMsg, maxPortfolioFiles, parseRubricMarks, progressOf, statusLabel, uploadContentType } from '../../shared';
+import { checkBriefFiles, checkPortfolioFiles, errMsg, maxPortfolioFiles, parseRubricMarks, progressOf, PROJECT_MOVES, projectContext, statusLabel, uploadContentType } from '../../shared';
+import { Coach, CoachToggle } from '../app/Coach';
 import { colors, fonts, radius, space } from '../../theme';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
@@ -19,7 +20,6 @@ import { validUrl } from './Submissions';
 import { HoursTrack, ReadinessRing, RubricDonut } from './Visuals';
 
 // Port of AssignedProjectCard and ProjectCard in pages/projects.tsx.
-// shortcut: the web's "Feedback on this draft" coach is left out of ProjectCard, it arrives with the AI coach in Phase 2.
 
 const displayDate = (value: string | Date | null) => {
   if (!value) return 'No deadline';
@@ -123,6 +123,7 @@ export function AssignedProjectCard({ assignment, onSubmitted }: { assignment: S
 export function ProjectCard({ e, onSubmitted }: { e: Enrollment; onSubmitted?: (enrollmentId: string) => void }) {
   const [url, setUrl] = useState(e.projectUrl);
   const [refl, setRefl] = useState(e.reflection);
+  const [coach, setCoach] = useState(false);
   const [files, setFiles] = useState<Picked[]>([]);
   const upd = useUpdateEnrollment();
   const requestUpload = useRequestPortfolioUpload();
@@ -230,7 +231,18 @@ export function ProjectCard({ e, onSubmitted }: { e: Enrollment; onSubmitted?: (
             {!ready ? <T variant="small">Finish the checklist to submit. You can save a draft anytime.</T> : null}
           </View>
         )}
+        <View style={s.mt4}><CoachToggle open={coach} onPress={() => setCoach((o) => !o)} label="Feedback on this draft" /></View>
       </View>
+      {coach ? (
+        <Coach contextKey={`project:${e.id}`} contextLabel={`Project draft · ${e.course.title}`} courseId={e.course.id} tool="review" moves={PROJECT_MOVES}
+          getContext={() => projectContext({
+            courseTitle: e.course.title, deliverable: e.course.deliverable, status: statusLabel(e.status),
+            modulesDone: p.done, modules: p.mods.length, loggedHours: e.loggedHours, hours: e.hours, url,
+            fileNames: [...e.portfolioFiles.map((file) => file.fileName), ...files.map((file) => file.name)], reflection: refl,
+          })}
+          intro="The coach reads your reflection text, including unsaved edits. It cannot open project links or read attached file contents."
+          onClose={() => setCoach(false)} />
+      ) : null}
     </Card>
   );
 }

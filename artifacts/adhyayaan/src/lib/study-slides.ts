@@ -1,17 +1,10 @@
 import type { slideCopy } from './study-slide-copy';
-import type { CourseStudyBookLesson, StudyBookBlock, StudyOutline } from '@workspace/api-client-react';
+import type { CourseStudyBookLesson, StudyBookBlock } from '@workspace/api-client-react';
 
 type Point = { title: string; detail: string; value?: string; full?: string; tag?: string };
 type Picture = { src: string; alt: string };
 
-export function orderedLessons(outline: StudyOutline) {
-  let index = 0;
-  return outline.modules.flatMap((module, moduleIndex) =>
-    module.lessons.map((lesson, lessonIndex) => ({ module, lesson, moduleIndex, lessonIndex, index: index++ })),
-  );
-}
-
-export type FlatLesson = ReturnType<typeof orderedLessons>[number];
+export { orderedLessons, type FlatLesson } from './study-order.ts';
 
 function clean(text?: string | null) {
   return text?.replace(/\s+/g, ' ').trim() ?? '';

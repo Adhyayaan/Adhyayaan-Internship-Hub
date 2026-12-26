@@ -6,8 +6,8 @@ import { useStudyText } from '@/lib/study-i18n';
 import { LessonPlayer } from './lesson-player';
 
 /** Labels a design can change, so a lab manual says "Procedure" where a notebook says "In [ ]". */
-export type BlockLabels = { quiz: string; glossary: string; checklist: string; video: string; code: string };
-export const defaultBlockLabels: BlockLabels = { quiz: 'Check your understanding', glossary: 'Key terms', checklist: 'Checklist', video: 'Lesson video', code: 'Example' };
+import { defaultBlockLabels, type BlockLabels } from './designs/words';
+export { defaultBlockLabels, type BlockLabels };
 
 /** Five questions with instant feedback. Answers stay on this device only; nothing is graded. */
 export function QuizBlock({ block, heading, label }: { block: StudyBookBlock; heading: ReactNode; label: string }) {

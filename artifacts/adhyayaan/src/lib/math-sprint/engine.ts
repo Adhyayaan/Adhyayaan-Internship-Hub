@@ -126,18 +126,19 @@ export function summarize(difficulty: Difficulty, mode: Mode, attempts: readonly
 }
 
 const bestKey = (difficulty: Difficulty) => `adhyayaan.math-sprint.best.${difficulty}`;
-export function loadBest(difficulty: Difficulty) {
+export function loadBest(difficulty: Difficulty, storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage) {
   try {
-    const ms = Number(localStorage.getItem(bestKey(difficulty)));
+    const ms = Number(storage?.getItem(bestKey(difficulty)));
     return Number.isFinite(ms) && ms > 0 ? ms : null;
   } catch { return null; }
 }
 
-export function saveBest(difficulty: Difficulty, ms: number) {
-  const previous = loadBest(difficulty);
+export function saveBest(difficulty: Difficulty, ms: number, storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = globalThis.localStorage) {
+  const previous = loadBest(difficulty, storage);
   if (previous !== null && previous <= ms) return false;
   try {
-    localStorage.setItem(bestKey(difficulty), String(ms));
+    if (!storage) return false;
+    storage.setItem(bestKey(difficulty), String(ms));
     return true;
   } catch { return false; }
 }

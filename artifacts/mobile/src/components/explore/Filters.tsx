@@ -30,15 +30,17 @@ export function FilterSelect({ value, onChange, options, label, prefix, style }:
         <Pressable style={s.backdrop} onPress={() => setOpen(false)} accessibilityLabel="Close">
           <Pressable style={s.sheet} onPress={() => {}}>
             <T variant="h3" style={{ marginBottom: 8 }}>{label}</T>
-            {options.map((o) => {
-              const on = o.k === value;
-              return (
-                <Pressable key={o.k} onPress={() => { onChange(o.k); setOpen(false); }} accessibilityRole="radio" accessibilityState={{ selected: on }} style={s.option}>
-                  <T style={[s.optionText, on && { fontFamily: fonts.bold, color: colors.primary }]}>{o.l}</T>
-                  {on ? <Check size={18} color={colors.primary} /> : null}
-                </Pressable>
-              );
-            })}
+            <ScrollView>
+              {options.map((o) => {
+                const on = o.k === value;
+                return (
+                  <Pressable key={o.k} onPress={() => { onChange(o.k); setOpen(false); }} accessibilityRole="radio" accessibilityState={{ selected: on }} style={s.option}>
+                    <T style={[s.optionText, on && { fontFamily: fonts.bold, color: colors.primary }]}>{o.l}</T>
+                    {on ? <Check size={18} color={colors.primary} /> : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
@@ -73,7 +75,7 @@ const s = StyleSheet.create({
   selectOn: { borderColor: colors.primary, backgroundColor: 'rgba(32,43,111,0.06)' },
   selectText: { fontSize: 14, lineHeight: 20 },
   backdrop: { flex: 1, backgroundColor: 'rgba(22,27,59,0.45)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: colors.background, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 36 },
+  sheet: { maxHeight: '80%', backgroundColor: colors.background, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 36 },
   option: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: colors.rule },
   optionText: { fontSize: 16 },
   chips: { gap: 8, paddingVertical: 2 },

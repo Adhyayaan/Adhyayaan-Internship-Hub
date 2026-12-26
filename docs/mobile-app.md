@@ -41,32 +41,34 @@ Status: `todo`, `wip`, `done`.
 
 | Web route | Phase | Status |
 | --- | --- | --- |
-| /login | 0 | done |
-| /register | 0 | done (token handoff needs the X-Session-Token server change) |
+| /login | 0 | done, with Continue with Google (system browser; the server returns the session to adhyayaan:///auth/google-done with a per-sign-in nonce; needs the server change deployed) |
+| /register | 0 | done (token handoff needs the X-Session-Token server change); Sign up with Google, same return link as login |
 | /forgot-password | 0 | done |
 | /reset-password | 0 | website (needs App Links) |
 | /change-password | 0 | done |
 | /complete-profile | 0 | done |
-| /onboarding | 0 | todo |
+| /onboarding | 0 | done (welcome and consent, about you, part 1, first look) |
 | / (Today dashboard) | 1 | done (coach wizard → /ai, phase 2) |
 | /explore | 1 | done |
-| /courses/:id | 1 | done (module coach → phase 2) |
-| /my-learning | 1 | done (per-module coach → phase 2) |
+| /courses/:id | 1 | done |
+| /my-learning | 1 | done |
 | /logbook | 1 | done (date stepper instead of a calendar picker) |
-| /projects | 1 | done (draft coach → phase 2; saved files listed but not downloadable yet; file picker is native, rebuild the APK) |
-| /profile | 1 | done (Connect Google/Calendar stays on the website; no course matches until /learning-profile) |
-| /study/:courseId, /study/:courseId/:lessonId | 2 | todo |
-| /practice | 2 | todo |
-| /learning-profile, /learning-profile/test/1, /test/2 | 2 | todo |
-| /profile/reports/:id | 2 | todo |
-| /ai | 2 | todo |
-| /mentorship, /mentorship/:enrollmentId | 3 | todo |
-| /support-groups, /:groupId, /:groupId/info | 3 | todo |
-| /notifications | 3 | todo |
-| /jobhunt (home, onboarding, profile, jobs, jobs/:id, recommended, saved, applications, syllabus, exams, exams/:id) | 3 | todo |
-| /reels | 4 | todo |
-| /ai/live | 4 | todo |
-| /games, /games/chess, sudoku, n-back, stroop, memory-matrix, math-sprint | 4 | todo |
+| Coach panel (course, my learning, logbook, projects, practice) | 2 | done (answers arrive whole rather than streamed; no voice input or read-aloud) |
+| /projects | 1 | done (saved files listed but not downloadable yet; file picker is native, rebuild the APK) |
+| /profile | 1 | done (Connect Google/Calendar stays on the website) |
+| /study/:courseId, /study/:courseId/:lessonId | 2 | done (each book has its design's cover: default, survey fieldbook, business ledger, Python notebook, lab SOP; fieldbook and ledger HTML lessons get the lesson header with its illustration and the coloured boxes; the design fonts are not bundled (system serif/monospace); slides, read-aloud and consent rehearsal stay on the website; videos play in the app's native player (expo-video) with captions; checklist ticks and the language choice last for the session only) |
+| /practice | 2 | done (the concept map is left out, as on the web below sm) |
+| /learning-profile | 2 | done |
+| /learning-profile/test/1, /test/2 | 2 | done (one question per page; answers saved in batches and flushed when the app goes to the background) |
+| /profile/reports/:id | 2 | done |
+| /ai | 2 | done (answers arrive whole rather than streamed; no voice input or read-aloud; history in a sheet) |
+| /mentorship, /mentorship/:enrollmentId | 3 | done: react-native-quick-crypto runs the web's chat-crypto and secure-chat unchanged; videos open in the phone's player; read receipts mark the newest message when the list is at the bottom; browser notifications, guide Meet scheduling and question creation wait for phase 5 |
+| /support-groups, /:groupId, /:groupId/info | 3 | done (live socket, files, voice notes, reactions; guide Meet/question/member tools wait for phase 5) |
+| /notifications | 3 | done (no browser-notification switch; the superadmin announcement form stays on the website) |
+| /jobhunt (home, onboarding, profile, jobs, jobs/:id, recommended, saved, applications, syllabus, exams, exams/:id) | 3 | done (dates are typed as YYYY-MM-DD; no West Bengal district suggestions; studied ticks last for the session only; profile rules shared through lib/jobhunt-profile.ts) |
+| /reels | 4 | done (one shared native player; mute instead of a volume slider) |
+| /ai/live | 4 | done: react-native-webrtc runs the web's LiveCall engine unchanged; no keep-awake (not in the APK), no read-aloud of the report; speaker routing untested on a real phone |
+| /games, /games/chess, sudoku, n-back, stroop, memory-matrix, math-sprint | 4 | done (shares the web game engines; chess is tap-to-move with no move sounds and a shorter computer think time; n-back letters play through expo-audio with four volume steps; sudoku puzzles are made on the JS thread behind a spinner; prefs, best times and the sudoku save stay on the device) |
 | /guide | 5 | todo |
 | /guide/students, /guide/students/:learnerId | 5 | todo |
 | /guide/logbook | 5 | todo |

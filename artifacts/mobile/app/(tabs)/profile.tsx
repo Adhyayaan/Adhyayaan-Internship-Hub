@@ -20,9 +20,10 @@ import { CardSkeletons, ErrorPanel, Skeleton } from '../../src/ui/bits';
 import { useAuth, useSignOut } from '../../src/lib/auth';
 import { coreProfilePercent, errMsg, lifeStageLabel, pacingLabel, profileNextStep, progressOf, statusLabel } from '../../src/shared';
 import { colors, fonts, radius, space } from '../../src/theme';
+import { CourseMatches } from '../../src/components/learning-profile/CourseMatches';
+import { GoogleMark } from '../../src/components/auth/GoogleMark';
 
 // Port of pages/profile.tsx.
-// shortcut: no CourseMatches for students without an internship (the empty state links to Explore instead); port it with /learning-profile.
 
 /* Brand tones from design.md. Turmeric is only a fill: its text partner is navy for contrast. */
 type Tone = 'primary' | 'ledger' | 'turmeric' | 'accent';
@@ -135,6 +136,8 @@ function StudentProfile() {
   ] : [];
   return (
     <>
+      {/* Before a student joins anything, the best next step is choosing an internship, so suggestions come first. */}
+      {dash.data && !dash.data.enrollments.length ? <CourseMatches /> : null}
       {dash.isLoading ? (
         <View style={s.tiles}>{[0, 1, 2, 3].map((i) => <View key={i} style={s.tileSlot}><Skeleton height={112} /></View>)}</View>
       ) : dash.error ? <ErrorPanel error={dash.error} onRetry={() => dash.refetch()} /> : (
@@ -162,7 +165,7 @@ function InternshipsCard({ enrollments, loading }: { enrollments?: Enrollment[];
       {loading ? <CardSkeletons n={2} height={96} /> : !enrollments?.length ? (
         <View style={s.emptyBox}>
           <T style={[s.bold, s.center]}>You have not joined an internship yet.</T>
-          <T variant="small" style={s.center}>Browse the internships and pick one to start.</T>
+          <T variant="small" style={s.center}>Start with one of the internships suggested above, or browse them all.</T>
           <Button icon={ArrowRight} onPress={() => router.push('/explore')}>Explore internships</Button>
         </View>
       ) : enrollments.map((e, i) => {
@@ -302,17 +305,6 @@ function StaffProfile({ user }: { user: User }) {
 }
 
 /* ---------- Sign-in methods ---------- */
-
-function GoogleMark({ size = 20 }: { size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 48 48">
-      <Path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-      <Path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-      <Path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-      <Path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-    </Svg>
-  );
-}
 
 function StatusChip({ on, children }: { on: boolean; children: string }) {
   return (

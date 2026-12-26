@@ -33,6 +33,14 @@ export interface OAuthState {
   next: string;
   intent: GoogleIntent;
   expiresAt: number;
+  /** Set when the phone app started the sign-in: the session comes back in an app link, checked against this nonce. */
+  client?: "mobile";
+  nonce?: string;
+}
+
+/** A random value the app makes per sign-in; the return link must echo it or the app ignores the link. */
+export function validMobileNonce(value: unknown): string | null {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{16,128}$/.test(value) ? value : null;
 }
 
 export interface GoogleTokens {

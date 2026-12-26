@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { isLongMarkdown, toPreview } from '../../shared';
 import { colors, fonts, radius, space } from '../../theme';
+import { AnswerVisual } from '../app/AnswerVisual';
 import { T } from '../../ui/Text';
 import { markdownBlocks, type Inline } from './markdown';
 
@@ -10,6 +11,26 @@ import { markdownBlocks, type Inline } from './markdown';
 
 function Runs({ parts }: { parts: Inline[] }) {
   return <>{parts.map((p, i) => <T key={i} style={p.code ? s.code : p.bold ? s.bold : undefined}>{p.text}</T>)}</>;
+}
+
+/** Renders parsed Markdown blocks in full (also used for coach answers). */
+export function MarkdownBody({ blocks }: { blocks: ReturnType<typeof markdownBlocks> }) {
+  return (
+    <View style={s.body}>
+      {blocks.map((b, i) => {
+        if (b.kind === 'heading') return <T key={i} accessibilityRole="header" style={[s.heading, b.level <= 1 ? s.h1 : b.level === 2 ? s.h2 : s.h3]}><Runs parts={b.inline} /></T>;
+        if (b.kind === 'item') return <View key={i} style={s.item}><T style={s.text}>{b.marker}</T><T style={[s.text, s.flex]}><Runs parts={b.inline} /></T></View>;
+        if (b.kind === 'quote') return <T key={i} style={[s.text, s.quote]}><Runs parts={b.inline} /></T>;
+        if (b.kind === 'code') return b.lang === 'visual' ? <AnswerVisual key={i} source={b.text} /> : <View key={i} style={s.pre}><T style={s.preText}>{b.text}</T></View>;
+        if (b.kind === 'row') return (
+          <View key={i} style={[s.row, b.header && s.rowHead]}>
+            {b.cells.map((c, j) => <T key={j} style={[s.cell, b.header && s.bold]}><Runs parts={c} /></T>)}
+          </View>
+        );
+        return <T key={i} style={s.text}><Runs parts={b.inline} /></T>;
+      })}
+    </View>
+  );
 }
 
 export function ProjectMarkdown({ content, label = 'Description', hidePreview = false }: { content: string; label?: string; hidePreview?: boolean }) {
@@ -22,20 +43,7 @@ export function ProjectMarkdown({ content, label = 'Description', hidePreview = 
   return (
     <View>
       {expanded || !collapsible ? (
-        <View style={s.body}>
-          {blocks.map((b, i) => {
-            if (b.kind === 'heading') return <T key={i} accessibilityRole="header" style={[s.heading, b.level <= 1 ? s.h1 : b.level === 2 ? s.h2 : s.h3]}><Runs parts={b.inline} /></T>;
-            if (b.kind === 'item') return <View key={i} style={s.item}><T style={s.text}>{b.marker}</T><T style={[s.text, s.flex]}><Runs parts={b.inline} /></T></View>;
-            if (b.kind === 'quote') return <T key={i} style={[s.text, s.quote]}><Runs parts={b.inline} /></T>;
-            if (b.kind === 'code') return <View key={i} style={s.pre}><T style={s.preText}>{b.text}</T></View>;
-            if (b.kind === 'row') return (
-              <View key={i} style={[s.row, b.header && s.rowHead]}>
-                {b.cells.map((c, j) => <T key={j} style={[s.cell, b.header && s.bold]}><Runs parts={c} /></T>)}
-              </View>
-            );
-            return <T key={i} style={s.text}><Runs parts={b.inline} /></T>;
-          })}
-        </View>
+        <MarkdownBody blocks={blocks} />
       ) : hidePreview ? null : (
         <T numberOfLines={3} style={s.text}>{toPreview(markdown)}</T>
       )}

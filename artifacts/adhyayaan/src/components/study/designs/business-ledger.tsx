@@ -1,6 +1,7 @@
 import { BookOpenCheck } from 'lucide-react';
 import { FieldbookCover } from './survey-fieldbook';
 import type { BookDesign, CoverProps } from './types';
+import { businessLedgerWords } from './words';
 import { useStudyText } from '@/lib/study-i18n';
 import './business-ledger.css';
 
@@ -32,12 +33,7 @@ function LedgerCover(props: CoverProps) {
 }
 
 export const businessLedgerDesign: BookDesign = {
-  id: 'business-ledger',
+  ...businessLedgerWords,
   fonts: 'family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=IBM+Plex+Mono:wght@500;600',
   Cover: LedgerCover,
-  contentsTitle: 'Ledger index',
-  chapterLabel: (index) => `Folio ${index + 1}`,
-  lessonLabel: (moduleIndex, lessonIndex) => `Entry ${moduleIndex + 1}.${lessonIndex + 1}`,
-  blockLabels: { quiz: 'Self-check', glossary: 'Chart of terms', checklist: 'Month-end checklist', video: 'Office video', code: 'Workbook layout' },
-  beforeYouBegin: 'Before you open the books',
 };
