@@ -11,7 +11,7 @@ import { clearSession, createSession } from "../lib/identity/sessions";
 import {
   OAUTH_STATE_COOKIE, OAUTH_STATE_MAX_AGE_MS, createOAuthState, encryptSecret, exchangeGoogleCode, fetchGoogleProfile,
   googleAuthorizationUrl, googleConfig, grantedScopes, hasCalendarScope, openOAuthState, safeNextPath, sealOAuthState, stateMatches,
-  type GoogleIntent, type GoogleProfile, type GoogleTokens,
+  validMobileNonce, type GoogleIntent, type GoogleProfile, type GoogleTokens, type OAuthState,
 } from "../lib/google-oauth";
 import { emitEvent, learnerDetails } from "../lib/events";
 import { publishLearnerChange } from "../lib/identity/learner-events";
@@ -313,10 +313,17 @@ function loginWithError(code: string, next = "/") {
   return `/login?${params.toString()}`;
 }
 
-function startGoogle(req: Request, res: Response, intent: GoogleIntent, next: string) {
-  const state = createOAuthState(next, intent);
+function startGoogle(req: Request, res: Response, intent: GoogleIntent, next: string, app?: { client: "mobile"; nonce: string }) {
+  const state = { ...createOAuthState(next, intent), ...app };
   res.cookie(OAUTH_STATE_COOKIE, sealOAuthState(state), stateCookieOptions(req));
   res.redirect(googleAuthorizationUrl(req, state, { loginHint: intent === "calendar" ? req.learner?.email : undefined }));
+}
+
+/** The phone app's return link: the session token (or the failure) and the nonce the app set when it started. */
+function appReturn(saved: OAuthState, outcome: { token: string } | { error: string }) {
+  const params = new URLSearchParams({ nonce: saved.nonce! });
+  if ("token" in outcome) params.set("token", outcome.token); else params.set("error", outcome.error);
+  return `adhyayaan:///auth/google-done?${params.toString()}`;
 }
 
 /** Where a signed-in user goes after linking: the page they came from, with the outcome for a toast. */
@@ -381,6 +388,13 @@ router.get("/auth/google/start", limiter, (req, res): void => {
   if (!googleConfig()) { res.redirect(loginWithError("unavailable", next)); return; }
   const intent: GoogleIntent = req.query.intent === "calendar" || req.query.intent === "link" ? req.query.intent : "signin";
   if (intent !== "signin" && !req.learner) { res.redirect(loginWithError("signin_required", next)); return; }
+  // The phone app asks for sign-in only; it receives the session through its own link, not the cookie.
+  if (req.query.client === "mobile") {
+    const nonce = validMobileNonce(req.query.nonce);
+    if (!nonce || intent !== "signin") { res.status(400).json({ error: "This sign-in link is not valid." }); return; }
+    startGoogle(req, res, intent, next, { client: "mobile", nonce });
+    return;
+  }
   startGoogle(req, res, intent, next);
 });
 
@@ -388,15 +402,18 @@ router.get("/auth/google/callback", async (req, res): Promise<void> => {
   const saved = openOAuthState(req.cookies?.[OAUTH_STATE_COOKIE]);
   res.clearCookie(OAUTH_STATE_COOKIE, { ...stateCookieOptions(req), maxAge: undefined });
   if (!saved) { res.redirect(loginWithError("expired")); return; }
+  const fromApp = saved.client === "mobile" && !!saved.nonce;
+  const fail = (code: string) => res.redirect(fromApp ? appReturn(saved, { error: code }) : loginWithError(code, saved.next));
   if (typeof req.query.error === "string") {
+    if (fromApp) { fail("cancelled"); return; }
     res.redirect(saved.intent === "signin" ? loginWithError("cancelled", saved.next) : linkResult(saved.intent, saved.next, "cancelled"));
     return;
   }
-  if (!stateMatches(saved.state, req.query.state) || typeof req.query.code !== "string") { res.redirect(loginWithError("failed", saved.next)); return; }
+  if (!stateMatches(saved.state, req.query.state) || typeof req.query.code !== "string") { fail("failed"); return; }
   try {
     const tokens = await exchangeGoogleCode(req, req.query.code, saved.verifier);
     const profile = await fetchGoogleProfile(tokens.access_token);
-    if (!profile.emailVerified) { res.redirect(loginWithError("unverified", saved.next)); return; }
+    if (!profile.emailVerified) { fail("unverified"); return; }
 
     if (saved.intent !== "signin") {
       if (!req.learner) { res.redirect(loginWithError("signin_required", saved.next)); return; }
@@ -411,7 +428,8 @@ router.get("/auth/google/callback", async (req, res): Promise<void> => {
 
     const user = await accountForGoogle(profile);
     const scopes = await saveGoogleLink(user.id, profile, tokens);
-    await createSession(req, res, user.id);
+    const token = await createSession(req, res, user.id);
+    if (fromApp) { res.redirect(appReturn(saved, { token })); return; }
     // Guides are asked for Calendar access straight after sign-in, so they can create Meet sessions.
     if (user.role === "guide" && !hasCalendarScope(scopes)) {
       req.learner = user;
@@ -421,7 +439,7 @@ router.get("/auth/google/callback", async (req, res): Promise<void> => {
     res.redirect(saved.next);
   } catch (error) {
     logger.warn({ err: error instanceof Error ? error.message : String(error) }, "Google sign-in failed");
-    res.redirect(loginWithError("failed", saved.next));
+    fail("failed");
   }
 });
 
