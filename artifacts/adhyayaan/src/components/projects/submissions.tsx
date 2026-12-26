@@ -1,29 +1,12 @@
 import { useState } from 'react';
 import { AlertCircle, Archive, ArrowUpRight, Check, ChevronDown, Crosshair, ExternalLink, FileText, Info, Loader2, MessageCircleQuestion, Sparkles, type LucideIcon } from 'lucide-react';
-import type { Enrollment, StudentProjectAssignment } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { keyFocus, scoreBand, type ScoreBand } from '@/lib/project-rubric';
+import { fileSize, type AiEvaluation, type SubmissionRow } from '@/lib/projects';
 
-type ProjectFile = Enrollment['portfolioFiles'][number];
-type AiEvaluation = NonNullable<NonNullable<StudentProjectAssignment['latestSubmission']>['evaluation']>;
-
-/** One row of the submissions list: a guide-assigned project or a pathway reflection. */
-export type SubmissionRow = {
-  key: string;
-  kind: 'guide' | 'pathway';
-  title: string;
-  course: string;
-  submittedAt: string | null;
-  version: number;
-  status: string;
-  files: ProjectFile[];
-  reflection: string;
-  projectUrl: string;
-  review: { status: 'pending' | 'ready' | 'failed'; evaluation: AiEvaluation | null } | null;
-};
+export type { SubmissionRow };
 
 const validUrl = (s: string) => { try { const u = new URL(s); return u.protocol === 'https:' || u.protocol === 'http:'; } catch { return false; } };
-const fileSize = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(bytes < 1024 * 1024 ? 2 : 1)} MB`;
 const shortDate = (value: string) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(date);

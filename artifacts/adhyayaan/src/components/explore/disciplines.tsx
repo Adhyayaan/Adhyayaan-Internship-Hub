@@ -1,51 +1,19 @@
 import { useId, type CSSProperties } from 'react';
 import { BarChart3, BookOpen, Calculator, Compass, FlaskConical, Globe2, HeartPulse, Landmark, MessagesSquare, Users, type LucideIcon } from 'lucide-react';
+import { disciplineColors, type DisciplineColors, type DisciplineKey } from './catalogue';
 
-/**
- * Central visual configuration for internship disciplines. Keys are the catalogue's `category`
- * values; anything unknown falls back to a neutral navy treatment. `label` is a darker step of the
- * icon colour so small uppercase text stays above 4.5:1 on the pastel background.
- */
-export type DisciplineKey = 'tech' | 'education' | 'business' | 'environment' | 'arts' | 'languages' | 'health' | 'science' | 'social' | 'other';
+export type { DisciplineKey } from './catalogue';
 
-export type DisciplineTheme = {
-  key: DisciplineKey;
-  bg: string;
-  icon: string;
-  orbit: string;
-  accent: string;
-  label: string;
-  short: string;
-  NavIcon: LucideIcon;
-};
+export type DisciplineTheme = DisciplineColors & { NavIcon: LucideIcon };
 
-const THEMES: Record<DisciplineKey, DisciplineTheme> = {
-  tech: { key: 'tech', bg: '#F0F5F2', icon: '#35796A', orbit: '#B5D3C4', accent: '#FFCE70', label: '#2B6155', short: 'Technology', NavIcon: BarChart3 },
-  education: { key: 'education', bg: '#EFEDF8', icon: '#454D98', orbit: '#C4C7E8', accent: '#FFCE70', label: '#3A4185', short: 'Education', NavIcon: BookOpen },
-  business: { key: 'business', bg: '#FAF1DF', icon: '#B38736', orbit: '#E6CEA0', accent: '#20245E', label: '#7A5A1E', short: 'Business', NavIcon: Calculator },
-  environment: { key: 'environment', bg: '#EAF2F5', icon: '#437E91', orbit: '#B9D7DF', accent: '#FFCE70', label: '#2F6475', short: 'Environment', NavIcon: Globe2 },
-  arts: { key: 'arts', bg: '#F8EAE3', icon: '#B75D43', orbit: '#E5C2B0', accent: '#FFCE70', label: '#8E432E', short: 'Arts & Heritage', NavIcon: Landmark },
-  languages: { key: 'languages', bg: '#E9F1EC', icon: '#34796A', orbit: '#BED8CA', accent: '#E8B45A', label: '#2B6155', short: 'Languages', NavIcon: MessagesSquare },
-  health: { key: 'health', bg: '#F8E9EA', icon: '#B85E6B', orbit: '#E6BEC6', accent: '#FFCE70', label: '#8E3F4B', short: 'Health', NavIcon: HeartPulse },
-  science: { key: 'science', bg: '#EAF0F9', icon: '#4B6BA5', orbit: '#BDCCE7', accent: '#E8B45A', label: '#3B5689', short: 'Science', NavIcon: FlaskConical },
-  social: { key: 'social', bg: '#FAEFDA', icon: '#A57B35', orbit: '#E6CF9E', accent: '#20245E', label: '#73541E', short: 'Social Sciences', NavIcon: Users },
-  other: { key: 'other', bg: '#EFEFF5', icon: '#20245E', orbit: '#C9CBE0', accent: '#FFCE70', label: '#20245E', short: 'Other', NavIcon: Compass },
-};
-
-const BY_CATEGORY: Record<string, DisciplineKey> = {
-  'technology & data': 'tech',
-  education: 'education',
-  'business & finance': 'business',
-  'environment & geography': 'environment',
-  'arts & heritage': 'arts',
-  'languages & communication': 'languages',
-  'health & wellbeing': 'health',
-  'science & laboratory': 'science',
-  'social sciences': 'social',
+const NAV_ICON: Record<DisciplineKey, LucideIcon> = {
+  tech: BarChart3, education: BookOpen, business: Calculator, environment: Globe2, arts: Landmark,
+  languages: MessagesSquare, health: HeartPulse, science: FlaskConical, social: Users, other: Compass,
 };
 
 export function themeFor(category: string): DisciplineTheme {
-  return THEMES[BY_CATEGORY[category.trim().toLowerCase()] ?? 'other'];
+  const c = disciplineColors(category);
+  return { ...c, NavIcon: NAV_ICON[c.key] };
 }
 
 /* ---------- Custom discipline glyphs (48×48, 2.25 stroke). Parts marked mm-d* animate on card hover. ---------- */

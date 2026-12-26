@@ -1,4 +1,3 @@
-import { Briefcase, Coffee, GraduationCap, Search, type LucideIcon } from 'lucide-react';
 import type { LifeStage } from '@workspace/api-client-react';
 
 export type StageForm = { lifeStage: LifeStage | ''; college: string; discipline: string };
@@ -7,15 +6,14 @@ type StageGroup = {
   key: string;
   title: string;
   hint: string;
-  icon: LucideIcon;
   /** The first option is picked when the card is chosen; a group with one option shows no second choice. */
   options: { stage: LifeStage; label: string }[];
 };
 
-/** Four plain answers to "Which sounds like you?". Every API LifeStage appears exactly once. */
+/** Shared with the mobile app: no icons or UI here (each app maps `key` to its own icon). Four plain answers to "Which sounds like you?". Every API LifeStage appears exactly once. */
 export const STAGE_GROUPS: StageGroup[] = [
   {
-    key: 'studying', title: 'I’m studying', hint: 'School, college or university', icon: GraduationCap,
+    key: 'studying', title: 'I’m studying', hint: 'School, college or university',
     options: [
       { stage: 'undergraduate', label: 'Graduation' },
       { stage: 'postgraduate', label: 'Post-graduation' },
@@ -25,21 +23,21 @@ export const STAGE_GROUPS: StageGroup[] = [
     ],
   },
   {
-    key: 'job', title: 'I’m looking for a job', hint: 'Finished studies, or preparing for exams', icon: Search,
+    key: 'job', title: 'I’m looking for a job', hint: 'Finished studies, or preparing for exams',
     options: [
       { stage: 'job_seeking', label: 'Finished my studies' },
       { stage: 'exam_preparation', label: 'Preparing for exams' },
     ],
   },
   {
-    key: 'working', title: 'I’m working', hint: 'Want to grow or switch jobs', icon: Briefcase,
+    key: 'working', title: 'I’m working', hint: 'Want to grow or switch jobs',
     options: [
       { stage: 'working', label: 'In a job' },
       { stage: 'self_employed', label: 'Self-employed or freelance' },
     ],
   },
   {
-    key: 'break', title: 'I’m taking a break', hint: 'Planning to return to study or work', icon: Coffee,
+    key: 'break', title: 'I’m taking a break', hint: 'Planning to return to study or work',
     options: [{ stage: 'career_break', label: 'Taking a break' }],
   },
 ];

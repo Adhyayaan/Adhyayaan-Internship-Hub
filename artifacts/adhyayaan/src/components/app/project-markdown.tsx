@@ -3,26 +3,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Button } from '@/components/ui/button';
-
-const collapseAfterCharacters = 420;
-const previewCharacters = 260;
-
-function toPreview(markdown: string) {
-  const plainText = markdown
-    .replace(/```[\s\S]*?```/g, ' Code example ')
-    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/^\s*(?:[-*+]|\d+[.)])\s+/gm, '')
-    .replace(/^\s*>\s?/gm, '')
-    .replace(/[`*_~]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  return plainText.length > previewCharacters
-    ? `${plainText.slice(0, previewCharacters).trimEnd()}…`
-    : plainText;
-}
+import { isLongMarkdown, toPreview } from '@/lib/markdown-preview';
 
 export function ProjectMarkdown({
   content,
@@ -41,7 +22,7 @@ export function ProjectMarkdown({
   const markdown = content.trim();
   if (!markdown) return null;
 
-  const isCollapsible = hidePreview || markdown.length > collapseAfterCharacters || markdown.split('\n').length > 7;
+  const isCollapsible = hidePreview || isLongMarkdown(markdown);
 
   return (
     <div className="min-w-0" data-testid={testId}>

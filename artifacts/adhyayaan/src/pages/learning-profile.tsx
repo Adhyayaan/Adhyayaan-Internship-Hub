@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorPanel } from '@/components/app/bits';
 import { useTitle } from '@/lib/app';
 import { LANG_TAGS, fmtDate, tr, type Lang } from '@/lib/learning-profile-i18n';
+import { profileNextStep } from '@/lib/learning-profile-progress';
 import { LanguagePicker } from '@/components/learning-profile/shell';
 import { AdaptList, InterestChart, ReasoningCard, ScaleGroup } from '@/components/learning-profile/report';
 
@@ -18,14 +19,6 @@ const profileKey = getGetLearningProfileQueryKey();
 const reportKey = getGetLearningProfileReportQueryKey();
 
 /** Dashboard card and profile prompt: what the student should do next with their learning profile. */
-export function profileNextStep(state: LearningProfileState | undefined) {
-  if (!state) return null;
-  const [one, two] = state.sittings;
-  if (!state.coreCompletedAt) return { kind: 'core' as const, href: '/onboarding', inProgress: one?.status === 'inProgress' };
-  if (!state.fullCompletedAt && two) return { kind: 'full' as const, href: '/learning-profile/test/2', inProgress: two.status === 'inProgress', dueAt: state.dueAt, minutes: two.minutes };
-  return null;
-}
-
 export default function LearningProfilePage() {
   useTitle('Learning profile');
   const qc = useQueryClient();

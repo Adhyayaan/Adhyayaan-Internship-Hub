@@ -5,20 +5,7 @@ import type { Course } from '@workspace/api-client-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fmtINR } from '@/lib/app';
 import { DisciplineArtwork, themeFor } from './disciplines';
-
-/**
- * Catalogue descriptions open with "Build practical skills through <title>." which repeats the
- * card title. Show the rest of the authored description; fall back to the full text otherwise.
- */
-export function cardSummary(course: Pick<Course, 'title' | 'description'>) {
-  const d = course.description.trim();
-  const lead = `build practical skills through ${course.title.trim().toLowerCase()}.`;
-  if (d.toLowerCase().startsWith(lead)) {
-    const rest = d.slice(lead.length).trim();
-    if (rest) return rest;
-  }
-  return d;
-}
+import { cardSummary } from './catalogue';
 
 /** "Modern Minimal" internship card: pastel discipline artwork, title, hours and mode, navy footer. One link, no nested controls. */
 export function InternshipCard({ course, enterIndex }: { course: Course; enterIndex?: number }) {

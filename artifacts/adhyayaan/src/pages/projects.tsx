@@ -20,27 +20,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { FileTypeBadges, HoursTrack, ProjectStages, ProjectsIllustration, ReadinessRing, RubricDonut } from '@/components/projects/project-visuals';
 import { parseRubricMarks } from '@/lib/project-rubric';
 import { projectStages } from '@/lib/project-stage';
-import { SubmissionsList, type SubmissionRow } from '@/components/projects/submissions';
+import { SubmissionsList } from '@/components/projects/submissions';
+import { acceptedExtensions, checkBriefFiles, checkPortfolioFiles, fileExtension, fileSize, isPathwaySubmitted, maxPortfolioFiles, submissionRows, uploadContentType } from '@/lib/projects';
 
 const validUrl = (s: string) => { try { const u = new URL(s); return u.protocol === 'https:' || u.protocol === 'http:'; } catch { return false; } };
-const maxFileBytes = 25 * 1024 * 1024;
-const maxTotalBytes = 40 * 1024 * 1024;
-const maxPortfolioFiles = 10;
-const maxPortfolioBytes = 100 * 1024 * 1024;
-const supportedExtensions = new Set([
-  '.zip', '.pdf', '.txt', '.md', '.csv', '.json', '.html', '.htm', '.xml', '.yaml', '.yml',
-  '.js', '.jsx', '.ts', '.tsx', '.py', '.java', '.c', '.h', '.cpp', '.hpp', '.cs', '.go', '.rs',
-  '.php', '.rb', '.sh', '.sql', '.ipynb', '.png', '.jpg', '.jpeg', '.webp', '.docx', '.pptx', '.xlsx',
-]);
-const fileMimeFallback: Record<string, string> = {
-  '.zip': 'application/zip', '.pdf': 'application/pdf', '.png': 'image/png', '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '.json': 'application/json',
-  '.ipynb': 'application/x-ipynb+json',
-};
-const fileExtension = (name: string) => name.slice(name.lastIndexOf('.')).toLowerCase();
-const fileSize = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(bytes < 1024 * 1024 ? 2 : 1)} MB`;
 const displayDate = (value: string | Date | null) => {
   if (!value) return 'No deadline';
   const date = new Date(value);
@@ -63,13 +46,9 @@ function AssignedProjectCard({ assignment, onSubmitted }: { assignment: StudentP
 
   const chooseFiles = (selected: FileList | null) => {
     const next = [...(selected ?? [])];
-    setFileError('');
-    if (next.length > 5) { setFileError('Choose up to five files, or one ZIP archive.'); return; }
-    const total = next.reduce((sum, file) => sum + file.size, 0);
-    if (total > maxTotalBytes) { setFileError('The total upload size must be 40 MB or less.'); return; }
-    if (next.some((file) => file.size < 1 || file.size > maxFileBytes)) { setFileError('Each file must be smaller than 25 MB.'); return; }
-    if (next.some((file) => !supportedExtensions.has(fileExtension(file.name)))) { setFileError('That file type is not supported. See the file picker for accepted types.'); return; }
-    if (next.some((file) => fileExtension(file.name) === '.zip') && next.length > 1) { setFileError('Upload a ZIP archive by itself, or choose several individual files.'); return; }
+    const problem = checkBriefFiles(next);
+    setFileError(problem ?? '');
+    if (problem) return;
     setFiles(next);
   };
 
@@ -83,8 +62,7 @@ function AssignedProjectCard({ assignment, onSubmitted }: { assignment: StudentP
       const uploadTokens: string[] = [];
       for (let index = 0; index < files.length; index++) {
         const file = files[index]!;
-        const extension = fileExtension(file.name);
-        const contentType = (file.type || fileMimeFallback[extension] || 'application/octet-stream').toLowerCase();
+        const contentType = uploadContentType(file.name, file.type);
         setUploadProgress(`Uploading ${index + 1} of ${files.length}…`);
         const upload = await requestUpload.mutateAsync({
           targetId: assignment.targetId,
@@ -152,7 +130,7 @@ function AssignedProjectCard({ assignment, onSubmitted }: { assignment: StudentP
               <span className="mt-3 text-sm font-semibold text-primary">Choose files or a ZIP archive</span>
               <span className="mt-1 text-xs text-muted-foreground">Or drop them here · up to 5 files · 25 MB each · 40 MB total</span>
             </label>
-            <input id={`files-${assignment.targetId}`} type="file" multiple accept=".zip,.pdf,.txt,.md,.csv,.json,.html,.htm,.xml,.yaml,.yml,.js,.jsx,.ts,.tsx,.py,.java,.c,.h,.cpp,.hpp,.cs,.go,.rs,.php,.rb,.sh,.sql,.ipynb,.png,.jpg,.jpeg,.webp,.docx,.pptx,.xlsx" className="sr-only" onChange={(event) => { chooseFiles(event.currentTarget.files); event.currentTarget.value = ''; }} disabled={busy} />
+            <input id={`files-${assignment.targetId}`} type="file" multiple accept={acceptedExtensions} className="sr-only" onChange={(event) => { chooseFiles(event.currentTarget.files); event.currentTarget.value = ''; }} disabled={busy} />
             {files.length > 0 && (
               <div className="mt-2 space-y-1.5">
                 {files.map((file, index) => (
@@ -218,26 +196,6 @@ function AssignedProjectCard({ assignment, onSubmitted }: { assignment: StudentP
   );
 }
 
-const isPathwaySubmitted = (e: Enrollment) =>
-  statusLabel(e.status) === 'Awaiting mentor review' || ['completed', 'approved'].includes(e.status.toLowerCase());
-
-function submissionRows(assigned: StudentProjectAssignment[], enrollments: Enrollment[]): SubmissionRow[] {
-  const guide = assigned.flatMap((a): SubmissionRow[] => {
-    const s = a.latestSubmission;
-    if (!s) return [];
-    return [{
-      key: `guide:${a.targetId}`, kind: 'guide', title: a.title, course: a.courseTitle, submittedAt: s.submittedAt, version: s.version,
-      status: 'Final submission', files: s.files, reflection: s.reflection, projectUrl: s.projectUrl,
-      review: { status: s.evaluationStatus, evaluation: s.evaluation ?? null },
-    }];
-  });
-  const pathway = enrollments.filter(isPathwaySubmitted).map((e): SubmissionRow => ({
-    key: `pathway:${e.id}`, kind: 'pathway', title: `${e.course.title} reflection`, course: `${e.hours}-hour pathway`, submittedAt: null, version: 1,
-    status: statusLabel(e.status), files: e.portfolioFiles, reflection: e.reflection, projectUrl: e.projectUrl, review: null,
-  }));
-  return [...guide.sort((a, b) => (b.submittedAt ?? '').localeCompare(a.submittedAt ?? '')), ...pathway];
-}
-
 function ProjectCard({ e, onSubmitted }: { e: Enrollment; onSubmitted?: (enrollmentId: string) => void }) {
   const [url, setUrl] = useState(e.projectUrl);
   const [refl, setRefl] = useState(e.reflection);
@@ -253,7 +211,6 @@ function ProjectCard({ e, onSubmitted }: { e: Enrollment; onSubmitted?: (enrollm
   const [dragging, setDragging] = useState(false);
   const p = progressOf(e);
   const submitted = statusLabel(e.status) === 'Awaiting mentor review';
-  const savedFileBytes = e.portfolioFiles.reduce((total, file) => total + file.size, 0);
   const urlIsValidOrEmpty = !url.trim() || validUrl(url.trim());
   const hasProjectEvidence = (url.trim().length > 0 && validUrl(url.trim())) || files.length > 0 || e.portfolioFiles.length > 0;
   const checks = [
@@ -266,20 +223,9 @@ function ProjectCard({ e, onSubmitted }: { e: Enrollment; onSubmitted?: (enrollm
 
   const choosePortfolioFiles = (selected: FileList | null) => {
     const next = [...(selected ?? [])];
-    setFileError('');
-    if (e.portfolioFiles.length + next.length > maxPortfolioFiles) {
-      setFileError(`This pathway has reached its ${maxPortfolioFiles}-file limit. You can still update the reflection or project link.`);
-      return;
-    }
-    if (next.length > 5) { setFileError('Choose up to five files, or one ZIP archive at a time.'); return; }
-    if (next.some((file) => file.size < 1 || file.size > maxFileBytes)) { setFileError('Each file must be smaller than 25 MB.'); return; }
-    if (savedFileBytes + next.reduce((total, file) => total + file.size, 0) > maxPortfolioBytes) {
-      setFileError('All files for this pathway must stay within 100 MB.');
-      return;
-    }
-    if (next.reduce((total, file) => total + file.size, 0) > maxTotalBytes) { setFileError('New uploads must stay within 40 MB per save.'); return; }
-    if (next.some((file) => !supportedExtensions.has(fileExtension(file.name)))) { setFileError('That file type is not supported.'); return; }
-    if (next.some((file) => fileExtension(file.name) === '.zip') && next.length > 1) { setFileError('Upload a ZIP archive by itself, or choose several individual files.'); return; }
+    const problem = checkPortfolioFiles(e.portfolioFiles, next);
+    setFileError(problem ?? '');
+    if (problem) return;
     setFiles(next);
   };
 
@@ -294,8 +240,7 @@ function ProjectCard({ e, onSubmitted }: { e: Enrollment; onSubmitted?: (enrollm
       const uploadTokens: string[] = [];
       for (let index = 0; index < files.length; index++) {
         const file = files[index]!;
-        const extension = fileExtension(file.name);
-        const contentType = (file.type || fileMimeFallback[extension] || 'application/octet-stream').toLowerCase();
+        const contentType = uploadContentType(file.name, file.type);
         setUploadProgress(`Uploading ${index + 1} of ${files.length}…`);
         const upload = await requestUpload.mutateAsync({
           id: e.id,
@@ -363,7 +308,7 @@ function ProjectCard({ e, onSubmitted }: { e: Enrollment; onSubmitted?: (enrollm
             id={`portfolio-files-${e.id}`}
             type="file"
             multiple
-            accept=".zip,.pdf,.txt,.md,.csv,.json,.html,.htm,.xml,.yaml,.yml,.js,.jsx,.ts,.tsx,.py,.java,.c,.h,.cpp,.hpp,.cs,.go,.rs,.php,.rb,.sh,.sql,.ipynb,.png,.jpg,.jpeg,.webp,.docx,.pptx,.xlsx"
+            accept={acceptedExtensions}
             className="sr-only"
             onChange={(event) => { choosePortfolioFiles(event.currentTarget.files); event.currentTarget.value = ''; }}
             disabled={submitted || !!mode}
@@ -376,7 +321,7 @@ function ProjectCard({ e, onSubmitted }: { e: Enrollment; onSubmitted?: (enrollm
                 <a key={file.id} href={file.downloadUrl} className="flex min-h-10 items-center gap-2 rounded-lg bg-secondary/60 px-3 text-sm hover:bg-secondary" data-testid={`link-portfolio-file-${file.id}`}>
                   {file.isArchive ? <Archive className="h-4 w-4 shrink-0 text-accent" /> : <FileText className="h-4 w-4 shrink-0 text-accent" />}
                   <span className="min-w-0 flex-1 truncate">{file.fileName}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{(file.size / (1024 * 1024)).toFixed(file.size < 1024 * 1024 ? 2 : 1)} MB</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{fileSize(file.size)}</span>
                 </a>
               ))}
             </div>
@@ -387,7 +332,7 @@ function ProjectCard({ e, onSubmitted }: { e: Enrollment; onSubmitted?: (enrollm
                 <div key={`${file.name}-${file.size}-${file.lastModified}`} className="flex min-h-10 items-center gap-2 rounded-lg border border-dashed border-border px-3 text-sm">
                   {fileExtension(file.name) === '.zip' ? <Archive className="h-4 w-4 shrink-0 text-accent" /> : <FileText className="h-4 w-4 shrink-0 text-accent" />}
                   <span className="min-w-0 flex-1 truncate">{file.name}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{(file.size / (1024 * 1024)).toFixed(file.size < 1024 * 1024 ? 2 : 1)} MB</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{fileSize(file.size)}</span>
                   <button type="button" aria-label={`Remove ${file.name}`} className="rounded p-1 text-muted-foreground hover:bg-secondary hover:text-foreground" onClick={() => setFiles((current) => current.filter((_, i) => i !== index))} disabled={!!mode} data-testid={`button-remove-portfolio-file-${e.id}-${index}`}><X className="h-4 w-4" /></button>
                 </div>
               ))}

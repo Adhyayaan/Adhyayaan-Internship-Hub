@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Adhyayaan",
+    "slug": "adhyayaan",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "adhyayaan",
+    "userInterfaceStyle": "light",
+    "platforms": [
+      "ios",
+      "android"
+    ],
+    "ios": {
+      "bundleIdentifier": "com.adhyayaan.app",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.adhyayaan.app"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font"
+    ]
+  }
+}

@@ -2,7 +2,7 @@ import { Link } from 'wouter';
 import { ArrowRight, Clock } from 'lucide-react';
 import { getGetLearningProfileQueryKey, useGetLearningProfile } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
-import { profileNextStep } from '@/pages/learning-profile';
+import { profileNextStep } from '@/lib/learning-profile-progress';
 import { fmtDate, tr } from '@/lib/learning-profile-i18n';
 import { coreProfilePercent } from '@/lib/learning-profile-progress';
 
