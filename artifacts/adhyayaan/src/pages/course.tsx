@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { Coach, CoachToggle, MODULE_MOVES, moduleContext } from '@/components/app/coach';
+import { Coach, CoachToggle } from '@/components/app/coach';
+import { MODULE_MOVES, moduleContext } from '@/components/app/coach-prompt';
 import type { Course, Module } from '@workspace/api-client-react';
 import { Link, useLocation, useParams } from 'wouter';
 import {

@@ -5,10 +5,9 @@
  * Hindi and Bengali are drafts until a native speaker reviews them.
  */
 import { createContext, useContext } from 'react';
-import type { BlockLabels } from '@/components/study/blocks';
-import type { BookDesign } from '@/components/study/designs/types';
+import type { BlockLabels, DesignWords } from '../components/study/designs/words';
 
-type DesignText = Partial<Pick<BookDesign, 'contentsTitle' | 'chapterLabel' | 'lessonLabel' | 'blockLabels' | 'beforeYouBegin'>>;
+type DesignText = Partial<Pick<DesignWords, 'contentsTitle' | 'chapterLabel' | 'lessonLabel' | 'blockLabels' | 'beforeYouBegin'>>;
 const letter = (index: number) => String.fromCharCode(65 + (index % 26));
 const hours = (minutes: number) => { const h = minutes / 60; return Number.isInteger(h) ? String(h) : h.toFixed(1); };
 
@@ -605,7 +604,7 @@ export const useStudyLang = () => useContext(StudyLangContext);
 export const useStudyText = () => studyText(useContext(StudyLangContext));
 
 /** A design with its words in the reader's language, where the design has them. */
-export function localizeDesign(design: BookDesign, text: StudyText): BookDesign {
+export function localizeDesign<D extends DesignWords>(design: D, text: StudyText): D {
   const words = text.designs[design.id];
   return words ? { ...design, ...words } : design;
 }

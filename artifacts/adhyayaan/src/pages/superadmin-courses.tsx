@@ -9,7 +9,8 @@ import { EmptyPanel, ErrorPanel, SkeletonBlock } from '@/components/assessment/p
 import { errMsg, useAuth, useTitle } from '@/lib/app';
 import { StudyBookReader } from '@/pages/study';
 import { DisciplineArtwork, themeFor } from '@/components/explore/disciplines';
-import { InternshipCardSkeleton, cardSummary } from '@/components/explore/internship-card';
+import { InternshipCardSkeleton } from '@/components/explore/internship-card';
+import { cardSummary } from '@/components/explore/catalogue';
 import { DisciplineNav, FilterSelect } from '@/components/explore/filters';
 import { OpsHero, num, plural } from '@/components/superadmin/parts';
 

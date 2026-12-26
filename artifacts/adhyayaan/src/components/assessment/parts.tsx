@@ -3,6 +3,7 @@ import { Link } from 'wouter';
 import { AlertCircle, BookOpenCheck, Check, Compass, Lightbulb, RotateCcw, ShieldCheck, Sprout, X } from 'lucide-react';
 import type { LearningReport, LearningReportSummary } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
+import { reportSummary } from './report-summary';
 
 export const logoSrc = `${import.meta.env.BASE_URL}adhyayaan-logo-trim.png`;
 
@@ -125,15 +126,7 @@ function Bullets({ items, tone }: { items: string[]; tone: 'ledger' | 'accent' |
 
 export function ReportView({ report, audience = 'self' }: { report: LearningReport; audience?: 'self' | 'admin' | 'guide' }) {
   const you = audience === 'self';
-  const reasoning = report.dimensions.find(d => d.id === 'reasoning');
-  const selfRatings = report.dimensions.filter(d => d.id !== 'reasoning');
-  const highest = selfRatings.length ? Math.max(...selfRatings.map(d => d.score / d.maxScore)) : null;
-  const lowest = selfRatings.length ? Math.min(...selfRatings.map(d => d.score / d.maxScore)) : null;
-  const highNames = highest === null ? [] : selfRatings.filter(d => d.score / d.maxScore === highest).map(d => d.title);
-  const lowNames = lowest === null ? [] : selfRatings.filter(d => d.score / d.maxScore === lowest).map(d => d.title);
-  const interestScores = report.careers.filter(c => typeof c.interestScore === 'number');
-  const highestInterest = interestScores.length ? Math.max(...interestScores.map(c => c.interestScore!)) : 0;
-  const interestNames = interestScores.filter(c => c.interestScore === highestInterest).map(c => c.title);
+  const { reasoning, selfRatings, highest, lowest, highNames, lowNames, interestScores, highestInterest, interestNames } = reportSummary(report);
   return (
     <div className="space-y-5">
       <section className="ink-card border-primary/15 bg-[hsl(var(--secondary))] p-5 sm:p-6" data-testid="card-report-summary">

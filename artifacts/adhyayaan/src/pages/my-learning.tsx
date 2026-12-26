@@ -4,7 +4,8 @@ import {
   AlertCircle, ArrowRight, BookOpenText, CalendarDays, Check, ClipboardPen, Clock3, Dumbbell, Flag, Loader2, Lock,
   Compass, MessagesSquare, NotebookPen, TrendingUp, UserRound, Users,
 } from 'lucide-react';
-import { Coach, CoachToggle, MODULE_MOVES, moduleContext } from '@/components/app/coach';
+import { Coach, CoachToggle } from '@/components/app/coach';
+import { MODULE_MOVES, moduleContext } from '@/components/app/coach-prompt';
 import { useQuery } from '@tanstack/react-query';
 import { readerOptions, outlineOptions } from '@/lib/study-queries';
 import { savedLanguage } from '@/lib/study-cache';

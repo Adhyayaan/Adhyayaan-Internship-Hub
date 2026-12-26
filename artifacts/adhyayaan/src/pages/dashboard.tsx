@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
-import { Coach, CoachMark, CoachToggle, type CoachMove } from '@/components/app/coach';
+import { Coach, CoachMark, CoachToggle } from '@/components/app/coach';
+import type { CoachMove } from '@/components/app/coach-prompt';
 import type { Dashboard as DashboardData, Enrollment } from '@workspace/api-client-react';
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Clock, FolderOpen, RotateCw, TrendingUp, UserRound } from 'lucide-react';
 import {
@@ -19,9 +20,9 @@ import { StudyBookFeature } from '@/components/dashboard/study-feature';
 import { LearnedTodayBanner } from '@/components/dashboard/learned-today-banner';
 import { ProfileNudge } from '@/components/learning-profile/nudge';
 import { CourseMatches } from '@/components/learning-profile/course-matches';
-import { ActivityHeatmap, AssignmentList, ConceptList, ModuleScheduleTable, RecommendationList, moduleRows, type ModuleRow } from '@/components/dashboard/insights';
+import { ActivityHeatmap, AssignmentList, ConceptList, ModuleScheduleTable, RecommendationList } from '@/components/dashboard/insights';
 import {
-  activeDaysBetween, conceptAccuracy, cumulativeVsPace, daysBetween, hoursBetween, indiaToday, pctChange, periodBuckets, periodFor, planComposition,
+  activeDaysBetween, conceptAccuracy, moduleRows, type ModuleRow, cumulativeVsPace, daysBetween, hoursBetween, indiaToday, pctChange, periodBuckets, periodFor, planComposition,
   practiceMeanBetween, practiceTrend, scoredAttempts, toDateKey, type LogPoint, type Period, type RangeKey, type ScoredAttempt,
 } from '@/components/dashboard/metrics';
 

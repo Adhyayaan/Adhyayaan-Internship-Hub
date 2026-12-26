@@ -30,59 +30,22 @@ import {
   CAREER_AREAS, DISABILITY_GROUPS, EXAM_LANGUAGES, GENDERS, GOVERNMENT_EMPLOYEE, GOVERNMENT_LEVELS, JOB_TYPES, LANGUAGES, LEVEL_ORDER, LEVELS,
   MARITAL_STATUSES, PLACES, SECTORS, SOCIAL_CATEGORIES, STATES, STATUSES, STUDY_MINUTES, UNION_TERRITORIES, WEST_BENGAL_DISTRICTS,
 } from '@/lib/jobhunt-options';
+import {
+  LEVEL_PICK_ORDER, STEP_LABELS, THIS_YEAR, ageOn, asStep, checklist, fmtDate, indiaToday, qualificationPayload, qualificationValues, type QualificationValues, type StepId,
+} from '@/lib/jobhunt-profile';
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : 'Please try again.');
-const indiaToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-const THIS_YEAR = Number(indiaToday().slice(0, 4));
-function ageOn(dob: string, on = indiaToday()) {
-  const [by, bm, bd] = dob.split('-').map(Number);
-  const [y, m, d] = on.split('-').map(Number);
-  return y! - by! - (m! < bm! || (m === bm && d! < bd!) ? 1 : 0);
-}
-const fmtDate = (d?: string | null) => (d ? new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
-/** Lowest first, the order students think in when choosing a level. */
-const LEVEL_PICK_ORDER: CareerQualificationLevel[] = ['below_class10', 'class10', 'class12', 'iti', 'vocational', 'diploma', 'undergraduate', 'engineering', 'postgraduate', 'teaching', 'professional', 'other'];
 const selectClass = 'min-h-11 w-full rounded-md border border-input bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 
-type StepId = 'about' | 'eligibility' | 'qualifications' | 'preferences';
 const STEPS: { id: StepId; label: string; icon: typeof UserRound }[] = [
-  { id: 'about', label: 'About you', icon: UserRound },
-  { id: 'eligibility', label: 'Category and eligibility', icon: ShieldCheck },
-  { id: 'qualifications', label: 'Qualifications', icon: GraduationCap },
-  { id: 'preferences', label: 'What you want', icon: Target },
+  { id: 'about', label: STEP_LABELS.about, icon: UserRound },
+  { id: 'eligibility', label: STEP_LABELS.eligibility, icon: ShieldCheck },
+  { id: 'qualifications', label: STEP_LABELS.qualifications, icon: GraduationCap },
+  { id: 'preferences', label: STEP_LABELS.preferences, icon: Target },
 ];
 
-/** What is still missing in each step, in plain words. */
-function checklist(profile: CareerProfile) {
-  const about = [
-    !profile.dateOfBirth && 'date of birth',
-    !profile.nationality && 'nationality',
-    !profile.residenceState && 'state where you live',
-    !profile.domicileState && 'domicile state',
-  ].filter(Boolean) as string[];
-  const eligibility = [
-    !profile.socialCategory && 'category',
-    !profile.gender && 'gender',
-    profile.pwbd == null && 'disability',
-  ].filter(Boolean) as string[];
-  const p = profile.preferences;
-  const hasPreference = [p.governmentLevels, p.sectors, p.preferredStates, p.jobTypes, p.careerDomains].some((list) => list.length > 0);
-  return {
-    about: { done: about.length === 0, note: about.length ? `Add your ${about.join(', ')}` : 'All set' },
-    eligibility: { done: eligibility.length === 0, note: eligibility.length ? `Add your ${eligibility.join(', ')}` : 'All set' },
-    qualifications: {
-      done: profile.qualifications.some((q) => q.status === 'completed'),
-      note: profile.qualifications.length
-        ? `${profile.qualifications.length} added${profile.qualifications.some((q) => q.status === 'completed') ? '' : ' · none completed yet'}`
-        : 'Add what you have studied',
-    },
-    preferences: { done: hasPreference, note: hasPreference ? 'Saved' : 'Choose what interests you' },
-  } satisfies Record<StepId, { done: boolean; note: string }>;
-}
-
 function stepFromUrl(): StepId {
-  const value = new URLSearchParams(window.location.search).get('step');
-  return value === 'eligibility' || value === 'qualifications' || value === 'preferences' ? value : 'about';
+  return asStep(new URLSearchParams(window.location.search).get('step'));
 }
 
 export function JobHuntProfile({ onboarding = false }: { onboarding?: boolean }) {
@@ -561,27 +524,6 @@ const qualificationSchema = z.object({
     else if (v.cgpa && Number(v.cgpa) > Number(v.cgpaScale)) ctx.addIssue({ code: 'custom', path: ['cgpa'], message: 'Your CGPA cannot be higher than the scale.' });
   }
 });
-type QualificationValues = z.infer<typeof qualificationSchema>;
-
-function qualificationValues(q: CareerQualification | null): QualificationValues {
-  return {
-    level: q?.level ?? 'undergraduate',
-    title: q?.title ?? '',
-    boardUniversity: q?.boardUniversity ?? '',
-    institution: q?.institution ?? '',
-    stream: q?.stream ?? '',
-    specialisation: q?.specialisation ?? '',
-    status: q?.status ?? 'pursuing',
-    passingYear: q?.passingYear?.toString() ?? '',
-    expectedCompletionDate: q?.expectedCompletionDate?.slice(0, 10) ?? '',
-    marksType: q?.percentage != null ? 'percentage' : q?.cgpa != null ? 'cgpa' : 'none',
-    percentage: q?.percentage?.toString() ?? '',
-    cgpa: q?.cgpa?.toString() ?? '',
-    cgpaScale: q?.cgpaScale?.toString() ?? (q ? '' : '10'),
-    subjects: q?.subjects ?? [],
-    recognized: q?.recognized === true ? 'yes' : q?.recognized === false ? 'no' : 'unsure',
-  };
-}
 
 function QualificationDialog({ qualification, existing, onClose }: { qualification: CareerQualification | null; existing: CareerQualification[]; onClose: () => void }) {
   const qc = useQueryClient();
@@ -599,16 +541,7 @@ function QualificationDialog({ qualification, existing, onClose }: { qualificati
     setServerError('');
     const duplicate = existing.find((q) => q.id !== qualification?.id && q.level === v.level && q.title.trim().toLowerCase() === v.title.trim().toLowerCase());
     if (duplicate) { form.setError('title', { message: 'You already added this qualification. Edit that one instead.' }); return; }
-    const data = {
-      level: v.level, title: v.title.trim(), boardUniversity: v.boardUniversity.trim() || null, institution: v.institution.trim() || null,
-      stream: v.stream.trim() || null, specialisation: v.specialisation.trim() || null, status: v.status,
-      passingYear: v.status !== 'pursuing' && v.status !== 'discontinued' && v.passingYear ? Number(v.passingYear) : null,
-      expectedCompletionDate: v.status === 'pursuing' || v.status === 'awaiting_results' ? v.expectedCompletionDate || null : null,
-      percentage: v.marksType === 'percentage' && v.percentage ? Number(v.percentage) : null,
-      cgpa: v.marksType === 'cgpa' && v.cgpa ? Number(v.cgpa) : null,
-      cgpaScale: v.marksType === 'cgpa' && v.cgpaScale ? Number(v.cgpaScale) : null,
-      subjects: v.subjects, recognized: v.recognized === 'yes' ? true : v.recognized === 'no' ? false : null,
-    };
+    const data = qualificationPayload(v);
     try {
       if (qualification) await update.mutateAsync({ id: qualification.id, data });
       else await create.mutateAsync({ data });

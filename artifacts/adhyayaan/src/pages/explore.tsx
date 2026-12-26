@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, SearchX, X } from 'lucide-react';
-import type { Course } from '@workspace/api-client-react';
 import { getListEnrollmentsQueryKey, useListCourses, useListEnrollments } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { ErrorPanel } from '@/components/app/bits';
@@ -10,44 +9,9 @@ import { InternshipCard, InternshipCardSkeleton } from '@/components/explore/int
 import { EnrolledPathwayCard } from '@/components/explore/enrolled';
 import { ExploreHero } from '@/components/explore/hero';
 import { DisciplineNav, FilterSelect } from '@/components/explore/filters';
-
-const DURATIONS = [
-  { k: 'all', l: 'Any length' },
-  { k: 'short', l: 'Up to 60 h' },
-  { k: 'long', l: 'Over 60 h' },
-] as const;
-type Duration = (typeof DURATIONS)[number]['k'];
-
-/** Learning modes are free text ("Online / Hybrid", "Field / Hybrid"); filter on the words they contain. */
-const MODES = [
-  { k: 'all', l: 'Any mode' },
-  { k: 'online', l: 'Online' },
-  { k: 'hybrid', l: 'Hybrid' },
-  { k: 'lab', l: 'Lab' },
-  { k: 'field', l: 'Field' },
-] as const;
-type Mode = (typeof MODES)[number]['k'];
-
-const SORTS = [
-  { k: 'catalogue', l: 'Catalogue order' },
-  { k: 'short', l: 'Shortest first' },
-  { k: 'long', l: 'Longest first' },
-  { k: 'fee', l: 'Lowest fee first' },
-  { k: 'title', l: 'Title A–Z' },
-] as const;
-type Sort = (typeof SORTS)[number]['k'];
+import { DURATIONS, MODES, SORTS, categoryCounts, filterCourses, sortCourses, type Duration, type Mode, type Sort } from '@/components/explore/catalogue';
 
 const ENTER_COUNT = 8;
-
-function sortCourses(list: Course[], sort: Sort) {
-  if (sort === 'catalogue') return list;
-  const out = [...list];
-  if (sort === 'short') out.sort((a, b) => a.hours - b.hours);
-  else if (sort === 'long') out.sort((a, b) => b.hours - a.hours);
-  else if (sort === 'fee') out.sort((a, b) => a.price - b.price);
-  else out.sort((a, b) => a.title.localeCompare(b.title));
-  return out;
-}
 
 export default function Explore() {
   useTitle('Explore internships');
@@ -63,22 +27,9 @@ export default function Explore() {
 
   const courses = q.data ?? [];
   const mine = enrollments.data ?? [];
-  const cats = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const c of q.data ?? []) counts.set(c.category, (counts.get(c.category) ?? 0) + 1);
-    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  }, [q.data]);
+  const cats = useMemo(() => categoryCounts(q.data ?? []), [q.data]);
   const enrolledIds = useMemo(() => new Set(mine.map((e) => e.course.id)), [mine]);
-  const list = useMemo(() => {
-    const t = term.trim().toLowerCase();
-    return (q.data ?? []).filter(
-      (c) =>
-        (cat === 'All' || c.category === cat) &&
-        (dur === 'all' || (dur === 'short' ? c.hours <= 60 : c.hours > 60)) &&
-        (mode === 'all' || c.mode.toLowerCase().includes(mode)) &&
-        (!t || [c.title, c.description, c.category, ...c.disciplines].join(' ').toLowerCase().includes(t)),
-    );
-  }, [q.data, term, cat, dur, mode]);
+  const list = useMemo(() => filterCourses(q.data ?? [], { term, cat, dur, mode }), [q.data, term, cat, dur, mode]);
   const available = useMemo(() => sortCourses(list.filter((c) => !enrolledIds.has(c.id)), sort), [list, enrolledIds, sort]);
   const enrolledMatching = list.length - available.length;
   const loading = q.isLoading || (!!user && enrollments.isLoading);

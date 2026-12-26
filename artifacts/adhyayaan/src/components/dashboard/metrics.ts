@@ -1,3 +1,6 @@
+import type { Enrollment } from '@workspace/api-client-react';
+
+// Pure: shared with the mobile app (artifacts/mobile). No browser, React or UI imports.
 /**
  * Pure derivations for the learner dashboard. Every number here comes from API data
  * (enrollment pacing, work logs, practice attempts); nothing is estimated or invented.
@@ -241,4 +244,23 @@ export type PlanSlice = { state: ModuleRowState; hours: number };
 export function planComposition(rows: { state: ModuleRowState; hours: number }[]): PlanSlice[] {
   const order: ModuleRowState[] = ['done', 'current', 'overdue', 'upcoming'];
   return order.map((state) => ({ state, hours: round1(rows.filter((r) => r.state === state).reduce((s, r) => s + r.hours, 0)) })).filter((s) => s.hours > 0);
+}
+
+export type ModuleRow = { id: string; n: number; title: string; hours: number; start: string; end: string; weeks: string; next: boolean; state: ModuleRowState };
+
+/** One row per scheduled module, in pathway order. Shared by the table and the plan donut. */
+export function moduleRows(e: Enrollment, today: string): ModuleRow[] {
+  const titles = new Map(e.course.modules.map((m) => [m.id, m.title]));
+  const nextId = e.pacing.moduleSchedule.find((m) => !e.completedModules.includes(m.moduleId))?.moduleId;
+  return e.pacing.moduleSchedule.map((m, i) => ({
+    id: m.moduleId,
+    n: i + 1,
+    title: titles.get(m.moduleId) ?? `Module ${i + 1}`,
+    hours: m.estimatedHours,
+    start: toDateKey(m.startDate),
+    end: toDateKey(m.endDate),
+    weeks: m.startWeek === m.endWeek ? `Week ${m.startWeek}` : `Weeks ${m.startWeek}–${m.endWeek}`,
+    next: m.moduleId === nextId,
+    state: moduleState(e.completedModules.includes(m.moduleId), toDateKey(m.startDate), toDateKey(m.endDate), today),
+  }));
 }

@@ -31,26 +31,11 @@ import { MessageToolbar, ReactionPills } from '@/components/chat/message-control
 import { AudioNotePlayer, VoiceNoteRecorder } from '@/components/chat/voice-note';
 import { MAX_VOICE_NOTE_BYTES, VOICE_NOTE_TYPES } from '@/components/chat/voice-note-config';
 import { markChatRead, sendChatTyping, subscribeChatRealtime } from '@/lib/chat-realtime';
+import { ACCEPTED, MAX_FILE_SIZE, clock, firstInRun as startsRun, formatBytes, initials, messagePreview, messagesByDay as groupByDay, stamp, toneIndex, upsertMessage } from '@/components/support/format';
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf', 'text/plain', 'text/csv',
-  'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
 const inputClass = 'min-h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const softButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-bold text-primary transition-colors hover:bg-secondary/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55';
 
-function stamp(date: string | null | undefined) {
-  if (!date) return 'No messages yet';
-  const d = new Date(date);
-  if (Number.isNaN(d.getTime())) return 'Date unavailable';
-  return `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} · ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
-}
-function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-function initials(name: string) { return name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase(); }
 function LoadingCards() { return <div className="grid gap-3 sm:grid-cols-2" aria-label="Loading support groups" aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} className="h-44 animate-pulse rounded-2xl border border-border bg-card/70" />)}</div>; }
 
 function GroupCard({ group }: { group: SupportGroup }) {
@@ -256,13 +241,7 @@ function QuestionThread({ question, messages, groupId }: { question: SupportGrou
     try {
       const variables: AnswerSupportGroupQuestionMutationVariables = { groupId, questionId: question.id, data: { response: clean } };
       const savedMessage = await answer.mutateAsync(variables);
-      qc.setQueryData<SupportGroupMessagesResponse>(getListSupportGroupMessagesQueryKey(groupId), (current) => {
-        if (!current) return current;
-        const updated = current.messages.filter((message) => message.id !== savedMessage.id);
-        updated.push(savedMessage);
-        updated.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
-        return { ...current, messages: updated };
-      });
+      qc.setQueryData<SupportGroupMessagesResponse>(getListSupportGroupMessagesQueryKey(groupId), (current) => current ? { ...current, messages: upsertMessage(current.messages, savedMessage) } : current);
       setResponse(''); setChoice(''); setSaved(true);
     }
     catch (cause) { setError(errMsg(cause)); }
@@ -287,8 +266,7 @@ function QuestionThread({ question, messages, groupId }: { question: SupportGrou
 }
 
 const NAME_TONES = ['text-[hsl(var(--support-moss))]', 'text-primary', 'text-[hsl(var(--ledger))]'];
-function nameTone(id: string) { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return NAME_TONES[h % NAME_TONES.length]; }
-function clock(iso: string) { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); }
+function nameTone(id: string) { return NAME_TONES[toneIndex(id, NAME_TONES.length)]; }
 
 function MessageItem({ message, own, firstInRun, groupId, messages, onReply, onJump, onSaveEdit, onDelete, onReact, onPreview, busy }: {
   message: SupportGroupMessage;
@@ -603,16 +581,9 @@ function GroupChat({ groupId, infoOpen, enrollments, className = '' }: { groupId
     qc.setQueryData<SupportGroupMessagesResponse>(messageKey, (current) => {
       if (!current) return current;
       isNew = !current.messages.some((item) => item.id === message.id);
-      const messages = current.messages.filter((item) => item.id !== message.id);
-      messages.push(message);
-      messages.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
-      return { ...current, messages };
+      return { ...current, messages: upsertMessage(current.messages, message) };
     });
-    const preview = message.deletedAt ? 'Message deleted'
-      : message.kind === 'meeting' ? `Google Meet session${message.meetingAgenda ? ` · ${message.meetingAgenda}` : ''}`
-        : message.kind === 'question' ? `Learning question · ${message.body.trim().replace(/\s+/g, ' ').slice(0, 130)}`
-          : message.kind === 'question_response' ? `Question response · ${message.body.trim().replace(/\s+/g, ' ').slice(0, 130)}`
-            : message.body.trim().replace(/\s+/g, ' ').slice(0, 160) || 'Shared an attachment';
+    const preview = messagePreview(message);
     qc.setQueryData<SupportGroup[]>(groupsKey, (current) => current?.map((group) => {
       if (group.id !== groupId) return group;
       const isLatest = !group.lastMessageAt || message.createdAt >= group.lastMessageAt;
@@ -753,23 +724,8 @@ function GroupChat({ groupId, infoOpen, enrollments, className = '' }: { groupId
     await manage.mutateAsync(variables);
     await qc.invalidateQueries({ queryKey: groupsKey });
   }
-  const visibleMessages = (data?.messages ?? []).filter((message) => message.kind !== 'question_response').filter((message) => {
-    const term = messageSearch.trim().toLocaleLowerCase();
-    if (!term) return true;
-    return [message.senderName, message.body, ...message.attachments.map((attachment) => attachment.fileName)]
-      .join(' ').toLocaleLowerCase().includes(term);
-  });
-  const messagesByDay = new Map<string, SupportGroupMessage[]>();
-  for (const message of visibleMessages) {
-    const date = new Date(message.createdAt);
-    const today = new Date(); const yesterday = new Date(Date.now() - 86_400_000);
-    const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-    const day = Number.isNaN(date.getTime()) ? 'Earlier' : sameDay(date, today) ? 'Today' : sameDay(date, yesterday) ? 'Yesterday'
-      : date.toLocaleDateString('en-IN', { weekday: date.getTime() > Date.now() - 6 * 86_400_000 ? 'long' : undefined, day: 'numeric', month: 'long', year: date.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
-    const items = messagesByDay.get(day) ?? [];
-    items.push(message);
-    messagesByDay.set(day, items);
-  }
+  const messagesByDay = groupByDay(data?.messages ?? [], messageSearch);
+  const visibleMessages = [...messagesByDay.values()].flat();
   const messageActionsBusy = editMessage.isPending || deleteMessage.isPending || toggleReaction.isPending;
   if (!user) return null;
   const enrollment = data ? enrollments.find((item) => item.course.id === data.group.courseId) : undefined;
@@ -813,8 +769,7 @@ function GroupChat({ groupId, infoOpen, enrollments, className = '' }: { groupId
                       <div className="sticky top-1 z-10 flex justify-center py-1.5"><span className="rounded-lg bg-card/95 px-3 py-1 text-[11px] font-semibold text-muted-foreground shadow-[0_1px_1.5px_hsl(232_30%_20%/.13)]">{day}</span></div>
                       {dayMessages.map((message, index) => {
                         const before = dayMessages[index - 1];
-                        const firstInRun = !before || before.senderId !== message.senderId || before.kind === 'question' || message.kind === 'question'
-                          || new Date(message.createdAt).getTime() - new Date(before.createdAt).getTime() > 5 * 60_000;
+                        const firstInRun = startsRun(message, before);
                         return <MessageItem key={message.id} message={message} own={message.senderId === user.id} firstInRun={firstInRun} groupId={groupId} messages={data.messages} onReply={setReplyingTo} onJump={jumpToMessage} onSaveEdit={saveMessage} onDelete={removeMessage} onReact={reactToMessage} onPreview={(url, name) => setPreview({ url, name })} busy={messageActionsBusy} />;
                       })}
                     </div>)}

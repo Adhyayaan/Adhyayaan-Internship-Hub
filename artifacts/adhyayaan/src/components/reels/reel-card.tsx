@@ -4,7 +4,8 @@ import { likeReel, saveReel, unlikeReel, unsaveReel, type Reel } from '@workspac
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { toast } from '@/hooks/use-toast';
 import { errMsg } from '@/lib/app';
-import { REEL_SPEEDS, apiAsset, formatCount, formatReelDuration, hashtagText, reelLanguageLabel, reelShareUrl, speedLabel, type ReelSpeed } from '@/lib/reels';
+import { apiAsset } from '@/lib/reels-asset';
+import { REEL_SPEEDS, formatCount, formatReelDuration, hashtagText, reelLanguageLabel, reelShareUrl, speedLabel, type ReelSpeed } from '@/lib/reels';
 import { useReelTracker } from '@/lib/use-reel-tracker';
 import { ReelActionBridge } from './reel-action-bridge';
 import { ReelComments } from './reel-comments';

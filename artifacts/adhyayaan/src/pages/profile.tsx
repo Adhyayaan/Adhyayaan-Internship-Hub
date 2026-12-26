@@ -10,7 +10,7 @@ import {
   getGetAssessmentQueryKey, getGetDashboardQueryKey, getGetGoogleAccountQueryKey,
   useDisconnectGoogleAccount, useGetAssessment, useGetLearningProfile, useGetLearningProfileReport, getGetLearningProfileQueryKey, getGetLearningProfileReportQueryKey, useGetDashboard, useGetGoogleAccount,
 } from '@workspace/api-client-react';
-import { profileNextStep } from '@/pages/learning-profile';
+import { profileNextStep } from '@/lib/learning-profile-progress';
 import { coreProfilePercent } from '@/lib/learning-profile-progress';
 import { CourseMatches } from '@/components/learning-profile/course-matches';
 import { Button } from '@/components/ui/button';

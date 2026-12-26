@@ -35,25 +35,14 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from '@
 import { CalendarArt, OrbitArt } from '@/components/mentorship/lounge-art';
 import { SecureChatGate, SecureChatNotice } from '@/components/chat/secure-chat-gate';
 import { decryptFile, encryptFile, type SecureAttachment, type SecurePayload } from '@/lib/chat-crypto';
-import { CHAT_IMAGE_TYPES, CHAT_VIDEO_TYPES, chatAttachmentType, chatMediaKind, uploadChatCiphertext } from '@/lib/chat-media';
+import { chatAttachmentType, chatMediaKind, uploadChatCiphertext } from '@/lib/chat-media';
 import { useSecureThread, type SecureThread } from '@/lib/secure-chat';
 import { useMentorshipPreviews } from '@/lib/mentorship-previews';
+import {
+  ACCEPTED, BYTES_PER_MB, MAX_FILE_MB, MAX_FILES, MAX_VIDEO_MB, calendarUrl, clock, dayHeading, describe, firstName, formatFileSize, initials, isMeetUrl, meetingState, present, shortWhen, when,
+  type MeetingState, type Opened,
+} from '@/lib/mentorship-format';
 
-const ACCEPTED = [
-  ...CHAT_IMAGE_TYPES,
-  ...CHAT_VIDEO_TYPES,
-  'application/pdf',
-  'text/plain',
-  'text/csv',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-];
-const MAX_FILE_MB = 10;
-const MAX_VIDEO_MB = 50;
-const BYTES_PER_MB = 1024 * 1024;
-const MAX_FILES = 5;
 const messageSchema = z.object({ body: z.string().max(5000, 'Use no more than 5,000 characters.') });
 const questionResponseSchema = z.object({
   response: z.string().trim().min(1, 'Add a response before saving.').max(3000, 'Keep your response to 3,000 characters or fewer.'),
@@ -74,46 +63,16 @@ const guideQuestionSchema = z.object({
     });
   }
 });
-const isMeetUrl = (value: string) => {
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'https:' && parsed.hostname === 'meet.google.com' && /^\/[a-z0-9-]+\/?$/i.test(parsed.pathname) && !parsed.port && !parsed.username && !parsed.password;
-  } catch { return false; }
-};
 const MEET_DURATIONS = ['30', '45', '60', '90'] as const;
 
 /* ------------------------------------------------------------------ */
 /* End-to-end encryption                                               */
 /* ------------------------------------------------------------------ */
 
-const UNREADABLE = 'This earlier message was encrypted for one browser only. It becomes readable here once its sender opens this chat in that browser.';
-
 /** What the page needs from secure chat below the page component. */
 const SecureChatContext = createContext<{ encrypt: SecureThread['encrypt']; files: Map<string, SecureAttachment>; viewerId: string } | null>(null);
 
-type Opened = { ciphertext: string; payload: SecurePayload | null };
 const EMPTY_OPENED = new Map<string, Opened>();
-
-/** A message as the server sent it, with its decrypted content filled in. */
-function present(message: MentorshipMessage, opened: Opened | undefined): MentorshipMessage {
-  if (message.deletedAt || !message.ciphertext) return message;
-  if (!opened || opened.ciphertext !== message.ciphertext) return { ...message, body: '', attachments: [] };
-  const payload = opened.payload;
-  if (!payload) return { ...message, body: UNREADABLE, attachments: [], question: null };
-  const files = new Map((payload.attachments ?? []).map((file) => [file.id, file]));
-  return {
-    ...message,
-    body: payload.body,
-    meetingUrl: payload.meetingUrl ?? null,
-    meetingStartsAt: payload.meetingStartsAt ?? null,
-    meetingAgenda: payload.meetingAgenda ?? '',
-    question: payload.question ?? null,
-    attachments: message.attachments.flatMap((attachment) => {
-      const file = files.get(attachment.id);
-      return file ? [{ ...attachment, fileName: file.name, contentType: file.type, size: file.size, isImage: chatMediaKind(file.type) === 'image' }] : [];
-    }),
-  };
-}
 
 /** Files shared before secure chat can be opened directly. Decrypted files stay in the browser. */
 async function loadMentorshipFile(
@@ -153,44 +112,6 @@ function calendarConnectHref() {
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
-function when(date: string | null) {
-  if (!date) return 'No messages yet';
-  const value = new Date(date);
-  if (Number.isNaN(value.getTime())) return 'Recently';
-  return `${value.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} · ${value.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
-}
-
-function clock(date: string) {
-  const value = new Date(date);
-  return Number.isNaN(value.getTime()) ? '' : value.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
-}
-
-/** Time is visible for every message. Older messages include their date. */
-function shortWhen(date: string) {
-  const value = new Date(date);
-  return value.toDateString() === new Date().toDateString() ? clock(date) : when(date);
-}
-
-function initials(name: string) {
-  return name.trim().split(/\s+/).filter((part) => part && !/^(dr|prof|mr|mrs|ms|smt|shri)\.?$/i.test(part)).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '?';
-}
-
-function firstName(name: string) {
-  return name.trim().split(/\s+/).find((part) => !/^(dr|prof|mr|mrs|ms|smt|shri)\.?$/i.test(part)) ?? name;
-}
-
-function dayHeading(date: string) {
-  const value = new Date(date);
-  if (Number.isNaN(value.getTime())) return 'Earlier';
-  const today = new Date();
-  const dateKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-  if (dateKey(value) === dateKey(today)) return 'Today';
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-  if (dateKey(value) === dateKey(yesterday)) return 'Yesterday';
-  return value.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
-}
-
 /* A stable brand colour per person, so the same learner always has the same avatar colour. */
 const AVATAR_TONES = [
   'bg-[hsl(var(--ledger))] text-primary-foreground',
@@ -209,28 +130,6 @@ function Avatar({ name, seed, size = 'md', className = '' }: { name: string; see
   return <span className={`grid shrink-0 place-items-center rounded-full font-black ${sizes[size]} ${avatarTone(seed ?? name)} ${className}`} aria-hidden="true">{initials(name)}</span>;
 }
 
-/** One line describing a message, for reply quotes and the conversation list. */
-function describe(message: MentorshipMessage) {
-  if (message.deletedAt) return 'This message was deleted.';
-  if (message.kind === 'meeting') return `Google Meet session${message.meetingAgenda ? ` · ${message.meetingAgenda}` : ''}`;
-  if (message.kind === 'question') return `Learning question · ${message.body}`;
-  if (message.body) return message.body;
-  const file = message.attachments[0];
-  if (file) return file.contentType.startsWith('audio/') ? 'Voice note' : `Shared ${file.fileName}`;
-  return 'Message';
-}
-
-type MeetingState = 'unscheduled' | 'upcoming' | 'soon' | 'live' | 'ended';
-const SESSION_MINUTES = 60;
-function meetingState(startsAt: string | null, now = Date.now()): MeetingState {
-  if (!startsAt) return 'unscheduled';
-  const start = Date.parse(startsAt);
-  if (!Number.isFinite(start)) return 'unscheduled';
-  if (now < start - 30 * 60_000) return 'upcoming';
-  if (now < start) return 'soon';
-  if (now < start + SESSION_MINUTES * 60_000) return 'live';
-  return 'ended';
-}
 const MEETING_LABEL: Record<MeetingState, { text: string; className: string }> = {
   unscheduled: { text: 'Time not set', className: 'bg-secondary text-muted-foreground' },
   upcoming: { text: 'Upcoming', className: 'bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]' },
@@ -238,23 +137,6 @@ const MEETING_LABEL: Record<MeetingState, { text: string; className: string }> =
   live: { text: 'Live now', className: 'bg-accent text-accent-foreground' },
   ended: { text: 'Ended', className: 'bg-secondary text-muted-foreground' },
 };
-
-/** Google Calendar "add event" link. It needs no API access: Calendar opens a prefilled event. */
-function calendarUrl(message: MentorshipMessage, title: string) {
-  if (!message.meetingStartsAt || !message.meetingUrl || !isMeetUrl(message.meetingUrl)) return null;
-  const start = new Date(message.meetingStartsAt);
-  if (Number.isNaN(start.getTime())) return null;
-  const end = new Date(start.getTime() + SESSION_MINUTES * 60_000);
-  const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const params = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: title,
-    dates: `${stamp(start)}/${stamp(end)}`,
-    details: `${message.meetingAgenda ? `${message.meetingAgenda}\n\n` : ''}Join with Google Meet: ${message.meetingUrl}`,
-    location: message.meetingUrl,
-  });
-  return `https://calendar.google.com/calendar/render?${params.toString()}`;
-}
 
 /* Re-render on a timer so "Starting soon" and "Live now" stay correct while the page is open. */
 function useNow(intervalMs = 60_000) {
@@ -839,7 +721,6 @@ export default function MentorshipThreadPage() {
   return <MentorshipConversation key={enrollmentId} enrollmentId={enrollmentId} />;
 }
 
-const formatFileSize = (bytes: number) => bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
 /** Five rounded strokes, short–medium–tall–medium–short: the idle voice-note mark. */
 function WaveformIcon() {

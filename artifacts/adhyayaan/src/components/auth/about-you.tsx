@@ -1,7 +1,9 @@
-import { Check } from 'lucide-react';
+import { Briefcase, Check, Coffee, GraduationCap, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { COURSE_EXAMPLE, STAGE_GROUPS, groupOf, isStudying, type StageForm } from '@/lib/life-stage';
+
+const STAGE_ICON = { studying: GraduationCap, job: Search, working: Briefcase, break: Coffee } as const;
 
 const inputClass = 'auth-input h-12 px-4 text-[15px]';
 
@@ -17,7 +19,7 @@ export function AboutYou({ f, onChange }: { f: StageForm; onChange: (next: Stage
         <div className="mt-3 grid gap-2.5">
           {STAGE_GROUPS.map((g) => {
             const chosen = group?.key === g.key;
-            const Icon = g.icon;
+            const Icon = STAGE_ICON[g.key as keyof typeof STAGE_ICON];
             return (
               <label key={g.key} className={`relative flex min-h-[72px] cursor-pointer items-center gap-3 rounded-2xl border-2 bg-white px-4 py-3 pr-10 transition-colors has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-[#FFBF40]/45 ${chosen ? 'border-primary bg-[#FFBF40]/10' : 'border-[#E6DCC8] hover:border-primary/40'}`} data-testid={`card-stage-${g.key}`}>
                 <input type="radio" name="stage-group" className="sr-only" checked={chosen}

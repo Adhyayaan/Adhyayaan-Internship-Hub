@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, CheckCircle
 import type { Course, Enrollment, StudentProjectAssignment } from '@workspace/api-client-react';
 import { formatHours, formatIndiaDate, progressOf } from '@/lib/app';
 import { EmptyBlock, Segmented } from './parts';
-import { addDays, daysBetween, heatmapWeeks, loggingStreak, moduleState, toDateKey, type ConceptStat, type LogPoint, type ModuleRowState } from './metrics';
+import { addDays, daysBetween, heatmapWeeks, loggingStreak, toDateKey, type ConceptStat, type LogPoint, type ModuleRow, type ModuleRowState } from './metrics';
 
 /* ---------- Logging consistency heatmap ---------- */
 
@@ -97,25 +97,6 @@ const stateMeta: Record<ModuleRowState, { label: string; className: string; Icon
 type ModuleFilter = 'all' | 'remaining' | 'overdue';
 type SortKey = 'n' | 'hours' | 'end' | 'state';
 const stateRank: Record<ModuleRowState, number> = { overdue: 0, current: 1, upcoming: 2, done: 3 };
-
-export type ModuleRow = { id: string; n: number; title: string; hours: number; start: string; end: string; weeks: string; next: boolean; state: ModuleRowState };
-
-/** One row per scheduled module, in pathway order. Shared by the table and the plan donut. */
-export function moduleRows(e: Enrollment, today: string): ModuleRow[] {
-  const titles = new Map(progressOf(e).mods.map((m) => [m.id, m.title]));
-  const nextId = e.pacing.moduleSchedule.find((m) => !e.completedModules.includes(m.moduleId))?.moduleId;
-  return e.pacing.moduleSchedule.map((m, i) => ({
-    id: m.moduleId,
-    n: i + 1,
-    title: titles.get(m.moduleId) ?? `Module ${i + 1}`,
-    hours: m.estimatedHours,
-    start: toDateKey(m.startDate),
-    end: toDateKey(m.endDate),
-    weeks: m.startWeek === m.endWeek ? `Week ${m.startWeek}` : `Weeks ${m.startWeek}–${m.endWeek}`,
-    next: m.moduleId === nextId,
-    state: moduleState(e.completedModules.includes(m.moduleId), toDateKey(m.startDate), toDateKey(m.endDate), today),
-  }));
-}
 
 function SortHeader({ k, sort, onSort, children, align = 'left', className = '' }: { k: SortKey; sort: { key: SortKey; dir: 1 | -1 }; onSort: (k: SortKey) => void; children: string; align?: 'left' | 'right'; className?: string }) {
   const on = sort.key === k;

@@ -15,11 +15,13 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Coach, CoachToggle } from '@/components/app/coach';
+import { PRACTICE_MOVES, practiceContext } from '@/components/app/coach-prompt';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Empty, ErrorPanel, SignInWall } from '@/components/app/bits';
-import { ConceptLegend, ConceptNetwork, LevelPath, SKILLS, ScoreRing, ScoreTrend, SkillRadar, conceptState, type ConceptStat } from '@/components/practice/visuals';
+import { ConceptLegend, ConceptNetwork, LevelPath, ScoreRing, ScoreTrend, SkillRadar } from '@/components/practice/visuals';
+import { DIFF, MAX_QUESTION_COUNT, MIN_QUESTION_COUNT, SKILLS, conceptState, conceptStats as toConceptStats, levelStats as toLevelStats, solutionBlocks } from '@/components/practice/stats';
 import { errMsg, useAuth, useInvalidateAll, useTitle } from '@/lib/app';
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
@@ -29,9 +31,6 @@ const LEVEL: Record<string, { l: string; bn: string; icon: typeof Brain; cls: st
   apply: { l: 'Apply', bn: 'প্রয়োগ', icon: Workflow, cls: 'bg-accent/10 text-accent' },
   analyze: { l: 'Analyse', bn: 'বিশ্লেষণ', icon: Layers, cls: 'bg-[hsl(168_40%_36%/.12)] text-[hsl(168_40%_30%)]' },
 };
-const DIFF = ['', 'Foundation', 'Intermediate', 'Advanced'];
-const MIN_QUESTION_COUNT = 2;
-const MAX_QUESTION_COUNT = 50;
 
 function LevelTag({ level }: { level: string }) {
   const L = LEVEL[level] ?? { l: level, bn: '', icon: Brain, cls: 'bg-secondary' };
@@ -55,14 +54,7 @@ const OPTION_NO = (i: number) => String(i + 1);
 
 /** The explanation as a worked solution: "- " lines become a list; a closing line after the list is the conclusion. */
 function Solution({ text }: { text: string }) {
-  const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
-  const blocks: ({ kind: 'list'; items: string[] } | { kind: 'text'; text: string })[] = [];
-  for (const line of lines) {
-    const m = line.match(/^(?:[-•*]|\d+[.)])\s+(.*)$/);
-    const last = blocks[blocks.length - 1];
-    if (m) { if (last?.kind === 'list') last.items.push(m[1]!); else blocks.push({ kind: 'list', items: [m[1]!] }); }
-    else blocks.push({ kind: 'text', text: line });
-  }
+  const blocks = solutionBlocks(text);
   const hasList = blocks.some((b) => b.kind === 'list');
   return (
     <div className="space-y-2.5 text-[0.9375rem] leading-[1.7] text-foreground/90" data-testid="text-solution">
@@ -189,18 +181,6 @@ function Result({ a, title, onClose }: { a: PracticeAttempt; title: string; onCl
   const submitted = a.score !== null;
   // From the bottom of a long result, land at the top of the practice page, not deep in the history.
   const back = () => { onClose(); window.scrollTo({ top: 0 }); };
-  const resultContext = () => [
-    `Practice set result for: ${title}. Score ${score}/${total}. Difficulty ${DIFF[a.difficulty] ?? a.difficulty}; next ${DIFF[a.nextDifficulty] ?? a.nextDifficulty}.`,
-    `Adaptation: ${a.adaptationReason}`,
-    ...a.questions.map((q, i) => {
-      const f = fb[q.id];
-      return [
-        `Q${i + 1} [${q.cognitiveLevel}; concept: ${q.concept}] ${q.question}`,
-        `Options: ${q.options.map((o, oi) => `${OPTION_NO(oi)}) ${o}`).join(' | ')}`,
-        f ? `My answer: ${OPTION_NO(f.selectedIndex)}. Key: ${OPTION_NO(f.correctIndex)}. ${f.correct ? 'Correct' : 'Incorrect'}. Shown explanation: ${f.explanation}` : 'No feedback recorded.',
-      ].join('\n');
-    }),
-  ].join('\n\n');
   return (
     <section className="rise min-w-0 space-y-5" data-testid={`result-${a.id}`}>
       <Button variant="outline" onClick={back} className="min-h-10 gap-2 rounded-xl" data-testid="button-back-to-practice">
@@ -278,12 +258,8 @@ function Result({ a, title, onClose }: { a: PracticeAttempt; title: string; onCl
               contextKey={`practice:${a.id}`}
               contextLabel={`Practice result · ${title} · ${score}/${total}`}
               courseId={a.courseId}
-              moves={[
-                { id: 'misconceptions', level: 'Understand', label: 'Explain my misconceptions', request: 'Looking only at the questions I got wrong, explain the likely misconception behind each chosen answer and the reasoning that leads to the key. If I got everything right, explain what distinguishes the strongest distractor.' },
-                { id: 'transfer', level: 'Apply', label: 'Give me a transfer problem', request: 'Write one new practice question on my weakest concept from this set, set in a different practical context. Do not reveal the answer; wait for my attempt.' },
-                { id: 'why', level: 'Analyse', label: 'Why did the set adapt this way?', request: 'Explain, from my result and the adaptation reason, what my next set will likely emphasise and how I should prepare in 20 minutes.' },
-              ]}
-              getContext={resultContext}
+              moves={PRACTICE_MOVES}
+              getContext={() => practiceContext(a, title)}
               intro="Uses only this submitted set and the feedback you can already see."
               onClose={() => setCoach(false)}
               testId="coach-practice"
@@ -338,11 +314,7 @@ export default function Practice() {
   const finished = scoped.filter((a) => a.score !== null);
   const avg = finished.length ? finished.reduce((s, a) => s + (a.score ?? 0) / a.questions.length, 0) / finished.length : null;
   const latest = finished[0];
-  const levelStats = useMemo(() => {
-    const m: Record<string, { c: number; t: number }> = {};
-    finished.forEach((a) => a.feedback.forEach((f) => { const k = f.cognitiveLevel; m[k] ??= { c: 0, t: 0 }; m[k].t++; if (f.correct) m[k].c++; }));
-    return m;
-  }, [finished]);
+  const levelStats = useMemo(() => toLevelStats(finished), [finished]);
   const open = attempts.find((a) => a.id === openId);
 
   const begin = async () => {
@@ -360,16 +332,7 @@ export default function Practice() {
     }
   };
 
-  const conceptStats = useMemo(() => {
-    const m = new Map<string, ConceptStat>();
-    finished.forEach((a) => a.feedback.forEach((f) => {
-      const key = f.concept.trim();
-      const s = m.get(key.toLowerCase()) ?? { name: key, correct: 0, total: 0 };
-      s.total++; if (f.correct) s.correct++;
-      m.set(key.toLowerCase(), s);
-    }));
-    return [...m.values()].sort((p, q) => q.total - p.total);
-  }, [finished]);
+  const conceptStats = useMemo(() => toConceptStats(finished), [finished]);
   const reviewNext = conceptStats.filter((c) => conceptState(c) === 'review').slice(0, 3);
   const nextLevel = latest?.nextDifficulty ?? 1;
   const trend = finished.slice(0, 10).reverse().map((a) => ((a.score ?? 0) / a.questions.length) * 100);
