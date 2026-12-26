@@ -29,6 +29,9 @@ export async function createSession(req: Request, res: Response, userId: string)
   const secure = req.secure || process.env.NODE_ENV === "production";
   // HTTPS previews can be embedded cross-site; Origin checks protect mutations.
   res.cookie(cookieName, token, { httpOnly: true, secure, sameSite: secure ? "none" : "lax", maxAge, path: "/" });
+  // Native apps cannot read the cookie. Every route that starts or rotates a session (register, login,
+  // first password, reset) hands them the new token here; the web never asks, so never receives it.
+  if (req.get("x-client") === "mobile") res.setHeader("X-Session-Token", token);
   return token;
 }
 
