@@ -37,3 +37,10 @@ test("the health check stays open for deploy smoke tests", () => {
   assert.equal(apiRequestAllowed({ path: "/api/healthz" }), true);
   assert.equal(apiRequestAllowed({ path: "/api/healthz", fetchSite: "none" }), true);
 });
+
+test("Google sign-in may be opened by the phone app in the system browser, but not from another site", () => {
+  assert.equal(apiRequestAllowed({ path: "/api/auth/google/start", fetchSite: "none" }), true);
+  assert.equal(apiRequestAllowed({ path: "/api/auth/google/start", fetchSite: "same-origin" }), true);
+  assert.equal(apiRequestAllowed({ path: "/api/auth/google/start", fetchSite: "cross-site" }), false);
+  assert.equal(apiRequestAllowed({ path: "/api/auth/session", fetchSite: "none" }), false);
+});
