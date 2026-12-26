@@ -13,6 +13,8 @@ export type ApiAccessRequest = {
   referer?: string;
   host?: string;
   forwardedHost?: string;
+  /** The Adhyayaan mobile app: sends X-Client: mobile and no browser headers. */
+  nativeApp?: boolean;
 };
 
 // Google redirects the browser back to the callback from accounts.google.com, so it is never same-origin;
@@ -27,6 +29,8 @@ function hostOf(url: string | undefined): string | null {
 export function apiRequestAllowed(req: ApiAccessRequest): boolean {
   if (OPEN_PATHS.has(req.path.replace(/\/$/, ""))) return true;
   if (req.fetchSite) return req.fetchSite === "same-origin";
+  // Browsers cannot send X-Client cross-site without a CORS preflight, which this API never grants.
+  if (req.nativeApp) return true;
   const from = hostOf(req.origin) ?? hostOf(req.referer);
   return from !== null && (from === req.host || from === req.forwardedHost);
 }

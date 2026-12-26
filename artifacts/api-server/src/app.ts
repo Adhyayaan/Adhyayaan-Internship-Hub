@@ -34,6 +34,7 @@ function edgePolicies(app: Express) {
       referer: req.get("referer"),
       host: req.get("host"),
       forwardedHost: req.get("x-forwarded-host")?.split(",")[0]?.trim(),
+      nativeApp: req.get("x-client") === "mobile",
     });
     if (allowed) { next(); return; }
     res.setHeader("Cache-Control", "no-store");
