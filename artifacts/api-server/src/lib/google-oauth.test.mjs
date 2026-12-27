@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 process.env.SESSION_SECRET = "test-session-secret-for-google-oauth";
 const {
   safeNextPath, encryptSecret, decryptSecret, createOAuthState, sealOAuthState, openOAuthState, stateMatches,
-  grantedScopes, hasCalendarScope, GOOGLE_CALENDAR_SCOPE, googleAuthorizationUrl, validMobileNonce,
+  grantedScopes, hasCalendarScope, GOOGLE_CALENDAR_SCOPE, googleAuthorizationUrl, validMobileNonce, exchangeNativeGoogleCode, GoogleCodeRejectedError,
 } = await import("./google-oauth.ts");
 
 test("only same-site relative paths are allowed after sign-in", () => {
@@ -101,5 +101,22 @@ test("the phone app's sign-in nonce must be a random URL-safe token", () => {
   assert.equal(validMobileNonce("abcDEF123_-abcDEF123"), "abcDEF123_-abcDEF123");
   for (const bad of ["short", "has space in it 12345", "a/b/c/d/e/f/g/h/i/j/k", "", null, 42, "x".repeat(129)]) {
     assert.equal(validMobileNonce(bad), null, `should reject ${JSON.stringify(bad)}`);
+  }
+});
+
+test("the app's server code is redeemed without a redirect URI or PKCE, and a refused code is a 400", async () => {
+  process.env.GOOGLE_CLIENT_ID = "web-client"; process.env.GOOGLE_CLIENT_SECRET = "secret";
+  const real = globalThis.fetch;
+  let sent;
+  try {
+    globalThis.fetch = async (_url, init) => { sent = new URLSearchParams(String(init.body)); return new Response(JSON.stringify({ access_token: "at" }), { status: 200 }); };
+    assert.equal((await exchangeNativeGoogleCode("4/abc")).access_token, "at");
+    assert.equal(sent.get("redirect_uri"), "");
+    assert.equal(sent.get("code_verifier"), null);
+    assert.equal(sent.get("client_id"), "web-client");
+    globalThis.fetch = async () => new Response("{}", { status: 400 });
+    await assert.rejects(exchangeNativeGoogleCode("used"), GoogleCodeRejectedError);
+  } finally {
+    globalThis.fetch = real; delete process.env.GOOGLE_CLIENT_ID; delete process.env.GOOGLE_CLIENT_SECRET;
   }
 });

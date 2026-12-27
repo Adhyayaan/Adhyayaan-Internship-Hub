@@ -8,4 +8,9 @@
 
 export interface AuthProviders {
   google: boolean;
+  /**
+     * The web OAuth client ID, which the phone app's Google SDK needs to get a server code (public)
+     * @nullable
+     */
+  googleClientId?: string | null;
 }
