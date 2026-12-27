@@ -141,6 +141,7 @@
       "communication_enrollment_directory",
       "communication_learner_directory",
       "communication_mentorship_rooms",
+      "communication_push_devices",
       "learning_mentorship_attachments",
       "learning_mentorship_chat_devices",
       "learning_mentorship_key_backups",

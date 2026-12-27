@@ -4497,6 +4497,36 @@ export const UpdateNotificationPreferencesResponse = zod.object({
 })
 
 
+/**
+ * Registers this phone's push token for the signed-in account. A token already registered moves to this account.
+ */
+export const registerPushDeviceBodyTokenMin = 20;
+export const registerPushDeviceBodyTokenMax = 4096;
+
+
+
+export const RegisterPushDeviceBody = zod.object({
+  "token": zod.string().min(registerPushDeviceBodyTokenMin).max(registerPushDeviceBodyTokenMax).describe('The phone\'s FCM registration token'),
+  "platform": zod.enum(['android', 'ios'])
+})
+
+export const RegisterPushDeviceResponse = zod.void()
+
+
+/**
+ * Stops push notifications to this phone for the signed-in account (before signing out).
+ */
+export const unregisterPushDevicePathTokenMax = 4096;
+
+
+
+export const UnregisterPushDeviceParams = zod.object({
+  "token": zod.coerce.string().max(unregisterPushDevicePathTokenMax)
+})
+
+export const UnregisterPushDeviceResponse = zod.void()
+
+
 export const createNotificationAnnouncementBodyTitleMin = 3;
 export const createNotificationAnnouncementBodyTitleMax = 120;
 

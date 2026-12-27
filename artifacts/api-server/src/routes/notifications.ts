@@ -5,6 +5,7 @@ import {
   communicationLearnerDirectory,
   db,
   mentorshipNotificationPreferences,
+  pushDevices,
   userNotifications,
   userNotificationPreferences,
 } from "@workspace/db";
@@ -18,6 +19,8 @@ import {
   MarkLogbookNotesReadResponse,
   MarkNotificationReadParams,
   MarkNotificationReadResponse,
+  RegisterPushDeviceBody,
+  UnregisterPushDeviceParams,
   UpdateNotificationPreferencesBody,
   UpdateNotificationPreferencesResponse,
 } from "@workspace/api-zod";
@@ -128,6 +131,22 @@ router.post("/notifications/logbook-notes/read", async (req, res): Promise<void>
     ))
     .returning({ id: userNotifications.id });
   res.json(MarkLogbookNotesReadResponse.parse({ updatedCount: updated.length }));
+});
+
+// The phone app's push token. Signing in on a phone moves its token to that account, so pushes follow the person signed in.
+router.put("/notifications/devices", async (req, res): Promise<void> => {
+  const parsed = RegisterPushDeviceBody.safeParse(req.body);
+  if (!parsed.success || !/^[\w:.-]+$/.test(parsed.data.token)) { res.status(400).json({ error: "This device could not be registered for notifications." }); return; }
+  const { token, platform } = parsed.data;
+  await db.insert(pushDevices).values({ token, userId: req.learner!.id, platform })
+    .onConflictDoUpdate({ target: pushDevices.token, set: { userId: req.learner!.id, platform, updatedAt: new Date() } });
+  res.status(204).end();
+});
+
+router.delete("/notifications/devices/:token", async (req, res): Promise<void> => {
+  const parsed = UnregisterPushDeviceParams.safeParse(req.params);
+  if (parsed.success) await db.delete(pushDevices).where(and(eq(pushDevices.token, parsed.data.token), eq(pushDevices.userId, req.learner!.id)));
+  res.status(204).end();
 });
 
 router.get("/notifications/preferences", async (req, res): Promise<void> => {

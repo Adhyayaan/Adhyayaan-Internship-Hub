@@ -30,6 +30,16 @@ export const userNotificationPreferences = pgTable("user_notification_preference
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Phones that get push notifications: one FCM registration token each, owned by the last account signed in there. */
+export const pushDevices = pgTable("communication_push_devices", {
+  token: text("token").primaryKey(),
+  userId: text("user_id").notNull(),
+  platform: text("platform").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("communication_push_devices_user").on(table.userId)]);
+
 export const insertUserNotificationSchema = createInsertSchema(userNotifications);
 export type UserNotification = typeof userNotifications.$inferSelect;
 export type UserNotificationPreference = typeof userNotificationPreferences.$inferSelect;
+export type PushDevice = typeof pushDevices.$inferSelect;

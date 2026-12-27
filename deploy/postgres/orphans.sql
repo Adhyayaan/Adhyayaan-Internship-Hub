@@ -4,6 +4,8 @@
 -- such rows. Run: psql "$OWNER_URL" -X -f deploy/postgres/orphans.sql
 SELECT 'ai_usage.user_id' AS reference, count(*) AS orphans FROM "ai_usage" t WHERE t."user_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "learners" r WHERE r.id = t."user_id")
 UNION ALL
+SELECT 'communication_push_devices.user_id' AS reference, count(*) AS orphans FROM "communication_push_devices" t WHERE t."user_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "learners" r WHERE r.id = t."user_id")
+UNION ALL
 SELECT 'jobhunt_applications.user_id' AS reference, count(*) AS orphans FROM "jobhunt_applications" t WHERE t."user_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "learners" r WHERE r.id = t."user_id")
 UNION ALL
 SELECT 'jobhunt_career_preferences.user_id' AS reference, count(*) AS orphans FROM "jobhunt_career_preferences" t WHERE t."user_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "learners" r WHERE r.id = t."user_id")
