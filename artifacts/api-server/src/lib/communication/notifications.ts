@@ -12,6 +12,7 @@ import type { EventHandler } from "../kafka/consumer";
 import { logger } from "../logger";
 import type { NotificationDraft } from "../notify";
 import { publishNotificationRealtimeCreated, publishNotificationRealtimeRefresh } from "../chat-realtime";
+import { pushNotifications } from "./push";
 
 export type { NotificationDraft };
 
@@ -47,7 +48,7 @@ export async function notifyUser(draft: NotificationDraft): Promise<UserNotifica
       .values(rowFromDraft(draft))
       .onConflictDoNothing()
       .returning();
-    if (created) publishNotificationRealtimeCreated(created.recipientId, created);
+    if (created) { publishNotificationRealtimeCreated(created.recipientId, created); void pushNotifications([created]); }
     return created ?? null;
   } catch (error) {
     logger.warn({ err: error, type: draft.type }, "Could not save user notification");
@@ -74,6 +75,7 @@ export async function notifyUsers(drafts: NotificationDraft[]): Promise<number> 
   } else if (createdRows.length) {
     publishNotificationRealtimeRefresh();
   }
+  void pushNotifications(createdRows);
   return createdCount;
 }
 
@@ -127,5 +129,5 @@ export const handleNotificationRequested: EventHandler = async (event: Delivered
     if (code === "23503") return undefined;
     throw error;
   }
-  return created ? () => publishNotificationRealtimeCreated(created.recipientId, created) : undefined;
+  return created ? () => { publishNotificationRealtimeCreated(created.recipientId, created); void pushNotifications([created]); } : undefined;
 };

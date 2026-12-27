@@ -384,6 +384,8 @@ export * from './projectLearnerOption';
 export * from './projectSubmissionInput';
 export * from './projectUploadInput';
 export * from './projectUploadResponse';
+export * from './pushDeviceInput';
+export * from './pushDeviceInputPlatform';
 export * from './reasoningReview';
 export * from './reel';
 export * from './reelAnalytics';

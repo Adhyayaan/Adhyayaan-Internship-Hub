@@ -1158,6 +1158,28 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/NotificationPreferences" }
+  /notifications/devices:
+    put:
+      operationId: registerPushDevice
+      description: Registers this phone's push token for the signed-in account. A token already registered moves to this account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PushDeviceInput" }
+      responses:
+        "204": { description: Registered }
+        "400": { description: Invalid token or platform }
+        "401": { description: Sign in first }
+  /notifications/devices/{token}:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string, maxLength: 4096 } }
+    delete:
+      operationId: unregisterPushDevice
+      description: Stops push notifications to this phone for the signed-in account (before signing out).
+      responses:
+        "204": { description: "Removed, or it was not registered" }
+        "401": { description: Sign in first }
   /notifications/announcements:
     post:
       operationId: createNotificationAnnouncement
@@ -5355,6 +5377,12 @@ components:
       required: [code]
       properties:
         code: { type: string, minLength: 1, maxLength: 2048, description: The serverAuthCode from the Google SDK }
+    PushDeviceInput:
+      type: object
+      required: [token, platform]
+      properties:
+        token: { type: string, minLength: 20, maxLength: 4096, description: The phone's FCM registration token }
+        platform: { type: string, enum: [android, ios] }
     LifeStage:
       type: string
       description: Where the learner is now. Students name their institution; everyone names a course, class or qualification.

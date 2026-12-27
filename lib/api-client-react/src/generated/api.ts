@@ -179,6 +179,7 @@ import type {
   ProjectSubmissionInput,
   ProjectUploadInput,
   ProjectUploadResponse,
+  PushDeviceInput,
   Reel,
   ReelAnalytics,
   ReelComment,
@@ -7006,6 +7007,162 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateNotificationPreferencesMutationOptions(options), queryClient);
+    }
+
+export const getRegisterPushDeviceUrl = () => {
+
+
+
+
+  return `/api/notifications/devices`
+}
+
+/**
+ * Registers this phone's push token for the signed-in account. A token already registered moves to this account.
+ */
+export const registerPushDevice = async (pushDeviceInput: PushDeviceInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getRegisterPushDeviceUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(pushDeviceInput)
+  }
+);}
+
+
+
+
+
+export const getRegisterPushDeviceMutationKey = () => ['registerPushDevice'] as const;
+
+export const getRegisterPushDeviceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerPushDevice>>, TError,RegisterPushDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof registerPushDevice>>, TError,RegisterPushDeviceMutationVariables, TContext> => {
+
+const mutationKey = getRegisterPushDeviceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registerPushDevice>>, RegisterPushDeviceMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  registerPushDevice(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegisterPushDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof registerPushDevice>>>
+    export type RegisterPushDeviceMutationBody = BodyType<PushDeviceInput>
+    export type RegisterPushDeviceMutationError = ErrorType<void>
+    export type RegisterPushDeviceMutationVariables = {data: BodyType<PushDeviceInput>}
+
+    export const useRegisterPushDevice = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerPushDevice>>, TError,RegisterPushDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof registerPushDevice>>,
+        TError,
+        RegisterPushDeviceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRegisterPushDeviceMutationOptions(options), queryClient);
+    }
+
+export const getUnregisterPushDeviceUrl = (token: string,) => {
+
+
+
+
+  return `/api/notifications/devices/${token}`
+}
+
+/**
+ * Stops push notifications to this phone for the signed-in account (before signing out).
+ */
+export const unregisterPushDevice = async (token: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getUnregisterPushDeviceUrl(token),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnregisterPushDeviceMutationKey = () => ['unregisterPushDevice'] as const;
+
+export const getUnregisterPushDeviceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unregisterPushDevice>>, TError,UnregisterPushDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unregisterPushDevice>>, TError,UnregisterPushDeviceMutationVariables, TContext> => {
+
+const mutationKey = getUnregisterPushDeviceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unregisterPushDevice>>, UnregisterPushDeviceMutationVariables> = (props) => {
+          const {token} = props ?? {};
+
+          return  unregisterPushDevice(token,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnregisterPushDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof unregisterPushDevice>>>
+
+    export type UnregisterPushDeviceMutationError = ErrorType<void>
+    export type UnregisterPushDeviceMutationVariables = {token: string}
+
+    export const useUnregisterPushDevice = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unregisterPushDevice>>, TError,UnregisterPushDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unregisterPushDevice>>,
+        TError,
+        UnregisterPushDeviceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnregisterPushDeviceMutationOptions(options), queryClient);
     }
 
 export const getCreateNotificationAnnouncementUrl = () => {

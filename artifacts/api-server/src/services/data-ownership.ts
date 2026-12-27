@@ -36,7 +36,7 @@ export const TABLE_OWNERS: Readonly<Record<ServiceName | "platform", readonly st
     "user_chat_keys", "learning_mentorship_thread_keys", "learning_mentorship_key_backups", "learning_mentorship_chat_devices",
     "learning_support_groups", "learning_support_group_members", "learning_support_group_messages",
     "learning_support_group_message_reactions", "learning_support_group_reads", "learning_support_group_questions",
-    "learning_support_group_attachments", "user_notifications", "user_notification_preferences",
+    "learning_support_group_attachments", "user_notifications", "user_notification_preferences", "communication_push_devices",
     "communication_learner_directory", "communication_enrollment_directory", "communication_mentorship_rooms",
   ],
   ai: ["learning_ai_conversations", "learning_ai_messages", "conversations", "messages", "ai_usage"],

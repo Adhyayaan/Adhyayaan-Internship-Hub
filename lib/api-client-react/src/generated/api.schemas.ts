@@ -3493,6 +3493,24 @@ export interface GoogleNativeCodeInput {
   code: string;
 }
 
+export type PushDeviceInputPlatform = typeof PushDeviceInputPlatform[keyof typeof PushDeviceInputPlatform];
+
+
+export const PushDeviceInputPlatform = {
+  android: 'android',
+  ios: 'ios',
+} as const;
+
+export interface PushDeviceInput {
+  /**
+     * The phone's FCM registration token
+     * @minLength 20
+     * @maxLength 4096
+     */
+  token: string;
+  platform: PushDeviceInputPlatform;
+}
+
 export interface ProfileCompletionInput {
   lifeStage: LifeStage;
   /** @maxLength 200 */
