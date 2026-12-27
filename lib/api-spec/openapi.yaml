@@ -2004,6 +2004,42 @@ paths:
               schema: { $ref: "#/components/schemas/GoogleAccount" }
         "401": { description: Sign in first }
         "409": { description: "The account has no password, so Google is its only way to sign in" }
+  /auth/google/native:
+    post:
+      operationId: signInWithGoogleNative
+      description: "Google sign-in from the phone app's own Google SDK: exchanges its one-time server code, then signs in or signs up as the browser flow does. The app also gets the session token in the body (sessionToken), as with password sign-in."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GoogleNativeCodeInput" }
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { description: "The code is invalid or expired, or the Google email is not verified" }
+        "503": { description: Google sign-in is not configured }
+  /auth/google/native/calendar:
+    post:
+      operationId: connectGoogleCalendarNative
+      description: Links Google with Calendar access from the phone app's Google SDK (a one-time server code granted the Calendar scope).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GoogleNativeCodeInput" }
+      responses:
+        "200":
+          description: Google connection status after linking
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoogleAccount" }
+        "400": { description: "The code is invalid or expired, or Calendar access was not granted" }
+        "401": { description: Sign in first }
+        "409": { description: The Google account is linked to another Adhyayaan account }
+        "503": { description: Google sign-in is not configured }
   /auth/profile:
     post:
       operationId: completeProfile
@@ -5313,6 +5349,12 @@ components:
       required: [google]
       properties:
         google: { type: boolean }
+        googleClientId: { type: ["string", "null"], description: "The web OAuth client ID, which the phone app's Google SDK needs to get a server code (public)" }
+    GoogleNativeCodeInput:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 2048, description: The serverAuthCode from the Google SDK }
     LifeStage:
       type: string
       description: Where the learner is now. Students name their institution; everyone names a course, class or qualification.

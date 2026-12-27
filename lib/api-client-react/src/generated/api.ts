@@ -79,6 +79,7 @@ import type {
   GetSuperadminAiUsageUserParams,
   GetSuperadminReelAnalyticsParams,
   GoogleAccount,
+  GoogleNativeCodeInput,
   GuideDashboard,
   GuideProjectAssignment,
   GuideProjectAssignmentUpdateInput,
@@ -11866,6 +11867,176 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getDisconnectGoogleAccountMutationOptions(options), queryClient);
+    }
+
+export const getSignInWithGoogleNativeUrl = () => {
+
+
+
+
+  return `/api/auth/google/native`
+}
+
+/**
+ * Google sign-in from the phone app's own Google SDK: exchanges its one-time server code, then signs in or signs up as the browser flow does. The app also gets the session token in the body (sessionToken), as with password sign-in.
+ */
+export const signInWithGoogleNative = async (googleNativeCodeInput: GoogleNativeCodeInput, options?: Parameters<typeof customFetch>[1]): Promise<Session> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Session>(getSignInWithGoogleNativeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(googleNativeCodeInput)
+  }
+);}
+
+
+
+
+
+export const getSignInWithGoogleNativeMutationKey = () => ['signInWithGoogleNative'] as const;
+
+export const getSignInWithGoogleNativeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signInWithGoogleNative>>, TError,SignInWithGoogleNativeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof signInWithGoogleNative>>, TError,SignInWithGoogleNativeMutationVariables, TContext> => {
+
+const mutationKey = getSignInWithGoogleNativeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof signInWithGoogleNative>>, SignInWithGoogleNativeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  signInWithGoogleNative(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SignInWithGoogleNativeMutationResult = NonNullable<Awaited<ReturnType<typeof signInWithGoogleNative>>>
+    export type SignInWithGoogleNativeMutationBody = BodyType<GoogleNativeCodeInput>
+    export type SignInWithGoogleNativeMutationError = ErrorType<void>
+    export type SignInWithGoogleNativeMutationVariables = {data: BodyType<GoogleNativeCodeInput>}
+
+    export const useSignInWithGoogleNative = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signInWithGoogleNative>>, TError,SignInWithGoogleNativeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof signInWithGoogleNative>>,
+        TError,
+        SignInWithGoogleNativeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSignInWithGoogleNativeMutationOptions(options), queryClient);
+    }
+
+export const getConnectGoogleCalendarNativeUrl = () => {
+
+
+
+
+  return `/api/auth/google/native/calendar`
+}
+
+/**
+ * Links Google with Calendar access from the phone app's Google SDK (a one-time server code granted the Calendar scope).
+ */
+export const connectGoogleCalendarNative = async (googleNativeCodeInput: GoogleNativeCodeInput, options?: Parameters<typeof customFetch>[1]): Promise<GoogleAccount> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<GoogleAccount>(getConnectGoogleCalendarNativeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(googleNativeCodeInput)
+  }
+);}
+
+
+
+
+
+export const getConnectGoogleCalendarNativeMutationKey = () => ['connectGoogleCalendarNative'] as const;
+
+export const getConnectGoogleCalendarNativeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectGoogleCalendarNative>>, TError,ConnectGoogleCalendarNativeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof connectGoogleCalendarNative>>, TError,ConnectGoogleCalendarNativeMutationVariables, TContext> => {
+
+const mutationKey = getConnectGoogleCalendarNativeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof connectGoogleCalendarNative>>, ConnectGoogleCalendarNativeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  connectGoogleCalendarNative(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConnectGoogleCalendarNativeMutationResult = NonNullable<Awaited<ReturnType<typeof connectGoogleCalendarNative>>>
+    export type ConnectGoogleCalendarNativeMutationBody = BodyType<GoogleNativeCodeInput>
+    export type ConnectGoogleCalendarNativeMutationError = ErrorType<void>
+    export type ConnectGoogleCalendarNativeMutationVariables = {data: BodyType<GoogleNativeCodeInput>}
+
+    export const useConnectGoogleCalendarNative = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectGoogleCalendarNative>>, TError,ConnectGoogleCalendarNativeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof connectGoogleCalendarNative>>,
+        TError,
+        ConnectGoogleCalendarNativeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConnectGoogleCalendarNativeMutationOptions(options), queryClient);
     }
 
 export const getCompleteProfileUrl = () => {

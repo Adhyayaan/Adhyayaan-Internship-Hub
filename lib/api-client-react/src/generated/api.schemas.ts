@@ -3477,6 +3477,20 @@ export interface MeetEvent {
 
 export interface AuthProviders {
   google: boolean;
+  /**
+     * The web OAuth client ID, which the phone app's Google SDK needs to get a server code (public)
+     * @nullable
+     */
+  googleClientId?: string | null;
+}
+
+export interface GoogleNativeCodeInput {
+  /**
+     * The serverAuthCode from the Google SDK
+     * @minLength 1
+     * @maxLength 2048
+     */
+  code: string;
 }
 
 export interface ProfileCompletionInput {

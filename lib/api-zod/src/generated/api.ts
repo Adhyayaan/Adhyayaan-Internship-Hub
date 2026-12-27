@@ -8310,7 +8310,8 @@ export const GetSessionResponse = zod.object({
  * Which social sign-in providers this server has configured.
  */
 export const GetAuthProvidersResponse = zod.object({
-  "google": zod.boolean()
+  "google": zod.boolean(),
+  "googleClientId": zod.string().nullish().describe('The web OAuth client ID, which the phone app\'s Google SDK needs to get a server code (public)')
 })
 
 
@@ -8330,6 +8331,55 @@ export const GetGoogleAccountResponse = zod.object({
  * Unlinks the Google account and revokes Adhyayaan's access to it. Refused when the user has no password, since they could no longer sign in.
  */
 export const DisconnectGoogleAccountResponse = zod.object({
+  "available": zod.boolean().describe('Google is configured on this server'),
+  "linked": zod.boolean().describe('A Google account is linked to this user'),
+  "email": zod.string().nullable().describe('The linked Google account'),
+  "calendarConnected": zod.boolean().describe('Calendar access was granted and can still be used'),
+  "hasPassword": zod.boolean().describe('The user can also sign in with email and password, so Google can be unlinked')
+})
+
+
+/**
+ * Google sign-in from the phone app's own Google SDK: exchanges its one-time server code, then signs in or signs up as the browser flow does. The app also gets the session token in the body (sessionToken), as with password sign-in.
+ */
+export const signInWithGoogleNativeBodyCodeMax = 2048;
+
+
+
+export const SignInWithGoogleNativeBody = zod.object({
+  "code": zod.string().min(1).max(signInWithGoogleNativeBodyCodeMax).describe('The serverAuthCode from the Google SDK')
+})
+
+export const SignInWithGoogleNativeResponse = zod.object({
+  "user": zod.union([zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "college": zod.string(),
+  "discipline": zod.string(),
+  "lifeStage": zod.union([zod.enum(['school', 'diploma', 'undergraduate', 'postgraduate', 'doctoral', 'job_seeking', 'exam_preparation', 'working', 'self_employed', 'career_break']).describe('Where the learner is now. Students name their institution; everyone names a course, class or qualification.'),zod.enum([''])]).describe('Empty until the learner has said.'),
+  "assessmentRequired": zod.boolean(),
+  "assessmentCompletedAt": zod.string().nullable(),
+  "isAdmin": zod.boolean(),
+  "isGuide": zod.boolean(),
+  "isSuperadmin": zod.boolean(),
+  "mustChangePassword": zod.boolean()
+}),zod.null()])
+})
+
+
+/**
+ * Links Google with Calendar access from the phone app's Google SDK (a one-time server code granted the Calendar scope).
+ */
+export const connectGoogleCalendarNativeBodyCodeMax = 2048;
+
+
+
+export const ConnectGoogleCalendarNativeBody = zod.object({
+  "code": zod.string().min(1).max(connectGoogleCalendarNativeBodyCodeMax).describe('The serverAuthCode from the Google SDK')
+})
+
+export const ConnectGoogleCalendarNativeResponse = zod.object({
   "available": zod.boolean().describe('Google is configured on this server'),
   "linked": zod.boolean().describe('A Google account is linked to this user'),
   "email": zod.string().nullable().describe('The linked Google account'),
