@@ -25,3 +25,4 @@ export * from '../../adhyayaan/src/components/app/coach-prompt';
 export { AI_LANGS, type AiLang } from '../../adhyayaan/src/lib/ai-languages';
 export { REEL_LANGUAGES, REEL_SPEEDS, formatCount, formatReelDuration, hashtagText, reelLanguageLabel, reelShareUrl, speedLabel, timeAgo, type ReelLanguageFilter, type ReelSpeed } from '../../adhyayaan/src/lib/reels';
 export { newWatchState, reelLinkHref, watchEnded, watchStep, type LinkedResource, type ReelEvent } from '../../adhyayaan/src/lib/reel-learning';
+export * from '../../adhyayaan/src/lib/notification-groups';

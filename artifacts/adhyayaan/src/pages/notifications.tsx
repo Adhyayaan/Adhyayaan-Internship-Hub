@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
-import { Bell, BellRing, Check, CheckCheck, Clock3, Mail, Megaphone, RefreshCw } from 'lucide-react';
+import { BellRing, Briefcase, Bell, BookOpen, Check, CheckCheck, Clock3, Mail, Megaphone, RefreshCw, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
 import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -21,6 +21,10 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useAuth, useTitle, errMsg } from '@/lib/app';
+import { NOTIFICATION_GROUPS, notificationGroup, type NotificationGroup } from '@/lib/notification-groups';
+
+const GROUP_ICON: Record<NotificationGroup, LucideIcon> = { learning: BookOpen, community: Users, career: Briefcase, account: ShieldCheck, updates: Megaphone };
+const GROUP_TONE: Record<NotificationGroup, string> = { learning: 'bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]', community: 'bg-primary/10 text-primary', career: 'bg-[hsl(var(--turmeric)/.25)] text-primary', account: 'bg-accent/10 text-accent', updates: 'bg-muted text-muted-foreground' };
 
 const announcementSchema = z.object({
   title: z.string().trim().min(3, 'Use at least 3 characters.').max(120, 'Keep the title under 120 characters.'),
@@ -75,6 +79,7 @@ export default function NotificationsPage() {
   const createAnnouncement = useCreateNotificationAnnouncement();
   const [actionError, setActionError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
+  const [view, setView] = useState<'all' | 'unread' | NotificationGroup>('all');
   const [requestingBrowserPermission, setRequestingBrowserPermission] = useState(false);
   const form = useForm<AnnouncementValues>({
     resolver: zodResolver(announcementSchema),
@@ -104,6 +109,12 @@ export default function NotificationsPage() {
       },
     );
   });
+
+  const items = inbox.data?.items ?? [];
+  const matches = (i: { readAt: string | null; type: string; href: string }) => view === 'all' || (view === 'unread' ? !i.readAt : notificationGroup(i) === view);
+  const sections = NOTIFICATION_GROUPS
+    .map((g) => ({ ...g, items: items.filter((i) => notificationGroup(i) === g.key && matches(i)) }))
+    .filter((g) => g.items.length);
 
   return (
     <div className="mx-auto max-w-5xl space-y-7">
@@ -171,8 +182,35 @@ export default function NotificationsPage() {
             </Button>
           </div>
         ) : inbox.data?.items.length ? (
-          <ol className="space-y-2.5" aria-label="Recent notifications">
-            {inbox.data.items.map((item) => {
+          <div className="space-y-7">
+            <div role="radiogroup" aria-label="Show notifications" className="flex flex-wrap gap-2">
+              {[
+                { id: 'all' as const, label: 'All', count: items.length },
+                { id: 'unread' as const, label: 'Unread', count: items.filter((i) => !i.readAt).length },
+                ...NOTIFICATION_GROUPS.map((g) => ({ id: g.key, label: g.label, count: items.filter((i) => notificationGroup(i) === g.key).length })),
+              ].filter((c) => c.count || c.id === 'all' || c.id === 'unread').map((chip) => (
+                <button key={chip.id} type="button" role="radio" aria-checked={view === chip.id} onClick={() => setView(chip.id)}
+                  className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${view === chip.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:border-primary/40'}`}>
+                  {chip.label}<span className={`tabular-nums text-xs ${view === chip.id ? 'opacity-80' : 'text-muted-foreground'}`}>{chip.count}</span>
+                </button>
+              ))}
+            </div>
+            {sections.length === 0 ? <p className="text-sm text-muted-foreground">Nothing in this view.</p> : null}
+            {sections.map((section) => {
+              const Icon = GROUP_ICON[section.key];
+              const unreadHere = section.items.filter((i) => !i.readAt).length;
+              return (
+                <section key={section.key} aria-labelledby={`group-${section.key}`} className="space-y-3" data-testid={`group-${section.key}`}>
+                  <header className="flex items-center gap-3">
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${GROUP_TONE[section.key]}`}><Icon className="h-4 w-4" aria-hidden="true" /></span>
+                    <div className="min-w-0 flex-1">
+                      <h3 id={`group-${section.key}`} className="font-display text-lg font-bold leading-tight">{section.label}</h3>
+                      <p className="text-xs text-muted-foreground">{section.hint}</p>
+                    </div>
+                    <span className="text-xs font-semibold text-muted-foreground tabular-nums">{unreadHere ? `${unreadHere} unread · ` : ''}{section.items.length}</span>
+                  </header>
+            <ol className="space-y-2.5" aria-label={`${section.label} notifications`}>
+            {section.items.map((item) => {
               const unread = !item.readAt;
               const content = (
                 <span className="flex min-w-0 flex-1 gap-3 sm:gap-4">
@@ -229,7 +267,11 @@ export default function NotificationsPage() {
                 </li>
               );
             })}
-          </ol>
+            </ol>
+                </section>
+              );
+            })}
+          </div>
         ) : (
           <div className="rounded-2xl border border-dashed border-border bg-card/60 px-5 py-10 text-center sm:py-14" data-testid="empty-notifications">
             <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-secondary text-primary">
