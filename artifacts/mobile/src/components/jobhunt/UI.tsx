@@ -59,7 +59,7 @@ function JobHuntNav() {
 export function PageFrame({ children, onRefresh, refreshing, scrollRef }: { children: ReactNode; onRefresh?: () => void; refreshing?: boolean; scrollRef?: React.Ref<ScrollView> }) {
   return (
     <Screen onRefresh={onRefresh} refreshing={refreshing} scrollRef={scrollRef}>
-      <BackLink label="Menu" fallback="/more" />
+      <BackLink label="Back" fallback="/" />
       <JobHuntNav />
       {children}
     </Screen>

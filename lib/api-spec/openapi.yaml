@@ -945,6 +945,8 @@ paths:
       operationId: getGuideDashboard
       parameters:
         - { name: courseId, in: query, schema: { type: string } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 10000 }, description: "With page: 20 per page, and page, pageSize and total in the response. Without: everything (older app versions)." }
+        - { name: search, in: query, required: false, schema: { type: string, maxLength: 120 } }
       responses:
         "200":
           description: Assigned learners across the guide's supported courses
@@ -957,6 +959,8 @@ paths:
   /guide/projects:
     get:
       operationId: listGuideProjects
+      parameters:
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 10000 }, description: "With page: 20 per page, and page, pageSize and total in the response. Without: everything (older app versions)." }
       responses:
         "200":
           description: Projects created by this guide, their assigned learners and submissions
@@ -1301,6 +1305,9 @@ paths:
       - { name: enrollmentId, in: path, required: true, schema: { type: string, format: uuid } }
     get:
       operationId: listMentorshipMessages
+      description: The newest 50 messages, or with before the 50 just before that message; oldest first in each page.
+      parameters:
+        - { name: before, in: query, required: false, schema: { type: string, maxLength: 64 } }
       responses:
         "200":
           description: Private conversation history
@@ -1461,6 +1468,8 @@ paths:
       operationId: getGuideSupportReview
       parameters:
         - { name: courseId, in: query, required: false, schema: { type: string } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 10000 }, description: "With page: 20 per page, and page, pageSize and total in the response. Without: everything (older app versions)." }
+        - { name: search, in: query, required: false, schema: { type: string, maxLength: 120 } }
       responses:
         "200":
           description: Assigned learners in a course with transparent pace and repeated study-check signals
@@ -2306,6 +2315,52 @@ paths:
         "401": { description: Sign in first }
         "403": { description: Portfolio access required }
         "404": { description: Portfolio file not found }
+  /guide/logbook:
+    get:
+      operationId: listGuideLogbook
+      description: Practical log entries of the guide's learners, newest first, 20 per page.
+      parameters:
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 10000 } }
+        - { name: courseId, in: query, required: false, schema: { type: string } }
+        - { name: search, in: query, required: false, schema: { type: string, maxLength: 120 } }
+      responses:
+        "200":
+          description: One page of entries
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GuideLogbookPage" }
+        "400": { description: Choose a supported internship }
+        "401": { description: Sign in first }
+        "403": { description: Guide access required }
+  /logs/page:
+    get:
+      operationId: listLogsPage
+      description: My practical log entries, newest first, 20 per page.
+      parameters:
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 10000 } }
+        - { name: enrollmentId, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: One page of my entries
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkLogPage" }
+        "401": { description: Sign in first }
+  /projects/assignments/page:
+    get:
+      operationId: listStudentProjectAssignmentsPage
+      description: My project assignments, newest first, 20 per page; open ones (nothing submitted yet) or submitted ones.
+      parameters:
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 10000 } }
+        - { name: state, in: query, required: true, schema: { type: string, enum: [open, submitted] } }
+      responses:
+        "200":
+          description: One page of my project assignments
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentProjectAssignmentPage" }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
   /projects/assignments:
     get:
       operationId: listStudentProjectAssignments
@@ -3830,10 +3885,14 @@ components:
         createdAt: { type: string }
     AdminGuidePool:
       type: object
-      required: [guides, unassignedEnrollments]
+      required: [guides, unassignedEnrollments, unassignedTotal]
       properties:
         guides: { type: array, items: { $ref: "#/components/schemas/AdminGuide" } }
-        unassignedEnrollments: { type: array, items: { $ref: "#/components/schemas/AdminUnassignedEnrollment" } }
+        unassignedEnrollments:
+          type: array
+          description: The oldest active enrolments without a guide, at most 200; unassignedTotal counts them all.
+          items: { $ref: "#/components/schemas/AdminUnassignedEnrollment" }
+        unassignedTotal: { type: integer, minimum: 0 }
     AdminGuideInput:
       type: object
       required: [email, supportedCourseIds]
@@ -4238,6 +4297,9 @@ components:
       type: object
       required: [supportedCourses, selectedCourseId, learnerCount, learners]
       properties:
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1 }
+        total: { type: integer, minimum: 0 }
         supportedCourses: { type: array, items: { $ref: "#/components/schemas/GuideCourse" } }
         selectedCourseId: { type: ["string", "null"] }
         learnerCount: { type: integer }
@@ -4401,6 +4463,11 @@ components:
       type: object
       required: [courses, learners, assignments]
       properties:
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1 }
+        total: { type: integer, minimum: 0 }
+        submissionCount: { type: integer, minimum: 0, description: "With page: learners' projects with a submission, across all of the guide's projects." }
+        reviewCount: { type: integer, minimum: 0, description: "With page: latest submissions whose AI review is ready or failed, across all projects." }
         courses: { type: array, items: { $ref: "#/components/schemas/ProjectCourseOption" } }
         learners: { type: array, items: { $ref: "#/components/schemas/ProjectLearnerOption" } }
         assignments: { type: array, items: { $ref: "#/components/schemas/GuideProjectAssignment" } }
@@ -4450,6 +4517,10 @@ components:
       type: object
       required: [supportedCourses, selectedCourseId, learners]
       properties:
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1 }
+        total: { type: integer, minimum: 0 }
+        reviewCount: { type: integer, minimum: 0, description: "Learners matching the search who are marked for review, across every page" }
         supportedCourses: { type: array, items: { $ref: "#/components/schemas/GuideCourse" } }
         selectedCourseId: { type: ["string", "null"] }
         learners: { type: array, items: { $ref: "#/components/schemas/GuideSupportLearner" } }
@@ -4727,10 +4798,11 @@ components:
         browserNotificationsEnabled: { type: boolean }
     MentorshipMessagesResponse:
       type: object
-      required: [thread, messages]
+      required: [thread, messages, hasEarlier]
       properties:
         thread: { $ref: "#/components/schemas/MentorshipThread" }
         messages: { type: array, items: { $ref: "#/components/schemas/MentorshipMessage" } }
+        hasEarlier: { type: boolean, description: Older messages exist before the first one in this page. }
     MentorshipMessageInput:
       type: object
       required: [kind]
@@ -5532,6 +5604,51 @@ components:
         hours: { type: number, minimum: 0.25, maximum: 12 }
         activity: { type: string, minLength: 5, maxLength: 2000 }
         learning: { type: string, minLength: 5, maxLength: 3000 }
+    PageInfo:
+      type: object
+      required: [page, pageSize, total]
+      properties:
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1 }
+        total: { type: integer, minimum: 0 }
+    WorkLogPage:
+      allOf:
+        - { $ref: "#/components/schemas/PageInfo" }
+        - type: object
+          required: [logs]
+          properties:
+            logs: { type: array, items: { $ref: "#/components/schemas/WorkLog" } }
+    StudentProjectAssignmentPage:
+      allOf:
+        - { $ref: "#/components/schemas/PageInfo" }
+        - type: object
+          required: [assignments]
+          properties:
+            assignments: { type: array, items: { $ref: "#/components/schemas/StudentProjectAssignment" } }
+    GuideLogbookEntry:
+      allOf:
+        - { $ref: "#/components/schemas/GuidePracticalLog" }
+        - type: object
+          required: [learnerId, learnerName, email, college, discipline, enrollmentId, courseId, courseTitle]
+          properties:
+            learnerId: { type: string }
+            learnerName: { type: string }
+            email: { type: string }
+            college: { type: string }
+            discipline: { type: string }
+            enrollmentId: { type: string }
+            courseId: { type: string }
+            courseTitle: { type: string }
+    GuideLogbookPage:
+      allOf:
+        - { $ref: "#/components/schemas/PageInfo" }
+        - type: object
+          required: [supportedCourses, entries, learnerCount, totalHours]
+          properties:
+            supportedCourses: { type: array, items: { $ref: "#/components/schemas/GuideCourse" } }
+            learnerCount: { type: integer, description: "Learners with entries matching the filters" }
+            totalHours: { type: number, description: "Hours across every entry matching the filters" }
+            entries: { type: array, items: { $ref: "#/components/schemas/GuideLogbookEntry" } }
     WorkLog:
       type: object
       required: [id, enrollmentId, date, hours, activity, learning, notes]

@@ -107,7 +107,7 @@ export function AdminDirectoryPage() {
 
   if (gate) return gate;
   const d = q.data;
-  const waiting = pool.data?.unassignedEnrollments.length;
+  const waiting = pool.data?.unassignedTotal;
   const availableGuides = pool.data?.guides.filter((g) => g.availableForAssignments).length;
   const narrowed = !!search || assessment !== 'all';
   const tabs: { id: WorkspaceTab; label: string; count?: number; alert?: boolean }[] = [

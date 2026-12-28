@@ -6,7 +6,7 @@ import {
   getGetSessionQueryKey,
   getGetDashboardQueryKey,
   getListEnrollmentsQueryKey,
-  getListLogsQueryKey,
+  getListLogsQueryKey, getListLogsPageQueryKey,
   getListAiMessagesQueryKey,
   getListPracticeQueryKey,
   type Session,
@@ -30,7 +30,7 @@ export function useInvalidateAll() {
   const qc = useQueryClient();
   return () =>
     Promise.all(
-      [getGetDashboardQueryKey(), getListEnrollmentsQueryKey(), getListLogsQueryKey(), getListAiMessagesQueryKey(), getListPracticeQueryKey()].map(
+      [getGetDashboardQueryKey(), getListEnrollmentsQueryKey(), getListLogsQueryKey(), getListLogsPageQueryKey(), getListAiMessagesQueryKey(), getListPracticeQueryKey()].map(
         (k) => qc.invalidateQueries({ queryKey: k }),
       ),
     );
@@ -47,7 +47,7 @@ export function useResetForSession() {
     if (previous?.user?.id !== session.user?.id) {
       qc.removeQueries({ predicate: (q) => typeof q.queryKey[0] === 'string' && q.queryKey[0].startsWith('/api/mentorship/') });
     }
-    [getGetDashboardQueryKey(), getListEnrollmentsQueryKey(), getListLogsQueryKey(), getListAiMessagesQueryKey(), getListPracticeQueryKey()].forEach(
+    [getGetDashboardQueryKey(), getListEnrollmentsQueryKey(), getListLogsQueryKey(), getListLogsPageQueryKey(), getListAiMessagesQueryKey(), getListPracticeQueryKey()].forEach(
       (k) => qc.removeQueries({ queryKey: k }),
     );
     qc.setQueryData(sessionKey, session);

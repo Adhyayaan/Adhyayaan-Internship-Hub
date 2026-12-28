@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { router } from 'expo-router';
-import { useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import {
-  getListEnrollmentsQueryKey, getListLogsQueryKey, getListNotificationsQueryKey, useDeleteLog, useListEnrollments, useListLogs, useMarkLogbookNotesRead,
+  getListEnrollmentsQueryKey, getListLogsPageQueryKey, getListLogsQueryKey, getListNotificationsQueryKey, useDeleteLog, useListEnrollments, useListLogs,
+  useListLogsPage, useMarkLogbookNotesRead,
 } from '@workspace/api-client-react';
 import { Screen } from '../src/ui/Screen';
 import { Button } from '../src/ui/Button';
@@ -13,13 +14,21 @@ import { errMsg, journalSummary, localToday, sortNewestFirst } from '../src/shar
 import { LearningJournalHero } from '../src/components/logbook/Hero';
 import { LogbookEntryForm } from '../src/components/logbook/EntryForm';
 import { JournalEmptyState, JournalTimeline, LearningActivityChart } from '../src/components/logbook/Timeline';
+import { Pager } from '../src/components/superadmin/Parts';
+import { pageCount } from '../../adhyayaan/src/lib/paging';
 
 // Port of pages/logbook.tsx.
 export default function Logbook() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const enr = useListEnrollments({ query: { enabled: !!user, queryKey: getListEnrollmentsQueryKey() } });
+  // All entries feed the totals and the chart; the timeline shows one server page at a time.
   const logs = useListLogs({ query: { enabled: !!user, queryKey: getListLogsQueryKey() } });
+  const [page, setPage] = useState(1);
+  const timeline = useListLogsPage({ page }, { query: { enabled: !!user, queryKey: getListLogsPageQueryKey({ page }), placeholderData: keepPreviousData } });
+  const pageLogs = timeline.data?.logs;
+  const pages = pageCount(timeline.data);
+  useEffect(() => { if (page > pages) setPage(pages); }, [page, pages]);
   const del = useDeleteLog();
 
   const titles = useMemo(() => Object.fromEntries((enr.data ?? []).map((e) => [e.id, e.course.title])), [enr.data]);
@@ -30,7 +39,7 @@ export default function Logbook() {
   // Guide notes show inline under their entries. Once shown, clear exactly those notes' bell notifications on the server.
   const { mutateAsync: markNotesRead } = useMarkLogbookNotesRead();
   const notesSent = useRef(new Set<string>());
-  const shownNoteIds = useMemo(() => (enr.data?.length && logs.data && !logs.error ? logs.data.flatMap((l) => l.notes.map((n) => n.id)) : []), [enr.data, logs.data, logs.error]);
+  const shownNoteIds = useMemo(() => (enr.data?.length && pageLogs && !timeline.error ? pageLogs.flatMap((l) => l.notes.map((n) => n.id)) : []), [enr.data, pageLogs, timeline.error]);
   useEffect(() => {
     const fresh = shownNoteIds.filter((id) => !notesSent.current.has(id));
     if (!fresh.length) return;
@@ -53,7 +62,7 @@ export default function Logbook() {
   };
 
   return (
-    <Screen onRefresh={() => { enr.refetch(); logs.refetch(); }} refreshing={logs.isRefetching}>
+    <Screen onRefresh={() => { enr.refetch(); logs.refetch(); timeline.refetch(); }} refreshing={logs.isRefetching || timeline.isRefetching}>
       <BackLink label="Back" fallback="/" />
       <LearningJournalHero totals={user && !logs.error ? totals : null} loading={!user || logs.isLoading} />
       {!user || enr.isLoading ? <CardSkeletons n={2} /> : enr.error ? <ErrorPanel error={enr.error} onRetry={() => enr.refetch()} /> : !enr.data?.length ? (
@@ -61,10 +70,11 @@ export default function Logbook() {
       ) : (
         <View style={{ gap: 16 }}>
           <LogbookEntryForm enrollments={enr.data} />
-          {logs.isLoading ? <CardSkeletons n={3} /> : logs.error ? <ErrorPanel error={logs.error} onRetry={() => logs.refetch()} /> : (
+          {logs.isLoading || timeline.isLoading ? <CardSkeletons n={3} /> : logs.error || timeline.error ? <ErrorPanel error={logs.error ?? timeline.error} onRetry={() => { logs.refetch(); timeline.refetch(); }} /> : (
             <>
               {sorted.length > 0 && <LearningActivityChart logs={sorted} today={today} />}
-              {sorted.length === 0 ? <JournalEmptyState /> : <JournalTimeline logs={sorted} titles={titles} onDelete={remove} />}
+              {!pageLogs?.length ? <JournalEmptyState /> : <JournalTimeline logs={pageLogs} titles={titles} onDelete={remove} />}
+              <Pager page={page} pages={pages} onPage={setPage} busy={timeline.isFetching} />
             </>
           )}
         </View>

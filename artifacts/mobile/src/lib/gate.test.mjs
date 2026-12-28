@@ -37,6 +37,8 @@ test('each staff role stays in its own area, plus account and notifications', ()
   assert.equal(gate(guide, '/mentorship/abc'), null);
   assert.equal(gate(guide, '/support-groups/g1/info'), null);
   assert.equal(gate(guide, '/profile'), null);
+  assert.equal(gate(guide, '/study/c1/l1'), null);
+  assert.equal(gate(guide, '/courses/c1'), '/guide');
   assert.equal(gate(guide, '/onboarding'), '/guide');
   const admin = { ...student, isAdmin: true };
   assert.equal(gate(admin, '/explore'), '/admin');
@@ -45,6 +47,7 @@ test('each staff role stays in its own area, plus account and notifications', ()
   assert.equal(gate(superadmin, '/admin'), null);
   assert.equal(gate(superadmin, '/guide'), '/superadmin');
   assert.equal(gate(superadmin, '/notifications'), null);
+  assert.equal(gate(superadmin, '/study/c1/l1'), null);
 });
 
 test('a student with the learning profile still to do goes to onboarding', () => {

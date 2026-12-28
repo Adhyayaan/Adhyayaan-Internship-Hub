@@ -3,7 +3,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, Circle, ClipboardList, Clock3, FileText, Send, Sparkles } from 'lucide-react-native';
 import {
-  getListStudentProjectAssignmentsQueryKey, useRequestPortfolioUpload, useRequestStudentProjectUpload, useSubmitStudentProject, useUpdateEnrollment,
+  getListStudentProjectAssignmentsPageQueryKey, getListStudentProjectAssignmentsQueryKey, useRequestPortfolioUpload, useRequestStudentProjectUpload, useSubmitStudentProject, useUpdateEnrollment,
   type Enrollment, type StudentProjectAssignment,
 } from '@workspace/api-client-react';
 import { checkBriefFiles, checkPortfolioFiles, errMsg, maxPortfolioFiles, parseRubricMarks, progressOf, PROJECT_MOVES, projectContext, statusLabel, uploadContentType } from '../../shared';
@@ -63,13 +63,13 @@ export function AssignedProjectCard({ assignment, onSubmitted }: { assignment: S
       }
       setUploadProgress('Sending for guide review…');
       await submit.mutateAsync({ targetId: assignment.targetId, data: { uploadTokens, reflection: reflection.trim(), projectUrl: projectUrl.trim() } });
-      await qc.invalidateQueries({ queryKey: getListStudentProjectAssignmentsQueryKey() });
+      await Promise.all([getListStudentProjectAssignmentsQueryKey(), getListStudentProjectAssignmentsPageQueryKey()].map((queryKey) => qc.invalidateQueries({ queryKey })));
       setFiles([]); setReflection(''); setProjectUrl('');
       Alert.alert('Project submitted', 'The AI review will appear in Project submissions in a minute or two. It is not an official grade.');
       onSubmitted(assignment.targetId);
     } catch (error) {
       setFileError(errMsg(error));
-      await qc.invalidateQueries({ queryKey: getListStudentProjectAssignmentsQueryKey() });
+      await Promise.all([getListStudentProjectAssignmentsQueryKey(), getListStudentProjectAssignmentsPageQueryKey()].map((queryKey) => qc.invalidateQueries({ queryKey })));
     } finally {
       setBusy(false);
       setUploadProgress('');

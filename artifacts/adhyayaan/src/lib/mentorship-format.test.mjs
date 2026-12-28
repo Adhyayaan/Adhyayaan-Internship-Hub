@@ -52,3 +52,30 @@ test("responses group under their question; upsert keeps time order", () => {
   assert.deepEqual(list.map((m) => m.id), ["r0", "r1", "r2"]);
   assert.equal(upsertMentorshipMessage(list, { ...r1, body: "edited" }).filter((m) => m.id === "r1")[0].body, "edited");
 });
+
+test("earlier pages stay loaded across refreshes of the newest page, and never leave a gap", async () => {
+  const { mergeNewestPage, prependEarlierPage } = await import("./mentorship-format.ts");
+  const m = (n) => msg({ id: `m${String(n).padStart(3, "0")}`, createdAt: `2026-12-28T10:${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}.000Z` });
+  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => m(a + i));
+  const ids = (page) => page.messages.map((x) => x.id);
+
+  const newest = { thread: {}, messages: range(51, 100), hasEarlier: true };
+  const loaded = prependEarlierPage(newest, { messages: range(1, 50), hasEarlier: false });
+  assert.equal(loaded.messages.length, 100);
+  assert.equal(loaded.hasEarlier, false);
+  assert.deepEqual(ids(prependEarlierPage(loaded, { messages: range(1, 50), hasEarlier: false })), ids(loaded), "a repeated page adds nothing");
+
+  // Two new messages: the refreshed newest page overlaps, so the earlier 50 stay.
+  const refreshed = mergeNewestPage(loaded, { thread: {}, messages: range(53, 102), hasEarlier: true });
+  assert.deepEqual(ids(refreshed), ids({ messages: range(1, 102) }));
+  assert.equal(refreshed.hasEarlier, false);
+
+  // Sixty new messages: no overlap, so only the new page (with a way to load earlier) rather than a gap.
+  const jumped = mergeNewestPage(loaded, { thread: {}, messages: range(111, 160), hasEarlier: true });
+  assert.deepEqual(ids(jumped), ids({ messages: range(111, 160) }));
+  assert.equal(jumped.hasEarlier, true);
+
+  // A short conversation (whole history in one page) and a first load are taken as they come.
+  assert.deepEqual(ids(mergeNewestPage(loaded, { thread: {}, messages: range(1, 30), hasEarlier: false })), ids({ messages: range(1, 30) }));
+  assert.deepEqual(ids(mergeNewestPage(undefined, newest)), ids(newest));
+});

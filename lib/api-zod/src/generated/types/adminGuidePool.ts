@@ -10,5 +10,8 @@ import type { AdminUnassignedEnrollment } from './adminUnassignedEnrollment';
 
 export interface AdminGuidePool {
   guides: AdminGuide[];
+  /** The oldest active enrolments without a guide, at most 200; unassignedTotal counts them all. */
   unassignedEnrollments: AdminUnassignedEnrollment[];
+  /** @minimum 0 */
+  unassignedTotal: number;
 }

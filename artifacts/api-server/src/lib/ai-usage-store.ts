@@ -1,4 +1,4 @@
-import { and, count, countDistinct, desc, eq, gte, isNull, lt, max, sql, sum, type SQL } from "drizzle-orm";
+import { and, count, countDistinct, desc, eq, gte, inArray, isNull, lt, max, or, sql, sum, type SQL } from "drizzle-orm";
 import { aiUsage, db } from "@workspace/db";
 import { identityV1 } from "@workspace/contracts";
 import type { EventHandler } from "./kafka/consumer";
@@ -81,7 +81,12 @@ export async function usageReport(days: number) {
   const ids = top.flatMap((row) => row.userId ? [row.userId] : []);
   const [names, areaRows] = await Promise.all([
     people(ids),
-    db.select({ userId: aiUsage.userId, area: aiUsage.area, tokens }).from(aiUsage).where(where).groupBy(aiUsage.userId, aiUsage.area),
+    // Only the listed people (at most 200), not every account that used AI in the period.
+    db.select({ userId: aiUsage.userId, area: aiUsage.area, tokens }).from(aiUsage)
+      .where(and(where, top.some((row) => !row.userId)
+        ? or(isNull(aiUsage.userId), ids.length ? inArray(aiUsage.userId, ids) : undefined)
+        : ids.length ? inArray(aiUsage.userId, ids) : sql`false`))
+      .groupBy(aiUsage.userId, aiUsage.area),
   ]);
   const topArea = new Map<string, { area: string; tokens: number }>();
   for (const row of areaRows) {

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import {
   RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState,
 } from 'expo-audio';
 import { File } from 'expo-file-system';
-import { FileText, Image as ImageIcon, Mic, Paperclip, Send, Square, Trash2, X } from 'lucide-react-native';
-import { useSendMentorshipMessage, type MentorshipMessage } from '@workspace/api-client-react';
+import { FileText, Image as ImageIcon, Mic, Paperclip, Plus, Send, Square, Trash2, X } from 'lucide-react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { getGetAuthProvidersQueryKey, getGetGoogleAccountQueryKey, useCreateMentorshipMeetEvent, useGetAuthProviders, useGetGoogleAccount, useSendMentorshipMessage, type MentorshipMessage } from '@workspace/api-client-react';
 import type { SecureAttachment } from '../../../../adhyayaan/src/lib/chat-crypto';
 import { chatAttachmentType, chatMediaKind } from '../../../../adhyayaan/src/lib/chat-media';
 import { ACCEPTED, BYTES_PER_MB, MAX_FILE_MB, MAX_FILES, MAX_VIDEO_MB, describe, formatFileSize } from '../../../../adhyayaan/src/lib/mentorship-format';
@@ -14,19 +15,25 @@ import { MAX_VOICE_NOTE_BYTES, MAX_VOICE_NOTE_SECONDS } from '../../../../adhyay
 import { sendChatTyping } from '../../../../adhyayaan/src/lib/chat-realtime';
 import { pickFiles, type Picked } from '../projects/files';
 import { uploadSecureFile } from './files';
+import { GuideToolSheet, type CalendarOption, type GuideTool } from '../guide/ChatTools';
+import { PostAfterCreateError } from '../guide/chat-tools';
+import { connectGoogleCalendar, googleErrorText } from '../../lib/google-sign-in';
+import { clockOf, dateKeyOf } from '../../ui/picker';
 import { errMsg, uploadContentType } from '../../shared';
 import { colors, fonts, radius, space } from '../../theme';
 import { T } from '../../ui/Text';
 
 // Port of the composer in MentorshipConversation (pages/mentorship.tsx): text, encrypted files and an encrypted voice note.
 // Files are encrypted and uploaded when picked, as on the web, so "Send" only seals the message.
-// shortcut: the guide's Google Meet and question tools are left out (the guide portal is phase 5); port them with it.
+// The guide also shares encrypted Google Meet details and formative questions (GuideToolSheet).
+// With Google Calendar connected the guide can also create the event and Meet link (the web's "create" mode);
+// connecting uses the phone's Google account picker (lib/google-sign-in.ts).
 
 const mmss = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 type Uploaded = { token: string; file: SecureAttachment };
 
-export function MentorshipComposer({ enrollmentId, viewerId, secure, afterSend, replyingTo, onClearReply }: {
-  enrollmentId: string; viewerId: string; secure: SecureThread; afterSend: (message: MentorshipMessage) => void;
+export function MentorshipComposer({ enrollmentId, viewerId, isGuide, secure, afterSend, replyingTo, onClearReply }: {
+  enrollmentId: string; isGuide: boolean; viewerId: string; secure: SecureThread; afterSend: (message: MentorshipMessage) => void;
   replyingTo: MentorshipMessage | null; onClearReply: () => void;
 }) {
   const send = useSendMentorshipMessage();
@@ -38,6 +45,23 @@ export function MentorshipComposer({ enrollmentId, viewerId, secure, afterSend, 
   const [uploading, setUploading] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
+  const [tool, setTool] = useState<GuideTool | null>(null);
+  const createMeet = useCreateMentorshipMeetEvent();
+  const google = useGetGoogleAccount({ query: { queryKey: getGetGoogleAccountQueryKey(), enabled: isGuide, staleTime: 60_000 } });
+  const refetchGoogle = google.refetch;
+  const providers = useGetAuthProviders({ query: { queryKey: getGetAuthProvidersQueryKey(), enabled: isGuide, staleTime: 5 * 60_000 } });
+  const qc = useQueryClient();
+  const connect = async () => {
+    const clientId = providers.data?.googleClientId;
+    if (!clientId) { Alert.alert('Google Calendar', 'Google is not available right now.'); return; }
+    try {
+      const account = await connectGoogleCalendar(clientId, google.data?.email ?? undefined);
+      if (account) qc.setQueryData(getGetGoogleAccountQueryKey(), account);
+    } catch (e) {
+      const message = googleErrorText(e);
+      if (message) Alert.alert('Google Calendar', message);
+    }
+  };
   const input = useRef<TextInput>(null);
   const room = { kind: 'mentorship' as const, id: enrollmentId };
   const typing = useRef({ active: false, last: 0, timer: null as ReturnType<typeof setTimeout> | null });
@@ -126,11 +150,42 @@ export function MentorshipComposer({ enrollmentId, viewerId, secure, afterSend, 
     finally { setUploading(false); }
   };
 
+  // Same sealed payloads as the web's submitMeeting / submitQuestion.
+  const shareGuide = async (kind: 'meeting' | 'question', payload: Parameters<SecureThread['encrypt']>[1], done: string) => {
+    const id = globalThis.crypto.randomUUID();
+    const ciphertext = await secure.encrypt({ messageId: id, senderId: viewerId, kind }, payload);
+    afterSend(await send.mutateAsync({ enrollmentId, data: { id, kind, ciphertext } }));
+    setTool(null); setError(''); setStatus(done);
+  };
+  const calendar: CalendarOption | undefined = google.data?.available ? {
+    connected: google.data.calendarConnected, email: google.data.email,
+    onConnect: () => void connect(),
+    onCreate: async (d) => {
+      let event;
+      try { event = await createMeet.mutateAsync({ enrollmentId, data: d }); }
+      catch (e) { if ((e as { status?: number }).status === 409) void refetchGoogle(); throw e; }
+      try {
+        await shareGuide('meeting', { v: 1, body: '', meetingUrl: event.meetingUrl, meetingStartsAt: event.startsAt, meetingAgenda: d.agenda ?? '' }, 'The session is on your Google Calendar, the learner was invited, and the details are shared here.');
+      } catch (e) {
+        const start = new Date(event.startsAt);
+        throw new PostAfterCreateError(`The session is on your Google Calendar and the learner was invited, but it could not be posted here: ${errMsg(e)} Select "Post Meet details" to try again.`, event.meetingUrl, dateKeyOf(start), clockOf(start));
+      }
+    },
+  } : undefined;
+  const openTools = () => Alert.alert('Guide tools', undefined, [
+    { text: 'Google Meet', onPress: () => { setStatus(''); setTool('meeting'); } },
+    { text: 'Ask a question', onPress: () => { setStatus(''); setTool('question'); } },
+    { text: 'Cancel', style: 'cancel' },
+  ]);
+
   const busy = uploading || send.isPending;
   const recording = recState.isRecording;
   const hasContent = !!body.trim() || files.length > 0 || !!voice;
   return (
     <View style={s.wrap}>
+      {isGuide ? <GuideToolSheet mode={tool} accent={colors.ledger} calendar={calendar} onClose={() => setTool(null)} questionNote="Only you and this learner see the answer. This is for learning, not grading."
+        onMeeting={(d) => shareGuide('meeting', { v: 1, body: '', meetingUrl: d.meetingUrl, meetingStartsAt: d.meetingStartsAt ?? null, meetingAgenda: d.meetingAgenda ?? '' }, 'Meet details shared in this conversation.')}
+        onQuestion={(d) => shareGuide('question', { v: 1, body: d.body, question: { type: d.type, options: d.type === 'multiple_choice' ? d.options : [] } }, 'Question shared. It is for learning, not grading.')} /> : null}
       {replyingTo ? (
         <View style={s.reply}>
           <View style={s.flex}>
@@ -166,6 +221,7 @@ export function MentorshipComposer({ enrollmentId, viewerId, secure, afterSend, 
             <Pressable onPress={() => setVoice(null)} disabled={busy} accessibilityRole="button" accessibilityLabel="Discard voice note" style={s.smallBtn}><Trash2 size={16} color={colors.destructive} /></Pressable>
           </View>
         ) : <>
+          {isGuide ? <Pressable onPress={openTools} disabled={busy} accessibilityRole="button" accessibilityLabel="Guide tools: Google Meet or a question" style={s.iconBtn}><Plus size={22} color={colors.ledger} /></Pressable> : null}
           <Pressable onPress={attach} disabled={busy || files.length >= MAX_FILES} accessibilityRole="button" accessibilityLabel="Attach files"
             accessibilityHint={`Up to ${MAX_FILES} files: videos up to ${MAX_VIDEO_MB} MB each, other files up to ${MAX_FILE_MB} MB each`} style={s.iconBtn}>
             {uploading ? <ActivityIndicator size="small" color={colors.mutedForeground} /> : <Paperclip size={22} color={colors.mutedForeground} />}

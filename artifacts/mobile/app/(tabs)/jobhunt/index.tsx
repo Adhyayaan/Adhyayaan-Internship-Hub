@@ -5,14 +5,14 @@ import {
   getGetJobhuntInsightsQueryKey, getGetJobhuntProfileQueryKey, getGetJobhuntSavedSyllabusQueryKey, getListJobhuntJobsQueryKey, getListJobhuntSavedJobsQueryKey,
   useGetJobhuntInsights, useGetJobhuntProfile, useGetJobhuntSavedSyllabus, useListJobhuntJobs, useListJobhuntSavedJobs,
 } from '@workspace/api-client-react';
-import { PHASES, STATUS_LABELS, labelFor, shortDate } from '../../../adhyayaan/src/components/jobhunt/format';
-import { BarList, ColumnChart, DeadlineChip, EmptyNotice, JobCard, JPanel, LoadingRows, PageFrame, SectionHeading, SectionTitle } from '../../src/components/jobhunt/UI';
-import { useToggleSave } from '../../src/components/jobhunt/hooks';
-import { KpiCard } from '../../src/components/dashboard/parts';
-import { colors, fonts, radius, space } from '../../src/theme';
-import { Button } from '../../src/ui/Button';
-import { ErrorPanel } from '../../src/ui/bits';
-import { T } from '../../src/ui/Text';
+import { PHASES, STATUS_LABELS, labelFor, shortDate } from '../../../../adhyayaan/src/components/jobhunt/format';
+import { BarList, ColumnChart, DeadlineChip, EmptyNotice, JobCard, JPanel, LoadingRows, PageFrame, SectionHeading, SectionTitle } from '../../../src/components/jobhunt/UI';
+import { useToggleSave } from '../../../src/components/jobhunt/hooks';
+import { KpiCard } from '../../../src/components/dashboard/parts';
+import { colors, fonts, radius, space } from '../../../src/theme';
+import { Button } from '../../../src/ui/Button';
+import { ErrorPanel } from '../../../src/ui/bits';
+import { T } from '../../../src/ui/Text';
 
 const go = (href: string) => router.push(href as Href);
 

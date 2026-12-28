@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Router, raw, type IRouter } from "express";
-import { and, desc, eq, inArray, lt } from "drizzle-orm";
+import { and, count, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { ai, AI_MODEL } from "../lib/openrouter";
 import {
   db,
@@ -18,7 +18,10 @@ import {
   DownloadProjectAttachmentParams,
   GenerateGuideProjectBriefBody,
   GenerateGuideProjectBriefResponse,
+  ListGuideProjectsQueryParams,
   ListGuideProjectsResponse,
+  ListStudentProjectAssignmentsPageQueryParams,
+  ListStudentProjectAssignmentsPageResponse,
   ListStudentProjectAssignmentsResponse,
   RequestStudentProjectUploadBody,
   RequestStudentProjectUploadParams,
@@ -162,13 +165,29 @@ async function guideLearners(guideId: string) {
   });
 }
 
-async function guideProjectsData(guideId: string) {
-  const [assignments, guideEnrollments] = await Promise.all([
+const PROJECT_PAGE = 20;
+
+/** The guide's projects, newest first; with page, only that page of them (the learner and course options stay whole). */
+async function guideProjectsData(guideId: string, page?: number) {
+  const [assignments, guideEnrollments, [counted]] = await Promise.all([
     db.select().from(guideProjectAssignments)
       .where(eq(guideProjectAssignments.guideId, guideId))
-      .orderBy(desc(guideProjectAssignments.createdAt)),
+      .orderBy(desc(guideProjectAssignments.createdAt), desc(guideProjectAssignments.id))
+      .limit(page ? PROJECT_PAGE : Number.MAX_SAFE_INTEGER).offset(page ? (page - 1) * PROJECT_PAGE : 0),
     guideLearners(guideId),
+    page ? db.select({ total: count() }).from(guideProjectAssignments).where(eq(guideProjectAssignments.guideId, guideId)) : [undefined],
   ]);
+  // Headline counts across every project of the guide (a page alone would undercount them).
+  const [counts] = page ? await db.select({
+    submissionCount: sql<number>`count(*)`.mapWith(Number),
+    reviewCount: sql<number>`count(*) filter (where latest.evaluation_status in ('ready', 'failed'))`.mapWith(Number),
+  }).from(sql`(select distinct on (${guideProjectSubmissions.targetId}) ${guideProjectSubmissions.evaluationStatus} as evaluation_status
+      from ${guideProjectSubmissions}
+      join ${guideProjectTargets} on ${guideProjectTargets.id} = ${guideProjectSubmissions.targetId}
+      join ${guideProjectAssignments} on ${guideProjectAssignments.id} = ${guideProjectTargets.assignmentId}
+      where ${guideProjectAssignments.guideId} = ${guideId}
+      order by ${guideProjectSubmissions.targetId}, ${guideProjectSubmissions.version} desc) as latest`) : [undefined];
+  const paging = page ? { page, pageSize: PROJECT_PAGE, total: counted?.total ?? 0, submissionCount: counts?.submissionCount ?? 0, reviewCount: counts?.reviewCount ?? 0 } : undefined;
   const assignmentIds = assignments.map((assignment) => assignment.id);
   const targets = assignmentIds.length
     ? await db.select({
@@ -218,6 +237,7 @@ async function guideProjectsData(guideId: string) {
       courseTitle: courseTitle(learner.courseId),
     })),
     assignments: mappedAssignments,
+    ...paging,
   };
 }
 
@@ -402,7 +422,9 @@ router.post("/guide/projects/generate", requireGuide, aiLimit, oneAtATime, async
 });
 
 router.get("/guide/projects", requireGuide, async (req, res): Promise<void> => {
-  const data = await guideProjectsData(req.learner!.id);
+  const query = ListGuideProjectsQueryParams.safeParse(req.query);
+  if (!query.success) { res.status(400).json({ error: "Check the page number." }); return; }
+  const data = await guideProjectsData(req.learner!.id, query.data.page);
   res.set("Cache-Control", "private, no-store");
   res.json(ListGuideProjectsResponse.parse(data));
 });
@@ -599,14 +621,22 @@ router.post("/guide/projects/submissions/:submissionId/evaluate", requireGuide, 
   });
 });
 
-router.get("/projects/assignments", requireStudent, async (req, res): Promise<void> => {
+/** Open: nothing submitted for the target yet; submitted: at least one submission. */
+const submittedIs = (state: "open" | "submitted") => {
+  const any = sql`exists (select 1 from ${guideProjectSubmissions} where ${guideProjectSubmissions.targetId} = ${guideProjectTargets.id})`;
+  return state === "submitted" ? any : sql`not ${any}`;
+};
+
+/** The student's project assignments, newest first; with page, only that page of one state. */
+async function studentAssignments(userId: string, page?: { page: number; state: "open" | "submitted" }) {
   const targets = await db.select({
     target: guideProjectTargets,
     assignment: guideProjectAssignments,
   }).from(guideProjectTargets)
     .innerJoin(guideProjectAssignments, eq(guideProjectAssignments.id, guideProjectTargets.assignmentId))
-    .where(eq(guideProjectTargets.userId, req.learner!.id))
-    .orderBy(desc(guideProjectTargets.assignedAt));
+    .where(and(eq(guideProjectTargets.userId, userId), page ? submittedIs(page.state) : undefined))
+    .orderBy(desc(guideProjectTargets.assignedAt), desc(guideProjectTargets.id))
+    .limit(page ? PROJECT_PAGE : Number.MAX_SAFE_INTEGER).offset(page ? (page.page - 1) * PROJECT_PAGE : 0);
   const latest = await latestSubmissionsByTarget(targets.map(({ target }) => target.id));
   const result = targets.map(({ target, assignment }) => {
     const saved = latest.get(target.id);
@@ -624,8 +654,24 @@ router.get("/projects/assignments", requireStudent, async (req, res): Promise<vo
       latestSubmission: saved ? submissionView(saved.submission, saved.files, true) : null,
     };
   });
+  return result;
+}
+
+router.get("/projects/assignments", requireStudent, async (req, res): Promise<void> => {
   res.set("Cache-Control", "private, no-store");
-  res.json(ListStudentProjectAssignmentsResponse.parse(result));
+  res.json(ListStudentProjectAssignmentsResponse.parse(await studentAssignments(req.learner!.id)));
+});
+
+router.get("/projects/assignments/page", requireStudent, async (req, res): Promise<void> => {
+  const query = ListStudentProjectAssignmentsPageQueryParams.safeParse(req.query);
+  if (!query.success) { res.status(400).json({ error: "Check the page number." }); return; }
+  const page = query.data.page ?? 1;
+  const [[counted], assignments] = await Promise.all([
+    db.select({ total: count() }).from(guideProjectTargets).where(and(eq(guideProjectTargets.userId, req.learner!.id), submittedIs(query.data.state))),
+    studentAssignments(req.learner!.id, { page, state: query.data.state }),
+  ]);
+  res.set("Cache-Control", "private, no-store");
+  res.json(ListStudentProjectAssignmentsPageResponse.parse({ page, pageSize: PROJECT_PAGE, total: counted?.total ?? 0, assignments }));
 });
 
 router.put("/projects/assignments/:targetId/upload-content", requireStudent, async (req, res, next) => {

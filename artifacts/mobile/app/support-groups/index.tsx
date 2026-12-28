@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { LockKeyhole, Search, X } from 'lucide-react-native';
+import { LockKeyhole, Plus, Search, X } from 'lucide-react-native';
 import { getListSupportGroupsQueryKey, useListSupportGroups, type SupportGroup } from '@workspace/api-client-react';
 import { filterGroups, isActive, listTime, plural, type GroupTab } from '../../../adhyayaan/src/components/support/format';
 import { GroupAvatar } from '../../src/components/support/Bits';
@@ -10,9 +10,9 @@ import { colors, fonts, radius, space } from '../../src/theme';
 import { Screen } from '../../src/ui/Screen';
 import { BackLink, Empty, ErrorPanel, Skeleton } from '../../src/ui/bits';
 import { T } from '../../src/ui/Text';
+import { Button } from '../../src/ui/Button';
 
 // Port of GroupSidebar (components/support/group-list.tsx): on a phone the list is its own screen.
-// shortcut: the guide's "create a group" button is left out (the guide portal is phase 5).
 
 const TABS: GroupTab[] = ['all', 'unread', 'active'];
 
@@ -53,6 +53,7 @@ export default function SupportGroups() {
         <T variant="title">Course groups</T>
         <T variant="muted">{query.isLoading ? 'Loading…' : `${plural(groups.length, 'group')} you can open`}</T>
       </View>
+      {user?.isGuide ? <Button icon={Plus} onPress={() => router.push('/guide/support')} style={s.create}>Create a group</Button> : null}
       <View style={s.search}>
         <Search size={16} color={colors.mutedForeground} />
         <TextInput value={search} onChangeText={setSearch} placeholder="Search groups or messages" placeholderTextColor={colors.mutedForeground}
@@ -80,6 +81,7 @@ export default function SupportGroups() {
 }
 
 const s = StyleSheet.create({
+  create: { alignSelf: 'flex-start' },
   flex: { flex: 1, minWidth: 0 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44, borderRadius: radius.full, backgroundColor: colors.secondary, paddingHorizontal: space.lg },

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, CircleAlert, GraduationCap, Pencil, Plus, Trash2, X } from 'lucide-react-native';
@@ -16,6 +17,7 @@ import { Chip, Field, Group, Input, StepCard, SubjectInput } from './ProfilePart
 import { errMsg } from '../../shared';
 import { colors, fonts, radius, space } from '../../theme';
 import { Button } from '../../ui/Button';
+import { KeyboardScroll } from '../../ui/KeyboardScroll';
 import { T } from '../../ui/Text';
 
 // Step 3 of the career profile (QualificationsStep and QualificationDialog in pages/jobhunt-profile.tsx).
@@ -108,6 +110,7 @@ function QualificationForm({ qualification, existing, onClose }: { qualification
   const [v, setV] = useState<QualificationValues>(() => qualificationValues(qualification));
   const [tried, setTried] = useState(false);
   const [serverError, setServerError] = useState('');
+  const [footHeight, setFootHeight] = useState(0);
   const set = <K extends keyof QualificationValues>(k: K, value: QualificationValues[K]) => setV((c) => ({ ...c, [k]: value }));
   const errors = qualificationErrors(v, existing, qualification?.id);
   const err = (k: keyof QualificationValues) => (tried ? errors[k] : undefined);
@@ -135,7 +138,8 @@ function QualificationForm({ qualification, existing, onClose }: { qualification
           <View style={s.flex}><T variant="h3" accessibilityRole="header">{qualification ? 'Edit qualification' : 'Add a qualification'}</T><T variant="small">Write it as it appears on your certificate or marksheet.</T></View>
           <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} disabled={pending} hitSlop={8} style={s.close}><X size={22} color={colors.foreground} /></Pressable>
         </View>
-        <ScrollView contentContainerStyle={s.modalBody} keyboardShouldPersistTaps="handled">
+        {/* The Save bar rides on the keyboard, so a focused field is kept above the bar, not just the keyboard. */}
+        <KeyboardScroll contentContainerStyle={s.modalBody} above={footHeight}>
           <T variant="label" style={{ color: colors.primary }}>The qualification</T>
           <Field label="Level" hint={info.hint}>
             <FilterSelect value={v.level} onChange={(x) => set('level', x as CareerQualificationLevel)} options={LEVEL_OPTIONS} label="Level" prefix="Level" />
@@ -197,15 +201,17 @@ function QualificationForm({ qualification, existing, onClose }: { qualification
           <Group title="Is it from a recognised board, university or institute?" hint="Your own answer, not a document check. Government notices accept only recognised qualifications.">
             {([['yes', 'Yes'], ['unsure', 'I am not sure'], ['no', 'No']] as const).map(([k, l]) => <Chip key={k} pressed={v.recognized === k} onPress={() => set('recognized', k)}>{l}</Chip>)}
           </Group>
-        </ScrollView>
-        <View style={[s.modalFoot, { paddingBottom: space.md + insets.bottom }]}>
-          {serverError ? <View style={s.note}><CircleAlert size={16} color={colors.destructive} /><T style={[s.flex, { color: colors.destructive }]}>{serverError}</T></View> : null}
-          {tried && Object.keys(errors).length ? <T style={{ color: colors.destructive, fontSize: 13 }}>Check the fields marked above.</T> : null}
-          <View style={s.foot}>
-            <Button variant="ghost" onPress={onClose} disabled={pending}>Cancel</Button>
-            <Button onPress={submit} loading={pending} icon={qualification ? undefined : ArrowRight}>{pending ? 'Saving…' : qualification ? 'Save changes' : 'Add qualification'}</Button>
+        </KeyboardScroll>
+        <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }} style={s.footWrap}>
+          <View onLayout={(e) => setFootHeight(e.nativeEvent.layout.height - insets.bottom)} style={[s.modalFoot, { paddingBottom: space.md + insets.bottom }]}>
+            {serverError ? <View style={s.note}><CircleAlert size={16} color={colors.destructive} /><T style={[s.flex, { color: colors.destructive }]}>{serverError}</T></View> : null}
+            {tried && Object.keys(errors).length ? <T style={{ color: colors.destructive, fontSize: 13 }}>Check the fields marked above.</T> : null}
+            <View style={s.foot}>
+              <Button variant="ghost" onPress={onClose} disabled={pending}>Cancel</Button>
+              <Button onPress={submit} loading={pending} icon={qualification ? undefined : ArrowRight}>{pending ? 'Saving…' : qualification ? 'Save changes' : 'Add qualification'}</Button>
+            </View>
           </View>
-        </View>
+        </KeyboardStickyView>
       </View>
     </Modal>
   );
@@ -230,6 +236,7 @@ const s = StyleSheet.create({
   modalHead: { flexDirection: 'row', gap: space.md, padding: space.lg, borderBottomWidth: 1, borderBottomColor: colors.border },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   modalBody: { padding: space.lg, gap: space.lg, paddingBottom: space.xxl },
+  footWrap: { backgroundColor: colors.background },
   modalFoot: { gap: space.sm, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: '#efe9df4d', paddingHorizontal: space.lg, paddingTop: space.md },
   example: { borderRadius: radius.full, backgroundColor: colors.secondary, paddingHorizontal: 10, minHeight: 32, justifyContent: 'center' },
   exampleText: { fontSize: 12, color: colors.foreground },

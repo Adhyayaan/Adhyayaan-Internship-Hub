@@ -2,3 +2,6 @@
 /android/
 /ios/
 .expo/
+
+# Firebase config for push notifications (per project, see app.config.js)
+/google-services.json

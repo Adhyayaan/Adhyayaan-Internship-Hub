@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowUp, BookOpen, Briefcase, CalendarClock, ClipboardCheck, Compass, GraduationCap, ListChecks, MessageCircle, MessagesSquare,
-  Mic, PanelLeft, Plus, Presentation, Sparkles, Square, Trash2, X, type LucideIcon,
+  ArrowUp, BookOpen, Briefcase, CalendarClock, Check, ChevronDown, ChevronLeft, ClipboardCheck, Compass, GraduationCap, History, ListChecks,
+  MessageCircle, MessagesSquare, Mic, Plus, Presentation, SlidersHorizontal, Sparkles, Square, Trash2, X, type LucideIcon,
 } from 'lucide-react-native';
 import {
   askAi, deleteAiConversation, getListAiConversationMessagesQueryKey, getListAiConversationsQueryKey, getListAiMessagesQueryKey, getListEnrollmentsQueryKey,
@@ -16,12 +17,11 @@ import { useAuth } from '../src/lib/auth';
 import { authHeaders, apiUrl } from '../src/lib/api';
 import { MarkdownBody } from '../src/components/projects/ProjectMarkdown';
 import { markdownBlocks } from '../src/components/projects/markdown';
-import { FilterSelect } from '../src/components/explore/Filters';
 import { Sheet } from '../src/components/games/Kit';
 import { AI_LANGS, errMsg, type AiLang } from '../src/shared';
 import { colors, fonts, radius, space } from '../src/theme';
 import { Button } from '../src/ui/Button';
-import { BackLink, ErrorPanel, Skeleton } from '../src/ui/bits';
+import { ErrorPanel, Skeleton } from '../src/ui/bits';
 import { T } from '../src/ui/Text';
 
 // Port of pages/ai.tsx.
@@ -162,9 +162,9 @@ export default function AiStudio() {
   const [lang, setLang] = useState<AiLang>('bn');
   const [course, setCourse] = useState('none');
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [requested, setRequested] = useState<string | null>(params.c ?? null);
+  const [requested, setRequested] = useState<string | null>(params.c ?? 'new');
 
-  // With none chosen, open the latest conversation, as the web does.
+  // Landing here opens a new conversation; a link with ?c= opens that one (an unknown id falls back to the latest).
   const list = convs.data?.conversations ?? [];
   const max = convs.data?.maxQuestions ?? 5;
   const active: string | null = requested === 'new' ? null
@@ -174,7 +174,6 @@ export default function AiStudio() {
   const meta = list.find((c) => c.id === active);
   const firstName = user?.name.trim().split(/\s+/)[0] ?? null;
   const shown = meta ? display(meta) : null;
-  const src = sourceOf(meta);
 
   const remove = async () => {
     if (!active) return;
@@ -193,24 +192,25 @@ export default function AiStudio() {
 
   return (
     <SafeAreaView style={s.safe} edges={['top']}>
-      <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={s.header}>
-          <BackLink label="Menu" fallback="/more" />
-          <T style={s.h1} accessibilityRole="header">Learn with <T style={s.h1Accent}>Adhya</T></T>
-        </View>
+      <KeyboardAvoidingView style={s.flex} behavior="padding">
+        {/* One compact bar (the web's page title and conversation bar together), so the chat gets the room. */}
         <View style={s.bar}>
-          <Pressable onPress={() => setHistoryOpen(true)} accessibilityRole="button" accessibilityLabel="Show conversations" hitSlop={6} style={s.iconBtn}><PanelLeft size={18} color={colors.foreground} /></Pressable>
-          {active === null ? <View style={[s.srcIcon, s.bigIcon, { backgroundColor: '#e5532e1a' }]}><Sparkles size={16} color={colors.accent} /></View>
-            : active === EARLIER ? <View style={[s.srcIcon, s.bigIcon, { backgroundColor: colors.secondary }]}><BookOpen size={16} color={colors.mutedForeground} /></View>
-              : <View style={[s.srcIcon, s.bigIcon, { backgroundColor: src.bg }]}><src.icon size={16} color={src.fg} /></View>}
+          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityRole="button" accessibilityLabel="Back" hitSlop={4} style={s.iconBtn}>
+            <ChevronLeft size={22} color={colors.foreground} />
+          </Pressable>
           <View style={s.flex}>
-            <T numberOfLines={1} style={s.barTitle}>{active === null ? 'New conversation' : active === EARLIER ? 'Earlier chats' : shown?.title ?? 'Conversation'}</T>
-            <T numberOfLines={1} style={s.convTag}>{active === null ? 'Choose a way to learn below, or just ask' : active === EARLIER ? 'From before conversations' : shown ? `${shown.tag} · ${when(meta!.updatedAt)}` : ' '}</T>
+            <T numberOfLines={1} style={s.barKicker}>AI STUDIO{shown && shown.tag !== SOURCE.studio!.label ? ` · ${shown.tag.toUpperCase()}` : ''}</T>
+            <T numberOfLines={1} style={s.barTitle} accessibilityRole="header">
+              {active === null ? 'Learn with Adhya' : active === EARLIER ? 'Earlier chats' : shown?.title ?? 'Conversation'}
+            </T>
           </View>
+          <Pressable onPress={() => setHistoryOpen(true)} accessibilityRole="button" accessibilityLabel="Your conversations" hitSlop={4} style={s.iconBtn}>
+            <History size={20} color={colors.foreground} />
+          </Pressable>
           {active !== null ? (
             <>
-              <Pressable onPress={confirmDelete} accessibilityRole="button" accessibilityLabel="Delete this conversation" hitSlop={6} style={s.iconBtn}><Trash2 size={18} color={colors.mutedForeground} /></Pressable>
-              <Button variant="outline" size="sm" icon={Plus} onPress={() => open(null)} label="New conversation">New</Button>
+              <Pressable onPress={confirmDelete} accessibilityRole="button" accessibilityLabel="Delete this conversation" hitSlop={4} style={s.iconBtn}><Trash2 size={19} color={colors.mutedForeground} /></Pressable>
+              <Pressable onPress={() => open(null)} accessibilityRole="button" accessibilityLabel="New conversation" hitSlop={4} style={[s.iconBtn, s.newBtn]}><Plus size={20} color={colors.white} /></Pressable>
             </>
           ) : null}
         </View>
@@ -253,9 +253,12 @@ function Chat({ conversationId, source, max, firstName, tool, onTool, lang, onLa
   const readOnly = conversationId === EARLIER;
   const msgs = useListAiConversationMessages(conversationId ?? '', { query: { enabled: !isNew, queryKey: getListAiConversationMessagesQueryKey(conversationId ?? '') } });
   const data: AiMessage[] | undefined = isNew ? [] : msgs.data;
-  const [text, setText] = useState('');
+  // The search bar on Today opens here with its question already typed (?q=), ready to send.
+  const seed = useLocalSearchParams<{ q?: string }>().q;
+  const [text, setText] = useState(typeof seed === 'string' ? seed : '');
   const [pending, setPending] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const stoppedByUser = useRef(false);
   const box = useRef<TextInput>(null);
@@ -312,36 +315,50 @@ function Chat({ conversationId, source, max, firstName, tool, onTool, lang, onLa
   const placeholder = pending ? 'Adhya is answering…'
     : asked ? 'Ask a follow-up…'
       : source === 'live' && list.length ? 'Ask Adhya about this report…'
-        : `${t.l}: ${t.hint}`;
+        : t.hint;
   const courseOptions = [{ k: 'none', l: 'Any topic' }, ...enrollments.map((e) => ({ k: e.course.id, l: e.course.title }))];
+  const langs = [AI_LANGS[1]!, AI_LANGS[2]!, AI_LANGS[0]!];
+  const langLabel = AI_LANGS.find((l) => l.id === lang)?.label ?? lang;
+  const courseLabel = courseOptions.find((c) => c.k === course)?.l ?? 'Any topic';
+  const empty = list.length === 0 && !pending;
+  // Follow the newest message only once there is a conversation; the welcome starts at its greeting.
+  const follow = () => { if (atBottom.current && !empty) requestAnimationFrame(() => scroller.current?.scrollToEnd({ animated: false })); };
 
   return (
     <>
-      <ScrollView ref={scroller} style={s.flex} contentContainerStyle={s.msgs} keyboardShouldPersistTaps="handled"
+      {/* When the keyboard opens the list gets shorter: stay on the newest message. */}
+      <ScrollView ref={scroller} onLayout={follow} style={s.flex} contentContainerStyle={s.msgs} keyboardShouldPersistTaps="handled"
         scrollEventThrottle={100}
         onScroll={(e) => { const { contentOffset: o, contentSize: c, layoutMeasurement: l } = e.nativeEvent; atBottom.current = c.height - o.y - l.height < 96; }}
-        onContentSizeChange={() => { if (atBottom.current) requestAnimationFrame(() => scroller.current?.scrollToEnd({ animated: false })); }}>
+        onContentSizeChange={follow}>
         {!isNew && msgs.isLoading ? <><Skeleton height={48} /><Skeleton height={128} /></>
           : !isNew && msgs.error ? <ErrorPanel error={msgs.error} onRetry={() => msgs.refetch()} />
-            : list.length === 0 && !pending ? (
+            : empty ? (
               <View style={s.welcome}>
-                <AdhyaFace size={64} />
-                <T variant="h2" style={s.center}>{firstName ? `Hi ${firstName}, what shall we work on?` : 'What shall we work on?'}</T>
-                <T variant="small" style={s.center}>Pick a way to learn, or just type your question. A conversation holds up to {max} questions, and each follow-up builds on the earlier answers.</T>
-                <View style={s.modes}>
-                  {TOOLS.map((m) => {
+                <View style={s.greet}>
+                  <AdhyaFace size={56} />
+                  <View style={s.flex}>
+                    <T variant="h3">{firstName ? `Hi ${firstName}, what shall we work on?` : 'What shall we work on?'}</T>
+                    <T variant="small">Pick a way to learn, or just type your question below.</T>
+                  </View>
+                </View>
+                <View style={s.modes} accessibilityRole="radiogroup" accessibilityLabel="How Adhya helps">
+                  {TOOLS.map((m, i) => {
                     const on = m.k === tool;
                     return (
-                      <Pressable key={m.k} onPress={() => pickMode(m.k)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[s.mode, on && s.modeOn]}>
-                        <View style={s.row}>
-                          <View style={[s.srcIcon, s.bigIcon, { backgroundColor: on ? colors.accent : '#202b6f1a' }]}><m.icon size={16} color={on ? colors.white : colors.primary} /></View>
-                          <T style={s.modeTitle}>{m.l}</T>
+                      <Pressable key={m.k} onPress={() => pickMode(m.k)} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityHint={m.about}
+                        style={({ pressed }) => [s.mode, i > 0 && s.modeRule, pressed && s.pressed]}>
+                        <View style={[s.modeIcon, on && s.modeIconOn]}><m.icon size={18} color={on ? colors.white : colors.primary} /></View>
+                        <View style={s.flex}>
+                          <T style={[s.modeTitle, on && { color: colors.accent }]}>{m.l}</T>
+                          <T variant="small">{m.about}</T>
                         </View>
-                        <T style={s.convTag}>{m.about}</T>
+                        {on ? <Check size={18} color={colors.accent} /> : null}
                       </Pressable>
                     );
                   })}
                 </View>
+                <T variant="small" style={s.center}>A conversation holds up to {max} questions; each follow-up builds on the earlier answers.</T>
                 <LiveCard />
               </View>
             ) : list.map((m) => (m.role === 'user' ? (
@@ -350,23 +367,17 @@ function Chat({ conversationId, source, max, firstName, tool, onTool, lang, onLa
                 <View style={s.userBubble}><T style={s.userText}>{m.content}</T></View>
               </View>
             ) : (
-              <View key={m.id} style={s.aiRow}>
-                <AdhyaFace />
-                <View style={s.flex}>
-                  <T style={s.meta}><T style={s.metaName}>Adhya</T> · {TOOL_LABEL[m.tool] ?? m.tool}</T>
-                  <View style={s.aiBubble}><Answer text={m.content} /></View>
-                </View>
+              <View key={m.id} style={s.aiWrap}>
+                <View style={s.aiHead}><AdhyaFace size={24} /><T style={s.meta}><T style={s.metaName}>Adhya</T> · {TOOL_LABEL[m.tool] ?? m.tool}</T></View>
+                <View style={s.aiBubble}><Answer text={m.content} /></View>
               </View>
             )))}
         {pending ? (
           <>
             <View style={s.userWrap}><View style={[s.userBubble, { opacity: 0.85 }]}><T style={s.userText}>{pending}</T></View></View>
-            <View style={s.aiRow} accessibilityLiveRegion="polite">
-              <AdhyaFace />
-              <View style={s.flex}>
-                <T style={s.meta}><T style={s.metaName}>Adhya</T> · thinking</T>
-                <View style={[s.aiBubble, s.row]}><ActivityIndicator size="small" color={colors.accent} /><T variant="small">Thinking it through…</T></View>
-              </View>
+            <View style={s.aiWrap} accessibilityLiveRegion="polite">
+              <View style={s.aiHead}><AdhyaFace size={24} /><T style={s.meta}><T style={s.metaName}>Adhya</T> · thinking</T></View>
+              <View style={[s.aiBubble, s.row]}><ActivityIndicator size="small" color={colors.accent} /><T variant="small">Thinking it through…</T></View>
             </View>
           </>
         ) : null}
@@ -380,48 +391,69 @@ function Chat({ conversationId, source, max, firstName, tool, onTool, lang, onLa
       ) : (
         <View style={s.footer}>
           {notice ? <T accessibilityLiveRegion="polite" style={s.notice}>{notice}</T> : null}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tools} accessibilityRole="radiogroup" accessibilityLabel="How Adhya helps">
-            {TOOLS.map((x) => (
-              <Pressable key={x.k} onPress={() => onTool(x.k)} accessibilityRole="radio" accessibilityState={{ checked: tool === x.k }} style={[s.tool, tool === x.k && s.toolOn]}>
-                <x.icon size={14} color={tool === x.k ? colors.white : colors.mutedForeground} />
-                <T style={[s.toolText, tool === x.k && { color: colors.white }]}>{x.l}</T>
-              </Pressable>
-            ))}
-          </ScrollView>
           <View style={s.box}>
             <TextInput ref={box} value={text} onChangeText={setText} maxLength={12000} multiline placeholder={placeholder} placeholderTextColor={colors.mutedForeground}
               accessibilityLabel="Your question" style={s.input} editable={!pending} />
-            <View style={s.boxBar}>
-              <FilterSelect value={course} onChange={onCourse} options={courseOptions} label="Course for context" style={s.course} />
-              <View style={s.langs} accessibilityRole="radiogroup" accessibilityLabel="Answer language">
-                {[AI_LANGS[1]!, AI_LANGS[2]!, AI_LANGS[0]!].map(({ id: l, label }) => (
-                  <Pressable key={l} onPress={() => onLang(l)} accessibilityRole="radio" accessibilityState={{ checked: lang === l }} style={[s.lang, lang === l && s.langOn]}>
-                    <T style={[s.langText, lang === l && { color: colors.primary }]}>{label}</T>
-                  </Pressable>
-                ))}
-              </View>
-              <View style={s.flex} />
-              {pending ? (
-                <Pressable onPress={() => { stoppedByUser.current = true; controller.current?.abort(); }} accessibilityRole="button" accessibilityLabel="Stop the answer" style={[s.send, { backgroundColor: colors.primary }]}>
-                  <Square size={14} color={colors.white} fill={colors.white} />
-                </Pressable>
-              ) : (
-                <Pressable onPress={() => void send()} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Send" style={[s.send, { backgroundColor: text.trim() ? colors.accent : colors.muted }]}>
-                  <ArrowUp size={16} color={text.trim() ? colors.white : colors.mutedForeground} />
-                </Pressable>
-              )}
+            {pending ? (
+              <Pressable onPress={() => { stoppedByUser.current = true; controller.current?.abort(); }} accessibilityRole="button" accessibilityLabel="Stop the answer" style={[s.send, { backgroundColor: colors.primary }]}>
+                <Square size={14} color={colors.white} fill={colors.white} />
+              </Pressable>
+            ) : (
+              <Pressable onPress={() => void send()} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Send" accessibilityState={{ disabled: !text.trim() }} style={[s.send, { backgroundColor: text.trim() ? colors.accent : colors.muted }]}>
+                <ArrowUp size={18} color={text.trim() ? colors.white : colors.mutedForeground} />
+              </Pressable>
+            )}
+          </View>
+          <View style={s.optRow}>
+            <Pressable onPress={() => setSettingsOpen(true)} accessibilityRole="button" accessibilityLabel={`Answer settings: ${t.l}, ${langLabel}, ${courseLabel}`} hitSlop={6} style={s.opts}>
+              <SlidersHorizontal size={14} color={colors.primary} />
+              <T numberOfLines={1} style={s.optsText}>{t.l} · {langLabel}{course !== 'none' ? ` · ${courseLabel}` : ''}</T>
+              <ChevronDown size={14} color={colors.mutedForeground} />
+            </Pressable>
+            <View style={s.count} accessibilityLabel={count > 0 ? `Question ${Math.min(max, count)} of ${max}` : `Up to ${max} questions`}>
+              <View style={s.pips}>{Array.from({ length: max }, (_, i) => <View key={i} style={[s.pip, { backgroundColor: i < count ? colors.accent : colors.border }]} />)}</View>
+              <T style={s.convTag}>{Math.min(max, count)}/{max}</T>
             </View>
           </View>
-          <View style={s.countRow}>
-            {count > 0 ? (
-              <>
-                <View style={s.pips}>{Array.from({ length: max }, (_, i) => <View key={i} style={[s.pip, { backgroundColor: i < count ? colors.accent : colors.border }]} />)}</View>
-                <T style={s.convTag}>Question {Math.min(max, count)} of {max}{asked === max - 1 && !pending ? ' · last one in this conversation' : ''}</T>
-              </>
-            ) : <T style={s.convTag}>Up to {max} questions per conversation</T>}
-          </View>
+          {asked === max - 1 && !pending ? <T style={s.convTag}>Last question in this conversation.</T> : null}
         </View>
       )}
+
+      {/* The answer settings live in one sheet, so the composer stays a single clear box. */}
+      <Sheet open={settingsOpen} onClose={() => setSettingsOpen(false)}>
+        <View style={s.row}>
+          <T variant="h3" style={s.flex}>Answer settings</T>
+          <Pressable onPress={() => setSettingsOpen(false)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={8}><X size={20} color={colors.mutedForeground} /></Pressable>
+        </View>
+        <T style={s.sheetLabel}>HOW ADHYA HELPS</T>
+        <View accessibilityRole="radiogroup">
+          {TOOLS.map((x) => (
+            <Pressable key={x.k} onPress={() => onTool(x.k)} accessibilityRole="radio" accessibilityState={{ checked: tool === x.k }} style={({ pressed }) => [s.choice, pressed && s.pressed]}>
+              <x.icon size={18} color={tool === x.k ? colors.accent : colors.primary} />
+              <View style={s.flex}><T style={[s.choiceText, tool === x.k && { color: colors.accent }]}>{x.l}</T><T variant="small">{x.about}</T></View>
+              {tool === x.k ? <Check size={18} color={colors.accent} /> : null}
+            </Pressable>
+          ))}
+        </View>
+        <T style={s.sheetLabel}>ANSWER LANGUAGE</T>
+        <View style={s.langs} accessibilityRole="radiogroup" accessibilityLabel="Answer language">
+          {langs.map(({ id: l, label }) => (
+            <Pressable key={l} onPress={() => onLang(l)} accessibilityRole="radio" accessibilityState={{ checked: lang === l }} style={[s.lang, lang === l && s.langOn]}>
+              <T style={[s.langText, lang === l && { color: colors.primary }]}>{label}</T>
+            </Pressable>
+          ))}
+        </View>
+        <T style={s.sheetLabel}>COURSE FOR CONTEXT</T>
+        <View accessibilityRole="radiogroup">
+          {courseOptions.map((c) => (
+            <Pressable key={c.k} onPress={() => onCourse(c.k)} accessibilityRole="radio" accessibilityState={{ checked: course === c.k }} style={({ pressed }) => [s.choice, pressed && s.pressed]}>
+              <T style={[s.choiceText, s.flex, course === c.k && { color: colors.accent }]}>{c.l}</T>
+              {course === c.k ? <Check size={18} color={colors.accent} /> : null}
+            </Pressable>
+          ))}
+        </View>
+        <Button onPress={() => setSettingsOpen(false)}>Done</Button>
+      </Sheet>
     </>
   );
 }
@@ -431,45 +463,48 @@ const s = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   center: { textAlign: 'center' },
-  header: { paddingHorizontal: space.lg, paddingTop: space.sm, gap: 4 },
-  h1: { fontFamily: fonts.black, fontSize: 26, color: colors.primary },
-  h1Accent: { fontFamily: fonts.black, fontSize: 26, color: colors.accent, fontStyle: 'italic' },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: space.md, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border, marginTop: space.sm },
-  barTitle: { fontFamily: fonts.bold, fontSize: 14, color: colors.primary },
-  iconBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 4, paddingRight: space.sm, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.background },
+  barKicker: { fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1.4, color: colors.accent },
+  barTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.primary },
+  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full },
+  newBtn: { width: 40, height: 40, backgroundColor: colors.primary, marginLeft: 2 },
+  pressed: { backgroundColor: colors.muted },
   srcIcon: { width: 28, height: 28, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
-  bigIcon: { width: 32, height: 32 },
-  msgs: { padding: space.lg, gap: 20 },
-  welcome: { alignItems: 'center', gap: space.md },
-  modes: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignSelf: 'stretch' },
-  mode: { flexBasis: '47%', flexGrow: 1, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 16, padding: space.md, gap: space.sm },
-  modeOn: { borderColor: '#e5532e99' },
-  modeTitle: { fontFamily: fonts.bold, fontSize: 14, color: colors.primary },
+  msgs: { padding: space.lg, gap: space.xl },
+  welcome: { gap: space.lg },
+  greet: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  modes: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: radius.card, overflow: 'hidden' },
+  mode: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 64 },
+  modeRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  modeIcon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: '#202b6f14', alignItems: 'center', justifyContent: 'center' },
+  modeIconOn: { backgroundColor: colors.accent },
+  modeTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.primary },
   userWrap: { alignSelf: 'flex-end', maxWidth: '85%' },
   userBubble: { backgroundColor: colors.primary, borderRadius: 16, borderBottomRightRadius: 6, paddingHorizontal: space.lg, paddingVertical: 10 },
   userText: { color: colors.primaryForeground, fontSize: 15, lineHeight: 23 },
-  aiRow: { flexDirection: 'row', gap: space.md },
+  aiWrap: { gap: 6 },
+  aiHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   aiBubble: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 16, borderTopLeftRadius: 6, paddingHorizontal: space.lg, paddingVertical: space.md },
-  meta: { fontSize: 11, color: colors.mutedForeground, marginBottom: 4 },
-  metaName: { fontSize: 11, fontFamily: fonts.bold, color: colors.primary },
-  footer: { borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.card, paddingHorizontal: space.md, paddingTop: 10, paddingBottom: space.md, gap: space.sm },
+  meta: { fontSize: 12, color: colors.mutedForeground, marginBottom: 4 },
+  metaName: { fontSize: 12, fontFamily: fonts.bold, color: colors.primary },
+  footer: { borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background, paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.sm, gap: 6 },
   notice: { fontSize: 13, color: colors.foreground, backgroundColor: colors.secondary, borderRadius: radius.sm, padding: space.sm },
-  tools: { gap: 6 },
-  tool: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, borderRadius: radius.full, paddingHorizontal: space.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
-  toolOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  toolText: { fontSize: 12, fontFamily: fonts.bold, color: colors.mutedForeground },
-  box: { borderWidth: 1, borderColor: colors.border, borderRadius: 16, backgroundColor: colors.card },
-  input: { minHeight: 52, maxHeight: 160, paddingHorizontal: space.lg, paddingTop: space.md, fontSize: 15, fontFamily: fonts.regular, color: colors.foreground, textAlignVertical: 'top' },
-  boxBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm },
-  course: { maxWidth: 140 },
-  langs: { flexDirection: 'row', borderRadius: radius.full, backgroundColor: '#eee7dab3', padding: 2 },
-  lang: { borderRadius: radius.full, paddingHorizontal: 10, paddingVertical: 4 },
+  box: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, borderWidth: 1, borderColor: colors.border, borderRadius: 24, backgroundColor: colors.card, paddingLeft: space.lg, paddingRight: 6, paddingVertical: 6 },
+  input: { flex: 1, minHeight: 40, maxHeight: 140, paddingTop: 10, paddingBottom: 10, fontSize: 15, fontFamily: fonts.regular, color: colors.foreground, textAlignVertical: 'top' },
+  send: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  optRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: 4 },
+  opts: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
+  optsText: { flexShrink: 1, fontSize: 13, fontFamily: fonts.bold, color: colors.primary },
+  count: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  pips: { flexDirection: 'row', gap: 3 },
+  pip: { width: 10, height: 5, borderRadius: 3 },
+  sheetLabel: { fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1.6, color: colors.mutedForeground, marginTop: space.sm },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48, paddingVertical: space.sm, paddingHorizontal: 4, borderRadius: radius.md },
+  choiceText: { fontFamily: fonts.bold, fontSize: 14, color: colors.primary },
+  langs: { flexDirection: 'row', borderRadius: radius.full, backgroundColor: '#eee7dab3', padding: 3 },
+  lang: { flex: 1, minHeight: 40, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   langOn: { backgroundColor: colors.card },
-  langText: { fontSize: 12, fontFamily: fonts.bold, color: colors.mutedForeground },
-  send: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  countRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 4 },
-  pips: { flexDirection: 'row', gap: 4 },
-  pip: { width: 12, height: 6, borderRadius: 3 },
+  langText: { fontSize: 14, fontFamily: fonts.bold, color: colors.mutedForeground },
   convTag: { fontSize: 11, color: colors.mutedForeground },
   rail: { gap: space.md },
   search: { height: 40, borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, paddingHorizontal: space.md, fontSize: 14, fontFamily: fonts.regular, color: colors.foreground, backgroundColor: colors.card },

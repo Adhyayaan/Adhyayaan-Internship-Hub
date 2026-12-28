@@ -1,4 +1,4 @@
-import { count, inArray, ne, sql } from "drizzle-orm";
+import { and, count, gt, inArray, ne, sql } from "drizzle-orm";
 import { db, enrollments, studyTeaching } from "@workspace/db";
 import { findCourse } from "./catalog";
 import { calculatePacing } from "./pacing";
@@ -11,10 +11,19 @@ const weekKey = (now: Date) => Math.floor(now.getTime() / WEEK_MS);
 
 /** Learning's weekly nudges: a course behind its pace, and a learner who may need their guide's support. */
 async function collectPacingNotifications(now: Date) {
-  const activeEnrollments = await db.select().from(enrollments)
-    .where(ne(enrollments.status, "completed"));
-  if (!activeEnrollments.length) return [];
+  // A thousand enrolments at a time (by id), so memory and the query's parameter list stay small as students grow.
+  const notifications = [];
+  for (let after = ""; ;) {
+    const batch = await db.select().from(enrollments)
+      .where(and(ne(enrollments.status, "completed"), gt(enrollments.id, after)))
+      .orderBy(enrollments.id).limit(1000);
+    if (!batch.length) return notifications;
+    notifications.push(...await pacingNotificationsFor(batch, now));
+    after = batch[batch.length - 1].id;
+  }
+}
 
+async function pacingNotificationsFor(activeEnrollments: (typeof enrollments.$inferSelect)[], now: Date) {
   const learnerIds = [...new Set(activeEnrollments.map((row) => row.userId))];
   const checks = await db.select({
     userId: studyTeaching.userId,

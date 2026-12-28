@@ -35,6 +35,9 @@ test("counts read like social apps", () => {
   assert.equal(formatCount(1250), "1.2K");
   assert.equal(formatCount(12_900), "12K");
   assert.equal(formatCount(1_500_000), "1.5M");
+  assert.equal(formatCount(20_000), "20K");
+  assert.equal(formatCount(520_000), "520K");
+  assert.equal(formatCount(10_000_000), "10M");
 });
 
 test("comment times read as just now, minutes, hours, days, weeks, then a date", () => {

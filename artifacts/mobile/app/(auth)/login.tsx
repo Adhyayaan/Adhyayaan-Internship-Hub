@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { Mail } from 'lucide-react-native';
 import { useLogin } from '@workspace/api-client-react';
 import { AuthButton, AuthField, AuthFrame, AuthLink, AuthSub, AuthTitle, ErrorNote, PasswordField } from '../../src/components/auth/AuthFrame';
 import { GoogleSignIn } from '../../src/components/auth/GoogleSignIn';
 import { useResetForSession } from '../../src/lib/auth';
-import { googleErrorText } from '../../src/lib/google-sign-in';
 import { errMsg } from '../../src/shared';
 
 // Port of Login in artifacts/adhyayaan/src/pages/auth.tsx. After sign-in the root Gate sends the
@@ -14,8 +13,7 @@ export default function Login() {
   const login = useLogin();
   const reset = useResetForSession();
   const [f, setF] = useState({ email: '', password: '' });
-  const { google } = useLocalSearchParams<{ google?: string }>();
-  const [err, setErr] = useState<string | null>(googleErrorText(google));
+  const [err, setErr] = useState<string | null>(null);
 
   const submit = async () => {
     setErr(null);

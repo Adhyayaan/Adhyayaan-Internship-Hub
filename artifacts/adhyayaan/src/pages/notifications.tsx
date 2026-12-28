@@ -112,9 +112,13 @@ export default function NotificationsPage() {
 
   const items = inbox.data?.items ?? [];
   const matches = (i: { readAt: string | null; type: string; href: string }) => view === 'all' || (view === 'unread' ? !i.readAt : notificationGroup(i) === view);
-  const sections = NOTIFICATION_GROUPS
-    .map((g) => ({ ...g, items: items.filter((i) => notificationGroup(i) === g.key && matches(i)) }))
-    .filter((g) => g.items.length);
+  // All is one list, newest first, with each item's group as a badge; the other views keep one section per group.
+  const flat = view === 'all';
+  const sections = flat
+    ? [{ key: 'updates' as NotificationGroup, label: 'All updates', hint: '', items: [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) }]
+    : NOTIFICATION_GROUPS
+      .map((g) => ({ ...g, items: items.filter((i) => notificationGroup(i) === g.key && matches(i)) }))
+      .filter((g) => g.items.length);
 
   return (
     <div className="mx-auto max-w-5xl space-y-7">
@@ -201,17 +205,18 @@ export default function NotificationsPage() {
               const unreadHere = section.items.filter((i) => !i.readAt).length;
               return (
                 <section key={section.key} aria-labelledby={`group-${section.key}`} className="space-y-3" data-testid={`group-${section.key}`}>
-                  <header className="flex items-center gap-3">
+                  {!flat && <header className="flex items-center gap-3">
                     <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${GROUP_TONE[section.key]}`}><Icon className="h-4 w-4" aria-hidden="true" /></span>
                     <div className="min-w-0 flex-1">
                       <h3 id={`group-${section.key}`} className="font-display text-lg font-bold leading-tight">{section.label}</h3>
                       <p className="text-xs text-muted-foreground">{section.hint}</p>
                     </div>
                     <span className="text-xs font-semibold text-muted-foreground tabular-nums">{unreadHere ? `${unreadHere} unread · ` : ''}{section.items.length}</span>
-                  </header>
+                  </header>}
             <ol className="space-y-2.5" aria-label={`${section.label} notifications`}>
             {section.items.map((item) => {
               const unread = !item.readAt;
+              const group = NOTIFICATION_GROUPS.find((g) => g.key === notificationGroup(item))!;
               const content = (
                 <span className="flex min-w-0 flex-1 gap-3 sm:gap-4">
                   <span className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${unread ? 'bg-accent/10 text-accent' : 'bg-muted text-muted-foreground'}`}>
@@ -220,6 +225,7 @@ export default function NotificationsPage() {
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-semibold leading-5 text-foreground">{item.title}</span>
+                      {flat && <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ backgroundColor: `${group.color}1f`, color: group.color }} data-testid={`badge-group-${item.id}`}>{group.label}</span>}
                       {unread && <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-bold text-accent">Unread</span>}
                     </span>
                     <span className="mt-1 block whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{item.body}</span>

@@ -17,7 +17,9 @@ import { ProjectMarkdown } from '@/components/app/project-markdown';
 import { CardSkeletons, Empty, ErrorPanel, PageHeader, SignInWall } from '@/components/app/bits';
 import { errMsg, useAuth, useTitle } from '@/lib/app';
 import { useToast } from '@/hooks/use-toast';
-import { useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
+import { Pager } from '@/components/superadmin/parts';
+import { pageCount } from '@/lib/paging';
 
 function fmtDate(value: string | Date | null | undefined) {
   if (!value) return 'No deadline';
@@ -355,9 +357,12 @@ function LearnerSubmission({
 export default function GuideProjectsPage() {
   useTitle('Guide projects');
   const { user, isLoading: authLoading } = useAuth();
-  const q = useListGuideProjects({
+  const [page, setPage] = useState(1);
+  const q = useListGuideProjects({ page }, {
     query: {
       enabled: !!user?.isGuide,
+      queryKey: getListGuideProjectsQueryKey({ page }),
+      placeholderData: keepPreviousData,
       refetchInterval: (query) => query.state.data?.assignments.some((assignment) =>
         assignment.targets.some((target) => target.latestSubmission?.evaluationStatus === 'pending')) ? 10_000 : false,
     },
@@ -382,15 +387,10 @@ export default function GuideProjectsPage() {
     () => (projects?.learners ?? []).filter((learner) => !courseId || learner.courseId === courseId),
     [projects?.learners, courseId],
   );
-  const totalSubmissions = projects?.assignments.reduce(
-    (count, assignment) => count + assignment.targets.filter((target) => !!target.latestSubmission).length,
-    0,
-  ) ?? 0;
-  const awaitingReview = projects?.assignments.reduce(
-    (count, assignment) => count + assignment.targets.filter((target) =>
-      target.latestSubmission?.evaluationStatus === 'ready' || target.latestSubmission?.evaluationStatus === 'failed').length,
-    0,
-  ) ?? 0;
+  // Counted by the server across every brief, not just this page.
+  const briefCount = projects?.total ?? 0;
+  const totalSubmissions = projects?.submissionCount ?? 0;
+  const awaitingReview = projects?.reviewCount ?? 0;
 
   const selectCourse = (nextCourse: string) => {
     setCourseId(nextCourse);
@@ -453,6 +453,7 @@ export default function GuideProjectsPage() {
         },
       });
       await queryClient.invalidateQueries({ queryKey: getListGuideProjectsQueryKey() });
+      setPage(1); // the new brief is the newest, on the first page
       setTitle('');
       setInstructions('');
       setRubric('');
@@ -483,7 +484,7 @@ export default function GuideProjectsPage() {
         <>
           <div className="grid gap-3 sm:grid-cols-3">
             {[
-              { label: 'Project briefs', value: projects?.assignments.length ?? 0, icon: ClipboardList },
+              { label: 'Project briefs', value: briefCount, icon: ClipboardList },
               { label: 'Submissions received', value: totalSubmissions, icon: FileText },
               { label: 'Reviews to check', value: awaitingReview, icon: Sparkles },
             ].map((stat) => (
@@ -612,7 +613,7 @@ export default function GuideProjectsPage() {
                 <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-accent">Submitted work and review</p>
                 <h2 className="mt-1 font-display text-2xl font-semibold text-primary">Your project briefs</h2>
               </div>
-              {projects?.assignments.length ? <span className="text-sm text-muted-foreground">{projects.assignments.length} brief{projects.assignments.length === 1 ? '' : 's'}</span> : null}
+              {briefCount ? <span className="text-sm text-muted-foreground">{briefCount} brief{briefCount === 1 ? '' : 's'}</span> : null}
             </div>
             {!projects?.assignments.length ? (
               <Empty title="No project briefs yet" body="Create a brief above. It will appear here with the selected learners and their submissions." />
@@ -642,6 +643,7 @@ export default function GuideProjectsPage() {
                     </div>
                   </article>
                 ))}
+                <Pager page={page} pages={pageCount(projects)} onPage={setPage} busy={q.isFetching} testid="guide-projects" />
               </div>
             )}
           </section>

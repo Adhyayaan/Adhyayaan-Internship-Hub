@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { AlertTriangle, ArrowRight, CheckCircle2, Clock, FolderOpen, Sparkles, TrendingUp, UserRound } from 'lucide-react-native';
 import {
-  getListLogsQueryKey, getListPracticeQueryKey, useGetDashboard, useListLogs, useListPractice, useListStudentProjectAssignments,
+  getGetLearningProfileQueryKey, getListLogsQueryKey, getListPracticeQueryKey, useGetDashboard, useGetLearningProfile, useListLogs, useListPractice, useListStudentProjectAssignments,
   type Dashboard as DashboardData, type Enrollment,
 } from '@workspace/api-client-react';
 import { PaceChart, PeriodHoursChart, PlanDonut } from '../../src/components/dashboard/charts';
@@ -11,8 +11,9 @@ import { ActivityHeatmap, AssignmentList, ConceptList, ModuleSchedule, Recommend
 import { BlockError, Delta, EmptyBlock, KpiCard, Panel, Segmented, Sparkline, TargetBar } from '../../src/components/dashboard/parts';
 import { CourseMatches, LearnedTodayBanner, ProfileNudge } from '../../src/components/dashboard/Prompts';
 import { StudyBookFeature, WelcomeBanner } from '../../src/components/dashboard/Welcome';
+import { TopBar } from '../../src/components/dashboard/TopBar';
 import {
-  activeDaysBetween, conceptAccuracy, cumulativeVsPace, daysBetween, formatHours, formatIndiaDate, hoursBetween, indiaToday, moduleRows, ordinal,
+  activeDaysBetween, conceptAccuracy, cumulativeVsPace, daysBetween, formatHours, formatIndiaDate, hoursBetween, indiaToday, moduleRows, ordinal, profileNextStep, profileOverallPercent,
   pctChange, periodBuckets, periodFor, planComposition, practiceMeanBetween, practiceTrend, progressOf, scoredAttempts, statusLabel, toDateKey,
   type LogPoint, type ModuleRow, type Period, type RangeKey, type ScoredAttempt,
 } from '../../src/shared';
@@ -41,28 +42,32 @@ export default function Today() {
   const e = d ? d.enrollments.find((x) => x.id === focus) ?? d.enrollments[0] : undefined;
   const period = periodFor(range, today, e ? toDateKey(e.pacing.startDate) : today);
   const rows = useMemo(() => (e ? moduleRows(e, today) : []), [e, today]);
+  const profile = useGetLearningProfile({ query: { queryKey: getGetLearningProfileQueryKey() } });
+  const sun = profile.data ? { percent: profileOverallPercent(profile.data), href: profileNextStep(profile.data)?.href ?? '/learning-profile' } : null;
+  const upNext = rows.find((r) => r.next);
 
   return (
-    <Screen onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
-      <Header d={d} e={e} rows={rows} loading={q.isLoading} today={today} range={range} onRange={setRange} onFocus={setFocus} />
+    <Screen onRefresh={() => { q.refetch(); profile.refetch(); }} refreshing={q.isRefetching}>
+      <Header d={d} e={e} rows={rows} loading={q.isLoading} today={today} range={range} onRange={setRange} onFocus={setFocus} sun={sun} />
       {q.isLoading ? <><Skeleton height={140} /><Skeleton height={300} /></>
         : q.error || !d ? <ErrorPanel error={q.error} onRetry={() => q.refetch()} />
           : <Body d={d} e={e} rows={rows} today={today} period={period} />}
+      {e ? <StudyBookFeature courseId={e.course.id} courseTitle={e.course.title} upNext={upNext ? `Module ${upNext.n} · ${upNext.title}` : undefined} /> : null}
     </Screen>
   );
 }
 
-function Header({ d, e, rows, loading, today, range, onRange, onFocus }: { d?: DashboardData; e?: Enrollment; rows: ModuleRow[]; loading: boolean; today: string; range: RangeKey; onRange: (r: RangeKey) => void; onFocus: (id: string) => void }) {
+function Header({ d, e, rows, loading, today, range, onRange, onFocus, sun }: { d?: DashboardData; e?: Enrollment; rows: ModuleRow[]; loading: boolean; today: string; range: RangeKey; onRange: (r: RangeKey) => void; onFocus: (id: string) => void; sun: { percent: number; href: string } | null }) {
   const firstName = d?.user?.name.trim().split(/\s+/)[0] || null;
   const target = e ? toDateKey(e.pacing.targetDate) : '';
   const daysLeft = target ? daysBetween(today, target) : null;
   const daysIn = e ? daysBetween(toDateKey(e.pacing.startDate), today) : null;
   const week = e && daysIn !== null ? Math.min(e.pacing.durationWeeks, Math.max(1, Math.floor(daysIn / 7) + 1)) : null;
-  const upNext = rows.find((r) => r.next);
   return (
     <View style={styles.gap}>
-      <WelcomeBanner firstName={firstName} week={week} weeks={e ? e.pacing.durationWeeks : null} daysLeft={e && e.pacing.status !== 'complete' ? daysLeft : null} />
-      {e ? <StudyBookFeature courseId={e.course.id} courseTitle={e.course.title} upNext={upNext ? `Module ${upNext.n} · ${upNext.title}` : undefined} /> : loading ? <Skeleton height={180} /> : null}
+      <TopBar />
+      <WelcomeBanner firstName={firstName} week={week} weeks={e ? e.pacing.durationWeeks : null} daysLeft={e && e.pacing.status !== 'complete' ? daysLeft : null} sun={sun} />
+      {!e && loading ? <Skeleton height={180} /> : null}
       {e ? (
         <T variant="small">
           <T variant="small" style={styles.pathwayTitle}>{e.course.title}</T> · {e.hours}-hour pathway · {statusLabel(e.status)}{target ? ` · Target ${formatIndiaDate(target, true)}` : ''}
@@ -199,8 +204,12 @@ function Kpis({ e, logs, logsState, scored, practiceLoading, today, period }: {
       context={hoursLeft === 0 ? 'All required hours logged' : perWeek ? `Need ${perWeek} h/wk to finish` : `${formatHours(hoursLeft)} h still to log`}
       visual={cumulative.length >= 2 ? <Sparkline values={cumulative} label={`Cumulative hours logged since the start: now ${formatHours(e.loggedHours)} of ${e.hours}`} /> : <TargetBar value={p.hourPct} label={`${formatHours(e.loggedHours)} of ${e.hours} hours logged`} />} />,
     <KpiCard key="schedule" label="Study schedule"
-      value={<View style={styles.paceValue}><PaceIcon size={20} color={paceColor} /><T style={[styles.kpiBig, { color: paceColor }]}>{paceDays === null ? (pace.status === 'complete' ? 'Done' : 'On track') : String(paceDays)}</T></View>}
-      unit={paceDays === null ? undefined : `${paceDays === 1 ? 'day' : 'days'} ${pace.status === 'behind' ? 'behind' : 'ahead'}`}
+      value={<View style={styles.paceValue}>
+        <PaceIcon size={20} color={paceColor} style={styles.paceIcon} />
+        <T style={[styles.kpiBig, { color: paceColor }]}>{paceDays === null ? (pace.status === 'complete' ? 'Done' : 'On track') : String(paceDays)}</T>
+        {/* In this row, not KpiCard's unit: a View has no text baseline, so the unit would float to the top. */}
+        {paceDays === null ? null : <T variant="small" style={styles.paceUnit}>{`${paceDays === 1 ? 'day' : 'days'} ${pace.status === 'behind' ? 'behind' : 'ahead'}`}</T>}
+      </View>}
       context={pace.cohortPercentile !== null ? `${ordinal(pace.cohortPercentile)} percentile in start-day group` : `${formatHours(pace.completedHours)} h of modules done vs ${formatHours(pace.expectedHours)} h planned`} />,
     <KpiCard key="period-hours" label="Hours logged" value={waiting(formatHours(hoursNow))} unit={logsReady ? 'h' : undefined}
       delta={logsReady ? <PeriodDelta current={hoursNow} previous={hoursPrev} unit="hours" /> : undefined}
@@ -274,7 +283,9 @@ const styles = StyleSheet.create({
   kpiGrid: { gap: space.md },
   kpiRow: { flexDirection: 'row', gap: space.md },
   kpiBig: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 32 },
-  paceValue: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  paceValue: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: 6 },
+  paceIcon: { alignSelf: 'center' },
+  paceUnit: { fontFamily: fonts.bold, paddingBottom: 4 },
   nextHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   nextTitle: { marginTop: 6, fontFamily: fonts.bold, fontSize: 16, lineHeight: 22, color: colors.primary },
   dl: { flexDirection: 'row', gap: space.sm, marginTop: space.md, paddingVertical: 10, borderTopWidth: 1, borderBottomWidth: 1, borderColor: 'rgba(224,217,204,0.7)' },

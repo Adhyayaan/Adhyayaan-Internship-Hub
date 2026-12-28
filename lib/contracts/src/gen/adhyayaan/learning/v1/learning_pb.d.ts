@@ -181,6 +181,13 @@ export declare type ListEnrollmentsRequest = Message<"adhyayaan.learning.v1.List
    * @generated from field: repeated string enrollment_ids = 6;
    */
   enrollmentIds: string[];
+
+  /**
+   * At most this many, oldest first; 0 means all (refused when more than the server's maximum match).
+   *
+   * @generated from field: uint32 limit = 7;
+   */
+  limit: number;
 };
 
 /**

@@ -10,6 +10,22 @@ import type { ProjectCourseOption } from './projectCourseOption';
 import type { ProjectLearnerOption } from './projectLearnerOption';
 
 export interface GuideProjectsDashboard {
+  /** @minimum 1 */
+  page?: number;
+  /** @minimum 1 */
+  pageSize?: number;
+  /** @minimum 0 */
+  total?: number;
+  /**
+     * With page: learners' projects with a submission, across all of the guide's projects.
+     * @minimum 0
+     */
+  submissionCount?: number;
+  /**
+     * With page: latest submissions whose AI review is ready or failed, across all projects.
+     * @minimum 0
+     */
+  reviewCount?: number;
   courses: ProjectCourseOption[];
   learners: ProjectLearnerOption[];
   assignments: GuideProjectAssignment[];

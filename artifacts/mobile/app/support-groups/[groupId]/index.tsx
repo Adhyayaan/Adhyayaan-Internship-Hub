@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { AppState, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -220,7 +221,7 @@ export default function GroupChat() {
 
   return (
     <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
-      <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={s.flex} behavior="padding">
         <View style={s.header}>
           <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace('/support-groups' as Href)} accessibilityRole="button" accessibilityLabel="All groups" style={s.iconBtn}><ArrowLeft size={22} color={colors.mutedForeground} /></Pressable>
           <Pressable onPress={openInfo} accessibilityRole="button" accessibilityLabel={`Open group info for ${group.name}`} style={[s.row, s.flex]}>
@@ -251,7 +252,8 @@ export default function GroupChat() {
         ) : null}
         {actionError ? <T style={s.actionError} accessibilityLiveRegion="polite">{actionError}</T> : null}
         <View style={s.flex}>
-          <ScrollView ref={scroller} style={s.wall} contentContainerStyle={s.list} keyboardShouldPersistTaps="handled" scrollEventThrottle={64}
+          {/* When the keyboard opens the list gets shorter: keep the message being edited, or the newest one, in view. */}
+          <ScrollView ref={scroller} onLayout={() => { const y = editingId ? offsets.current.get(editingId) : undefined; if (y !== undefined) scroller.current?.scrollTo({ y: Math.max(0, y - space.md), animated: false }); else if (atBottom.current) scroller.current?.scrollToEnd({ animated: false }); }} style={s.wall} contentContainerStyle={s.list} keyboardShouldPersistTaps="handled" scrollEventThrottle={64}
             onScroll={(e) => {
               const { contentOffset: o, contentSize: c, layoutMeasurement: l } = e.nativeEvent;
               atBottom.current = c.height - o.y - l.height < 96;
@@ -287,7 +289,7 @@ export default function GroupChat() {
             </Pressable>
           ) : null}
         </View>
-        <GroupComposer group={group} afterSend={cacheIncoming} replyingTo={replyingTo} onClearReply={() => setReplyingTo(null)} />
+        <GroupComposer group={group} canGuide={!!user?.isGuide && group.canManageMembers} afterSend={cacheIncoming} replyingTo={replyingTo} onClearReply={() => setReplyingTo(null)} />
       </KeyboardAvoidingView>
       <MessageActions open={!!acting} onClose={() => setActing(null)}
         canEdit={!!acting && acting.senderId === user.id && acting.kind === 'text'}

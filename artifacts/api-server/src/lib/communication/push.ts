@@ -39,10 +39,17 @@ export async function pushNotifications(notices: (PushNotice & { recipientId: st
   const account = readServiceAccount(process.env.FCM_SERVICE_ACCOUNT);
   if (!account || externalSideEffectsOff() || !notices.length) return;
   try {
-    const devices = await db.select({ token: pushDevices.token, userId: pushDevices.userId }).from(pushDevices)
-      .where(inArray(pushDevices.userId, [...new Set(notices.map((n) => n.recipientId))]));
+    // A thousand people per query: an announcement to everyone must stay under Postgres's parameter limit.
+    const recipients = [...new Set(notices.map((n) => n.recipientId))];
+    const devices = [];
+    for (let i = 0; i < recipients.length; i += 1000) {
+      devices.push(...await db.select({ token: pushDevices.token, userId: pushDevices.userId }).from(pushDevices)
+        .where(inArray(pushDevices.userId, recipients.slice(i, i + 1000))));
+    }
     if (!devices.length) return;
-    const jobs = notices.flatMap((n) => devices.filter((d) => d.userId === n.recipientId).map((d) => ({ token: d.token, notice: n })));
+    const byUser = new Map<string, typeof devices>();
+    for (const d of devices) byUser.set(d.userId, [...(byUser.get(d.userId) ?? []), d]);
+    const jobs = notices.flatMap((n) => (byUser.get(n.recipientId) ?? []).map((d) => ({ token: d.token, notice: n })));
     const bearer = await accessToken(account);
     const dead: string[] = [];
     const url = `https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`;
@@ -65,7 +72,7 @@ export async function pushNotifications(notices: (PushNotice & { recipientId: st
         }
       }));
     }
-    if (dead.length) await db.delete(pushDevices).where(inArray(pushDevices.token, dead));
+    for (let i = 0; i < dead.length; i += 1000) await db.delete(pushDevices).where(inArray(pushDevices.token, dead.slice(i, i + 1000)));
   } catch (error) {
     logger.warn({ err: error instanceof Error ? error.message : String(error), count: notices.length }, "Could not push notifications");
   }

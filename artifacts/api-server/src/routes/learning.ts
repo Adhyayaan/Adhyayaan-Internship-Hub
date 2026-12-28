@@ -3,17 +3,17 @@ import { randomUUID } from "node:crypto";
 import { db, enrollmentPortfolioFiles, enrollments, learningLearnerDirectory, workLogs } from "@workspace/db";
 import { publishEnrollmentChange } from "../lib/learning-events";
 import { emitEvent } from "../lib/events";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   GetCourseParams, GetCourseResponse, ListCoursesResponse, GetDashboardResponse,
   EnrollBody, EnrollResponse, ListEnrollmentsResponse, UpdateEnrollmentParams, UpdateEnrollmentBody, UpdateEnrollmentResponse,
-  ListLogsResponse, CreateLogBody, CreateLogResponse, DeleteLogParams,
+  ListLogsResponse, ListLogsPageQueryParams, ListLogsPageResponse, CreateLogBody, CreateLogResponse, DeleteLogParams,
   RequestPortfolioUploadParams, RequestPortfolioUploadBody, RequestPortfolioUploadResponse, DownloadPortfolioFileParams,
 } from "@workspace/api-zod";
 import { courses, findCourse } from "../lib/catalog";
 import { requireLearner, requireStudent, publicUser } from "../lib/auth";
 import { assignNextGuide, lockGuideAssignmentPool } from "../lib/guide-assignment";
-import { userEnrollments, userLogs, userLogsWithNotes, enrollmentViewWithPacing } from "../lib/learning";
+import { notesForLogs, userEnrollments, userLogs, userLogsWithNotes, enrollmentViewWithPacing } from "../lib/learning";
 import { pathwayModuleWeights } from "../lib/pacing";
 import { requestNotification, requestNotifications } from "../lib/notify";
 import {
@@ -259,6 +259,20 @@ router.get("/projects/portfolio-files/:fileId", requireLearner, async (req, res)
 router.get("/logs", requireStudent, async (req, res): Promise<void> => {
   res.set("Cache-Control", "private, no-store");
   res.json(ListLogsResponse.parse(await userLogsWithNotes(req.learner!.id)));
+});
+const LOG_PAGE = 20;
+router.get("/logs/page", requireStudent, async (req, res): Promise<void> => {
+  const query = ListLogsPageQueryParams.safeParse(req.query);
+  if (!query.success) { res.status(400).json({ error: "Check the page number." }); return; }
+  const page = query.data.page ?? 1;
+  const mine = and(eq(workLogs.userId, req.learner!.id), query.data.enrollmentId ? eq(workLogs.enrollmentId, query.data.enrollmentId) : undefined);
+  const [[counted], rows] = await Promise.all([
+    db.select({ total: count() }).from(workLogs).where(mine),
+    db.select().from(workLogs).where(mine).orderBy(desc(workLogs.date), desc(workLogs.id)).limit(LOG_PAGE).offset((page - 1) * LOG_PAGE),
+  ]);
+  const notes = await notesForLogs(rows.map((log) => log.id));
+  res.set("Cache-Control", "private, no-store");
+  res.json(ListLogsPageResponse.parse({ page, pageSize: LOG_PAGE, total: counted?.total ?? 0, logs: rows.map((log) => ({ ...log, notes: notes.get(log.id) ?? [] })) }));
 });
 router.post("/logs", requireStudent, async (req, res): Promise<void> => {
   const parsed = CreateLogBody.safeParse(req.body);

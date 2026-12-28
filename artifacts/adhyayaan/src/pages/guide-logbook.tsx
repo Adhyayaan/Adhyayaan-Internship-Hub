@@ -1,33 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { keepPreviousData } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import { ArrowLeft, Clock3, FileText, MessageSquareText, Search, X } from 'lucide-react';
 import {
-  getGetGuideDashboardQueryKey,
-  type GetGuideDashboardParams,
-  type WorkLogNote,
-  useGetGuideDashboard,
+  getListGuideLogbookQueryKey,
+  type ListGuideLogbookParams,
+  useListGuideLogbook,
 } from '@workspace/api-client-react';
 import { GuideNoteThread } from '@/components/logbook/entry-notes';
+import { Pager } from '@/components/superadmin/parts';
 import { Button } from '@/components/ui/button';
 import { EmptyPanel, ErrorPanel, PageSkeleton } from '@/components/assessment/parts';
 import { errMsg, formatHours, formatIndiaDate, useAuth, useTitle } from '@/lib/app';
-
-type LogbookRow = {
-  id: string;
-  date: string;
-  hours: number;
-  activity: string;
-  learning: string;
-  notes: WorkLogNote[];
-  learnerId: string;
-  learnerName: string;
-  email: string;
-  college: string;
-  discipline: string;
-  enrollmentId: string;
-  courseId: string;
-  courseTitle: string;
-};
+import { pageCount } from '@/lib/paging';
 
 function Summary({ label, value, note }: { label: string; value: string; note: string }) {
   return <article className="min-w-0 rounded-2xl border border-border bg-card px-4 py-3.5 sm:px-5">
@@ -40,45 +25,30 @@ function Summary({ label, value, note }: { label: string; value: string; note: s
 export default function GuideLogbookPage() {
   useTitle('Learner logbooks');
   const { user, isLoading: authLoading } = useAuth();
-  const params: GetGuideDashboardParams = {};
-  const query = useGetGuideDashboard(params, {
+  const [searchDraft, setSearchDraft] = useState('');
+  const [search, setSearch] = useState('');
+  const [courseId, setCourseId] = useState('');
+  const [page, setPage] = useState(1);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { setSearch(searchDraft.trim().slice(0, 120)); setPage(1); }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchDraft]);
+  const params: ListGuideLogbookParams = { page, ...(courseId ? { courseId } : {}), ...(search ? { search } : {}) };
+  const query = useListGuideLogbook(params, {
     query: {
       enabled: !!user?.isGuide,
-      queryKey: [...getGetGuideDashboardQueryKey(params), user?.id ?? 'anonymous'],
+      queryKey: [...getListGuideLogbookQueryKey(params), user?.id ?? 'anonymous'],
+      placeholderData: keepPreviousData,
       refetchOnMount: 'always',
     },
   });
-  const [search, setSearch] = useState('');
-  const [courseId, setCourseId] = useState('');
 
-  const learners = query.data?.learners ?? [];
-  const entries = useMemo<LogbookRow[]>(() => learners.flatMap((learner) =>
-    learner.courses.flatMap((course) => course.practicalLogs.map((entry) => ({
-      ...entry,
-      learnerId: learner.id,
-      learnerName: learner.name,
-      email: learner.email,
-      college: learner.college,
-      discipline: learner.discipline,
-      enrollmentId: course.enrollmentId,
-      courseId: course.courseId,
-      courseTitle: course.courseTitle,
-    }))),
-  ).sort((a, b) => b.date.localeCompare(a.date) || a.learnerName.localeCompare(b.learnerName)), [learners]);
-
-  const visibleEntries = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase();
-    return entries.filter((entry) => {
-      const matchesCourse = !courseId || entry.courseId === courseId;
-      const matchesSearch = !term || [
-        entry.learnerName, entry.email, entry.college, entry.discipline,
-        entry.courseTitle, entry.activity, entry.learning, ...entry.notes.map((note) => note.body),
-      ].some((value) => value.toLocaleLowerCase().includes(term));
-      return matchesCourse && matchesSearch;
-    });
-  }, [courseId, entries, search]);
-  const totalHours = visibleEntries.reduce((sum, entry) => sum + entry.hours, 0);
-  const learnerCount = new Set(visibleEntries.map((entry) => entry.learnerId)).size;
+  const visibleEntries = query.data?.entries ?? [];
+  const total = query.data?.total ?? 0;
+  const totalHours = query.data?.totalHours ?? 0;
+  const learnerCount = query.data?.learnerCount ?? 0;
+  const filtered = !!(search || courseId);
+  const clearFilters = () => { setSearchDraft(''); setSearch(''); setCourseId(''); setPage(1); };
 
   if (authLoading) return <main className="mx-auto max-w-6xl p-4 sm:p-8"><PageSkeleton /></main>;
   if (!user) return <main className="mx-auto max-w-4xl p-4 sm:p-8"><EmptyPanel title="Sign in to view learner logbooks" icon={<FileText className="h-6 w-6" />}><p>Only guides can review practical-hour entries from their assigned learners.</p><Button asChild variant="outline" className="mt-4"><Link href="/login">Sign in</Link></Button></EmptyPanel></main>;
@@ -95,20 +65,20 @@ export default function GuideLogbookPage() {
       </div>
       <div className="grid grid-cols-2 divide-x divide-y divide-border sm:grid-cols-3 sm:divide-y-0">
         <Summary label="Assigned learners" value={String(learnerCount)} note="with entries in this view" />
-        <Summary label="Log entries" value={String(visibleEntries.length)} note="matching the filters" />
-        <div className="col-span-2 sm:col-span-1"><Summary label="Hours recorded" value={formatHours(totalHours)} note="sum of visible entries" /></div>
+        <Summary label="Log entries" value={String(total)} note="matching the filters" />
+        <div className="col-span-2 sm:col-span-1"><Summary label="Hours recorded" value={formatHours(totalHours)} note="sum of matching entries" /></div>
       </div>
     </header>
 
     <section aria-label="Filter learner logbooks" className="grid min-w-0 gap-3 rounded-2xl border border-border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_minmax(13rem,18rem)] sm:p-4">
       <label className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl border border-input bg-background px-3 focus-within:ring-2 focus-within:ring-ring">
         <Search className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="sr-only">Search logbook entries</span>
-        <input value={search} onChange={(event) => setSearch(event.target.value)} type="search" placeholder="Search learner, course or entry text" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" data-testid="input-guide-logbook-search" />
-        {search && <button type="button" onClick={() => setSearch('')} aria-label="Clear logbook search" className="grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-secondary" data-testid="button-clear-guide-logbook-search"><X className="h-4 w-4" /></button>}
+        <input value={searchDraft} onChange={(event) => setSearchDraft(event.target.value)} type="search" maxLength={120} placeholder="Search learner, college or entry text" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" data-testid="input-guide-logbook-search" />
+        {searchDraft && <button type="button" onClick={() => setSearchDraft('')} aria-label="Clear logbook search" className="grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-secondary" data-testid="button-clear-guide-logbook-search"><X className="h-4 w-4" /></button>}
       </label>
       <label className="min-w-0">
         <span className="sr-only">Filter logbook entries by course</span>
-        <select value={courseId} onChange={(event) => setCourseId(event.target.value)} className="min-h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="select-guide-logbook-course">
+        <select value={courseId} onChange={(event) => { setCourseId(event.target.value); setPage(1); }} className="min-h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="select-guide-logbook-course">
           <option value="">All assigned courses</option>
           {(query.data?.supportedCourses ?? []).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
         </select>
@@ -117,9 +87,9 @@ export default function GuideLogbookPage() {
 
     {query.isLoading ? <div className="space-y-3" aria-label="Loading learner logbooks" aria-busy="true">{[0, 1, 2].map((item) => <div key={item} className="h-28 animate-pulse rounded-2xl bg-card" />)}</div>
       : query.isError ? <ErrorPanel title="Learner logbooks did not load" message={errMsg(query.error)} onRetry={() => void query.refetch()} />
-        : visibleEntries.length === 0 ? <EmptyPanel title={entries.length ? 'No entries match these filters' : 'No logbook entries yet'} icon={<Clock3 className="h-6 w-6" />}><p>{entries.length ? 'Try a different learner name, course or search term.' : 'Practical-hour entries from learners assigned to you will appear here.'}</p>{(search || courseId) && <Button type="button" variant="outline" className="mt-4" onClick={() => { setSearch(''); setCourseId(''); }} data-testid="button-clear-guide-logbook-filters">Clear filters</Button>}</EmptyPanel>
+        : visibleEntries.length === 0 ? <EmptyPanel title={filtered ? 'No entries match these filters' : 'No logbook entries yet'} icon={<Clock3 className="h-6 w-6" />}><p>{filtered ? 'Try a different learner name, course or search term.' : 'Practical-hour entries from learners assigned to you will appear here.'}</p>{filtered && <Button type="button" variant="outline" className="mt-4" onClick={clearFilters} data-testid="button-clear-guide-logbook-filters">Clear filters</Button>}</EmptyPanel>
           : <section aria-label="Assigned learners' practical-hour entries" className="space-y-3">
-            <p className="px-1 text-xs text-muted-foreground" aria-live="polite">Showing {visibleEntries.length} {visibleEntries.length === 1 ? 'entry' : 'entries'} for {learnerCount} {learnerCount === 1 ? 'learner' : 'learners'}</p>
+            <p className="px-1 text-xs text-muted-foreground" aria-live="polite">{total} {total === 1 ? 'entry' : 'entries'} for {learnerCount} {learnerCount === 1 ? 'learner' : 'learners'}, newest first</p>
             <ol className="space-y-3">
               {visibleEntries.map((entry) => <li key={entry.id} className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-sm" data-testid={`card-guide-logbook-entry-${entry.id}`}>
                 <details className="group">
@@ -143,6 +113,7 @@ export default function GuideLogbookPage() {
                 </details>
               </li>)}
             </ol>
+            <Pager page={page} pages={pageCount(query.data)} onPage={(next) => { setPage(next); window.scrollTo({ top: 0 }); }} busy={query.isFetching} testid="guide-logbook" />
           </section>}
   </main>;
 }

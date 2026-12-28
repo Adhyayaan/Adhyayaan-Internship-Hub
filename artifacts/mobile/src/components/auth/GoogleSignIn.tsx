@@ -1,23 +1,30 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { getGetAuthProvidersQueryKey, useGetAuthProviders } from '@workspace/api-client-react';
-import { startGoogleSignIn } from '../../lib/google-sign-in';
-import { errMsg } from '../../shared';
+import { useResetForSession } from '../../lib/auth';
+import { googleErrorText, googleSignIn } from '../../lib/google-sign-in';
 import { colors, fonts } from '../../theme';
 import { Button } from '../../ui/Button';
 import { T } from '../../ui/Text';
 import { GoogleMark } from './GoogleMark';
 
-/** "Continue with Google". Hidden when the server has no Google client. Opens the system browser; the return link finishes sign-in. */
+/** "Continue with Google" with the phone's account picker. Hidden when the server has no Google client. */
 export function GoogleSignIn({ label, onError }: { label: string; onError: (message: string) => void }) {
   const providers = useGetAuthProviders({ query: { queryKey: getGetAuthProvidersQueryKey(), staleTime: 5 * 60_000 } });
+  const reset = useResetForSession();
   const [busy, setBusy] = useState(false);
-  if (!providers.data?.google) return null;
+  const clientId = providers.data?.googleClientId;
+  if (!providers.data?.google || !clientId) return null;
   const start = async () => {
     setBusy(true);
-    try { await startGoogleSignIn(); }
-    catch (e) { onError(errMsg(e)); }
-    finally { setBusy(false); }
+    try {
+      const session = await googleSignIn(clientId);
+      // The root gate then sends the person on, as after a password sign-in.
+      if (session) await reset(session);
+    } catch (e) {
+      const message = googleErrorText(e);
+      if (message) onError(message);
+    } finally { setBusy(false); }
   };
   return (
     <View style={styles.wrap}>

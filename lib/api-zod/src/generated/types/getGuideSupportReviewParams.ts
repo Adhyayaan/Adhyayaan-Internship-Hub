@@ -8,4 +8,14 @@
 
 export type GetGuideSupportReviewParams = {
 courseId?: string;
+/**
+ * With page: 20 per page, and page, pageSize and total in the response. Without: everything (older app versions).
+ * @minimum 1
+ * @maximum 10000
+ */
+page?: number;
+/**
+ * @maxLength 120
+ */
+search?: string;
 };

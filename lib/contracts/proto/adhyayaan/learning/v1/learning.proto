@@ -62,6 +62,8 @@ message ListEnrollmentsRequest {
   bool unassigned_only = 4;
   bool active_only = 5;
   repeated string enrollment_ids = 6;
+  // At most this many, oldest first; 0 means all (refused when more than the server's maximum match).
+  uint32 limit = 7;
 }
 
 message ListEnrollmentsResponse {

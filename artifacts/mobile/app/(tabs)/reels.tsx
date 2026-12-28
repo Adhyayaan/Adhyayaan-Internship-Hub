@@ -5,15 +5,15 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useVideoPlayer } from 'expo-video';
 import { Bookmark, CircleCheck } from 'lucide-react-native';
 import { getGetReelQueryKey, getListReelsQueryKey, getReel, listReels, useGetReelsLearnedToday, type Reel } from '@workspace/api-client-react';
-import { Screen } from '../src/ui/Screen';
-import { T } from '../src/ui/Text';
-import { Button } from '../src/ui/Button';
-import { BackLink, Empty, ErrorPanel, Skeleton } from '../src/ui/bits';
-import { FilterSelect } from '../src/components/explore/Filters';
-import { ReelItem, reelSource } from '../src/components/reels/ReelItem';
-import { useAuth } from '../src/lib/auth';
-import { REEL_LANGUAGES, type ReelLanguageFilter, type ReelSpeed } from '../src/shared';
-import { colors, fonts, space } from '../src/theme';
+import { Screen } from '../../src/ui/Screen';
+import { T } from '../../src/ui/Text';
+import { Button } from '../../src/ui/Button';
+import { BackLink, Empty, ErrorPanel, Skeleton } from '../../src/ui/bits';
+import { FilterSelect } from '../../src/components/explore/Filters';
+import { ReelItem, reelSource } from '../../src/components/reels/ReelItem';
+import { useAuth } from '../../src/lib/auth';
+import { REEL_LANGUAGES, type ReelLanguageFilter, type ReelSpeed } from '../../src/shared';
+import { colors, fonts, space } from '../../src/theme';
 
 // Port of pages/reels.tsx: a vertical feed, one reel per screen; the reel mostly on screen plays, the others show their poster.
 
@@ -25,7 +25,7 @@ export default function ReelsScreen() {
   const [language, setLanguage] = useState<ReelLanguageFilter>('all');
   const [savedOnly, setSavedOnly] = useState(false);
   const [active, setActive] = useState(0);
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(false); // the app plays sound; the web starts muted
   const [speed, setSpeed] = useState<ReelSpeed>(1);
   const [height, setHeight] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -62,7 +62,7 @@ export default function ReelsScreen() {
   const first = language === 'all' && !savedOnly && shared.data ? shared.data : null;
   const reels = first ? [first, ...feedReels.filter((r) => r.id !== first.id)] : feedReels;
 
-  const player = useVideoPlayer(null, (p) => { p.loop = true; p.muted = true; p.timeUpdateEventInterval = 0.25; });
+  const player = useVideoPlayer(null, (p) => { p.loop = true; p.muted = false; p.timeUpdateEventInterval = 0.25; });
   useEffect(() => { player.muted = muted; }, [player, muted]);
   useEffect(() => { player.playbackRate = speed; }, [player, speed]);
   // The shared player loads whichever reel is on screen; the previous one's stream is released.
@@ -92,13 +92,12 @@ export default function ReelsScreen() {
   const toggleSaved = () => { setSavedOnly((on) => !on); restart(); };
 
   if (authLoading) return <Screen><Skeleton height={520} /></Screen>;
-  if (!user) return <Screen><BackLink label="Back" fallback="/more" /><Empty title="Sign in to watch Reels" body="Short learning videos for students." /></Screen>;
-  if (!canWatch) return <Screen><BackLink label="Back" fallback="/more" /><Empty title="Reels are for students" body="Short learning videos appear here for students on their own accounts." /></Screen>;
+  if (!user) return <Screen><BackLink label="Back" fallback="/" /><Empty title="Sign in to watch Reels" body="Short learning videos for students." /></Screen>;
+  if (!canWatch) return <Screen><BackLink label="Back" fallback="/" /><Empty title="Reels are for students" body="Short learning videos appear here for students on their own accounts." /></Screen>;
 
   return (
     <Screen scroll={false}>
       <View style={s.bar}>
-        <BackLink label="Back" fallback="/more" />
         <View style={s.tools}>
           {progress.data && progress.data.totalCount > 0 ? (
             <View style={s.count} accessibilityRole="text" accessibilityLabel={`${progress.data.watchedCount} of ${progress.data.totalCount} reels watched`}>

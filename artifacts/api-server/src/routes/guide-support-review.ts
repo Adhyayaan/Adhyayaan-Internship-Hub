@@ -9,6 +9,7 @@ import { supportReviewSignals } from "../lib/support-review";
 
 // Learning serves the guide's support review: pacing and study checks are its records.
 const router: IRouter = Router();
+const REVIEW_PAGE = 20;
 
 router.get("/guide/support-review", requireGuide, async (req, res): Promise<void> => {
   const parsed = GetGuideSupportReviewQueryParams.safeParse(req.query);
@@ -43,6 +44,7 @@ router.get("/guide/support-review", requireGuide, async (req, res): Promise<void
       supportedCourses,
       selectedCourseId: null,
       learners: [],
+      ...(parsed.data.page && { page: parsed.data.page, pageSize: REVIEW_PAGE, total: 0, reviewCount: 0 }),
     }));
     return;
   }
@@ -62,6 +64,7 @@ router.get("/guide/support-review", requireGuide, async (req, res): Promise<void
       supportedCourses,
       selectedCourseId,
       learners: [],
+      ...(parsed.data.page && { page: parsed.data.page, pageSize: REVIEW_PAGE, total: 0, reviewCount: 0 }),
     }));
     return;
   }
@@ -117,10 +120,15 @@ router.get("/guide/support-review", requireGuide, async (req, res): Promise<void
   });
 
   res.set("Cache-Control", "private, no-store");
+  // The order comes from computed pacing, so a page is cut after sorting (one guide's learners in one course).
+  const term = (parsed.data.search ?? "").trim().toLowerCase();
+  const matching = term ? learnersForReview.filter((row) => `${row.name} ${row.email}`.toLowerCase().includes(term)) : learnersForReview;
+  const page = parsed.data.page;
   res.json(GetGuideSupportReviewResponse.parse({
     supportedCourses,
     selectedCourseId: course.id,
-    learners: learnersForReview,
+    learners: page ? matching.slice((page - 1) * REVIEW_PAGE, page * REVIEW_PAGE) : matching,
+    ...(page && { page, pageSize: REVIEW_PAGE, total: matching.length, reviewCount: matching.filter((row) => row.needsSupportReview).length }),
   }));
 });
 

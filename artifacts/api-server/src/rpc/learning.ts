@@ -63,8 +63,9 @@ export const enrollmentRpc = defineRpc({
       if (request.unassignedOnly) filters.push(isNull(enrollments.guideId));
       if (!filters.length && !request.unassignedOnly) throw new ConnectError("Give at least one filter.", Code.InvalidArgument);
       if (request.activeOnly) filters.push(ne(enrollments.status, "completed"));
-      const rows = await db.select().from(enrollments).where(and(...filters)).orderBy(enrollments.createdAt).limit(MAX_LIST + 1);
-      if (rows.length > MAX_LIST) throw new ConnectError(`More than ${MAX_LIST} enrolments match; narrow the filter.`, Code.ResourceExhausted);
+      const limit = request.limit ? Math.min(request.limit, MAX_LIST) : 0;
+      const rows = await db.select().from(enrollments).where(and(...filters)).orderBy(enrollments.createdAt).limit(limit || MAX_LIST + 1);
+      if (!limit && rows.length > MAX_LIST) throw new ConnectError(`More than ${MAX_LIST} enrolments match; narrow the filter.`, Code.ResourceExhausted);
       return { enrollments: rows.map(enrollmentToWire) };
     },
   },

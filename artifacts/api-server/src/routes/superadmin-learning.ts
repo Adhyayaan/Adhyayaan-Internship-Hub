@@ -33,12 +33,11 @@ function moduleProgress(courseId: string, hours: number, completedModules: unkno
 }
 
 /** Active, older than the quiet window, and no logbook entry inside it. */
-function isQuiet(status: string, createdAt: Date, lastLogDate: string | null, today = new Date()) {
-  if (status === "completed") return false;
-  const cutoff = isoDay(new Date(today.getTime() - (QUIET_DAYS - 1) * DAY_MS));
-  if (createdAt.getTime() > today.getTime() - QUIET_DAYS * DAY_MS) return false;
-  return !lastLogDate || lastLogDate < cutoff;
-}
+const quietEnrollment = and(
+  activeEnrollment,
+  sql`${enrollments.createdAt} <= now() - make_interval(days => ${QUIET_DAYS})`,
+  sql`not exists (select 1 from ${workLogs} where ${workLogs.enrollmentId} = ${enrollments.id} and ${workLogs.date} > current_date - ${QUIET_DAYS}::int)`,
+);
 
 router.get("/superadmin/enrollments", async (req, res): Promise<void> => {
   const parsed = ListSuperadminEnrollmentsQueryParams.safeParse(req.query);
@@ -61,14 +60,10 @@ router.get("/superadmin/enrollments", async (req, res): Promise<void> => {
   const stateCondition = stateFilter === "active" ? activeEnrollment
     : stateFilter === "completed" ? eq(enrollments.status, "completed")
       : stateFilter === "unassigned" ? and(activeEnrollment, isNull(enrollments.guideId))
-        : stateFilter === "quiet" ? and(
-          activeEnrollment,
-          sql`${enrollments.createdAt} <= now() - make_interval(days => ${QUIET_DAYS})`,
-          sql`not exists (select 1 from ${workLogs} where ${workLogs.enrollmentId} = ${enrollments.id} and ${workLogs.date} > current_date - ${QUIET_DAYS})`,
-        )
+        : stateFilter === "quiet" ? quietEnrollment
           : undefined;
   const filters = and(eq(learners.role, "student"), live, term ? or(...searchFilters) : undefined, stateCondition);
-  const [total, studentsPage, summaryRows] = await Promise.all([
+  const [total, studentsPage, [totals], [logged], completionRows] = await Promise.all([
     db.select({ total: sql<number>`count(distinct ${learners.id})`.mapWith(Number) }).from(enrollments)
       .innerJoin(learners, eq(learners.id, enrollments.userId))
       .leftJoin(guideLearners, eq(guideLearners.id, enrollments.guideId))
@@ -86,20 +81,24 @@ router.get("/superadmin/enrollments", async (req, res): Promise<void> => {
       .orderBy(learners.name, learners.id)
       .limit(pageSize)
       .offset((page - 1) * pageSize),
+    // Platform-wide totals for the summary band, counted in SQL: independent of the search, filter and page.
     db.select({
-      id: enrollments.id,
-      userId: enrollments.userId,
-      courseId: enrollments.courseId,
-      hours: enrollments.hours,
-      completedModules: enrollments.completedModules,
-      status: enrollments.status,
-      guideId: enrollments.guideId,
-      createdAt: enrollments.createdAt,
-      loggedHours: sql<number>`coalesce((select sum(${workLogs.hours}) from ${workLogs} where ${workLogs.enrollmentId} = ${enrollments.id}), 0)`.mapWith(Number),
-      lastLogDate: sql<string | null>`(select max(${workLogs.date})::text from ${workLogs} where ${workLogs.enrollmentId} = ${enrollments.id})`,
-    }).from(enrollments)
+      studentCount: sql<number>`count(distinct ${enrollments.userId})`.mapWith(Number),
+      enrollmentCount: count(),
+      activeCount: sql<number>`count(*) filter (where ${activeEnrollment})`.mapWith(Number),
+      completedCount: sql<number>`count(*) filter (where ${enrollments.status} = 'completed')`.mapWith(Number),
+      unassignedCount: sql<number>`count(*) filter (where ${activeEnrollment} and ${enrollments.guideId} is null)`.mapWith(Number),
+      quietCount: sql<number>`count(*) filter (where ${quietEnrollment})`.mapWith(Number),
+    }).from(enrollments).innerJoin(learners, eq(learners.id, enrollments.userId)).where(and(eq(learners.role, "student"), live)),
+    db.select({ total: sum(workLogs.hours) }).from(workLogs)
+      .innerJoin(enrollments, eq(enrollments.id, workLogs.enrollmentId))
       .innerJoin(learners, eq(learners.id, enrollments.userId))
       .where(and(eq(learners.role, "student"), live)),
+    // Module completion needs the course plan, so it is averaged below from one row per distinct (course, plan, modules done, status).
+    db.select({
+      courseId: enrollments.courseId, hours: enrollments.hours, completedModules: enrollments.completedModules, status: enrollments.status, total: count(),
+    }).from(enrollments).innerJoin(learners, eq(learners.id, enrollments.userId)).where(and(eq(learners.role, "student"), live))
+      .groupBy(enrollments.courseId, enrollments.hours, enrollments.completedModules, enrollments.status),
   ]);
   const studentIds = studentsPage.map((student) => student.studentId);
   const rows = studentIds.length
@@ -145,30 +144,32 @@ router.get("/superadmin/enrollments", async (req, res): Promise<void> => {
     }),
   }));
 
-  // Platform-wide totals for the summary band: independent of the search, filter and page.
-  const today = new Date();
-  const share = (row: (typeof summaryRows)[number]) => {
+  const share = (row: (typeof completionRows)[number]) => {
     const progress = moduleProgress(row.courseId, row.hours, row.completedModules);
     return progress.total ? (progress.done / progress.total) * 100 : 0;
   };
-  const mean = (values: number[]) => values.length ? round1(values.reduce((a, b) => a + b, 0) / values.length) : 0;
-  const byCourse = new Map<string, (typeof summaryRows)>();
-  for (const row of summaryRows) byCourse.set(row.courseId, [...(byCourse.get(row.courseId) ?? []), row]);
+  const mean = (rows: typeof completionRows) => {
+    const n = rows.reduce((total, row) => total + row.total, 0);
+    return n ? round1(rows.reduce((total, row) => total + share(row) * row.total, 0) / n) : 0;
+  };
+  const byCourse = new Map<string, typeof completionRows>();
+  for (const row of completionRows) byCourse.set(row.courseId, [...(byCourse.get(row.courseId) ?? []), row]);
+  const countOf = (rows: typeof completionRows, completed: boolean) => rows.reduce((total, row) => total + ((row.status === "completed") === completed ? row.total : 0), 0);
   const summary = {
-    studentCount: new Set(summaryRows.map((row) => row.userId)).size,
-    enrollmentCount: summaryRows.length,
-    activeCount: summaryRows.filter((row) => row.status !== "completed").length,
-    completedCount: summaryRows.filter((row) => row.status === "completed").length,
-    unassignedCount: summaryRows.filter((row) => row.status !== "completed" && !row.guideId).length,
-    quietCount: summaryRows.filter((row) => isQuiet(row.status, row.createdAt, row.lastLogDate, today)).length,
-    averageModuleCompletion: mean(summaryRows.map(share)),
-    loggedHours: round1(summaryRows.reduce((total, row) => total + row.loggedHours, 0)),
+    studentCount: totals?.studentCount ?? 0,
+    enrollmentCount: totals?.enrollmentCount ?? 0,
+    activeCount: totals?.activeCount ?? 0,
+    completedCount: totals?.completedCount ?? 0,
+    unassignedCount: totals?.unassignedCount ?? 0,
+    quietCount: totals?.quietCount ?? 0,
+    averageModuleCompletion: mean(completionRows),
+    loggedHours: round1(Number(logged?.total ?? 0)),
     courses: [...byCourse.entries()].map(([courseId, list]) => ({
       courseId,
       title: moduleProgress(courseId, 60, []).title,
-      activeCount: list.filter((row) => row.status !== "completed").length,
-      completedCount: list.filter((row) => row.status === "completed").length,
-      averageModuleCompletion: mean(list.map(share)),
+      activeCount: countOf(list, false),
+      completedCount: countOf(list, true),
+      averageModuleCompletion: mean(list),
     })).sort((a, b) => (b.activeCount + b.completedCount) - (a.activeCount + a.completedCount) || a.title.localeCompare(b.title)),
   };
   res.json(ListSuperadminEnrollmentsResponse.parse({

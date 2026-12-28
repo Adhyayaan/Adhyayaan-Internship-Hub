@@ -26,7 +26,7 @@ export function formatCount(n: number): string {
   if (n < 1000) return String(Math.max(0, n));
   const [value, unit] = n < 1_000_000 ? [n / 1000, 'K'] : [n / 1_000_000, 'M'];
   const shown = value < 10 ? Math.floor(value * 10) / 10 : Math.floor(value);
-  return `${String(shown).replace(/.0$/, '')}${unit}`;
+  return `${String(shown).replace(/\.0$/, '')}${unit}`;
 }
 
 /** How long ago a comment was written: just now, 5m, 3h, 2d, 4w, then the date. */

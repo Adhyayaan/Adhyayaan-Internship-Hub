@@ -7,14 +7,14 @@ import {
 import {
   getGetGuideDashboardQueryKey, getGetGuideLearningReportQueryKey, getListGuideProjectsQueryKey, getListMentorshipThreadsQueryKey,
   useGetGuideDashboard, useGetGuideLearningReport, useListGuideProjects, useListMentorshipThreads,
-  type GuideCourseProgress,
 } from '@workspace/api-client-react';
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Button } from '@/components/ui/button';
 import { useAuth, errMsg, formatHours, useTitle } from '@/lib/app';
 import { EmptyPanel, ErrorPanel, PageSkeleton, ReportHeading, ReportView, SkeletonBlock } from '@/components/assessment/parts';
 import {
-  Avatar, CHART, ChartTip, DAY, Panel, PlanBar, ago, average, dayKey, daysBetween, fromKey, pct, shortDay, startOfToday, summarise,
+  Avatar, CHART, ChartTip, DAY, Panel, PlanBar, ago, average, courseHealth, dayKey, daysBetween, firstName, fromKey, greeting, pct, plural, shortDay, startOfToday, summarise,
+  type CourseHealth,
 } from '@/components/guide/insights';
 
 function AccessState({ title, message }: { title: string; message: string }) {
@@ -24,13 +24,6 @@ function AccessState({ title, message }: { title: string; message: string }) {
 /* ------------------------------------------------------------------ */
 /* Dashboard pieces                                                    */
 /* ------------------------------------------------------------------ */
-
-function greeting() {
-  const hour = new Date().getHours();
-  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-}
-const firstName = (name: string) => name.trim().split(/\s+/).find((part) => !/^(dr|prof|mr|mrs|ms)\.?$/i.test(part)) ?? name;
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function QuickLink({ href, icon, label, value, detail, testid }: { href: string; icon: ReactNode; label: string; value: ReactNode; detail: string; testid: string }) {
   return (
@@ -83,13 +76,6 @@ function FocusRow({ href, title, meta, aside, avatar, testid }: { href: string; 
 }
 
 const footLink = 'inline-flex min-h-9 items-center gap-1 text-xs font-bold text-[hsl(var(--ledger))] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-
-type CourseHealth = {
-  id: string; title: string; learners: number; pathways: number;
-  behind: number; steady: number; ahead: number;
-  completion: number; expected: number; logged: number; target: number;
-  practiceAverage: number | null; lessons: number; checks: number; secure: number;
-};
 
 function CourseHealthCard({ course }: { course: CourseHealth }) {
   const slices = [
@@ -156,7 +142,7 @@ export function GuideDashboardPage() {
   const enabled = !!user?.isGuide;
   // The same queries as Students overview, so moving between the two pages reuses the data.
   const q = useGetGuideDashboard(undefined, { query: { enabled, queryKey: getGetGuideDashboardQueryKey() } });
-  const projects = useListGuideProjects({ query: { enabled, queryKey: getListGuideProjectsQueryKey() } });
+  const projects = useListGuideProjects(undefined, { query: { enabled, queryKey: getListGuideProjectsQueryKey() } });
   const threadsQuery = useListMentorshipThreads({ query: { enabled, queryKey: getListMentorshipThreadsQueryKey() } });
   const dashboard = q.data;
   const threads = useMemo(() => threadsQuery.data ?? [], [threadsQuery.data]);
@@ -183,30 +169,7 @@ export function GuideDashboardPage() {
   const weekEntries = logs.filter((l) => daysBetween(fromKey(l.date), today) < 7);
   const weekLearners = new Set(weekEntries.map((l) => l.learner.id)).size;
 
-  const courses = useMemo<CourseHealth[]>(() => {
-    const groups = new Map<string, { title: string; learners: Set<string>; entries: GuideCourseProgress[] }>();
-    for (const learner of dashboard?.learners ?? []) for (const c of learner.courses) {
-      const g = groups.get(c.courseId) ?? { title: c.courseTitle, learners: new Set<string>(), entries: [] };
-      g.learners.add(learner.id); g.entries.push(c); groups.set(c.courseId, g);
-    }
-    return [...groups.entries()].map(([id, g]) => {
-      const practiced = g.entries.filter((e) => e.practiceAverage !== null);
-      return {
-        id, title: g.title, learners: g.learners.size, pathways: g.entries.length,
-        behind: g.entries.filter((e) => e.pacing.status === 'behind').length,
-        steady: g.entries.filter((e) => e.pacing.status === 'on_track' || e.pacing.status === 'complete').length,
-        ahead: g.entries.filter((e) => e.pacing.status === 'ahead').length,
-        completion: Math.round(average(g.entries.map((e) => e.pacing.completedPercent)) ?? 0),
-        expected: Math.round(average(g.entries.map((e) => e.pacing.expectedPercent)) ?? 0),
-        logged: g.entries.reduce((n, e) => n + e.loggedHours, 0),
-        target: g.entries.reduce((n, e) => n + e.hours, 0),
-        practiceAverage: average(practiced.map((e) => e.practiceAverage!)),
-        lessons: g.entries.reduce((n, e) => n + e.lessonsRead, 0),
-        checks: g.entries.reduce((n, e) => n + e.studyChecks, 0),
-        secure: g.entries.reduce((n, e) => n + e.secureChecks, 0),
-      };
-    }).sort((a, b) => b.learners - a.learners || a.title.localeCompare(b.title));
-  }, [dashboard]);
+  const courses = useMemo(() => courseHealth(dashboard?.learners ?? []), [dashboard]);
 
   if (authLoading) return <div className="mx-auto max-w-6xl space-y-4 p-4 sm:p-8"><PageSkeleton /></div>;
   if (!user) return <AccessState title="Sign in to view your learners" message="Guide accounts can view progress for learners assigned to them." />;

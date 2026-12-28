@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
-import { useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft, ArrowUpRight, Ban, CalendarDays, Check, CheckCheck, ChevronDown, ChevronRight, CircleAlert, Download, FileText,
   Image as ImageIcon, Info, Loader2, LockKeyhole, MessageCircle, Paperclip, Plus, Search, Send, ShieldCheck, Smile, UsersRound, Video, X,
@@ -26,6 +26,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { GroupInfoPanel, SharedSpaceNote, ThreadStatus } from '@/components/support/group-thread';
 import { useAuth, errMsg, useTitle } from '@/lib/app';
+import { pageCount } from '@/lib/paging';
+import { Pager } from '@/components/superadmin/parts';
 import { EmptyPanel, ErrorPanel, PageSkeleton } from '@/components/assessment/parts';
 import { MessageToolbar, ReactionPills } from '@/components/chat/message-controls';
 import { AudioNotePlayer, VoiceNoteRecorder } from '@/components/chat/voice-note';
@@ -78,7 +80,12 @@ export function GuideSupportPage() {
   useTitle('Course support');
   const { user, isLoading: authLoading } = useAuth();
   const [courseId, setCourseId] = useState('');
-  const [selected, setSelected] = useState<string[]>([]);
+  // Whole learner records, so choices made on other pages stay listed in the preview.
+  const [selected, setSelected] = useState<GuideSupportLearner[]>([]);
+  const selectedIds = selected.map((learner) => learner.enrollmentId);
+  const [page, setPage] = useState(1);
+  const [searchDraft, setSearchDraft] = useState('');
+  const [search, setSearch] = useState('');
   const [name, setName] = useState('');
   const [purpose, setPurpose] = useState('');
   const [formOpen, setFormOpen] = useState(false);
@@ -86,22 +93,33 @@ export function GuideSupportPage() {
   const [createError, setCreateError] = useState('');
   const [notice, setNotice] = useState('');
   const qc = useQueryClient();
-  const reviewParams = courseId ? { courseId } : {};
-  const query = useGetGuideSupportReview(reviewParams, { query: { enabled: !!user?.isGuide, queryKey: getGetGuideSupportReviewQueryKey(reviewParams) } });
+  useEffect(() => {
+    const timer = window.setTimeout(() => { setSearch(searchDraft.trim().slice(0, 120)); setPage(1); }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchDraft]);
+  const reviewParams = { page, ...(courseId ? { courseId } : {}), ...(search ? { search } : {}) };
+  const query = useGetGuideSupportReview(reviewParams, { query: { enabled: !!user?.isGuide, queryKey: getGetGuideSupportReviewQueryKey(reviewParams), placeholderData: keepPreviousData } });
   const groups = useListSupportGroups({ query: { enabled: !!user?.isGuide, queryKey: getListSupportGroupsQueryKey() } });
   const create = useCreateGuideSupportGroup();
   const review = query.data;
   useEffect(() => { if (review?.selectedCourseId && !courseId) setCourseId(review.selectedCourseId); }, [review?.selectedCourseId, courseId]);
-  const selectedMembers = useMemo(() => review?.learners.filter((learner) => selected.includes(learner.enrollmentId)) ?? [], [review?.learners, selected]);
+  const selectedMembers = selected;
+  const toggleLearner = (learner: GuideSupportLearner) => setSelected((prev) => prev.some((row) => row.enrollmentId === learner.enrollmentId)
+    ? prev.filter((row) => row.enrollmentId !== learner.enrollmentId) : prev.length < 20 ? [...prev, learner] : prev);
+  const pager = <Pager page={page} pages={pageCount(review)} onPage={setPage} busy={query.isFetching} testid="support-review" />;
+  const searchBox = <label className="relative block max-w-md"><span className="sr-only">Search learners in this course</span>
+    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+    <input type="search" value={searchDraft} maxLength={120} onChange={(e) => setSearchDraft(e.target.value)} placeholder="Search by name or email" className={`${inputClass} pl-9`} data-testid="input-support-review-search" />
+  </label>;
 
   async function createGroup(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setCreateError(''); setNotice('');
     if (!review?.selectedCourseId || selected.length < 2 || selected.length > 20) { setCreateError('Choose a course and 2 to 20 learners. You decide who to invite.'); return; }
     try {
       const selectedCourseId = review.selectedCourseId;
-      const variables: CreateGuideSupportGroupMutationVariables = { data: { courseId: selectedCourseId, name: name.trim(), purpose: purpose.trim(), enrollmentIds: selected } };
+      const variables: CreateGuideSupportGroupMutationVariables = { data: { courseId: selectedCourseId, name: name.trim(), purpose: purpose.trim(), enrollmentIds: selectedIds } };
       const group = await create.mutateAsync(variables);
-      await Promise.all([qc.invalidateQueries({ queryKey: getListSupportGroupsQueryKey() }), qc.invalidateQueries({ queryKey: getGetGuideSupportReviewQueryKey({ courseId: selectedCourseId }) })]);
+      await Promise.all([qc.invalidateQueries({ queryKey: getListSupportGroupsQueryKey() }), qc.invalidateQueries({ queryKey: [getGetGuideSupportReviewQueryKey()[0]] })]);
       setSelected([]); setName(''); setPurpose(''); setFormOpen(false); setNotice(`“${group.name}” is ready. The selected learners were invited.`);
     } catch (error) { setCreateError(errMsg(error)); }
   }
@@ -116,7 +134,7 @@ export function GuideSupportPage() {
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-primary-foreground/80">Review course activity, then decide whether a shared group would be useful. These signals describe course activity, not a learner’s ability.</p>
       </div>
        <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:justify-between sm:px-6">
-         <label className="block min-w-0 flex-1"><span className="mb-1.5 block text-sm font-bold text-primary">Course to review</span><select value={courseId} onChange={(e) => { setCourseId(e.target.value); setSelected([]); setCreationStep(1); setCreateError(''); }} className={inputClass} data-testid="select-support-course"><option value="">Choose a course</option>{review?.supportedCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
+         <label className="block min-w-0 flex-1"><span className="mb-1.5 block text-sm font-bold text-primary">Course to review</span><select value={courseId} onChange={(e) => { setCourseId(e.target.value); setSelected([]); setPage(1); setCreationStep(1); setCreateError(''); }} className={inputClass} data-testid="select-support-course"><option value="">Choose a course</option>{review?.supportedCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
          <Button type="button" onClick={() => { setFormOpen((open) => !open); setCreationStep(1); }} disabled={!review?.supportedCourses.length} className="min-h-11 w-full sm:w-auto" data-testid="button-create-support-group"><Plus className="mr-2 h-4 w-4" />{formOpen ? 'Close group form' : 'Create a group'}</Button>
       </div>
     </header>
@@ -135,7 +153,9 @@ export function GuideSupportPage() {
          </div>}
          {creationStep === 2 && <div className="space-y-3">
            <div className="flex flex-wrap items-baseline justify-between gap-2"><div><h3 className="text-sm font-bold text-primary">Step 2 · Choose learners</h3><p className="mt-1 text-xs text-muted-foreground">Select 2–20 learners. Review the course evidence, then make your own decision.</p></div><span className="text-xs font-bold text-[hsl(var(--support-moss))]">{selected.length} selected</span></div>
-           <div className="grid gap-2 md:grid-cols-2">{review?.learners.map((learner) => <SupportLearnerRow key={learner.enrollmentId} learner={learner} checked={selected.includes(learner.enrollmentId)} onChange={() => setSelected((prev) => prev.includes(learner.enrollmentId) ? prev.filter((id) => id !== learner.enrollmentId) : prev.length < 20 ? [...prev, learner.enrollmentId] : prev)} />)}</div>
+           {searchBox}
+           <div className="grid gap-2 md:grid-cols-2">{review?.learners.map((learner) => <SupportLearnerRow key={learner.enrollmentId} learner={learner} checked={selectedIds.includes(learner.enrollmentId)} onChange={() => toggleLearner(learner)} />)}</div>
+           {pager}
            <p className="rounded-xl border border-border bg-card/80 p-3 text-xs leading-relaxed text-muted-foreground"><strong className="text-primary">Reading the evidence:</strong> Pace compares progress with the course plan. Learning checks show recorded course work only. Fewer than {review?.learners[0]?.learningChecks.minimumChecks ?? 3} checks is insufficient evidence, not a support flag.</p>
          </div>}
          {creationStep === 3 && <div className="grid gap-3 sm:grid-cols-2">
@@ -162,11 +182,12 @@ export function GuideSupportPage() {
        </form>
      </section>}
     <section aria-labelledby="signals-heading" className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs font-bold uppercase tracking-[.13em] text-[hsl(var(--support-moss))]">Course review</p><h2 id="signals-heading" className="mt-1 font-display text-xl font-black text-primary">Support signals</h2><p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">A review prompt appears when one or both signals apply: pace is at least 7 days behind, or at least 3 recorded study checks are fewer than 50% secure. This is a prompt for a human check-in, not a diagnosis or fixed label.</p></div>{review && <span className="text-xs text-muted-foreground">{review.learners.filter((l) => l.needsSupportReview).length} learners marked for review</span>}</div>
+      <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs font-bold uppercase tracking-[.13em] text-[hsl(var(--support-moss))]">Course review</p><h2 id="signals-heading" className="mt-1 font-display text-xl font-black text-primary">Support signals</h2><p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">A review prompt appears when one or both signals apply: pace is at least 7 days behind, or at least 3 recorded study checks are fewer than 50% secure. This is a prompt for a human check-in, not a diagnosis or fixed label.</p></div>{review && <span className="text-xs text-muted-foreground">{review.reviewCount ?? review.learners.filter((l) => l.needsSupportReview).length} learners marked for review</span>}</div>
+      {courseId && !formOpen && searchBox}
       {query.isLoading ? <div className="space-y-2" aria-busy="true" aria-label="Loading course support review">{[0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-2xl bg-card" />)}</div>
         : query.isError ? <ErrorPanel title="Course support review did not load" message={errMsg(query.error)} onRetry={() => void query.refetch()} />
           : !courseId ? <div className="rounded-2xl border border-dashed border-border bg-card p-7 text-center"><CircleAlert className="mx-auto h-5 w-5 text-[hsl(var(--support-moss))]" /><p className="mt-2 font-bold text-primary">Choose a course to review</p><p className="mt-1 text-sm text-muted-foreground">The course list will appear after the review loads.</p></div>
-            : !review?.learners.length ? <EmptyPanel title="No learners in this course view" icon={<UsersRound className="h-6 w-6" />}><p>There are no learner records to review for this course.</p></EmptyPanel>
+            : !review?.learners.length ? <EmptyPanel title={search ? 'No learners match this search' : 'No learners in this course view'} icon={<UsersRound className="h-6 w-6" />}><p>{search ? 'Try a different name or email.' : 'There are no learner records to review for this course.'}</p></EmptyPanel>
               : <div className="space-y-2">{review.learners.map((learner) => <article key={learner.enrollmentId} className="rounded-2xl border border-border bg-card p-4 sm:p-5" data-testid={`card-support-learner-${learner.enrollmentId}`}>
                 <div className="flex flex-wrap items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[hsl(var(--support-wash))] font-bold text-[hsl(var(--support-moss))]">{initials(learner.name)}</span><div className="min-w-0"><h3 className="break-words font-bold text-primary">{learner.name}</h3><p className="break-all text-xs text-muted-foreground">{learner.email} · {learner.hours} hour pathway</p></div></div><span className={`rounded-lg px-3 py-1.5 text-xs font-bold ${learner.needsSupportReview ? 'bg-accent/10 text-foreground' : 'bg-[hsl(var(--support-wash))] text-[hsl(var(--support-moss))]'}`}>{learner.needsSupportReview ? 'Review may help' : 'No current review signal'}</span></div>
                 <div className="mt-4 grid gap-3 border-t border-border pt-3 sm:grid-cols-2">
@@ -174,7 +195,7 @@ export function GuideSupportPage() {
                   <div><p className="text-xs font-bold text-primary">Learning checks</p><p className="mt-1 text-sm text-muted-foreground">{learner.learningChecks.count} checks · {learner.learningChecks.secureCount} secure · {learner.learningChecks.nonSecureCount} still developing</p>{learner.learningChecks.count < learner.learningChecks.minimumChecks ? <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Insufficient evidence: the sample is below {learner.learningChecks.minimumChecks} checks. This is not a support flag.</p> : <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{learner.learningChecks.securePercent ?? 0}% secure against a {learner.learningChecks.requiredSecurePercent}% review threshold. This describes checks, not ability.</p>}</div>
                 </div>
                 {!!learner.reasons.length && <p className="mt-3 rounded-xl bg-secondary/45 px-3 py-2.5 text-xs leading-relaxed text-foreground"><strong>Observed reasons:</strong> {learner.reasons.join(' · ')}</p>}
-              </article>)}</div>}
+              </article>)}{!formOpen && pager}</div>}
     </section>
     <section className="space-y-3" aria-labelledby="groups-managed-heading"><div className="flex items-end justify-between gap-2"><div><p className="text-xs font-bold uppercase tracking-[.13em] text-accent">Private spaces</p><h2 id="groups-managed-heading" className="mt-1 font-display text-xl font-black text-primary">Groups you guide</h2></div><Link href="/support-groups" className="text-sm font-bold text-[hsl(var(--support-moss))] underline underline-offset-4">View all groups</Link></div>
       {groups.isLoading ? <LoadingCards /> : groups.isError ? <ErrorPanel title="Your groups did not load" message={errMsg(groups.error)} onRetry={() => void groups.refetch()} /> : !groups.data?.length ? <div className="rounded-2xl border border-dashed border-border bg-card p-5 text-sm text-muted-foreground">Groups you create will appear here. A guide creates each group after reviewing the course context and choosing its members.</div> : <div className="grid gap-3 sm:grid-cols-2">{groups.data.map((group) => <GroupCard key={group.id} group={group} />)}</div>}

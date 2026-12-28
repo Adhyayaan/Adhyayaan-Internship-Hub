@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -8,7 +9,7 @@ import {
   MessageCircleQuestion, Search, Video, X,
 } from 'lucide-react-native';
 import {
-  getListMentorshipMessagesQueryKey, getListMentorshipThreadsQueryKey, markMentorshipThreadRead, useDeleteMentorshipMessage,
+  getListMentorshipMessagesQueryKey, getListMentorshipThreadsQueryKey, listMentorshipMessages, markMentorshipThreadRead, useDeleteMentorshipMessage,
   useEditMentorshipMessage, useListMentorshipMessages, useToggleMentorshipMessageReaction,
   type ChatReactionInputReaction, type MentorshipMessage, type MentorshipMessagesResponse, type MentorshipThread,
 } from '@workspace/api-client-react';
@@ -16,7 +17,7 @@ import type { SecureAttachment } from '../../../adhyayaan/src/lib/chat-crypto';
 import { chatMediaKind } from '../../../adhyayaan/src/lib/chat-media';
 import { subscribeChatRealtime } from '../../../adhyayaan/src/lib/chat-realtime';
 import {
-  clock, dayHeading, describe, firstName, initials, meetingState, present, responsesByQuestion, upsertMentorshipMessage, when,
+  clock, dayHeading, describe, firstName, initials, meetingState, mergeNewestPage, prependEarlierPage, present, responsesByQuestion, upsertMentorshipMessage, when,
   type MeetingState, type Opened,
 } from '../../../adhyayaan/src/lib/mentorship-format';
 import { useSecureThread, type SecureThread } from '../../../adhyayaan/src/lib/secure-chat';
@@ -188,7 +189,10 @@ function Conversation({ enrollmentId }: { enrollmentId: string }) {
   const qc = useQueryClient();
   const key = useMemo(() => getListMentorshipMessagesQueryKey(enrollmentId), [enrollmentId]);
   const threadKey = useMemo(() => getListMentorshipThreadsQueryKey(), []);
-  const q = useListMentorshipMessages(enrollmentId, { query: { queryKey: key, enabled: !!user && !!enrollmentId } });
+  // Each refresh fetches the newest page and keeps the earlier pages already loaded above it.
+  const q = useListMentorshipMessages(enrollmentId, undefined, { query: { queryKey: key, enabled: !!user && !!enrollmentId,
+    queryFn: ({ signal }) => listMentorshipMessages(enrollmentId, undefined, { signal })
+      .then((page) => mergeNewestPage(qc.getQueryData<MentorshipMessagesResponse>(key), page)) } });
   const editMessage = useEditMentorshipMessage();
   const deleteMessage = useDeleteMentorshipMessage();
   const toggleReaction = useToggleMentorshipMessageReaction();
@@ -215,7 +219,24 @@ function Conversation({ enrollmentId }: { enrollmentId: string }) {
   const peerTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scroller = useRef<ScrollView>(null);
   const atBottom = useRef(true);
-  const seenCount = useRef(0);
+  const newestSeen = useRef<string | undefined>(undefined);
+  const scrollY = useRef(0);
+  const contentHeight = useRef(0);
+  const keepScroll = useRef<number | null>(null);
+  const [earlier, setEarlier] = useState<{ loading: boolean; error: string }>({ loading: false, error: '' });
+  async function loadEarlier() {
+    const oldest = data?.messages[0];
+    if (!oldest || earlier.loading) return;
+    setEarlier({ loading: true, error: '' });
+    try {
+      const page = await listMentorshipMessages(enrollmentId, { before: oldest.id });
+      keepScroll.current = contentHeight.current;
+      qc.setQueryData<MentorshipMessagesResponse>(key, (c) => c ? prependEarlierPage(c, page) : c);
+      setEarlier({ loading: false, error: '' });
+    } catch (e) {
+      setEarlier({ loading: false, error: e instanceof Error ? e.message : 'Could not load earlier messages.' });
+    }
+  }
   const offsets = useRef(new Map<string, number>());
   const lastReceipt = useRef<{ createdAt: string; id: string } | null>(null);
 
@@ -303,10 +324,12 @@ function Conversation({ enrollmentId }: { enrollmentId: string }) {
   }, [active, atBottomState, data, enrollmentId, opened, qc, search, secure.unlocked, threadKey, user]);
 
   useEffect(() => {
+    // A new newest message, not a longer list: loading earlier messages adds above and must not count as new.
     const messages = data?.messages ?? [];
-    const first = seenCount.current === 0;
-    const grew = messages.length > seenCount.current;
-    seenCount.current = messages.length;
+    const newest = messages.at(-1)?.id;
+    const first = newestSeen.current === undefined;
+    const grew = !!newest && newest !== newestSeen.current;
+    newestSeen.current = newest;
     if (!grew) return;
     if (first || atBottom.current || messages.at(-1)?.senderId === user?.id) {
       requestAnimationFrame(() => scroller.current?.scrollToEnd({ animated: !first }));
@@ -388,7 +411,7 @@ function Conversation({ enrollmentId }: { enrollmentId: string }) {
   return (
     <SecureChat.Provider value={secureContext}>
       <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
-        <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <KeyboardAvoidingView style={s.flex} behavior="padding">
           <View style={s.header}>
             <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="All conversations" style={s.iconBtn}><ArrowLeft size={22} color={colors.mutedForeground} /></Pressable>
             <Pressable onPress={() => setDetailsOpen(true)} accessibilityRole="button" accessibilityLabel={`Conversation details for ${contactName}`} style={[s.row, s.flex]}>
@@ -423,22 +446,36 @@ function Conversation({ enrollmentId }: { enrollmentId: string }) {
           ) : null}
           {actionError ? <T style={s.actionError} accessibilityLiveRegion="polite">{actionError}</T> : null}
           <View style={s.flex}>
-            <ScrollView ref={scroller} style={s.wall} contentContainerStyle={s.list} keyboardShouldPersistTaps="handled" scrollEventThrottle={64}
+            {/* When the keyboard opens the list gets shorter: keep the message being edited, or the newest one, in view. */}
+            <ScrollView ref={scroller} onLayout={() => { const y = editingId ? offsets.current.get(editingId) : undefined; if (y !== undefined) scroller.current?.scrollTo({ y: Math.max(0, y - space.md), animated: false }); else if (atBottom.current) scroller.current?.scrollToEnd({ animated: false }); }} style={s.wall} contentContainerStyle={s.list} keyboardShouldPersistTaps="handled" scrollEventThrottle={64}
               onScroll={(e) => {
                 const { contentOffset: o, contentSize: c, layoutMeasurement: l } = e.nativeEvent;
+                scrollY.current = o.y;
                 atBottom.current = c.height - o.y - l.height < 96;
                 setShowJump(!atBottom.current);
                 setAtBottomState(atBottom.current);
                 if (atBottom.current) setUnseen(0);
               }}
-              onContentSizeChange={() => { if (atBottom.current) requestAnimationFrame(() => scroller.current?.scrollToEnd({ animated: false })); }}>
+              onContentSizeChange={(_w, h) => {
+                // Earlier messages were added above: move down by their height so the reader stays where they were.
+                if (keepScroll.current !== null) { scroller.current?.scrollTo({ y: scrollY.current + h - keepScroll.current, animated: false }); keepScroll.current = null; }
+                else if (atBottom.current) requestAnimationFrame(() => scroller.current?.scrollToEnd({ animated: false }));
+                contentHeight.current = h;
+              }}>
+              {data?.hasEarlier && shown.length ? (
+                <View style={s.earlier}>
+                  <Button variant="outline" size="sm" onPress={() => void loadEarlier()} disabled={earlier.loading} loading={earlier.loading}>Load earlier messages</Button>
+                  {search.trim() ? <T style={s.tiny}>Search covers the messages loaded so far.</T> : null}
+                  {earlier.error ? <T style={s.actionError} accessibilityLiveRegion="polite">{earlier.error}</T> : null}
+                </View>
+              ) : null}
               {!shown.length ? (
                 <View style={s.quiet}>
                   <View style={s.quietIcon}><MessageCircle size={24} color={colors.white} /></View>
                   <T variant="h3">Start the conversation</T>
                   <T variant="small" style={{ textAlign: 'center' }}>{isGuide ? `Say hello to ${firstName(contactName)}, ask how the project is going, or schedule a first Google Meet session.` : 'Ask about your project, share an update, or attach a file that will help your guide.'}</T>
                 </View>
-              ) : !visible.length ? (
+              ) : !visible.length && !data?.hasEarlier ? (
                 <View style={s.quiet}><Search size={24} color={colors.mutedForeground} /><T variant="label">No messages found</T><T variant="small">Try another word or file name.</T></View>
               ) : [...byDay.entries()].map(([day, list]) => (
                 <View key={day} style={{ gap: 4 }}>
@@ -476,7 +513,7 @@ function Conversation({ enrollmentId }: { enrollmentId: string }) {
               </Pressable>
             ) : null}
           </View>
-          {canSend ? <MentorshipComposer enrollmentId={enrollmentId} viewerId={user.id} secure={secure} afterSend={(m) => cacheIncoming(m, true)}
+          {canSend ? <MentorshipComposer enrollmentId={enrollmentId} viewerId={user.id} isGuide={!!user.isGuide} secure={secure} afterSend={(m) => cacheIncoming(m, true)}
             replyingTo={replyingTo} onClearReply={() => setReplyingTo(null)} /> : null}
         </KeyboardAvoidingView>
         <MessageActions open={!!acting} onClose={() => setActing(null)} canEdit={actingEditable}
@@ -510,6 +547,7 @@ const s = StyleSheet.create({
   actionError: { fontSize: 12, color: colors.destructive, backgroundColor: '#d03b3b0d', paddingHorizontal: space.lg, paddingVertical: 6 },
   wall: { flex: 1, backgroundColor: colors.background },
   list: { paddingHorizontal: 10, paddingBottom: space.md, paddingTop: 4, gap: 4, flexGrow: 1 },
+  earlier: { alignItems: 'center', gap: 6, paddingVertical: space.md },
   quiet: { margin: space.lg, marginTop: space.xxl, alignItems: 'center', gap: 6, padding: space.xl },
   quietIcon: { width: 56, height: 56, borderRadius: radius.card, backgroundColor: colors.ledger, alignItems: 'center', justifyContent: 'center', marginBottom: space.sm },
   day: { alignSelf: 'center', marginVertical: 6, borderRadius: radius.sm, backgroundColor: colors.card, paddingHorizontal: space.md, paddingVertical: 3, elevation: 1 },
