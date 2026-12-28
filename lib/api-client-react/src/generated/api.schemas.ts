@@ -1365,7 +1365,10 @@ export interface AdminUnassignedEnrollment {
 
 export interface AdminGuidePool {
   guides: AdminGuide[];
+  /** The oldest active enrolments without a guide, at most 200; unassignedTotal counts them all. */
   unassignedEnrollments: AdminUnassignedEnrollment[];
+  /** @minimum 0 */
+  unassignedTotal: number;
 }
 
 export interface AdminGuideInput {
@@ -1854,6 +1857,12 @@ export interface GuideLearner {
 }
 
 export interface GuideDashboard {
+  /** @minimum 1 */
+  page?: number;
+  /** @minimum 1 */
+  pageSize?: number;
+  /** @minimum 0 */
+  total?: number;
   supportedCourses: GuideCourse[];
   /** @nullable */
   selectedCourseId: string | null;
@@ -2064,6 +2073,22 @@ export interface GuideProjectAssignment {
 }
 
 export interface GuideProjectsDashboard {
+  /** @minimum 1 */
+  page?: number;
+  /** @minimum 1 */
+  pageSize?: number;
+  /** @minimum 0 */
+  total?: number;
+  /**
+     * With page: learners' projects with a submission, across all of the guide's projects.
+     * @minimum 0
+     */
+  submissionCount?: number;
+  /**
+     * With page: latest submissions whose AI review is ready or failed, across all projects.
+     * @minimum 0
+     */
+  reviewCount?: number;
   courses: ProjectCourseOption[];
   learners: ProjectLearnerOption[];
   assignments: GuideProjectAssignment[];
@@ -2193,6 +2218,17 @@ export interface GuideSupportLearner {
 }
 
 export interface GuideSupportReview {
+  /** @minimum 1 */
+  page?: number;
+  /** @minimum 1 */
+  pageSize?: number;
+  /** @minimum 0 */
+  total?: number;
+  /**
+     * Learners matching the search who are marked for review, across every page
+     * @minimum 0
+     */
+  reviewCount?: number;
   supportedCourses: GuideCourse[];
   /** @nullable */
   selectedCourseId: string | null;
@@ -2569,6 +2605,8 @@ export interface MentorshipNotificationPreferenceInput {
 export interface MentorshipMessagesResponse {
   thread: MentorshipThread;
   messages: MentorshipMessage[];
+  /** Older messages exist before the first one in this page. */
+  hasEarlier: boolean;
 }
 
 export type MentorshipMessageInputKind = typeof MentorshipMessageInputKind[keyof typeof MentorshipMessageInputKind];
@@ -3477,6 +3515,38 @@ export interface MeetEvent {
 
 export interface AuthProviders {
   google: boolean;
+  /**
+     * The web OAuth client ID, which the phone app's Google SDK needs to get a server code (public)
+     * @nullable
+     */
+  googleClientId?: string | null;
+}
+
+export interface GoogleNativeCodeInput {
+  /**
+     * The serverAuthCode from the Google SDK
+     * @minLength 1
+     * @maxLength 2048
+     */
+  code: string;
+}
+
+export type PushDeviceInputPlatform = typeof PushDeviceInputPlatform[keyof typeof PushDeviceInputPlatform];
+
+
+export const PushDeviceInputPlatform = {
+  android: 'android',
+  ios: 'ios',
+} as const;
+
+export interface PushDeviceInput {
+  /**
+     * The phone's FCM registration token
+     * @minLength 20
+     * @maxLength 4096
+     */
+  token: string;
+  platform: PushDeviceInputPlatform;
 }
 
 export interface ProfileCompletionInput {
@@ -3604,6 +3674,15 @@ export interface LogInput {
   learning: string;
 }
 
+export interface PageInfo {
+  /** @minimum 1 */
+  page: number;
+  /** @minimum 1 */
+  pageSize: number;
+  /** @minimum 0 */
+  total: number;
+}
+
 export interface WorkLog {
   id: string;
   enrollmentId: string;
@@ -3614,6 +3693,34 @@ export interface WorkLog {
   /** Guide notes on this entry, oldest first */
   notes: WorkLogNote[];
 }
+
+export type WorkLogPage = PageInfo & {
+  logs: WorkLog[];
+};
+
+export type StudentProjectAssignmentPage = PageInfo & {
+  assignments: StudentProjectAssignment[];
+};
+
+export type GuideLogbookEntry = GuidePracticalLog & {
+  learnerId: string;
+  learnerName: string;
+  email: string;
+  college: string;
+  discipline: string;
+  enrollmentId: string;
+  courseId: string;
+  courseTitle: string;
+};
+
+export type GuideLogbookPage = PageInfo & {
+  supportedCourses: GuideCourse[];
+  /** Learners with entries matching the filters */
+  learnerCount: number;
+  /** Hours across every entry matching the filters */
+  totalHours: number;
+  entries: GuideLogbookEntry[];
+};
 
 export interface WorkLogNoteInput {
   /**
@@ -5961,11 +6068,86 @@ search?: string;
 
 export type GetGuideDashboardParams = {
 courseId?: string;
+/**
+ * With page: 20 per page, and page, pageSize and total in the response. Without: everything (older app versions).
+ * @minimum 1
+ * @maximum 10000
+ */
+page?: number;
+/**
+ * @maxLength 120
+ */
+search?: string;
+};
+
+export type ListGuideProjectsParams = {
+/**
+ * With page: 20 per page, and page, pageSize and total in the response. Without: everything (older app versions).
+ * @minimum 1
+ * @maximum 10000
+ */
+page?: number;
+};
+
+export type ListMentorshipMessagesParams = {
+/**
+ * @maxLength 64
+ */
+before?: string;
 };
 
 export type GetGuideSupportReviewParams = {
 courseId?: string;
+/**
+ * With page: 20 per page, and page, pageSize and total in the response. Without: everything (older app versions).
+ * @minimum 1
+ * @maximum 10000
+ */
+page?: number;
+/**
+ * @maxLength 120
+ */
+search?: string;
 };
+
+export type ListGuideLogbookParams = {
+/**
+ * @minimum 1
+ * @maximum 10000
+ */
+page?: number;
+courseId?: string;
+/**
+ * @maxLength 120
+ */
+search?: string;
+};
+
+export type ListLogsPageParams = {
+/**
+ * @minimum 1
+ * @maximum 10000
+ */
+page?: number;
+enrollmentId?: string;
+};
+
+export type ListStudentProjectAssignmentsPageParams = {
+/**
+ * @minimum 1
+ * @maximum 10000
+ */
+page?: number;
+state: ListStudentProjectAssignmentsPageState;
+};
+
+export type ListStudentProjectAssignmentsPageState = typeof ListStudentProjectAssignmentsPageState[keyof typeof ListStudentProjectAssignmentsPageState];
+
+
+export const ListStudentProjectAssignmentsPageState = {
+  open: 'open',
+  submitted: 'submitted',
+} as const;
 
 export type ListReelsParams = {
 language?: ListReelsLanguage;

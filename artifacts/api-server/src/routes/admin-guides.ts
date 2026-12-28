@@ -31,12 +31,15 @@ async function adminGuideView(userId: string) {
   };
 }
 
+const UNASSIGNED_SHOWN = 200;
+
 router.get("/admin/guides", async (_req, res): Promise<void> => {
   const [guideRows, pool, unassigned] = await Promise.all([
     db.select({ id: learners.id, name: learners.name, email: learners.email }).from(learners)
       .where(eq(learners.role, "guide")).orderBy(learners.name),
     pools().listGuidePools({ guideIds: [] }),
-    rpc("identity", "learning", learningV1.EnrollmentService).listEnrollments({ unassignedOnly: true }),
+    // The oldest waiting first, capped: the page lists them for assignment, and unassignedTotal (below) counts them all.
+    rpc("identity", "learning", learningV1.EnrollmentService).listEnrollments({ unassignedOnly: true, activeOnly: true, limit: UNASSIGNED_SHOWN }),
   ]);
   const poolById = new Map(pool.pools.map((item) => [item.guideId, item]));
   const loadById = new Map(pool.workloads.map((item) => [item.guideId, item]));
@@ -61,6 +64,7 @@ router.get("/admin/guides", async (_req, res): Promise<void> => {
         courseId: row.courseId, courseTitle: findCourse(row.courseId)?.title ?? `Archived course ${row.courseId}`,
         hours: row.hours, status: row.status, createdAt: new Date(row.createdAt).toISOString(),
       })),
+    unassignedTotal: pool.demand.reduce((total, course) => total + course.unassigned, 0),
   }));
 });
 

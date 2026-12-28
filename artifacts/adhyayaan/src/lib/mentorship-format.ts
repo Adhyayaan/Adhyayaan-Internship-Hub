@@ -153,4 +153,25 @@ export function upsertMentorshipMessage(messages: MentorshipMessage[], message: 
   return next;
 }
 
+type MessagePage = { messages: MentorshipMessage[]; hasEarlier: boolean };
+const isBefore = (left: MentorshipMessage, right: MentorshipMessage) => (left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id)) < 0;
+
+/**
+ * A freshly fetched newest page, keeping the earlier pages already loaded above it. They are kept only when the
+ * new page overlaps what is shown; otherwise (many new messages since) the new page alone, so no gap opens.
+ */
+export function mergeNewestPage<T extends MessagePage>(cached: T | undefined, page: T): T {
+  if (!cached || !page.hasEarlier || !page.messages.length) return page;
+  const ids = new Set(page.messages.map((message) => message.id));
+  if (!cached.messages.some((message) => ids.has(message.id))) return page;
+  const older = cached.messages.filter((message) => !ids.has(message.id) && isBefore(message, page.messages[0]));
+  return older.length ? { ...page, messages: [...older, ...page.messages], hasEarlier: cached.hasEarlier } : page;
+}
+
+/** An earlier page ("Load earlier messages") added above what is shown. */
+export function prependEarlierPage<T extends MessagePage>(cached: T, page: MessagePage): T {
+  const shown = new Set(cached.messages.map((message) => message.id));
+  return { ...cached, messages: [...page.messages.filter((message) => !shown.has(message.id)), ...cached.messages], hasEarlier: page.hasEarlier };
+}
+
 export const formatFileSize = (bytes: number) => bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;

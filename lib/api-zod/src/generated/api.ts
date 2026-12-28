@@ -889,6 +889,10 @@ export const GetAdminLearningReportResponse = zod.object({
 })
 
 
+export const listAdminGuidesResponseUnassignedTotalMin = 0;
+
+
+
 export const ListAdminGuidesResponse = zod.object({
   "guides": zod.array(zod.object({
   "id": zod.string(),
@@ -908,7 +912,8 @@ export const ListAdminGuidesResponse = zod.object({
   "hours": zod.union([zod.literal(60),zod.literal(120)]),
   "status": zod.string(),
   "createdAt": zod.string()
-}))
+})).describe('The oldest active enrolments without a guide, at most 200; unassignedTotal counts them all.'),
+  "unassignedTotal": zod.number().int().min(listAdminGuidesResponseUnassignedTotalMin)
 })
 
 
@@ -3884,9 +3889,21 @@ export const GetJobhuntExamResponse = zod.object({
 })
 
 
+export const getGuideDashboardQueryPageMax = 10000;
+
+export const getGuideDashboardQuerySearchMax = 120;
+
+
+
 export const GetGuideDashboardQueryParams = zod.object({
-  "courseId": zod.coerce.string().optional()
+  "courseId": zod.coerce.string().optional(),
+  "page": zod.coerce.number().int().min(1).max(getGuideDashboardQueryPageMax).optional().describe('With page: 20 per page, and page, pageSize and total in the response. Without: everything (older app versions).'),
+  "search": zod.coerce.string().max(getGuideDashboardQuerySearchMax).optional()
 })
+
+
+
+export const getGuideDashboardResponseTotalMin = 0;
 
 export const getGuideDashboardResponseLearnersItemCoursesItemPacingCompletedPercentMin = 0;
 export const getGuideDashboardResponseLearnersItemCoursesItemPacingCompletedPercentMax = 100;
@@ -3900,6 +3917,9 @@ export const getGuideDashboardResponseLearnersItemCoursesItemPacingCohortPercent
 
 
 export const GetGuideDashboardResponse = zod.object({
+  "page": zod.number().int().min(1).optional(),
+  "pageSize": zod.number().int().min(1).optional(),
+  "total": zod.number().int().min(getGuideDashboardResponseTotalMin).optional(),
   "supportedCourses": zod.array(zod.object({
   "id": zod.string(),
   "title": zod.string()
@@ -3982,6 +4002,22 @@ export const GetGuideDashboardResponse = zod.object({
 })
 
 
+export const listGuideProjectsQueryPageMax = 10000;
+
+
+
+export const ListGuideProjectsQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(listGuideProjectsQueryPageMax).optional().describe('With page: 20 per page, and page, pageSize and total in the response. Without: everything (older app versions).')
+})
+
+
+
+export const listGuideProjectsResponseTotalMin = 0;
+
+export const listGuideProjectsResponseSubmissionCountMin = 0;
+
+export const listGuideProjectsResponseReviewCountMin = 0;
+
 export const listGuideProjectsResponseAssignmentsItemTargetsItemLatestSubmissionOneTwoEvaluationOneOverallScoreMin = 0;
 export const listGuideProjectsResponseAssignmentsItemTargetsItemLatestSubmissionOneTwoEvaluationOneOverallScoreMax = 100;
 
@@ -3993,6 +4029,11 @@ export const listGuideProjectsResponseAssignmentsItemTargetsItemLatestSubmission
 
 
 export const ListGuideProjectsResponse = zod.object({
+  "page": zod.number().int().min(1).optional(),
+  "pageSize": zod.number().int().min(1).optional(),
+  "total": zod.number().int().min(listGuideProjectsResponseTotalMin).optional(),
+  "submissionCount": zod.number().int().min(listGuideProjectsResponseSubmissionCountMin).optional().describe('With page: learners\' projects with a submission, across all of the guide\'s projects.'),
+  "reviewCount": zod.number().int().min(listGuideProjectsResponseReviewCountMin).optional().describe('With page: latest submissions whose AI review is ready or failed, across all projects.'),
   "courses": zod.array(zod.object({
   "id": zod.string(),
   "title": zod.string()
@@ -4497,6 +4538,36 @@ export const UpdateNotificationPreferencesResponse = zod.object({
 })
 
 
+/**
+ * Registers this phone's push token for the signed-in account. A token already registered moves to this account.
+ */
+export const registerPushDeviceBodyTokenMin = 20;
+export const registerPushDeviceBodyTokenMax = 4096;
+
+
+
+export const RegisterPushDeviceBody = zod.object({
+  "token": zod.string().min(registerPushDeviceBodyTokenMin).max(registerPushDeviceBodyTokenMax).describe('The phone\'s FCM registration token'),
+  "platform": zod.enum(['android', 'ios'])
+})
+
+export const RegisterPushDeviceResponse = zod.void()
+
+
+/**
+ * Stops push notifications to this phone for the signed-in account (before signing out).
+ */
+export const unregisterPushDevicePathTokenMax = 4096;
+
+
+
+export const UnregisterPushDeviceParams = zod.object({
+  "token": zod.coerce.string().max(unregisterPushDevicePathTokenMax)
+})
+
+export const UnregisterPushDeviceResponse = zod.void()
+
+
 export const createNotificationAnnouncementBodyTitleMin = 3;
 export const createNotificationAnnouncementBodyTitleMax = 120;
 
@@ -4712,8 +4783,19 @@ export const MarkMentorshipThreadReadResponse = zod.object({
 })
 
 
+/**
+ * The newest 50 messages, or with before the 50 just before that message; oldest first in each page.
+ */
 export const ListMentorshipMessagesParams = zod.object({
   "enrollmentId": zod.coerce.string().uuid()
+})
+
+export const listMentorshipMessagesQueryBeforeMax = 64;
+
+
+
+export const ListMentorshipMessagesQueryParams = zod.object({
+  "before": zod.coerce.string().max(listMentorshipMessagesQueryBeforeMax).optional()
 })
 
 export const listMentorshipMessagesResponseMessagesItemQuestionOneOptionsItemMax = 200;
@@ -4786,7 +4868,8 @@ export const ListMentorshipMessagesResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "ciphertext": zod.string().nullable().describe('End-to-end encrypted content. When set, body, meeting fields and question options are empty.'),
   "encryptionVersion": zod.number().int().nullable()
-}))
+})),
+  "hasEarlier": zod.boolean().describe('Older messages exist before the first one in this page.')
 })
 
 
@@ -5121,11 +5204,31 @@ export const DownloadMentorshipAttachmentParams = zod.object({
 export const DownloadMentorshipAttachmentResponse = zod.unknown()
 
 
+export const getGuideSupportReviewQueryPageMax = 10000;
+
+export const getGuideSupportReviewQuerySearchMax = 120;
+
+
+
 export const GetGuideSupportReviewQueryParams = zod.object({
-  "courseId": zod.coerce.string().optional()
+  "courseId": zod.coerce.string().optional(),
+  "page": zod.coerce.number().int().min(1).max(getGuideSupportReviewQueryPageMax).optional().describe('With page: 20 per page, and page, pageSize and total in the response. Without: everything (older app versions).'),
+  "search": zod.coerce.string().max(getGuideSupportReviewQuerySearchMax).optional()
 })
 
+
+
+export const getGuideSupportReviewResponseTotalMin = 0;
+
+export const getGuideSupportReviewResponseReviewCountMin = 0;
+
+
+
 export const GetGuideSupportReviewResponse = zod.object({
+  "page": zod.number().int().min(1).optional(),
+  "pageSize": zod.number().int().min(1).optional(),
+  "total": zod.number().int().min(getGuideSupportReviewResponseTotalMin).optional(),
+  "reviewCount": zod.number().int().min(getGuideSupportReviewResponseReviewCountMin).optional().describe('Learners matching the search who are marked for review, across every page'),
   "supportedCourses": zod.array(zod.object({
   "id": zod.string(),
   "title": zod.string()
@@ -8310,7 +8413,8 @@ export const GetSessionResponse = zod.object({
  * Which social sign-in providers this server has configured.
  */
 export const GetAuthProvidersResponse = zod.object({
-  "google": zod.boolean()
+  "google": zod.boolean(),
+  "googleClientId": zod.string().nullish().describe('The web OAuth client ID, which the phone app\'s Google SDK needs to get a server code (public)')
 })
 
 
@@ -8330,6 +8434,55 @@ export const GetGoogleAccountResponse = zod.object({
  * Unlinks the Google account and revokes Adhyayaan's access to it. Refused when the user has no password, since they could no longer sign in.
  */
 export const DisconnectGoogleAccountResponse = zod.object({
+  "available": zod.boolean().describe('Google is configured on this server'),
+  "linked": zod.boolean().describe('A Google account is linked to this user'),
+  "email": zod.string().nullable().describe('The linked Google account'),
+  "calendarConnected": zod.boolean().describe('Calendar access was granted and can still be used'),
+  "hasPassword": zod.boolean().describe('The user can also sign in with email and password, so Google can be unlinked')
+})
+
+
+/**
+ * Google sign-in from the phone app's own Google SDK: exchanges its one-time server code, then signs in or signs up as the browser flow does. The app also gets the session token in the body (sessionToken), as with password sign-in.
+ */
+export const signInWithGoogleNativeBodyCodeMax = 2048;
+
+
+
+export const SignInWithGoogleNativeBody = zod.object({
+  "code": zod.string().min(1).max(signInWithGoogleNativeBodyCodeMax).describe('The serverAuthCode from the Google SDK')
+})
+
+export const SignInWithGoogleNativeResponse = zod.object({
+  "user": zod.union([zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "college": zod.string(),
+  "discipline": zod.string(),
+  "lifeStage": zod.union([zod.enum(['school', 'diploma', 'undergraduate', 'postgraduate', 'doctoral', 'job_seeking', 'exam_preparation', 'working', 'self_employed', 'career_break']).describe('Where the learner is now. Students name their institution; everyone names a course, class or qualification.'),zod.enum([''])]).describe('Empty until the learner has said.'),
+  "assessmentRequired": zod.boolean(),
+  "assessmentCompletedAt": zod.string().nullable(),
+  "isAdmin": zod.boolean(),
+  "isGuide": zod.boolean(),
+  "isSuperadmin": zod.boolean(),
+  "mustChangePassword": zod.boolean()
+}),zod.null()])
+})
+
+
+/**
+ * Links Google with Calendar access from the phone app's Google SDK (a one-time server code granted the Calendar scope).
+ */
+export const connectGoogleCalendarNativeBodyCodeMax = 2048;
+
+
+
+export const ConnectGoogleCalendarNativeBody = zod.object({
+  "code": zod.string().min(1).max(connectGoogleCalendarNativeBodyCodeMax).describe('The serverAuthCode from the Google SDK')
+})
+
+export const ConnectGoogleCalendarNativeResponse = zod.object({
   "available": zod.boolean().describe('Google is configured on this server'),
   "linked": zod.boolean().describe('A Google account is linked to this user'),
   "email": zod.string().nullable().describe('The linked Google account'),
@@ -9033,6 +9186,182 @@ export const DownloadPortfolioFileParams = zod.object({
 })
 
 export const DownloadPortfolioFileResponse = zod.unknown()
+
+
+/**
+ * Practical log entries of the guide's learners, newest first, 20 per page.
+ */
+export const listGuideLogbookQueryPageMax = 10000;
+
+export const listGuideLogbookQuerySearchMax = 120;
+
+
+
+export const ListGuideLogbookQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(listGuideLogbookQueryPageMax).optional(),
+  "courseId": zod.coerce.string().optional(),
+  "search": zod.coerce.string().max(listGuideLogbookQuerySearchMax).optional()
+})
+
+
+
+export const listGuideLogbookResponseOneTotalMin = 0;
+
+
+
+export const ListGuideLogbookResponse = zod.object({
+  "page": zod.number().int().min(1),
+  "pageSize": zod.number().int().min(1),
+  "total": zod.number().int().min(listGuideLogbookResponseOneTotalMin)
+}).and(zod.object({
+  "supportedCourses": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string()
+})),
+  "learnerCount": zod.number().int().describe('Learners with entries matching the filters'),
+  "totalHours": zod.number().describe('Hours across every entry matching the filters'),
+  "entries": zod.array(zod.object({
+  "id": zod.string(),
+  "date": zod.coerce.date(),
+  "hours": zod.number(),
+  "activity": zod.string(),
+  "learning": zod.string(),
+  "notes": zod.array(zod.object({
+  "id": zod.string(),
+  "body": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "authorId": zod.string().nullable().describe('The guide who wrote it; null if that account was removed'),
+  "authorName": zod.string()
+})).describe('Guide notes on this entry, oldest first')
+}).and(zod.object({
+  "learnerId": zod.string(),
+  "learnerName": zod.string(),
+  "email": zod.string(),
+  "college": zod.string(),
+  "discipline": zod.string(),
+  "enrollmentId": zod.string(),
+  "courseId": zod.string(),
+  "courseTitle": zod.string()
+})))
+}))
+
+
+/**
+ * My practical log entries, newest first, 20 per page.
+ */
+export const listLogsPageQueryPageMax = 10000;
+
+
+
+export const ListLogsPageQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(listLogsPageQueryPageMax).optional(),
+  "enrollmentId": zod.coerce.string().optional()
+})
+
+
+
+export const listLogsPageResponseOneTotalMin = 0;
+
+
+
+export const ListLogsPageResponse = zod.object({
+  "page": zod.number().int().min(1),
+  "pageSize": zod.number().int().min(1),
+  "total": zod.number().int().min(listLogsPageResponseOneTotalMin)
+}).and(zod.object({
+  "logs": zod.array(zod.object({
+  "id": zod.string(),
+  "enrollmentId": zod.string(),
+  "date": zod.string(),
+  "hours": zod.number(),
+  "activity": zod.string(),
+  "learning": zod.string(),
+  "notes": zod.array(zod.object({
+  "id": zod.string(),
+  "body": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "authorId": zod.string().nullable().describe('The guide who wrote it; null if that account was removed'),
+  "authorName": zod.string()
+})).describe('Guide notes on this entry, oldest first')
+}))
+}))
+
+
+/**
+ * My project assignments, newest first, 20 per page; open ones (nothing submitted yet) or submitted ones.
+ */
+export const listStudentProjectAssignmentsPageQueryPageMax = 10000;
+
+
+
+export const ListStudentProjectAssignmentsPageQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(listStudentProjectAssignmentsPageQueryPageMax).optional(),
+  "state": zod.enum(['open', 'submitted'])
+})
+
+
+
+export const listStudentProjectAssignmentsPageResponseOneTotalMin = 0;
+
+export const listStudentProjectAssignmentsPageResponseTwoAssignmentsItemLatestSubmissionOneTwoEvaluationOneOverallScoreMin = 0;
+export const listStudentProjectAssignmentsPageResponseTwoAssignmentsItemLatestSubmissionOneTwoEvaluationOneOverallScoreMax = 100;
+
+export const listStudentProjectAssignmentsPageResponseTwoAssignmentsItemLatestSubmissionOneTwoEvaluationOneCriteriaItemScoreMin = 0;
+export const listStudentProjectAssignmentsPageResponseTwoAssignmentsItemLatestSubmissionOneTwoEvaluationOneCriteriaItemScoreMax = 100;
+
+export const listStudentProjectAssignmentsPageResponseTwoAssignmentsItemLatestSubmissionOneTwoEvaluationOneCriteriaItemMaxScoreMax = 100;
+
+
+
+export const ListStudentProjectAssignmentsPageResponse = zod.object({
+  "page": zod.number().int().min(1),
+  "pageSize": zod.number().int().min(1),
+  "total": zod.number().int().min(listStudentProjectAssignmentsPageResponseOneTotalMin)
+}).and(zod.object({
+  "assignments": zod.array(zod.object({
+  "targetId": zod.string().uuid(),
+  "assignmentId": zod.string().uuid(),
+  "courseId": zod.string(),
+  "courseTitle": zod.string(),
+  "title": zod.string(),
+  "instructions": zod.string(),
+  "rubric": zod.string(),
+  "dueAt": zod.coerce.date().nullable(),
+  "assignedAt": zod.coerce.date(),
+  "latestSubmission": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "version": zod.number().int(),
+  "reflection": zod.string(),
+  "projectUrl": zod.string(),
+  "evaluationStatus": zod.enum(['pending', 'ready', 'failed']),
+  "submittedAt": zod.coerce.date(),
+  "files": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "fileName": zod.string(),
+  "contentType": zod.string(),
+  "size": zod.number().int(),
+  "downloadUrl": zod.string(),
+  "isArchive": zod.boolean()
+}))
+}).and(zod.object({
+  "evaluation": zod.union([zod.object({
+  "overallScore": zod.number().int().min(listStudentProjectAssignmentsPageResponseTwoAssignmentsItemLatestSubmissionOneTwoEvaluationOneOverallScoreMin).max(listStudentProjectAssignmentsPageResponseTwoAssignmentsItemLatestSubmissionOneTwoEvaluationOneOverallScoreMax).nullable(),
+  "summary": zod.string(),
+  "criteria": zod.array(zod.object({
+  "criterion": zod.string(),
+  "score": zod.number().int().min(listStudentProjectAssignmentsPageResponseTwoAssignmentsItemLatestSubmissionOneTwoEvaluationOneCriteriaItemScoreMin).max(listStudentProjectAssignmentsPageResponseTwoAssignmentsItemLatestSubmissionOneTwoEvaluationOneCriteriaItemScoreMax),
+  "maxScore": zod.number().int().min(1).max(listStudentProjectAssignmentsPageResponseTwoAssignmentsItemLatestSubmissionOneTwoEvaluationOneCriteriaItemMaxScoreMax),
+  "feedback": zod.string(),
+  "evidence": zod.string()
+})),
+  "strengths": zod.array(zod.string()),
+  "improvements": zod.array(zod.string()),
+  "guideQuestions": zod.array(zod.string()),
+  "limitations": zod.array(zod.string())
+}),zod.null()])
+})).describe('A learner\'s own submission, with the AI review draft that their guide also sees. The review is not an official grade.'),zod.null()])
+}))
+}))
 
 
 export const listStudentProjectAssignmentsResponseLatestSubmissionOneTwoEvaluationOneOverallScoreMin = 0;

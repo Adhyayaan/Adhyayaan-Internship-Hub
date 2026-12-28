@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
 import { rateLimit } from "express-rate-limit";
 import { sharedStore } from "../lib/shared-limits";
-import { and, avg, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, avg, count, countDistinct, desc, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { db, enrollments, internshipGuides, learningLearnerDirectory, practiceAttempts, studyProgress, studyTeaching, workLogNotes, workLogs } from "@workspace/db";
 import {
-  GetGuideDashboardQueryParams, GetGuideDashboardResponse,
+  GetGuideDashboardQueryParams, GetGuideDashboardResponse, ListGuideLogbookQueryParams, ListGuideLogbookResponse,
   GetGuideLearningReportParams, GetGuideLearningReportResponse,
   CreateGuideLogNoteParams, CreateGuideLogNoteBody, CreateGuideLogNoteResponse,
   DeleteGuideLogNoteParams, DeleteGuideLogNoteResponse,
@@ -19,6 +19,9 @@ import { courses, findCourse } from "../lib/catalog";
 
 const router: IRouter = Router();
 const noteLimit = rateLimit({ store: sharedStore("guide-note"), windowMs: 60_000, limit: 10, keyGenerator: (req) => req.learner!.id, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Please wait a minute before adding another note." } });
+
+/** Learners or log entries per page on the guide pages. */
+const GUIDE_PAGE = 20;
 
 router.get("/guide/dashboard", requireGuide, async (req, res): Promise<void> => {
   const query = GetGuideDashboardQueryParams.safeParse(req.query);
@@ -38,15 +41,37 @@ router.get("/guide/dashboard", requireGuide, async (req, res): Promise<void> => 
     res.status(400).json({ error: "That internship is not in your guide coverage." }); return;
   }
 
-  const assignments = selectedCourseId
+  let assignments = selectedCourseId
     ? allAssignments.filter((row) => row.courseId === selectedCourseId)
     : allAssignments;
+  // With page: one page of learners (by name, optionally searched) and only their records below.
+  let paging: { page: number; pageSize: number; total: number } | undefined;
+  if (query.data.page) {
+    const { page } = query.data;
+    const term = (query.data.search ?? "").trim().replace(/[\\%_]/g, "\\$&");
+    const mine = and(
+      eq(enrollments.guideId, req.learner!.id),
+      selectedCourseId ? eq(enrollments.courseId, selectedCourseId) : undefined,
+      term ? or(ilike(learningLearnerDirectory.name, `%${term}%`), ilike(learningLearnerDirectory.email, `%${term}%`)) : undefined,
+    );
+    const [[counted], rows] = await Promise.all([
+      db.select({ total: countDistinct(learningLearnerDirectory.id) }).from(enrollments)
+        .innerJoin(learningLearnerDirectory, eq(learningLearnerDirectory.id, enrollments.userId)).where(mine),
+      db.selectDistinct({ id: learningLearnerDirectory.id, name: learningLearnerDirectory.name }).from(enrollments)
+        .innerJoin(learningLearnerDirectory, eq(learningLearnerDirectory.id, enrollments.userId)).where(mine)
+        .orderBy(learningLearnerDirectory.name, learningLearnerDirectory.id)
+        .limit(GUIDE_PAGE).offset((page - 1) * GUIDE_PAGE),
+    ]);
+    const onPage = new Set(rows.map((row) => row.id));
+    assignments = assignments.filter((row) => onPage.has(row.userId));
+    paging = { page, pageSize: GUIDE_PAGE, total: counted?.total ?? 0 };
+  }
   const learnerIds = [...new Set(assignments.map((row) => row.userId))];
   if (!assignments.length) {
     res.set("Cache-Control", "private, no-store");
     res.json(GetGuideDashboardResponse.parse({
       supportedCourses: supportedCourses.map(({ id, title }) => ({ id, title })),
-      selectedCourseId, learnerCount: 0, learners: [],
+      selectedCourseId, learnerCount: paging?.total ?? 0, learners: [], ...paging,
     }));
     return;
   }
@@ -146,8 +171,52 @@ router.get("/guide/dashboard", requireGuide, async (req, res): Promise<void> => 
   res.json(GetGuideDashboardResponse.parse({
     supportedCourses: supportedCourses.map(({ id, title }) => ({ id, title })),
     selectedCourseId,
-    learnerCount: result.length,
+    learnerCount: paging?.total ?? result.length,
     learners: result,
+    ...paging,
+  }));
+});
+
+router.get("/guide/logbook", requireGuide, async (req, res): Promise<void> => {
+  const query = ListGuideLogbookQueryParams.safeParse(req.query);
+  if (!query.success) { res.status(400).json({ error: "Choose a supported internship." }); return; }
+  const page = query.data.page ?? 1;
+  const guideId = req.learner!.id;
+  const [guide] = await db.select({ supportedCourseIds: internshipGuides.supportedCourseIds })
+    .from(internshipGuides).where(eq(internshipGuides.userId, guideId)).limit(1);
+  if (!guide) { res.status(403).json({ error: "Your guide account is not set up yet." }); return; }
+  const assigned = await db.selectDistinct({ courseId: enrollments.courseId }).from(enrollments).where(eq(enrollments.guideId, guideId));
+  const coverage = new Set([...(Array.isArray(guide.supportedCourseIds) ? guide.supportedCourseIds : []), ...assigned.map((row) => row.courseId)]);
+  const courseId = query.data.courseId ?? null;
+  if (courseId && !coverage.has(courseId)) { res.status(400).json({ error: "That internship is not in your guide coverage." }); return; }
+  const term = (query.data.search ?? "").trim().replace(/[\\%_]/g, "\\$&");
+  const mine = and(
+    eq(enrollments.guideId, guideId),
+    courseId ? eq(enrollments.courseId, courseId) : undefined,
+    term ? or(...[learningLearnerDirectory.name, learningLearnerDirectory.email, learningLearnerDirectory.college, workLogs.activity, workLogs.learning]
+      .map((column) => ilike(column, `%${term}%`))) : undefined,
+  );
+  const from = () => db.select().from(workLogs)
+    .innerJoin(enrollments, eq(enrollments.id, workLogs.enrollmentId))
+    .innerJoin(learningLearnerDirectory, eq(learningLearnerDirectory.id, enrollments.userId));
+  const [[counted], rows] = await Promise.all([
+    db.select({ total: count(), learners: countDistinct(enrollments.userId), hours: sql<string>`coalesce(sum(${workLogs.hours}), 0)` }).from(workLogs)
+      .innerJoin(enrollments, eq(enrollments.id, workLogs.enrollmentId))
+      .innerJoin(learningLearnerDirectory, eq(learningLearnerDirectory.id, enrollments.userId)).where(mine),
+    from().where(mine).orderBy(desc(workLogs.date), desc(workLogs.id))
+      .limit(GUIDE_PAGE).offset((page - 1) * GUIDE_PAGE),
+  ]);
+  const notes = await notesForLogs(rows.map((row) => row.learning_work_logs.id));
+  res.set("Cache-Control", "private, no-store");
+  res.json(ListGuideLogbookResponse.parse({
+    supportedCourses: courses.filter((course) => coverage.has(course.id)).map(({ id, title }) => ({ id, title })),
+    page, pageSize: GUIDE_PAGE, total: counted?.total ?? 0,
+    learnerCount: counted?.learners ?? 0, totalHours: Number(counted?.hours ?? 0),
+    entries: rows.map(({ learning_work_logs: log, learning_enrollments: enrollment, learning_learner_directory: learner }) => ({
+      id: log.id, date: log.date, hours: log.hours, activity: log.activity, learning: log.learning, notes: notes.get(log.id) ?? [],
+      learnerId: learner.id, learnerName: learner.name, email: learner.email, college: learner.college, discipline: learner.discipline, enrollmentId: enrollment.id, courseId: enrollment.courseId,
+      courseTitle: findCourse(enrollment.courseId)?.title ?? `Archived course ${enrollment.courseId}`,
+    })),
   }));
 });
 

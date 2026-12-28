@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray, or, sql } from "drizzle-orm";
-import { communicationEnrollmentDirectory, communicationLearnerDirectory, communicationMentorshipRooms, mentorshipAttachments, mentorshipChatDevices, mentorshipKeyBackups, mentorshipMessageReactions, mentorshipMessages, mentorshipNotificationPreferences, mentorshipThreadKeys, mentorshipThreadReads, supportGroupAttachments, supportGroupMembers, supportGroupMessageReactions, supportGroupMessages, supportGroupReads, supportGroups, userChatKeys, userNotificationPreferences, userNotifications } from "@workspace/db";
+import { communicationEnrollmentDirectory, communicationLearnerDirectory, communicationMentorshipRooms, mentorshipAttachments, mentorshipChatDevices, mentorshipKeyBackups, mentorshipMessageReactions, mentorshipMessages, mentorshipNotificationPreferences, mentorshipThreadKeys, mentorshipThreadReads, pushDevices, supportGroupAttachments, supportGroupMembers, supportGroupMessageReactions, supportGroupMessages, supportGroupReads, supportGroups, userChatKeys, userNotificationPreferences, userNotifications } from "@workspace/db";
 import { del, nul, directoryEnrollments, erasureHandler, type ErasurePlan } from "../run";
 
 /** What erasing a learner means in Communication (see ../run.ts and plans.test.mjs). */
@@ -38,6 +38,7 @@ export const plan: ErasurePlan = {
     del(supportGroups, supportGroups.guideId), del(supportGroupMembers, supportGroupMembers.userId), del(supportGroupMessages, supportGroupMessages.senderId),
     del(supportGroupAttachments, supportGroupAttachments.uploadedBy), del(supportGroupMessageReactions, supportGroupMessageReactions.userId),
     del(supportGroupReads, supportGroupReads.userId), del(userNotifications, userNotifications.recipientId), nul(userNotifications, userNotifications.actorId),
+    del(pushDevices, pushDevices.userId),
     del(userNotificationPreferences, userNotificationPreferences.userId),
   ],
   files: async (tx, learnerId, enrollmentIds) => {

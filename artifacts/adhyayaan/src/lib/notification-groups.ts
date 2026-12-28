@@ -3,12 +3,13 @@
 
 export type NotificationGroup = 'learning' | 'community' | 'career' | 'account' | 'updates';
 
-export const NOTIFICATION_GROUPS: { key: NotificationGroup; label: string; hint: string }[] = [
-  { key: 'learning', label: 'Learning', hint: 'Study books, logbook, projects and practice' },
-  { key: 'community', label: 'People & groups', hint: 'Mentorship, support groups and your guide' },
-  { key: 'career', label: 'JobHunt', hint: 'Notices, applications and exams' },
-  { key: 'account', label: 'Account', hint: 'Sign-in, profile and calendar' },
-  { key: 'updates', label: 'Other updates', hint: 'Announcements and everything else' },
+/** One colour per group, used by the badges on the All view and the group headings (web and app). */
+export const NOTIFICATION_GROUPS: { key: NotificationGroup; label: string; hint: string; color: string }[] = [
+  { key: 'learning', label: 'Learning', hint: 'Study books, logbook, projects and practice', color: '#0F766E' },
+  { key: 'community', label: 'People & groups', hint: 'Mentorship, support groups and your guide', color: '#4F46E5' },
+  { key: 'career', label: 'JobHunt', hint: 'Notices, applications and exams', color: '#B45309' },
+  { key: 'account', label: 'Account', hint: 'Sign-in, profile and calendar', color: '#E5532E' },
+  { key: 'updates', label: 'Other updates', hint: 'Announcements and everything else', color: '#64748B' },
 ];
 
 export function notificationGroup(item: { type: string; href: string }): NotificationGroup {

@@ -195,7 +195,7 @@ export function AdminGuidesPanel() {
         <div className="flex items-start gap-2.5">
           <span className={`mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg ${queue.length ? 'bg-accent text-accent-foreground' : 'bg-secondary text-primary'}`}><ClipboardCheck className="h-4 w-4" /></span>
           <div><h3 id="unassigned-heading" className="font-display text-lg font-bold text-primary">Awaiting a guide</h3>
-            <p className="text-xs text-muted-foreground">{pool ? `${plural(queue.length, 'enrolment')} from ${plural(groupByLearner(queue).length, 'student')} · only available guides covering the course can be assigned` : 'Loading…'}</p></div>
+            <p className="text-xs text-muted-foreground">{pool ? `${pool.unassignedTotal > queue.length ? `Oldest ${queue.length} of ${pool.unassignedTotal} enrolments` : plural(queue.length, 'enrolment')} from ${plural(groupByLearner(queue).length, 'student')} · only available guides covering the course can be assigned` : 'Loading…'}</p></div>
         </div>
         {queue.length > 0 && <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <SearchBox value={queueQuery} onChange={setQueueQuery} placeholder="Search student or course" testid="input-queue-search" />

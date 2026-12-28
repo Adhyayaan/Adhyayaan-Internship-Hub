@@ -5,12 +5,12 @@ import { z } from 'zod';
 import { Link, useParams } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Bell, CalendarDays, CalendarPlus, Check, CheckCheck, CheckCircle2, ClipboardPaste, Clock3,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Bell, CalendarDays, CalendarPlus, Check, CheckCheck, CheckCircle2, ClipboardPaste, Clock3,
   Download, FileText, Image as ImageIcon, LockKeyhole, MessageCircle, MessageCircleQuestion, MessagesSquare, Paperclip, Search,
   Link2, Loader2, PanelRightOpen, ShieldCheck, Sparkles, Users, Video, X,
 } from 'lucide-react';
 import {
-  downloadMentorshipAttachment, getGetMentorshipNotificationPreferenceQueryKey,
+  downloadMentorshipAttachment, getGetMentorshipNotificationPreferenceQueryKey, listMentorshipMessages,
   getGetGoogleAccountQueryKey, getListMentorshipMessagesQueryKey, getListMentorshipThreadsQueryKey,
   useCreateMentorshipMeetEvent, useGetGoogleAccount,
   useAnswerMentorshipQuestion, useListMentorshipMessages, useListMentorshipThreads,
@@ -39,7 +39,7 @@ import { chatAttachmentType, chatMediaKind, uploadChatCiphertext } from '@/lib/c
 import { useSecureThread, type SecureThread } from '@/lib/secure-chat';
 import { useMentorshipPreviews } from '@/lib/mentorship-previews';
 import {
-  ACCEPTED, BYTES_PER_MB, MAX_FILE_MB, MAX_FILES, MAX_VIDEO_MB, calendarUrl, clock, dayHeading, describe, firstName, formatFileSize, initials, isMeetUrl, meetingState, present, shortWhen, when,
+  ACCEPTED, BYTES_PER_MB, MAX_FILE_MB, MAX_FILES, MAX_VIDEO_MB, calendarUrl, clock, dayHeading, describe, firstName, formatFileSize, initials, isMeetUrl, meetingState, mergeNewestPage, prependEarlierPage, present, shortWhen, when,
   type MeetingState, type Opened,
 } from '@/lib/mentorship-format';
 
@@ -734,7 +734,10 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
   const qc = useQueryClient();
   const key = useMemo(() => getListMentorshipMessagesQueryKey(enrollmentId), [enrollmentId]);
   const threadKey = useMemo(() => getListMentorshipThreadsQueryKey(), []);
-  const q = useListMentorshipMessages(enrollmentId, { query: { queryKey: key, enabled: !!user && !!enrollmentId } });
+  // Each refresh fetches the newest page and keeps the earlier pages already loaded above it.
+  const q = useListMentorshipMessages(enrollmentId, undefined, { query: { queryKey: key, enabled: !!user && !!enrollmentId,
+    queryFn: ({ signal }) => listMentorshipMessages(enrollmentId, undefined, { signal })
+      .then((page) => mergeNewestPage(qc.getQueryData<MentorshipMessagesResponse>(key), page)) } });
   const threadsQuery = useListMentorshipThreads({ query: { queryKey: threadKey, enabled: !!user } });
   const send = useSendMentorshipMessage();
   const uploadRequest = useRequestMentorshipUpload();
@@ -798,6 +801,21 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
   const meetingForm = useForm<z.infer<typeof meetingSchema>>({ resolver: zodResolver(meetingSchema), defaultValues: { mode: 'link', ...MEETING_DEFAULTS } });
   const meetingMode = meetingForm.watch('mode');
   const data = q.data;
+  const [earlier, setEarlier] = useState<{ loading: boolean; error: string }>({ loading: false, error: '' });
+  const keepScroll = useRef<number | null>(null);
+  async function loadEarlier() {
+    const first = data?.messages[0];
+    if (!first || earlier.loading) return;
+    setEarlier({ loading: true, error: '' });
+    try {
+      const page = await listMentorshipMessages(enrollmentId, { before: first.id });
+      keepScroll.current = listRef.current?.scrollHeight ?? null;
+      qc.setQueryData<MentorshipMessagesResponse>(key, (current) => current ? prependEarlierPage(current, page) : current);
+      setEarlier({ loading: false, error: '' });
+    } catch (error) {
+      setEarlier({ loading: false, error: errMsg(error) });
+    }
+  }
   // Messages present when a conversation opens are history (0); later arrivals record when they first rendered,
   // so only they animate, once, and a re-render mid-animation does not restart or cut it.
   const firstSeen = useRef<{ thread: string; at: Map<string, number> } | null>(null);
@@ -987,7 +1005,15 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
     const list = listRef.current;
     if (list) list.scrollTo({ top: list.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
   }, []);
-  useEffect(() => { scrollToLatest(); }, [data?.messages.length, scrollToLatest]);
+  // Follows the newest message, not the count: loading earlier messages must not jump to the bottom.
+  useEffect(() => { scrollToLatest(); }, [data?.messages.at(-1)?.id, scrollToLatest]);
+  // After earlier messages are added above, keep the reader where they were.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (keepScroll.current === null || !list) return;
+    list.scrollTop += list.scrollHeight - keepScroll.current;
+    keepScroll.current = null;
+  }, [data?.messages.length]);
   useEffect(() => { if (data) scrollToLatest(false); }, [enrollmentId, !!data, scrollToLatest]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (preview?.url) URL.revokeObjectURL(preview.url); }, [preview]);
   useEffect(() => {
@@ -1256,8 +1282,15 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{isGuide ? `Say hello to ${firstName(contactName)}, ask how the project is going, or schedule a first Google Meet session.` : 'Ask about your project, share an update, or attach a file that will help your guide.'}</p>
               {isGuide && canSend && <Button type="button" variant="outline" onClick={openMeeting} className="mt-4 min-h-11 rounded-full"><Video className="mr-2 h-4 w-4" />Schedule a first session</Button>}
             </div></div>
-              : !visibleMessages.length ? <div className="grid h-full place-items-center py-12 text-center"><div><Search className="mx-auto h-6 w-6 text-muted-foreground" /><p className="mt-3 text-sm font-semibold text-primary">No messages found</p><p className="mt-1 text-xs text-muted-foreground">Try another word or file name.</p></div></div>
-                : Array.from(messageDays.entries()).map(([day, dayMessages]) => <div key={day} data-testid={`message-day-${day.toLowerCase().replace(/\s+/g, '-')}`}>
+              : !visibleMessages.length && !data.hasEarlier ? <div className="grid h-full place-items-center py-12 text-center"><div><Search className="mx-auto h-6 w-6 text-muted-foreground" /><p className="mt-3 text-sm font-semibold text-primary">No messages found</p><p className="mt-1 text-xs text-muted-foreground">Try another word or file name.</p></div></div>
+                : <>{data.hasEarlier && <div className="flex flex-col items-center gap-1 py-3">
+                  <Button type="button" variant="outline" size="sm" onClick={() => void loadEarlier()} disabled={earlier.loading} className="min-h-10 rounded-full bg-card" data-testid="button-load-earlier-messages">
+                    {earlier.loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ArrowUp className="mr-2 h-4 w-4" />}Load earlier messages
+                  </Button>
+                  {messageSearch.trim() && <p className="text-xs text-muted-foreground">Search covers the messages loaded so far.</p>}
+                  {earlier.error && <p role="alert" className="text-xs text-destructive">{earlier.error}</p>}
+                </div>}
+                {Array.from(messageDays.entries()).map(([day, dayMessages]) => <div key={day} data-testid={`message-day-${day.toLowerCase().replace(/\s+/g, '-')}`}>
                   <div className="mt-5 flex items-center gap-3" role="separator" aria-label={day}><span className="h-px flex-1 bg-border/80" /><span className="text-[11px] font-medium tabular-nums text-muted-foreground">{day}</span><span className="h-px flex-1 bg-border/80" /></div>
                   {dayMessages.map((message, index) => {
                     const previous = dayMessages[index - 1];
@@ -1282,7 +1315,7 @@ function MentorshipConversation({ enrollmentId }: { enrollmentId: string }) {
                       onReply={() => startReply(message)} onSaveEdit={(body) => saveMessage(message.id, body)} onDelete={() => removeMessage(message.id)}
                       onReact={(reaction) => void reactToMessage(message.id, reaction)} busy={messageActionsBusy} meetingTitle={meetingTitle} now={now} highlighted={highlightId === message.id} />;
                   })}
-                </div>)}
+                </div>)}</>}
             {typingPeer && <div className="mc-enter-in mt-4 flex items-end gap-2" role="status" data-testid="status-mentorship-typing">
               <span className="mc-avatar grid h-7 w-7 shrink-0 place-items-center rounded-full text-[10px] font-bold" aria-hidden="true">{initials(typingPeer)}</span>
               <span className="mc-bubble mc-in mc-tail flex items-center gap-1 px-3 py-2.5" aria-label={`${typingPeer} is typing`}>

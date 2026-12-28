@@ -11,4 +11,6 @@ import type { MentorshipThread } from './mentorshipThread';
 export interface MentorshipMessagesResponse {
   thread: MentorshipThread;
   messages: MentorshipMessage[];
+  /** Older messages exist before the first one in this page. */
+  hasEarlier: boolean;
 }

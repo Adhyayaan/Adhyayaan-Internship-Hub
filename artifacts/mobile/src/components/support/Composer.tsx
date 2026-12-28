@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import {
   RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState,
 } from 'expo-audio';
-import { FileText, Mic, Paperclip, Send, Square, Trash2, X } from 'lucide-react-native';
+import { FileText, Mic, Paperclip, Plus, Send, Square, Trash2, X } from 'lucide-react-native';
 import { useRequestSupportGroupUpload, useSendSupportGroupMessage, type SupportGroup, type SupportGroupMessage } from '@workspace/api-client-react';
 import { ACCEPTED, MAX_FILE_SIZE, formatBytes } from '../../../../adhyayaan/src/components/support/format';
 import { MAX_VOICE_NOTE_BYTES, MAX_VOICE_NOTE_SECONDS } from '../../../../adhyayaan/src/components/chat/voice-note-config';
@@ -12,14 +12,15 @@ import { pickFiles, putFile, type Picked } from '../projects/files';
 import { errMsg, uploadContentType } from '../../shared';
 import { colors, fonts, radius, space } from '../../theme';
 import { T } from '../../ui/Text';
+import { GuideToolSheet, type GuideTool } from '../guide/ChatTools';
 
 // Port of GroupComposer in pages/support-groups.tsx: text, files and a voice note, with a reply banner.
-// shortcut: the guide's Google Meet and question modes are left out (the guide portal is phase 5); port them with it.
+// The creating guide also shares Google Meet details and asks the group questions (GuideToolSheet).
 
 const mmss = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
-export function GroupComposer({ group, afterSend, replyingTo, onClearReply }: {
-  group: SupportGroup; afterSend: (message: SupportGroupMessage) => void; replyingTo: SupportGroupMessage | null; onClearReply: () => void;
+export function GroupComposer({ group, canGuide, afterSend, replyingTo, onClearReply }: {
+  group: SupportGroup; canGuide: boolean; afterSend: (message: SupportGroupMessage) => void; replyingTo: SupportGroupMessage | null; onClearReply: () => void;
 }) {
   const send = useSendSupportGroupMessage();
   const upload = useRequestSupportGroupUpload();
@@ -30,6 +31,8 @@ export function GroupComposer({ group, afterSend, replyingTo, onClearReply }: {
   const [voice, setVoice] = useState<{ file: Picked; duration: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [tool, setTool] = useState<GuideTool | null>(null);
   const input = useRef<TextInput>(null);
   const room = { kind: 'support-group' as const, id: group.id };
   const typing = useRef({ active: false, last: 0, timer: null as ReturnType<typeof setTimeout> | null });
@@ -106,6 +109,17 @@ export function GroupComposer({ group, afterSend, replyingTo, onClearReply }: {
     finally { setBusy(false); }
   };
 
+  const shareGuide = async (data: Parameters<typeof send.mutateAsync>[0]['data'], done: string) => {
+    const saved = await send.mutateAsync({ groupId: group.id, data });
+    afterSend(saved);
+    setTool(null); setError(''); setNotice(done);
+  };
+  const openTools = () => Alert.alert('Guide tools', undefined, [
+    { text: 'Google Meet', onPress: () => { setNotice(''); setTool('meeting'); } },
+    { text: 'Ask a question', onPress: () => { setNotice(''); setTool('question'); } },
+    { text: 'Cancel', style: 'cancel' },
+  ]);
+
   const recording = recState.isRecording;
   const hasContent = !!body.trim() || files.length > 0 || !!voice;
   return (
@@ -131,6 +145,10 @@ export function GroupComposer({ group, afterSend, replyingTo, onClearReply }: {
         </View>
       ) : null}
       {error ? <T style={s.error} accessibilityLiveRegion="polite">{error}</T> : null}
+      {notice ? <T style={s.notice} accessibilityLiveRegion="polite">{notice}</T> : null}
+      {canGuide ? <GuideToolSheet mode={tool} accent={colors.supportMoss} onClose={() => setTool(null)} questionNote="Responses are shared with group members. This is a formative question, not a grade."
+        onMeeting={(d) => shareGuide({ kind: 'meeting', ...d }, 'Meet details posted to the group.')}
+        onQuestion={(d) => shareGuide({ kind: 'question', body: d.body, question: { type: d.type, ...(d.type === 'multiple_choice' ? { options: d.options } : {}) } }, 'Question shared. It is for learning, not grading.')} /> : null}
       <View style={s.row}>
         {recording ? (
           <View style={s.recording} accessibilityLiveRegion="polite">
@@ -144,6 +162,7 @@ export function GroupComposer({ group, afterSend, replyingTo, onClearReply }: {
             <Pressable onPress={() => setVoice(null)} accessibilityRole="button" accessibilityLabel="Discard voice note" style={s.smallBtn}><Trash2 size={16} color={colors.destructive} /></Pressable>
           </View>
         ) : <>
+          {canGuide ? <Pressable onPress={openTools} disabled={busy} accessibilityRole="button" accessibilityLabel="Guide tools: Google Meet or a question" style={s.iconBtn}><Plus size={22} color={colors.supportMoss} /></Pressable> : null}
           <Pressable onPress={attach} disabled={busy} accessibilityRole="button" accessibilityLabel="Attach files" accessibilityHint="Up to 5 files, 10 MB each" style={s.iconBtn}><Paperclip size={22} color={colors.mutedForeground} /></Pressable>
           <TextInput ref={input} value={body} onChangeText={(v) => { setBody(v); setTyping(true); }} onBlur={() => setTyping(false)} multiline maxLength={5000}
             placeholder="Type a message" placeholderTextColor={colors.mutedForeground} accessibilityLabel="Write a message" style={s.input} />
@@ -174,6 +193,7 @@ const s = StyleSheet.create({
   file: { width: 200, flexDirection: 'row', alignItems: 'center', gap: space.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.background, padding: 6 },
   fileName: { fontSize: 12, fontFamily: fonts.bold },
   error: { fontSize: 12, color: colors.destructive, paddingHorizontal: 4 },
+  notice: { fontSize: 12, fontFamily: fonts.bold, color: colors.supportMoss, paddingHorizontal: 4 },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   smallBtn: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16 },
   input: { flex: 1, minHeight: 44, maxHeight: 140, borderWidth: 1, borderColor: colors.input, borderRadius: 22, paddingHorizontal: space.lg, paddingTop: 11, paddingBottom: 11, fontSize: 15, fontFamily: fonts.regular, color: colors.foreground, backgroundColor: colors.background },

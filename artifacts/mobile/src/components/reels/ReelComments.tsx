@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { MessageCircle, SendHorizontal, Trash2, X } from 'lucide-react-native';
@@ -82,7 +83,7 @@ export function ReelComments({ reel, open, onClose, onCountChange }: { reel: Ree
   return (
     <Modal visible={open} animationType="slide" transparent onRequestClose={onClose}>
       <Pressable style={s.scrim} onPress={onClose} accessibilityLabel="Close comments" />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.sheetWrap}>
+      <KeyboardAvoidingView behavior="padding" style={s.sheetWrap}>
         <SafeAreaView edges={['bottom']} style={s.sheet}>
           <View style={s.grip} />
           <View style={s.head}>

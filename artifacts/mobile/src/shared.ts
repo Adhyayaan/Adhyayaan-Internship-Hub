@@ -25,4 +25,11 @@ export * from '../../adhyayaan/src/components/app/coach-prompt';
 export { AI_LANGS, type AiLang } from '../../adhyayaan/src/lib/ai-languages';
 export { REEL_LANGUAGES, REEL_SPEEDS, formatCount, formatReelDuration, hashtagText, reelLanguageLabel, reelShareUrl, speedLabel, timeAgo, type ReelLanguageFilter, type ReelSpeed } from '../../adhyayaan/src/lib/reels';
 export { newWatchState, reelLinkHref, watchEnded, watchStep, type LinkedResource, type ReelEvent } from '../../adhyayaan/src/lib/reel-learning';
+export {
+  PACE_ORDER, WEEKS, ago, average, courseHealth, firstName as guideFirstName, greeting, initials as guideInitials, lastWeekDays, pct, plural,
+  streaks, summarise, weeklyHours, fromKey as guideFromKey, daysBetween as guideDaysBetween, startOfToday as guideToday,
+  type CourseHealth, type Flag, type FlagKind, type Pace, type ProjectRow, type Summary,
+} from '../../adhyayaan/src/components/guide/summary';
+export { BLOCK_OPTIONS, freshBlock, isSafeMediaUrl, languageName, sameLearningStructure } from '../../adhyayaan/src/components/guide/curriculum';
+export { LOG_NOTE_MAX, noteCharsLeft } from '../../adhyayaan/src/lib/logbook-notes';
 export * from '../../adhyayaan/src/lib/notification-groups';

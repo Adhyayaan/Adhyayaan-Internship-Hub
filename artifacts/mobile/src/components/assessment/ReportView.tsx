@@ -61,7 +61,8 @@ export function SharingNote() {
   );
 }
 
-export function ReportView({ report }: { report: LearningReport }) {
+export function ReportView({ report, audience = 'self' }: { report: LearningReport; audience?: 'self' | 'guide' }) {
+  const you = audience === 'self';
   const { reasoning, selfRatings, highest, lowest, highNames, lowNames, interestScores, highestInterest, interestNames } = reportSummary(report);
   return (
     <View style={s.gapLg}>
@@ -96,7 +97,7 @@ export function ReportView({ report }: { report: LearningReport }) {
         ) : null}
       </View>
 
-      <Section title="Your answers by area" Icon={Sprout}>
+      <Section title={you ? 'Your answers by area' : 'Answers by area'} Icon={Sprout}>
         <T variant="small">Each score has its own meaning. Do not add them together. Study scores use 3 answers and show what you reported, not a test of your behavior.</T>
         {report.dimensions.map((d) => {
           const pct = d.maxScore > 0 ? Math.max(0, Math.min(100, (d.score / d.maxScore) * 100)) : 0;
@@ -132,7 +133,7 @@ export function ReportView({ report }: { report: LearningReport }) {
               </View>
               <View style={[s.flex, s.gapXs]}>
                 <T style={[s.body, s.bold]}>{i + 1}. {r.prompt}</T>
-                <T style={s.body}>You chose: <T style={[s.body, s.bold]}>{r.selected || 'No answer'}</T></T>
+                <T style={s.body}>{you ? 'You chose' : 'Chosen'}: <T style={[s.body, s.bold]}>{r.selected || 'No answer'}</T></T>
                 {r.skill ? <T style={s.skill}>Skill checked: {r.skill}</T> : null}
                 {!r.correct ? <T style={s.body}>Correct answer: <T style={[s.body, s.bold, { color: colors.ledger }]}>{r.correctAnswer}</T></T> : null}
                 <T variant="small">{r.explanation}</T>
@@ -174,7 +175,7 @@ export function ReportView({ report }: { report: LearningReport }) {
       ) : null}
 
       {report.teachingPlan.length > 0 ? (
-        <Section title="How Adhya will teach you" Icon={Lightbulb}>
+        <Section title={you ? 'How Adhya will teach you' : 'Teaching guidance'} Icon={Lightbulb}>
           <Bullets items={report.teachingPlan} tone={colors.primary} />
           <T variant="small" style={s.tiny}>Only this teaching guidance goes to the AI tutor.</T>
         </Section>

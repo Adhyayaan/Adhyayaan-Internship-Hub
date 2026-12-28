@@ -14,3 +14,11 @@ export function profileNextStep(state: LearningProfileState | undefined) {
   if (!state.fullCompletedAt && two) return { kind: 'full' as const, href: '/learning-profile/test/2', inProgress: two.status === 'inProgress', dueAt: state.dueAt, minutes: two.minutes };
   return null;
 }
+
+/** Share of all learning-profile questions answered across both sittings (100 when complete). */
+export function profileOverallPercent(state: LearningProfileState | undefined): number {
+  const sittings = state?.sittings ?? [];
+  const total = sittings.reduce((n, s) => n + (s.total ?? 0), 0);
+  const answered = sittings.reduce((n, s) => n + (s.answered ?? 0), 0);
+  return total ? Math.round((answered / total) * 100) : 0;
+}

@@ -177,21 +177,30 @@ export function googleAuthorizationUrl(req: Request, state: OAuthState, options:
 /* ---------------------------------------------------------------- */
 
 export async function exchangeGoogleCode(req: Request, code: string, verifier: string): Promise<GoogleTokens> {
+  return tokenForCode({ code, redirect_uri: googleRedirectUri(req), code_verifier: verifier });
+}
+
+/** Thrown when Google refuses an authorization code (wrong client, already used or expired), so the caller can answer 400. */
+export class GoogleCodeRejectedError extends Error {}
+
+/**
+ * The phone app's Google SDK (requested with offlineAccess for this web client) hands the server a one-time code.
+ * Such codes carry no redirect URI and no PKCE verifier; only this server's client secret can redeem them.
+ */
+export async function exchangeNativeGoogleCode(code: string): Promise<GoogleTokens> {
+  return tokenForCode({ code, redirect_uri: "" });
+}
+
+async function tokenForCode(params: Record<string, string>): Promise<GoogleTokens> {
   const config = googleConfig();
   if (!config) throw new Error("Google sign-in is not configured.");
   const response = await fetch(TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      code,
-      client_id: config.clientId,
-      client_secret: config.clientSecret,
-      redirect_uri: googleRedirectUri(req),
-      grant_type: "authorization_code",
-      code_verifier: verifier,
-    }),
+    body: new URLSearchParams({ ...params, client_id: config.clientId, client_secret: config.clientSecret, grant_type: "authorization_code" }),
     signal: AbortSignal.timeout(10_000),
   });
+  if (response.status === 400) throw new GoogleCodeRejectedError("Google did not accept the sign-in code.");
   if (!response.ok) throw new Error(`Google token exchange failed (HTTP ${response.status}).`);
   const tokens = await response.json() as GoogleTokens;
   if (!tokens.access_token) throw new Error("Google did not return an access token.");

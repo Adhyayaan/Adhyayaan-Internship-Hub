@@ -1,5 +1,5 @@
 import {
-  BookOpen, BookOpenText, Brain, BriefcaseBusiness, ChartNoAxesCombined, Clapperboard, Compass, FolderGit2, Gamepad2,
+  Bell, BookOpen, BookOpenText, Brain, BriefcaseBusiness, ChartNoAxesCombined, Clapperboard, Compass, FolderGit2, Gamepad2,
   GraduationCap, KeyRound, LayoutGrid, MessagesSquare, NotebookPen, ShieldCheck, Sparkles, UserRound, Users, UsersRound,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -50,6 +50,19 @@ const SUPERADMIN: NavItem[] = [
   item('/profile', 'Account', UserRound),
 ];
 
+/** Notifications: in the drawer, not a page of the bottom bar. */
+export const ALERTS_ITEM: NavItem = item('/notifications', 'Notifications', Bell);
+
+/** The item whose page a path is on: the longest href the path is or sits under ("/" matches only itself). */
+export function activeItem(items: NavItem[], path: string): NavItem | null {
+  let best: NavItem | null = null;
+  for (const item of items) {
+    const on = item.href === '/' ? path === '/' : path === item.href || path.startsWith(`${item.href}/`);
+    if (on && (!best || item.href.length > best.href.length)) best = item;
+  }
+  return best;
+}
+
 const group = (nav: NavItem[], groups: [string, string[]][]): NavGroup[] =>
   groups.map(([title, hrefs]) => ({ title, items: hrefs.map((h) => nav.find((n) => n.href === h)!) }));
 
@@ -73,6 +86,16 @@ const SUPERADMIN_GROUPS = group(SUPERADMIN, [
 ]);
 
 type Roles = { isSuperadmin?: boolean; isGuide?: boolean; isAdmin?: boolean };
+
+// Students' bottom bar is fixed; the rest of their navigation is in the More drawer.
+const STUDENT_BAR = ['/', '/my-learning', '/jobhunt', '/reels'];
+
+/** The four bottom-bar items: fixed for students, otherwise the first four of the role's navigation. */
+export function barFor(user: Roles): NavItem[] {
+  const { items } = navFor(user);
+  const isStudent = !user.isSuperadmin && !user.isGuide && !user.isAdmin;
+  return isStudent ? STUDENT_BAR.map((href) => items.find((n) => n.href === href)!) : items.slice(0, 4);
+}
 
 /** The role's navigation, chosen in the same order as the web shell. */
 export function navFor(user: Roles): { items: NavItem[]; groups: NavGroup[] } {

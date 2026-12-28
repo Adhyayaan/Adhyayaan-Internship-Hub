@@ -9,6 +9,17 @@ import type { GuideCourse } from './guideCourse';
 import type { GuideSupportLearner } from './guideSupportLearner';
 
 export interface GuideSupportReview {
+  /** @minimum 1 */
+  page?: number;
+  /** @minimum 1 */
+  pageSize?: number;
+  /** @minimum 0 */
+  total?: number;
+  /**
+     * Learners matching the search who are marked for review, across every page
+     * @minimum 0
+     */
+  reviewCount?: number;
   supportedCourses: GuideCourse[];
   /** @nullable */
   selectedCourseId: string | null;

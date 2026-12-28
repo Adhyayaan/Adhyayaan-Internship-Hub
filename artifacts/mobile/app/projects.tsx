@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Check, FileText, UploadCloud, type LucideIcon } from 'lucide-react-native';
-import { getListEnrollmentsQueryKey, useListEnrollments, useListStudentProjectAssignments } from '@workspace/api-client-react';
+import { keepPreviousData } from '@tanstack/react-query';
+import {
+  getListEnrollmentsQueryKey, getListStudentProjectAssignmentsPageQueryKey, useListEnrollments, useListStudentProjectAssignmentsPage,
+} from '@workspace/api-client-react';
 import { Screen } from '../src/ui/Screen';
 import { Button } from '../src/ui/Button';
 import { Card } from '../src/ui/Card';
@@ -14,6 +17,8 @@ import { colors, fonts, radius, space } from '../src/theme';
 import { AssignedProjectCard, ProjectCard } from '../src/components/projects/Cards';
 import { SubmissionsList } from '../src/components/projects/Submissions';
 import { ProjectStages } from '../src/components/projects/Visuals';
+import { Pager } from '../src/components/superadmin/Parts';
+import { pageCount } from '../../adhyayaan/src/lib/paging';
 
 type Tab = 'work' | 'submissions';
 
@@ -35,17 +40,29 @@ export default function Projects() {
   const [openRow, setOpenRow] = useState<string | null>(null);
   const student = !!user && !user.isGuide && !user.isAdmin;
   const q = useListEnrollments({ query: { enabled: !!user, queryKey: getListEnrollmentsQueryKey() } });
-  const assigned = useListStudentProjectAssignments({
-    query: {
-      enabled: student,
-      refetchInterval: (query) => (query.state.data?.some((p) => p.latestSubmission?.evaluationStatus === 'pending') ? 12_000 : false),
-    },
-  });
-  // Submitted work leaves "Project work" and is reviewed in "Project submissions".
-  const openAssignments = assigned.data?.filter((p) => !p.latestSubmission) ?? [];
+  // Guide projects come a page at a time: open briefs in "Project work", submitted ones in "Project submissions".
+  const [openPage, setOpenPage] = useState(1);
+  const [donePage, setDonePage] = useState(1);
+  const openQ = useListStudentProjectAssignmentsPage({ page: openPage, state: 'open' }, { query: {
+    enabled: student, queryKey: getListStudentProjectAssignmentsPageQueryKey({ page: openPage, state: 'open' }), placeholderData: keepPreviousData,
+  } });
+  const doneQ = useListStudentProjectAssignmentsPage({ page: donePage, state: 'submitted' }, { query: {
+    enabled: student, queryKey: getListStudentProjectAssignmentsPageQueryKey({ page: donePage, state: 'submitted' }), placeholderData: keepPreviousData,
+    refetchInterval: (query) => (query.state.data?.assignments.some((p) => p.latestSubmission?.evaluationStatus === 'pending') ? 12_000 : false),
+  } });
+  const assigned = {
+    data: openQ.data && doneQ.data ? [...openQ.data.assignments, ...doneQ.data.assignments] : undefined,
+    isLoading: openQ.isLoading || doneQ.isLoading,
+    isRefetching: openQ.isRefetching || doneQ.isRefetching,
+    error: openQ.error ?? doneQ.error,
+    refetch: () => { void openQ.refetch(); void doneQ.refetch(); },
+  };
+  const openAssignments = openQ.data?.assignments ?? [];
   const openPathways = q.data?.filter((e) => !isPathwaySubmitted(e)) ?? [];
-  const rows = submissionRows(assigned.data ?? [], q.data ?? []);
-  const workCount = openAssignments.length + openPathways.length;
+  // Pathway reflections (one per enrolment) sit on the first page of submissions.
+  const rows = submissionRows(doneQ.data?.assignments ?? [], donePage === 1 ? q.data ?? [] : []);
+  const submittedTotal = (doneQ.data?.total ?? 0) + (q.data?.filter(isPathwaySubmitted).length ?? 0);
+  const workCount = (openQ.data?.total ?? 0) + openPathways.length;
   const showSubmission = (key: string) => { setActiveTab('submissions'); setOpenRow(key); };
 
   return (
@@ -60,7 +77,7 @@ export default function Projects() {
         <>
           <View accessibilityRole="tablist" style={s.tabs}>
             <TabButton id="work" active={activeTab} label="Project work" count={workCount} Icon={UploadCloud} onPress={setActiveTab} />
-            <TabButton id="submissions" active={activeTab} label="Submissions" count={rows.length} Icon={FileText} onPress={setActiveTab} />
+            <TabButton id="submissions" active={activeTab} label="Submissions" count={submittedTotal} Icon={FileText} onPress={setActiveTab} />
           </View>
 
           {activeTab === 'work' ? (
@@ -80,16 +97,19 @@ export default function Projects() {
                       <T style={s.kicker}>ASSIGNED BY YOUR GUIDE</T>
                       <T variant="h2">Project briefs</T>
                     </View>
-                    {openAssignments.length ? <T variant="small">{openAssignments.length} to submit</T> : null}
+                    {openQ.data?.total ? <T variant="small">{openQ.data.total} to submit</T> : null}
                   </View>
                   {assigned.isLoading ? <CardSkeletons n={1} height={280} /> : assigned.error ? <ErrorPanel error={assigned.error} onRetry={() => assigned.refetch()} /> : openAssignments.length ? (
-                    openAssignments.map((a) => <AssignedProjectCard key={a.targetId} assignment={a} onSubmitted={(id) => showSubmission(`guide:${id}`)} />)
+                    <>
+                      {openAssignments.map((a) => <AssignedProjectCard key={a.targetId} assignment={a} onSubmitted={(id) => showSubmission(`guide:${id}`)} />)}
+                      <Pager page={openPage} pages={pageCount(openQ.data)} onPage={setOpenPage} busy={openQ.isFetching} />
+                    </>
                   ) : (
                     <Card style={s.row}>
                       <FileText size={20} color={colors.accent} />
                       <View style={s.flex}>
-                        <T style={s.bold}>{assigned.data?.length ? 'All guide projects are submitted' : 'No guide-assigned projects yet'}</T>
-                        <T variant="small">{assigned.data?.length ? 'You can see them, and their AI reviews, in Project submissions.' : 'When your guide assigns work, the brief and file submission form will appear here.'}</T>
+                        <T style={s.bold}>{doneQ.data?.total ? 'All guide projects are submitted' : 'No guide-assigned projects yet'}</T>
+                        <T variant="small">{doneQ.data?.total ? 'You can see them, and their AI reviews, in Project submissions.' : 'When your guide assigns work, the brief and file submission form will appear here.'}</T>
                       </View>
                     </Card>
                   )}
@@ -106,7 +126,10 @@ export default function Projects() {
               </>
             )
           ) : assigned.isLoading ? <CardSkeletons n={1} height={220} /> : assigned.error ? <ErrorPanel error={assigned.error} onRetry={() => assigned.refetch()} /> : rows.length ? (
-            <SubmissionsList rows={rows} openRow={openRow} onToggle={(key) => setOpenRow((cur) => (cur === key ? null : key))} />
+            <>
+              <SubmissionsList rows={rows} openRow={openRow} onToggle={(key) => setOpenRow((cur) => (cur === key ? null : key))} />
+              <Pager page={donePage} pages={pageCount(doneQ.data)} onPage={setDonePage} busy={doneQ.isFetching} />
+            </>
           ) : (
             <Empty title="No project submissions yet" body="When you submit a guide-assigned project or a pathway reflection, you can see it and its AI review here."
               action={<Button variant="outline" onPress={() => setActiveTab('work')}>Go to project work</Button>} />

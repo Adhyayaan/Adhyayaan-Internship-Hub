@@ -1,10 +1,12 @@
 import type { ReactNode, Ref } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, StyleSheet, View, type ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, space } from '../theme';
+import { KeyboardScroll } from './KeyboardScroll';
 
 /**
- * A page: warm background, safe-area padding, and scrolling. `onRefresh` adds pull-to-refresh.
+ * A page: warm background, safe-area padding, and scrolling that keeps a focused field above the keyboard.
+ * `onRefresh` adds pull-to-refresh.
  * `scroll={false}` for screens that manage their own list (FlatList).
  */
 export function Screen({
@@ -20,14 +22,13 @@ export function Screen({
   return (
     <SafeAreaView style={styles.safe} edges={edges}>
       {scroll ? (
-        <ScrollView
+        <KeyboardScroll
           ref={scrollRef}
           contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
           refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} /> : undefined}
         >
           {children}
-        </ScrollView>
+        </KeyboardScroll>
       ) : (
         <View style={styles.fill}>{children}</View>
       )}

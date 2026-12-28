@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { pipeline } from "node:stream";
 import { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
-import { and, asc, count, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import {
   db,
   mentorshipAttachments,
@@ -48,6 +48,7 @@ import {
   MarkMentorshipThreadReadParams,
   MarkMentorshipThreadReadResponse,
   ListMentorshipMessagesParams,
+  ListMentorshipMessagesQueryParams,
   ListMentorshipMessagesResponse,
   ListMentorshipThreadsResponse,
   RegisterMentorshipDeviceBody,
@@ -389,12 +390,43 @@ router.put("/mentorship/notification-preference", async (req, res): Promise<void
   res.json(preference);
 });
 
-async function getMessagesForEnrollment(enrollment: EnrollmentRow, viewer: Learner) {
+const MESSAGE_PAGE = 50;
+
+/**
+ * One page of the conversation, oldest first: the newest MESSAGE_PAGE messages, or the ones just before `before`.
+ * Ordered by (createdAt, id), so messages sent in the same instant are never skipped or repeated across pages.
+ * A `before` that is not a visible message of this conversation gives an empty page.
+ */
+async function getMessagesForEnrollment(enrollment: EnrollmentRow, viewer: Learner, before?: string) {
   const enrollmentId = enrollment.id;
   const viewerId = viewer.id;
-  const messageRows = await db.select({ message: mentorshipMessages }).from(mentorshipMessages)
-    .where(and(eq(mentorshipMessages.enrollmentId, enrollmentId), visibleHistory(enrollment, viewer)))
-    .orderBy(asc(mentorshipMessages.createdAt), asc(mentorshipMessages.id));
+  const visible = and(eq(mentorshipMessages.enrollmentId, enrollmentId), visibleHistory(enrollment, viewer));
+  let olderThan: SQL | undefined;
+  if (before) {
+    const [cursor] = await db.select({ id: mentorshipMessages.id, createdAt: mentorshipMessages.createdAt })
+      .from(mentorshipMessages).where(and(visible, eq(mentorshipMessages.id, before))).limit(1);
+    if (!cursor) return { messages: [], hasEarlier: false };
+    olderThan = or(lt(mentorshipMessages.createdAt, cursor.createdAt), and(eq(mentorshipMessages.createdAt, cursor.createdAt), lt(mentorshipMessages.id, cursor.id)));
+  }
+  const newestFirst = await db.select({ message: mentorshipMessages }).from(mentorshipMessages)
+    .where(and(visible, olderThan))
+    .orderBy(desc(mentorshipMessages.createdAt), desc(mentorshipMessages.id))
+    .limit(MESSAGE_PAGE + 1);
+  const hasEarlier = newestFirst.length > MESSAGE_PAGE;
+  const messageRows = newestFirst.slice(0, MESSAGE_PAGE).reverse();
+  return { messages: await messageViews(enrollment, viewer, messageRows), hasEarlier };
+}
+
+/** One visible message of the conversation, shaped like a page entry (after an edit or a delete). */
+async function messageById(enrollment: EnrollmentRow, viewer: Learner, messageId: string) {
+  const rows = await db.select({ message: mentorshipMessages }).from(mentorshipMessages)
+    .where(and(eq(mentorshipMessages.enrollmentId, enrollment.id), visibleHistory(enrollment, viewer), eq(mentorshipMessages.id, messageId))).limit(1);
+  return (await messageViews(enrollment, viewer, rows))[0];
+}
+
+async function messageViews(enrollment: EnrollmentRow, viewer: Learner, messageRows: { message: typeof mentorshipMessages.$inferSelect }[]) {
+  const enrollmentId = enrollment.id;
+  const viewerId = viewer.id;
   // Messages of accounts that no longer exist are left out, as before.
   const senders = await peopleByIds(messageRows.map((row) => row.message.senderId));
   const rows = messageRows.flatMap((row) => {
@@ -472,9 +504,14 @@ router.get("/mentorship/threads/:enrollmentId/messages", async (req, res): Promi
     res.status(403).json({ error: "You are not part of this conversation." });
     return;
   }
-  const messages = await getMessagesForEnrollment(access.enrollment, req.learner!);
+  const query = ListMentorshipMessagesQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: "Choose a valid message to load from." });
+    return;
+  }
+  const page = await getMessagesForEnrollment(access.enrollment, req.learner!, query.data.before);
   res.set("Cache-Control", "private, no-store");
-  res.json(ListMentorshipMessagesResponse.parse({ thread, messages }));
+  res.json(ListMentorshipMessagesResponse.parse({ thread, ...page }));
 });
 
 router.post("/mentorship/threads/:enrollmentId/read", async (req, res): Promise<void> => {
@@ -881,8 +918,7 @@ router.patch("/mentorship/threads/:enrollmentId/messages/:messageId", async (req
     res.status(409).json({ error: "Archived messages are read-only. Reload if the conversation key changed." });
     return;
   }
-  const updated = (await getMessagesForEnrollment(access.enrollment, user))
-    .find((item) => item.id === message.id);
+  const updated = await messageById(access.enrollment, user, message.id);
   if (!updated) {
     res.status(404).json({ error: "This message could not be reloaded." });
     return;
@@ -919,8 +955,7 @@ router.delete("/mentorship/threads/:enrollmentId/messages/:messageId", async (re
   }
   await db.update(mentorshipMessages).set({ body: "", ciphertext: null, deletedAt: new Date() })
     .where(eq(mentorshipMessages.id, message.id));
-  const updated = (await getMessagesForEnrollment(access.enrollment, user))
-    .find((item) => item.id === message.id);
+  const updated = await messageById(access.enrollment, user, message.id);
   if (!updated) {
     res.status(404).json({ error: "This message could not be reloaded." });
     return;

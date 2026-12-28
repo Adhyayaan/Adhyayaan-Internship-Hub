@@ -25,23 +25,19 @@ export async function assignNextGuide(tx: GuideAssignmentTx, courseId: string, a
       .from(internshipGuides)
       .innerJoin(learningLearnerDirectory, eq(learningLearnerDirectory.id, internshipGuides.userId))
       .where(eq(learningLearnerDirectory.role, "guide")),
-    tx.select({ guideId: enrollments.guideId, learnerId: enrollments.userId })
+    // Counted in SQL: one row per guide, not every active enrolment on the platform.
+    tx.select({ guideId: enrollments.guideId, learners: sql<number>`count(distinct ${enrollments.userId})`.mapWith(Number) })
       .from(enrollments)
-      .where(and(isNotNull(enrollments.guideId), ne(enrollments.status, "completed"))),
+      .where(and(isNotNull(enrollments.guideId), ne(enrollments.status, "completed")))
+      .groupBy(enrollments.guideId),
   ]);
 
-  const activeLearners = new Map<string, Set<string>>();
-  for (const assignment of assignments) {
-    if (!assignment.guideId) continue;
-    const learnersForGuide = activeLearners.get(assignment.guideId) ?? new Set<string>();
-    learnersForGuide.add(assignment.learnerId);
-    activeLearners.set(assignment.guideId, learnersForGuide);
-  }
+  const activeLearners = new Map(assignments.flatMap((row) => row.guideId ? [[row.guideId, row.learners] as const] : []));
 
   let pool = guides.map((guide) => ({
     ...guide,
     supportedCourseIds: Array.isArray(guide.supportedCourseIds) ? guide.supportedCourseIds : [],
-    activeLearners: activeLearners.get(guide.userId)?.size ?? 0,
+    activeLearners: activeLearners.get(guide.userId) ?? 0,
   }));
   let candidate = chooseGuideCandidate(pool, courseId);
   // The role in the directory can be seconds old, and assigning grants access: confirm it with Identity.

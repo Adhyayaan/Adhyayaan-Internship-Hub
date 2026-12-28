@@ -9,6 +9,12 @@ import type { GuideCourse } from './guideCourse';
 import type { GuideLearner } from './guideLearner';
 
 export interface GuideDashboard {
+  /** @minimum 1 */
+  page?: number;
+  /** @minimum 1 */
+  pageSize?: number;
+  /** @minimum 0 */
+  total?: number;
   supportedCourses: GuideCourse[];
   /** @nullable */
   selectedCourseId: string | null;

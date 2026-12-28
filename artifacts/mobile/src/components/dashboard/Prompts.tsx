@@ -1,6 +1,5 @@
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import Svg, { Circle } from 'react-native-svg';
 import { ArrowRight, Check, CircleCheck, Clapperboard, Clock, Compass, Sparkles } from 'lucide-react-native';
 import {
   getGetLearningProfileQueryKey, getGetProfileCourseMatchesQueryKey, useGetLearningProfile, useGetProfileCourseMatches, useGetReelsLearnedToday,
@@ -13,35 +12,15 @@ import { Card } from '../../ui/Card';
 import { Skeleton } from '../../ui/bits';
 import { T } from '../../ui/Text';
 
-// Ports of ProfileNudge, LearnedTodayBanner and CourseMatches. Each hides itself when it has nothing to say.
+// Ports of ProfileNudge (part 2 only), LearnedTodayBanner and CourseMatches. Each hides itself when it has nothing to say.
 const go = (href: string) => () => router.push(href as never);
 
 export function ProfileNudge() {
   const q = useGetLearningProfile({ query: { queryKey: getGetLearningProfileQueryKey() } });
   const step = profileNextStep(q.data);
   if (!q.data || !step) return null;
-  if (step.kind === 'core') {
-    const pct = coreProfilePercent(q.data);
-    const c = 2 * Math.PI * 21;
-    return (
-      <View style={styles.nudge}>
-        <View style={styles.ring} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Svg width={40} height={40} viewBox="0 0 48 48" style={{ transform: [{ rotate: '-90deg' }] }}>
-            <Circle cx="24" cy="24" r="21" fill="none" strokeWidth={3.5} stroke="rgba(255,255,255,0.15)" />
-            <Circle cx="24" cy="24" r="21" fill="none" strokeWidth={3.5} stroke={colors.turmeric} strokeLinecap="round" strokeDasharray={`${(pct / 100) * c} ${c}`} />
-          </Svg>
-          <T style={styles.ringText}>{pct}%</T>
-        </View>
-        <View style={styles.flex}>
-          <T style={styles.nudgeText}><T style={[styles.nudgeText, styles.bold]}>Complete your profile.</T> <T style={[styles.nudgeText, { opacity: 0.75 }]}>Help Adhya understand how you learn.</T></T>
-          <View style={styles.nudgeBar} accessibilityRole="progressbar" accessibilityLabel="Learning profile completed" accessibilityValue={{ min: 0, max: 100, now: pct }}>
-            <View style={[styles.nudgeFill, { width: `${pct}%` }]} />
-          </View>
-        </View>
-        <Button size="sm" variant="secondary" style={styles.nudgeCta} onPress={go(step.href)}>{step.inProgress ? 'Continue' : 'Start'}</Button>
-      </View>
-    );
-  }
+  // The core profile is shown by the sun in the welcome banner (its percentage and badge), so no card here.
+  if (step.kind === 'core') return null;
   const overdue = step.dueAt ? Date.parse(step.dueAt) < Date.now() : false;
   return (
     <Card style={styles.full}>

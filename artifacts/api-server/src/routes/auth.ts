@@ -5,11 +5,11 @@ import { randomUUID } from "node:crypto";
 import type { Request, Response } from "express";
 import { db, learnerSessions, learners, oauthAccounts, passwordResetTokens, signupCodes, type Learner } from "@workspace/db";
 import { and, count, eq, gt, isNull, lt, lte, ne, sql } from "drizzle-orm";
-import { RequestRegistrationCodeBody, RequestRegistrationCodeResponse, RegisterBody, LoginBody, GetSessionResponse, CompleteInitialPasswordChangeBody, CompleteProfileBody, RequestPasswordResetBody, CheckPasswordResetTokenBody, CheckPasswordResetTokenResponse, ResetPasswordBody, GetAuthProvidersResponse, GetGoogleAccountResponse, DisconnectGoogleAccountResponse } from "@workspace/api-zod";
+import { RequestRegistrationCodeBody, RequestRegistrationCodeResponse, RegisterBody, LoginBody, GetSessionResponse, CompleteInitialPasswordChangeBody, CompleteProfileBody, RequestPasswordResetBody, CheckPasswordResetTokenBody, CheckPasswordResetTokenResponse, ResetPasswordBody, GetAuthProvidersResponse, SignInWithGoogleNativeBody, ConnectGoogleCalendarNativeBody, GetGoogleAccountResponse, DisconnectGoogleAccountResponse } from "@workspace/api-zod";
 import { publicUser, hashPassword, verifyPassword } from "../lib/auth";
 import { clearSession, createSession } from "../lib/identity/sessions";
 import {
-  OAUTH_STATE_COOKIE, OAUTH_STATE_MAX_AGE_MS, createOAuthState, encryptSecret, exchangeGoogleCode, fetchGoogleProfile,
+  GoogleCodeRejectedError, OAUTH_STATE_COOKIE, OAUTH_STATE_MAX_AGE_MS, createOAuthState, encryptSecret, exchangeGoogleCode, exchangeNativeGoogleCode, fetchGoogleProfile,
   googleAuthorizationUrl, googleConfig, grantedScopes, hasCalendarScope, openOAuthState, safeNextPath, sealOAuthState, stateMatches,
   validMobileNonce, type GoogleIntent, type GoogleProfile, type GoogleTokens, type OAuthState,
 } from "../lib/google-oauth";
@@ -259,7 +259,8 @@ router.post("/auth/password/reset", limiter, async (req, res): Promise<void> => 
 /* ------------------------------------------------------------------ */
 
 router.get("/auth/providers", (_req, res) => {
-  res.json(GetAuthProvidersResponse.parse({ google: !!googleConfig() }));
+  const config = googleConfig();
+  res.json(GetAuthProvidersResponse.parse({ google: !!config, googleClientId: config?.clientId ?? null }));
 });
 
 router.get("/auth/google", async (req, res): Promise<void> => {
@@ -441,6 +442,52 @@ router.get("/auth/google/callback", async (req, res): Promise<void> => {
     logger.warn({ err: error instanceof Error ? error.message : String(error) }, "Google sign-in failed");
     fail("failed");
   }
+});
+
+/* The phone app's own Google SDK: it sends a one-time server code instead of using the browser redirect. */
+
+const NATIVE_CODE_REJECTED = "Google did not accept this sign-in. Please try again.";
+
+/** Redeems the app's code for Google's tokens and the verified profile, or answers the request and returns null. */
+async function nativeGoogle(res: Response, code: string): Promise<{ tokens: GoogleTokens; profile: GoogleProfile } | null> {
+  try {
+    const tokens = await exchangeNativeGoogleCode(code);
+    const profile = await fetchGoogleProfile(tokens.access_token);
+    if (!profile.emailVerified) { res.status(400).json({ error: "Your Google account email is not verified. Verify it with Google, or use your email and password." }); return null; }
+    return { tokens, profile };
+  } catch (error) {
+    if (error instanceof GoogleCodeRejectedError) { res.status(400).json({ error: NATIVE_CODE_REJECTED }); return null; }
+    throw error;
+  }
+}
+
+router.post("/auth/google/native", limiter, async (req, res): Promise<void> => {
+  if (!googleConfig()) { res.status(503).json({ error: "Google sign-in is not available right now. Please use your email and password." }); return; }
+  const parsed = SignInWithGoogleNativeBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: NATIVE_CODE_REJECTED }); return; }
+  const google = await nativeGoogle(res, parsed.data.code);
+  if (!google) return;
+  // The same account rules as the browser callback: linked Google ID, then verified email, else a new student.
+  const user = await accountForGoogle(google.profile);
+  await saveGoogleLink(user.id, google.profile, google.tokens);
+  const token = await createSession(req, res, user.id);
+  const body = GetSessionResponse.parse({ user: publicUser(user) });
+  res.json(req.get("x-client") === "mobile" ? { ...body, sessionToken: token } : body);
+});
+
+router.post("/auth/google/native/calendar", limiter, async (req, res): Promise<void> => {
+  if (!req.learner) { res.status(401).json({ error: "Please sign in first." }); return; }
+  if (!googleConfig()) { res.status(503).json({ error: "Google is not available right now." }); return; }
+  const parsed = ConnectGoogleCalendarNativeBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: NATIVE_CODE_REJECTED }); return; }
+  const google = await nativeGoogle(res, parsed.data.code);
+  if (!google) return;
+  const [owner] = await db.select({ userId: oauthAccounts.userId }).from(oauthAccounts)
+    .where(and(eq(oauthAccounts.provider, "google"), eq(oauthAccounts.providerUserId, google.profile.sub))).limit(1);
+  if (owner && owner.userId !== req.learner.id) { res.status(409).json({ error: "This Google account is already linked to another Adhyayaan account." }); return; }
+  const scopes = await saveGoogleLink(req.learner.id, google.profile, google.tokens);
+  if (!hasCalendarScope(scopes)) { res.status(400).json({ error: "Calendar access was not granted. Try again and allow Google Calendar." }); return; }
+  res.json(GetGoogleAccountResponse.parse(await googleAccountStatus(req.learner)));
 });
 
 router.post("/auth/logout", async (req, res): Promise<void> => {

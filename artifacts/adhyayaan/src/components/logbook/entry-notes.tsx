@@ -3,7 +3,7 @@ import { Link } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2, MessageSquareText, Send, Trash2 } from 'lucide-react';
 import {
-  getGetGuideDashboardQueryKey, useCreateGuideLogNote, useDeleteGuideLogNote, type WorkLogNote,
+  getGetGuideDashboardQueryKey, getListGuideLogbookQueryKey, useCreateGuideLogNote, useDeleteGuideLogNote, type WorkLogNote,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -51,7 +51,8 @@ export function GuideNoteThread({ logId, learnerName, notes, currentUserId }: { 
   const fieldId = useId();
   const left = noteCharsLeft(draft);
   const firstName = learnerName.split(' ')[0] || learnerName;
-  const refresh = () => client.invalidateQueries({ queryKey: [getGetGuideDashboardQueryKey()[0]] });
+  const refresh = () => Promise.all([getGetGuideDashboardQueryKey()[0], getListGuideLogbookQueryKey()[0]]
+    .map((key) => client.invalidateQueries({ queryKey: [key] })));
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

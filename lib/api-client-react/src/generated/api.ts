@@ -79,7 +79,9 @@ import type {
   GetSuperadminAiUsageUserParams,
   GetSuperadminReelAnalyticsParams,
   GoogleAccount,
+  GoogleNativeCodeInput,
   GuideDashboard,
+  GuideLogbookPage,
   GuideProjectAssignment,
   GuideProjectAssignmentUpdateInput,
   GuideProjectBrief,
@@ -112,11 +114,16 @@ import type {
   LearningProfileState,
   LearningReport,
   ListAdminLearnersParams,
+  ListGuideLogbookParams,
+  ListGuideProjectsParams,
   ListJobhuntExamsParams,
   ListJobhuntJobsParams,
+  ListLogsPageParams,
+  ListMentorshipMessagesParams,
   ListMyProfileActivityParams,
   ListReelCommentsParams,
   ListReelsParams,
+  ListStudentProjectAssignmentsPageParams,
   ListSuperadminAccountsParams,
   ListSuperadminEnrollmentsParams,
   ListSuperadminGuidesParams,
@@ -178,6 +185,7 @@ import type {
   ProjectSubmissionInput,
   ProjectUploadInput,
   ProjectUploadResponse,
+  PushDeviceInput,
   Reel,
   ReelAnalytics,
   ReelComment,
@@ -197,6 +205,7 @@ import type {
   Session,
   StaffProfile,
   StudentProjectAssignment,
+  StudentProjectAssignmentPage,
   StudentProjectSubmission,
   StudyBook,
   StudyBookDraftUpdate,
@@ -233,7 +242,8 @@ import type {
   UpdateReelInput,
   WorkLog,
   WorkLogNote,
-  WorkLogNoteInput
+  WorkLogNoteInput,
+  WorkLogPage
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -5729,17 +5739,24 @@ export function useGetGuideDashboard<TData = Awaited<ReturnType<typeof getGuideD
 
 
 
-export const getListGuideProjectsUrl = () => {
+export const getListGuideProjectsUrl = (params?: ListGuideProjectsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/guide/projects`
+  return stringifiedParams.length > 0 ? `/api/guide/projects?${stringifiedParams}` : `/api/guide/projects`
 }
 
-export const listGuideProjects = async ( options?: Parameters<typeof customFetch>[1]): Promise<GuideProjectsDashboard> => {
+export const listGuideProjects = async (params?: ListGuideProjectsParams, options?: Parameters<typeof customFetch>[1]): Promise<GuideProjectsDashboard> => {
 
-  return customFetch<GuideProjectsDashboard>(getListGuideProjectsUrl(),
+  return customFetch<GuideProjectsDashboard>(getListGuideProjectsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -5752,23 +5769,23 @@ export const listGuideProjects = async ( options?: Parameters<typeof customFetch
 
 
 
-export const getListGuideProjectsQueryKey = () => {
+export const getListGuideProjectsQueryKey = (params?: ListGuideProjectsParams,) => {
     return [
-    `/api/guide/projects`
+    `/api/guide/projects`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListGuideProjectsQueryOptions = <TData = Awaited<ReturnType<typeof listGuideProjects>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideProjects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListGuideProjectsQueryOptions = <TData = Awaited<ReturnType<typeof listGuideProjects>>, TError = ErrorType<void>>(params?: ListGuideProjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideProjects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListGuideProjectsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListGuideProjectsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listGuideProjects>>> = ({ signal }) => listGuideProjects({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listGuideProjects>>> = ({ signal }) => listGuideProjects(params, { signal, ...requestOptions });
 
 
 
@@ -5782,7 +5799,7 @@ export type ListGuideProjectsQueryError = ErrorType<void>
 
 
 export function useListGuideProjects<TData = Awaited<ReturnType<typeof listGuideProjects>>, TError = ErrorType<void>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideProjects>>, TError, TData>> & Pick<
+ params: undefined |  ListGuideProjectsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideProjects>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listGuideProjects>>,
           TError,
@@ -5792,7 +5809,7 @@ export function useListGuideProjects<TData = Awaited<ReturnType<typeof listGuide
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListGuideProjects<TData = Awaited<ReturnType<typeof listGuideProjects>>, TError = ErrorType<void>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideProjects>>, TError, TData>> & Pick<
+ params?: ListGuideProjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideProjects>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listGuideProjects>>,
           TError,
@@ -5802,16 +5819,16 @@ export function useListGuideProjects<TData = Awaited<ReturnType<typeof listGuide
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListGuideProjects<TData = Awaited<ReturnType<typeof listGuideProjects>>, TError = ErrorType<void>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideProjects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListGuideProjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideProjects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useListGuideProjects<TData = Awaited<ReturnType<typeof listGuideProjects>>, TError = ErrorType<void>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideProjects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListGuideProjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideProjects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListGuideProjectsQueryOptions(options)
+  const queryOptions = getListGuideProjectsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -7007,6 +7024,162 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getUpdateNotificationPreferencesMutationOptions(options), queryClient);
     }
 
+export const getRegisterPushDeviceUrl = () => {
+
+
+
+
+  return `/api/notifications/devices`
+}
+
+/**
+ * Registers this phone's push token for the signed-in account. A token already registered moves to this account.
+ */
+export const registerPushDevice = async (pushDeviceInput: PushDeviceInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getRegisterPushDeviceUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(pushDeviceInput)
+  }
+);}
+
+
+
+
+
+export const getRegisterPushDeviceMutationKey = () => ['registerPushDevice'] as const;
+
+export const getRegisterPushDeviceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerPushDevice>>, TError,RegisterPushDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof registerPushDevice>>, TError,RegisterPushDeviceMutationVariables, TContext> => {
+
+const mutationKey = getRegisterPushDeviceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registerPushDevice>>, RegisterPushDeviceMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  registerPushDevice(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegisterPushDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof registerPushDevice>>>
+    export type RegisterPushDeviceMutationBody = BodyType<PushDeviceInput>
+    export type RegisterPushDeviceMutationError = ErrorType<void>
+    export type RegisterPushDeviceMutationVariables = {data: BodyType<PushDeviceInput>}
+
+    export const useRegisterPushDevice = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerPushDevice>>, TError,RegisterPushDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof registerPushDevice>>,
+        TError,
+        RegisterPushDeviceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRegisterPushDeviceMutationOptions(options), queryClient);
+    }
+
+export const getUnregisterPushDeviceUrl = (token: string,) => {
+
+
+
+
+  return `/api/notifications/devices/${token}`
+}
+
+/**
+ * Stops push notifications to this phone for the signed-in account (before signing out).
+ */
+export const unregisterPushDevice = async (token: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getUnregisterPushDeviceUrl(token),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnregisterPushDeviceMutationKey = () => ['unregisterPushDevice'] as const;
+
+export const getUnregisterPushDeviceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unregisterPushDevice>>, TError,UnregisterPushDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unregisterPushDevice>>, TError,UnregisterPushDeviceMutationVariables, TContext> => {
+
+const mutationKey = getUnregisterPushDeviceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unregisterPushDevice>>, UnregisterPushDeviceMutationVariables> = (props) => {
+          const {token} = props ?? {};
+
+          return  unregisterPushDevice(token,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnregisterPushDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof unregisterPushDevice>>>
+
+    export type UnregisterPushDeviceMutationError = ErrorType<void>
+    export type UnregisterPushDeviceMutationVariables = {token: string}
+
+    export const useUnregisterPushDevice = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unregisterPushDevice>>, TError,UnregisterPushDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unregisterPushDevice>>,
+        TError,
+        UnregisterPushDeviceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnregisterPushDeviceMutationOptions(options), queryClient);
+    }
+
 export const getCreateNotificationAnnouncementUrl = () => {
 
 
@@ -7723,17 +7896,29 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getMarkMentorshipThreadReadMutationOptions(options), queryClient);
     }
 
-export const getListMentorshipMessagesUrl = (enrollmentId: string,) => {
+export const getListMentorshipMessagesUrl = (enrollmentId: string,
+    params?: ListMentorshipMessagesParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/mentorship/threads/${enrollmentId}/messages`
+  return stringifiedParams.length > 0 ? `/api/mentorship/threads/${enrollmentId}/messages?${stringifiedParams}` : `/api/mentorship/threads/${enrollmentId}/messages`
 }
 
-export const listMentorshipMessages = async (enrollmentId: string, options?: Parameters<typeof customFetch>[1]): Promise<MentorshipMessagesResponse> => {
+/**
+ * The newest 50 messages, or with before the 50 just before that message; oldest first in each page.
+ */
+export const listMentorshipMessages = async (enrollmentId: string,
+    params?: ListMentorshipMessagesParams, options?: Parameters<typeof customFetch>[1]): Promise<MentorshipMessagesResponse> => {
 
-  return customFetch<MentorshipMessagesResponse>(getListMentorshipMessagesUrl(enrollmentId),
+  return customFetch<MentorshipMessagesResponse>(getListMentorshipMessagesUrl(enrollmentId,params),
   {
     ...options,
     method: 'GET'
@@ -7746,23 +7931,25 @@ export const listMentorshipMessages = async (enrollmentId: string, options?: Par
 
 
 
-export const getListMentorshipMessagesQueryKey = (enrollmentId: string,) => {
+export const getListMentorshipMessagesQueryKey = (enrollmentId: string,
+    params?: ListMentorshipMessagesParams,) => {
     return [
-    `/api/mentorship/threads/${enrollmentId}/messages`
+    `/api/mentorship/threads/${enrollmentId}/messages`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListMentorshipMessagesQueryOptions = <TData = Awaited<ReturnType<typeof listMentorshipMessages>>, TError = ErrorType<void>>(enrollmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMentorshipMessages>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListMentorshipMessagesQueryOptions = <TData = Awaited<ReturnType<typeof listMentorshipMessages>>, TError = ErrorType<void>>(enrollmentId: string,
+    params?: ListMentorshipMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMentorshipMessages>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListMentorshipMessagesQueryKey(enrollmentId);
+  const queryKey =  queryOptions?.queryKey ?? getListMentorshipMessagesQueryKey(enrollmentId,params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMentorshipMessages>>> = ({ signal }) => listMentorshipMessages(enrollmentId, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMentorshipMessages>>> = ({ signal }) => listMentorshipMessages(enrollmentId,params, { signal, ...requestOptions });
 
 
 
@@ -7776,7 +7963,8 @@ export type ListMentorshipMessagesQueryError = ErrorType<void>
 
 
 export function useListMentorshipMessages<TData = Awaited<ReturnType<typeof listMentorshipMessages>>, TError = ErrorType<void>>(
- enrollmentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMentorshipMessages>>, TError, TData>> & Pick<
+ enrollmentId: string,
+    params: undefined |  ListMentorshipMessagesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMentorshipMessages>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listMentorshipMessages>>,
           TError,
@@ -7786,7 +7974,8 @@ export function useListMentorshipMessages<TData = Awaited<ReturnType<typeof list
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListMentorshipMessages<TData = Awaited<ReturnType<typeof listMentorshipMessages>>, TError = ErrorType<void>>(
- enrollmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMentorshipMessages>>, TError, TData>> & Pick<
+ enrollmentId: string,
+    params?: ListMentorshipMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMentorshipMessages>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listMentorshipMessages>>,
           TError,
@@ -7796,16 +7985,18 @@ export function useListMentorshipMessages<TData = Awaited<ReturnType<typeof list
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListMentorshipMessages<TData = Awaited<ReturnType<typeof listMentorshipMessages>>, TError = ErrorType<void>>(
- enrollmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMentorshipMessages>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ enrollmentId: string,
+    params?: ListMentorshipMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMentorshipMessages>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useListMentorshipMessages<TData = Awaited<ReturnType<typeof listMentorshipMessages>>, TError = ErrorType<void>>(
- enrollmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMentorshipMessages>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ enrollmentId: string,
+    params?: ListMentorshipMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMentorshipMessages>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListMentorshipMessagesQueryOptions(enrollmentId,options)
+  const queryOptions = getListMentorshipMessagesQueryOptions(enrollmentId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -11868,6 +12059,176 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getDisconnectGoogleAccountMutationOptions(options), queryClient);
     }
 
+export const getSignInWithGoogleNativeUrl = () => {
+
+
+
+
+  return `/api/auth/google/native`
+}
+
+/**
+ * Google sign-in from the phone app's own Google SDK: exchanges its one-time server code, then signs in or signs up as the browser flow does. The app also gets the session token in the body (sessionToken), as with password sign-in.
+ */
+export const signInWithGoogleNative = async (googleNativeCodeInput: GoogleNativeCodeInput, options?: Parameters<typeof customFetch>[1]): Promise<Session> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Session>(getSignInWithGoogleNativeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(googleNativeCodeInput)
+  }
+);}
+
+
+
+
+
+export const getSignInWithGoogleNativeMutationKey = () => ['signInWithGoogleNative'] as const;
+
+export const getSignInWithGoogleNativeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signInWithGoogleNative>>, TError,SignInWithGoogleNativeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof signInWithGoogleNative>>, TError,SignInWithGoogleNativeMutationVariables, TContext> => {
+
+const mutationKey = getSignInWithGoogleNativeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof signInWithGoogleNative>>, SignInWithGoogleNativeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  signInWithGoogleNative(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SignInWithGoogleNativeMutationResult = NonNullable<Awaited<ReturnType<typeof signInWithGoogleNative>>>
+    export type SignInWithGoogleNativeMutationBody = BodyType<GoogleNativeCodeInput>
+    export type SignInWithGoogleNativeMutationError = ErrorType<void>
+    export type SignInWithGoogleNativeMutationVariables = {data: BodyType<GoogleNativeCodeInput>}
+
+    export const useSignInWithGoogleNative = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signInWithGoogleNative>>, TError,SignInWithGoogleNativeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof signInWithGoogleNative>>,
+        TError,
+        SignInWithGoogleNativeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSignInWithGoogleNativeMutationOptions(options), queryClient);
+    }
+
+export const getConnectGoogleCalendarNativeUrl = () => {
+
+
+
+
+  return `/api/auth/google/native/calendar`
+}
+
+/**
+ * Links Google with Calendar access from the phone app's Google SDK (a one-time server code granted the Calendar scope).
+ */
+export const connectGoogleCalendarNative = async (googleNativeCodeInput: GoogleNativeCodeInput, options?: Parameters<typeof customFetch>[1]): Promise<GoogleAccount> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<GoogleAccount>(getConnectGoogleCalendarNativeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(googleNativeCodeInput)
+  }
+);}
+
+
+
+
+
+export const getConnectGoogleCalendarNativeMutationKey = () => ['connectGoogleCalendarNative'] as const;
+
+export const getConnectGoogleCalendarNativeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectGoogleCalendarNative>>, TError,ConnectGoogleCalendarNativeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof connectGoogleCalendarNative>>, TError,ConnectGoogleCalendarNativeMutationVariables, TContext> => {
+
+const mutationKey = getConnectGoogleCalendarNativeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof connectGoogleCalendarNative>>, ConnectGoogleCalendarNativeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  connectGoogleCalendarNative(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConnectGoogleCalendarNativeMutationResult = NonNullable<Awaited<ReturnType<typeof connectGoogleCalendarNative>>>
+    export type ConnectGoogleCalendarNativeMutationBody = BodyType<GoogleNativeCodeInput>
+    export type ConnectGoogleCalendarNativeMutationError = ErrorType<void>
+    export type ConnectGoogleCalendarNativeMutationVariables = {data: BodyType<GoogleNativeCodeInput>}
+
+    export const useConnectGoogleCalendarNative = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectGoogleCalendarNative>>, TError,ConnectGoogleCalendarNativeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof connectGoogleCalendarNative>>,
+        TError,
+        ConnectGoogleCalendarNativeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConnectGoogleCalendarNativeMutationOptions(options), queryClient);
+    }
+
 export const getCompleteProfileUrl = () => {
 
 
@@ -13312,6 +13673,321 @@ export function useDownloadPortfolioFile<TData = Awaited<ReturnType<typeof downl
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getDownloadPortfolioFileQueryOptions(fileId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListGuideLogbookUrl = (params?: ListGuideLogbookParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/guide/logbook?${stringifiedParams}` : `/api/guide/logbook`
+}
+
+/**
+ * Practical log entries of the guide's learners, newest first, 20 per page.
+ */
+export const listGuideLogbook = async (params?: ListGuideLogbookParams, options?: Parameters<typeof customFetch>[1]): Promise<GuideLogbookPage> => {
+
+  return customFetch<GuideLogbookPage>(getListGuideLogbookUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListGuideLogbookQueryKey = (params?: ListGuideLogbookParams,) => {
+    return [
+    `/api/guide/logbook`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListGuideLogbookQueryOptions = <TData = Awaited<ReturnType<typeof listGuideLogbook>>, TError = ErrorType<void>>(params?: ListGuideLogbookParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideLogbook>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListGuideLogbookQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listGuideLogbook>>> = ({ signal }) => listGuideLogbook(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listGuideLogbook>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListGuideLogbookQueryResult = NonNullable<Awaited<ReturnType<typeof listGuideLogbook>>>
+export type ListGuideLogbookQueryError = ErrorType<void>
+
+
+export function useListGuideLogbook<TData = Awaited<ReturnType<typeof listGuideLogbook>>, TError = ErrorType<void>>(
+ params: undefined |  ListGuideLogbookParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideLogbook>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listGuideLogbook>>,
+          TError,
+          Awaited<ReturnType<typeof listGuideLogbook>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListGuideLogbook<TData = Awaited<ReturnType<typeof listGuideLogbook>>, TError = ErrorType<void>>(
+ params?: ListGuideLogbookParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideLogbook>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listGuideLogbook>>,
+          TError,
+          Awaited<ReturnType<typeof listGuideLogbook>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListGuideLogbook<TData = Awaited<ReturnType<typeof listGuideLogbook>>, TError = ErrorType<void>>(
+ params?: ListGuideLogbookParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideLogbook>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListGuideLogbook<TData = Awaited<ReturnType<typeof listGuideLogbook>>, TError = ErrorType<void>>(
+ params?: ListGuideLogbookParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGuideLogbook>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListGuideLogbookQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListLogsPageUrl = (params?: ListLogsPageParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/logs/page?${stringifiedParams}` : `/api/logs/page`
+}
+
+/**
+ * My practical log entries, newest first, 20 per page.
+ */
+export const listLogsPage = async (params?: ListLogsPageParams, options?: Parameters<typeof customFetch>[1]): Promise<WorkLogPage> => {
+
+  return customFetch<WorkLogPage>(getListLogsPageUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListLogsPageQueryKey = (params?: ListLogsPageParams,) => {
+    return [
+    `/api/logs/page`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListLogsPageQueryOptions = <TData = Awaited<ReturnType<typeof listLogsPage>>, TError = ErrorType<void>>(params?: ListLogsPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLogsPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListLogsPageQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLogsPage>>> = ({ signal }) => listLogsPage(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLogsPage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListLogsPageQueryResult = NonNullable<Awaited<ReturnType<typeof listLogsPage>>>
+export type ListLogsPageQueryError = ErrorType<void>
+
+
+export function useListLogsPage<TData = Awaited<ReturnType<typeof listLogsPage>>, TError = ErrorType<void>>(
+ params: undefined |  ListLogsPageParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLogsPage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listLogsPage>>,
+          TError,
+          Awaited<ReturnType<typeof listLogsPage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListLogsPage<TData = Awaited<ReturnType<typeof listLogsPage>>, TError = ErrorType<void>>(
+ params?: ListLogsPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLogsPage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listLogsPage>>,
+          TError,
+          Awaited<ReturnType<typeof listLogsPage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListLogsPage<TData = Awaited<ReturnType<typeof listLogsPage>>, TError = ErrorType<void>>(
+ params?: ListLogsPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLogsPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListLogsPage<TData = Awaited<ReturnType<typeof listLogsPage>>, TError = ErrorType<void>>(
+ params?: ListLogsPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLogsPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListLogsPageQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListStudentProjectAssignmentsPageUrl = (params: ListStudentProjectAssignmentsPageParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/projects/assignments/page?${stringifiedParams}` : `/api/projects/assignments/page`
+}
+
+/**
+ * My project assignments, newest first, 20 per page; open ones (nothing submitted yet) or submitted ones.
+ */
+export const listStudentProjectAssignmentsPage = async (params: ListStudentProjectAssignmentsPageParams, options?: Parameters<typeof customFetch>[1]): Promise<StudentProjectAssignmentPage> => {
+
+  return customFetch<StudentProjectAssignmentPage>(getListStudentProjectAssignmentsPageUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListStudentProjectAssignmentsPageQueryKey = (params?: ListStudentProjectAssignmentsPageParams,) => {
+    return [
+    `/api/projects/assignments/page`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListStudentProjectAssignmentsPageQueryOptions = <TData = Awaited<ReturnType<typeof listStudentProjectAssignmentsPage>>, TError = ErrorType<void>>(params: ListStudentProjectAssignmentsPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudentProjectAssignmentsPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListStudentProjectAssignmentsPageQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listStudentProjectAssignmentsPage>>> = ({ signal }) => listStudentProjectAssignmentsPage(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listStudentProjectAssignmentsPage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListStudentProjectAssignmentsPageQueryResult = NonNullable<Awaited<ReturnType<typeof listStudentProjectAssignmentsPage>>>
+export type ListStudentProjectAssignmentsPageQueryError = ErrorType<void>
+
+
+export function useListStudentProjectAssignmentsPage<TData = Awaited<ReturnType<typeof listStudentProjectAssignmentsPage>>, TError = ErrorType<void>>(
+ params: ListStudentProjectAssignmentsPageParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudentProjectAssignmentsPage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listStudentProjectAssignmentsPage>>,
+          TError,
+          Awaited<ReturnType<typeof listStudentProjectAssignmentsPage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListStudentProjectAssignmentsPage<TData = Awaited<ReturnType<typeof listStudentProjectAssignmentsPage>>, TError = ErrorType<void>>(
+ params: ListStudentProjectAssignmentsPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudentProjectAssignmentsPage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listStudentProjectAssignmentsPage>>,
+          TError,
+          Awaited<ReturnType<typeof listStudentProjectAssignmentsPage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListStudentProjectAssignmentsPage<TData = Awaited<ReturnType<typeof listStudentProjectAssignmentsPage>>, TError = ErrorType<void>>(
+ params: ListStudentProjectAssignmentsPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudentProjectAssignmentsPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListStudentProjectAssignmentsPage<TData = Awaited<ReturnType<typeof listStudentProjectAssignmentsPage>>, TError = ErrorType<void>>(
+ params: ListStudentProjectAssignmentsPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudentProjectAssignmentsPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListStudentProjectAssignmentsPageQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -17,7 +17,7 @@ import {
 import { useAuth, errMsg, formatHours, ordinal, pacingLabel, useTitle } from '@/lib/app';
 import { EmptyPanel, ErrorPanel, PageSkeleton, fmtDate } from '@/components/assessment/parts';
 import {
-  ActivityHeatmap, Avatar, ChartTip, CHART, Kpi, PACE, PaceChip, Panel, PlanBar, ago, average, daysBetween, fromKey, pct, startOfToday,
+  ActivityHeatmap, Avatar, ChartTip, CHART, FLAG_ICON, Kpi, PACE, PaceChip, Panel, PlanBar, ago, average, daysBetween, fromKey, pct, startOfToday,
   streaks, summarise, weeklyHours, WEEKS, type Pace, type ProjectRow, type Summary,
 } from '@/components/guide/insights';
 
@@ -302,7 +302,7 @@ function StudentDetail({ summary, onBack }: { summary: Summary; onBack: () => vo
 
       {summary.flags.length > 0 && (
         <ul className="grid gap-2 sm:grid-cols-2" aria-label="Check-in prompts">
-          {summary.flags.map((f) => { const Icon = f.icon; return <li key={f.key} className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold ${flagTone[f.tone]}`}><Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span className="text-foreground">{f.label}</span></li>; })}
+          {summary.flags.map((f) => { const Icon = FLAG_ICON[f.kind]; return <li key={f.key} className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold ${flagTone[f.tone]}`}><Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span className="text-foreground">{f.label}</span></li>; })}
         </ul>
       )}
 
@@ -459,7 +459,7 @@ export default function GuideStudentsPage() {
   const { user, isLoading: authLoading } = useAuth();
   const enabled = !!user?.isGuide;
   const dashboard = useGetGuideDashboard(undefined, { query: { enabled, queryKey: getGetGuideDashboardQueryKey() } });
-  const projects = useListGuideProjects({ query: { enabled, queryKey: getListGuideProjectsQueryKey() } });
+  const projects = useListGuideProjects(undefined, { query: { enabled, queryKey: getListGuideProjectsQueryKey() } });
   const threads = useListMentorshipThreads({ query: { enabled, queryKey: getListMentorshipThreadsQueryKey() } });
 
   const summaries = useMemo(() => {

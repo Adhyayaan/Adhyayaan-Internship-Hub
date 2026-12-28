@@ -48,6 +48,7 @@ export const ROUTE_OWNERS: Readonly<Record<string, ServiceName>> = {
   "/projects/portfolio-files": "learning",
   "/guide/dashboard": "learning",
   "/guide/logs": "learning",
+  "/guide/logbook": "learning",
   "/admin/enrollments": "learning",
   "/admin/learners": "learning",
   "/guide/support-review": "learning",

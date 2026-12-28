@@ -2,10 +2,14 @@ import type { ReactNode } from 'react';
 import {
   CheckCircle2, CircleAlert, Clock3, FolderGit2, MessagesSquare, NotebookPen, Sparkles, Target, TrendingDown, TrendingUp,
 } from 'lucide-react';
-import type { GuideCourseProgress, GuideLearner, GuideProjectAssignment, GuideProjectTarget, MentorshipThread } from '@workspace/api-client-react';
-import { formatHours, pacingLabel } from '@/lib/app';
+import { formatHours } from '@/lib/app';
+import { DAY, dayKey, initials, shortDay, startOfToday, type FlagKind, type Pace } from './summary';
 
-/** Shared data and pieces for the guide dashboard and Students overview. */
+export * from './summary';
+
+/** Shared pieces for the guide dashboard and Students overview. The pure rules live in summary.ts. */
+
+export const FLAG_ICON: Record<FlagKind, typeof CircleAlert> = { behind: TrendingDown, quiet: NotebookPen, unread: MessagesSquare, overdue: FolderGit2, failed: Sparkles };
 
 /* ------------------------------------------------------------------ */
 /* Chart colours                                                       */
@@ -18,7 +22,6 @@ import { formatHours, pacingLabel } from '@/lib/app';
  */
 export const CHART = { navy: '#3a4aa8', teal: '#009486', coral: '#e5532e', grid: 'hsl(var(--border))', ink: 'hsl(var(--muted-foreground))' };
 
-export type Pace = 'ahead' | 'on_track' | 'behind' | 'complete' | 'none';
 export const PACE: Record<Pace, { label: string; color: string; chip: string; icon: typeof TrendingUp }> = {
   behind: { label: 'Behind plan', color: CHART.coral, chip: 'bg-accent/10 text-accent', icon: TrendingDown },
   on_track: { label: 'On track', color: CHART.teal, chip: 'bg-[hsl(var(--ledger-soft))] text-[hsl(var(--ledger))]', icon: Target },
@@ -26,136 +29,10 @@ export const PACE: Record<Pace, { label: string; color: string; chip: string; ic
   ahead: { label: 'Ahead of plan', color: CHART.navy, chip: 'bg-primary/10 text-primary', icon: TrendingUp },
   none: { label: 'No pathway', color: CHART.ink, chip: 'bg-secondary text-muted-foreground', icon: Clock3 },
 };
-/** Most urgent first, so a learner's overall signal is their least comfortable pathway. */
-export const PACE_ORDER: Pace[] = ['behind', 'on_track', 'ahead', 'complete', 'none'];
-
-/* ------------------------------------------------------------------ */
-/* Dates                                                               */
-/* ------------------------------------------------------------------ */
-
-export const DAY = 86_400_000;
-export const pad = (n: number) => String(n).padStart(2, '0');
-export const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-export const fromKey = (key: string) => { const [y, m, d] = key.slice(0, 10).split('-').map(Number); return new Date(y!, m! - 1, d!); };
-export const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
-export const daysBetween = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / DAY);
-export const shortDay = (d: Date) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-export function ago(iso: string | null) {
-  if (!iso) return 'never';
-  const days = daysBetween(fromKey(dayKey(new Date(iso))), startOfToday());
-  return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
-}
-export const initials = (name: string) => name.trim().split(/\s+/).filter((p) => p && !/^(dr|prof|mr|mrs|ms)\.?$/i.test(p)).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') || '?';
-
-export const WEEKS = 8;
-/** Hours per week for the last `weeks` weeks, oldest first. Week 0 ends today. */
-export function weeklyHours(logs: { date: string; hours: number }[], weeks = WEEKS) {
-  const today = startOfToday();
-  const buckets = Array.from({ length: weeks }, (_, i) => {
-    const end = new Date(today.getTime() - (weeks - 1 - i) * 7 * DAY);
-    const start = new Date(end.getTime() - 6 * DAY);
-    return { start, end, hours: 0, label: shortDay(start) };
-  });
-  for (const log of logs) {
-    const d = fromKey(log.date);
-    const bucket = buckets.find((b) => d >= b.start && d <= b.end);
-    if (bucket) bucket.hours += log.hours;
-  }
-  return buckets.map((b) => ({ ...b, hours: Math.round(b.hours * 10) / 10 }));
-}
-
-/* ------------------------------------------------------------------ */
-/* Per-student summary                                                 */
-/* ------------------------------------------------------------------ */
-
-export type ProjectRow = { assignment: GuideProjectAssignment; target: GuideProjectTarget };
-export type Flag = { key: string; label: string; tone: 'coral' | 'turmeric' | 'navy'; icon: typeof CircleAlert };
-export type Summary = {
-  learner: GuideLearner;
-  pace: Pace;
-  completion: number | null;
-  expected: number | null;
-  hours: number;
-  target: number;
-  logs: (GuideCourseProgress['practicalLogs'][number] & { courseTitle: string })[];
-  lastLog: string | null;
-  quietDays: number | null;
-  practiceRuns: number;
-  practiceAverage: number | null;
-  lessonsRead: number;
-  checks: number;
-  secure: number;
-  projects: ProjectRow[];
-  projectScores: number[];
-  projectAverage: number | null;
-  threads: MentorshipThread[];
-  unread: number;
-  messages: number;
-  lastMessageAt: string | null;
-  flags: Flag[];
-};
-
-export const average = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
-
-export function summarise(learner: GuideLearner, assignments: GuideProjectAssignment[], threads: MentorshipThread[]): Summary {
-  const courses = learner.courses;
-  const pace = courses.length ? PACE_ORDER.find((p) => courses.some((c) => c.pacing.status === p)) ?? 'on_track' : 'none';
-  const logs = courses.flatMap((c) => c.practicalLogs.map((log) => ({ ...log, courseTitle: c.courseTitle }))).sort((a, b) => b.date.localeCompare(a.date));
-  const lastLog = logs[0]?.date ?? null;
-  const started = courses.some((c) => fromKey(c.pacing.startDate) <= startOfToday());
-  const quietDays = lastLog ? daysBetween(fromKey(lastLog), startOfToday()) : started && courses.length ? daysBetween(fromKey(courses.map((c) => c.pacing.startDate).sort()[0]!), startOfToday()) : null;
-  const practiced = courses.filter((c) => c.practiceAverage !== null);
-  const projects = assignments.flatMap((assignment) => assignment.targets.filter((t) => t.learnerId === learner.id).map((target) => ({ assignment, target })));
-  const projectScores = projects.map((p) => p.target.latestSubmission?.evaluation?.overallScore).filter((s): s is number => typeof s === 'number');
-  const mine = threads.filter((t) => t.studentId === learner.id);
-  const unread = mine.reduce((n, t) => n + t.unreadCount, 0);
-  const lastMessageAt = mine.map((t) => t.lastMessageAt).filter((x): x is string => !!x).sort().at(-1) ?? null;
-
-  const flags: Flag[] = [];
-  for (const c of courses.filter((c) => c.pacing.status === 'behind')) {
-    flags.push({ key: `behind-${c.enrollmentId}`, label: `${pacingLabel('behind', c.pacing.deltaDays)} on ${c.courseTitle}`, tone: 'coral', icon: TrendingDown });
-  }
-  if (quietDays !== null && quietDays >= 7 && courses.some((c) => c.pacing.status !== 'complete')) {
-    flags.push({ key: 'quiet', label: lastLog ? `No logbook entry for ${quietDays} days` : 'No logbook entries yet', tone: 'turmeric', icon: NotebookPen });
-  }
-  if (unread) flags.push({ key: 'unread', label: `${unread} unread ${unread === 1 ? 'message' : 'messages'}`, tone: 'navy', icon: MessagesSquare });
-  for (const p of projects) {
-    const due = p.assignment.dueAt ? new Date(p.assignment.dueAt) : null;
-    if (!p.target.latestSubmission && due && due.getTime() < Date.now()) flags.push({ key: `overdue-${p.target.id}`, label: `Project overdue: ${p.assignment.title}`, tone: 'coral', icon: FolderGit2 });
-    if (p.target.latestSubmission?.evaluationStatus === 'failed') flags.push({ key: `failed-${p.target.id}`, label: `AI review failed: ${p.assignment.title}`, tone: 'turmeric', icon: Sparkles });
-  }
-
-  return {
-    learner,
-    pace,
-    completion: average(courses.map((c) => c.pacing.completedPercent)),
-    expected: average(courses.map((c) => c.pacing.expectedPercent)),
-    hours: courses.reduce((n, c) => n + c.loggedHours, 0),
-    target: courses.reduce((n, c) => n + c.hours, 0),
-    logs,
-    lastLog,
-    quietDays,
-    practiceRuns: courses.reduce((n, c) => n + c.practiceCount, 0),
-    practiceAverage: average(practiced.map((c) => c.practiceAverage!)),
-    lessonsRead: courses.reduce((n, c) => n + c.lessonsRead, 0),
-    checks: courses.reduce((n, c) => n + c.studyChecks, 0),
-    secure: courses.reduce((n, c) => n + c.secureChecks, 0),
-    projects,
-    projectScores,
-    projectAverage: average(projectScores),
-    threads: mine,
-    unread,
-    messages: mine.reduce((n, t) => n + t.messageCount, 0),
-    lastMessageAt,
-    flags,
-  };
-}
 
 /* ------------------------------------------------------------------ */
 /* Small pieces                                                        */
 /* ------------------------------------------------------------------ */
-
-export const pct = (value: number | null) => (value === null ? '—' : `${Math.round(value)}%`);
 
 export function PaceChip({ pace }: { pace: Pace }) {
   const { label, chip, icon: Icon } = PACE[pace];
@@ -253,16 +130,4 @@ export function ActivityHeatmap({ logs }: { logs: { date: string; hours: number 
       </div>
     </div>
   );
-}
-
-export function streaks(logs: { date: string }[]) {
-  const days = [...new Set(logs.map((l) => l.date.slice(0, 10)))].sort();
-  let longest = 0; let run = 0; let prev: Date | null = null;
-  for (const key of days) {
-    const d = fromKey(key);
-    run = prev && daysBetween(prev, d) === 1 ? run + 1 : 1;
-    longest = Math.max(longest, run);
-    prev = d;
-  }
-  return { activeDays: days.length, longest };
 }

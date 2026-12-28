@@ -4,12 +4,14 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Lato_400Regular, Lato_700Bold, Lato_900Black, useFonts } from '@expo-google-fonts/lato';
 import { restoreToken } from '../src/lib/api';
 import { useAuth } from '../src/lib/auth';
 import { gate } from '../src/lib/gate';
+import { usePush } from '../src/lib/push';
 import { colors } from '../src/theme';
 import { T } from '../src/ui/Text';
 
@@ -30,6 +32,7 @@ function Splash() {
 function Gate() {
   const { user, isLoading } = useAuth();
   const path = usePathname();
+  usePush(user?.id ?? null);
   useEffect(() => {
     if (isLoading) return;
     const to = gate(user, path);
@@ -46,10 +49,12 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <QueryClientProvider client={queryClient}>
-        <StatusBar style="dark" />
-        {fontsLoaded && restored ? <Gate /> : <Splash />}
-      </QueryClientProvider>
+      <KeyboardProvider>
+        <QueryClientProvider client={queryClient}>
+          <StatusBar style="dark" />
+          {fontsLoaded && restored ? <Gate /> : <Splash />}
+        </QueryClientProvider>
+      </KeyboardProvider>
     </SafeAreaProvider>
   );
 }

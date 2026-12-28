@@ -2,7 +2,7 @@
   "expo": {
     "name": "Adhyayaan",
     "slug": "adhyayaan",
-    "version": "1.0.2",
+    "version": "1.0.11",
     "orientation": "portrait",
     "scheme": "adhyayaan",
     "userInterfaceStyle": "light",
@@ -20,7 +20,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
       },
-      "versionCode": 3
+      "versionCode": 12
     },
     "plugins": [
       "expo-router",
@@ -39,7 +39,15 @@
           "microphonePermission": "Adhyayaan uses the microphone for live voice practice with Adhya."
         }
       ],
-      "react-native-quick-crypto"
+      "react-native-quick-crypto",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#202b6f",
+          "defaultChannel": "default"
+        }
+      ]
     ],
     "icon": "./assets/icon.png"
   }

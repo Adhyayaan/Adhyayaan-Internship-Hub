@@ -9,6 +9,7 @@ import {
 import { DAY, plural, shelves, shortDate } from '../../../../adhyayaan/src/components/support/format';
 import { GroupAvatar } from '../../../src/components/support/Bits';
 import { Panel } from '../../../src/components/dashboard/parts';
+import { ManageMembers } from '../../../src/components/guide/ManageMembers';
 import { useAuth } from '../../../src/lib/auth';
 import { colors, fonts, radius, space } from '../../../src/theme';
 import { Screen } from '../../../src/ui/Screen';
@@ -17,7 +18,7 @@ import { T } from '../../../src/ui/Text';
 
 // Port of GroupInfoPanel (components/support/group-thread.tsx). Everything is counted from the group's own
 // messages, members and files, or the learner's own enrolment.
-// shortcut: the guide's member management is left out (the guide portal is phase 5).
+// The creating guide manages members here (ManageMembers).
 
 function progressOf(e: Enrollment) {
   const modules = e.course.modules;
@@ -204,10 +205,12 @@ export default function GroupInfo() {
               <ShieldCheck size={16} color={colors.supportMoss} />
               <T variant="small" style={s.flex}><T variant="small" style={{ fontFamily: fonts.bold, color: colors.primary }}>Private group. </T>Only invited members and the creating guide can read it, and only the guide can change who is in it. Files open after an access check; one-to-one mentorship messages stay separate.</T>
             </View>
-            <View style={s.privacy}>
-              <UsersRound size={16} color={colors.supportMoss} />
-              <T variant="small" style={s.flex}>Only the creating guide can change the member list.</T>
-            </View>
+            {user?.isGuide && data.group.canManageMembers ? <ManageMembers group={data.group} members={data.members} /> : (
+              <View style={s.privacy}>
+                <UsersRound size={16} color={colors.supportMoss} />
+                <T variant="small" style={s.flex}>Only the creating guide can change the member list.</T>
+              </View>
+            )}
           </>}
     </Screen>
   );

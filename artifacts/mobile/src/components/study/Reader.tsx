@@ -70,7 +70,7 @@ function Cover({ book, words, t, languageControl, enrollment, previewMode }: { b
   return (
     <View style={s.gap}>
       <View style={s.topRow}>
-        <BackLink label={previewMode ? t.allCourseBooks : t.internshipOverview} fallback={`/courses/${book.courseId}`} />
+        <BackLink label={previewMode ? t.allCourseBooks : t.internshipOverview} fallback={previewMode ? '/guide/curriculum' : `/courses/${book.courseId}`} />
         {languageControl}
       </View>
 

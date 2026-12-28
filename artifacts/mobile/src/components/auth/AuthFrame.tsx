@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import {
@@ -8,6 +8,7 @@ import {
 } from 'lucide-react-native';
 import { fonts } from '../../theme';
 import { auth } from './palette';
+import { KeyboardScroll } from '../../ui/KeyboardScroll';
 import { T } from '../../ui/Text';
 
 
@@ -25,8 +26,7 @@ const FEATURES: { t: string; icon: LucideIcon }[] = [
 /** The web's small-screen auth layout: navy band with logo and headline, then the form panel. */
 export function AuthFrame({ children, principles = true }: { children: ReactNode; principles?: boolean }) {
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView style={styles.page} contentContainerStyle={styles.pageContent} keyboardShouldPersistTaps="handled">
+    <KeyboardScroll style={styles.page} contentContainerStyle={styles.pageContent}>
         <View style={styles.band}>
           <SafeAreaView edges={['top']}>
             <View style={styles.brand}>
@@ -65,8 +65,7 @@ export function AuthFrame({ children, principles = true }: { children: ReactNode
             </View>
           ) : null}
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardScroll>
   );
 }
 
