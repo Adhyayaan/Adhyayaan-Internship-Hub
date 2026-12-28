@@ -1,20 +1,29 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, BellRing, Check, CheckCheck, Clock3, Mail } from 'lucide-react-native';
+import { Briefcase, BellRing, BookOpen, Check, CheckCheck, Clock3, Mail, Megaphone, ShieldCheck, Users, type LucideIcon } from 'lucide-react-native';
 import {
   getGetNotificationPreferencesQueryKey, getListNotificationsQueryKey, useGetNotificationPreferences, useListNotifications,
-  useMarkAllNotificationsRead, useMarkNotificationRead, useUpdateNotificationPreferences,
+  useMarkAllNotificationsRead, useMarkNotificationRead, useUpdateNotificationPreferences, type Notification,
 } from '@workspace/api-client-react';
 import { useAuth } from '../src/lib/auth';
-import { errMsg } from '../src/shared';
+import { errMsg, NOTIFICATION_GROUPS, notificationGroup, type NotificationGroup } from '../src/shared';
 import { colors, fonts, radius, space, touch } from '../src/theme';
 import { Button } from '../src/ui/Button';
 import { Card } from '../src/ui/Card';
 import { BackLink, CardSkeletons, Empty, ErrorPanel } from '../src/ui/bits';
 import { Screen } from '../src/ui/Screen';
 import { T } from '../src/ui/Text';
+
+const GROUP_ICON: Record<NotificationGroup, LucideIcon> = { learning: BookOpen, community: Users, career: Briefcase, account: ShieldCheck, updates: Megaphone };
+const GROUP_TONE: Record<NotificationGroup, { bg: string; fg: string }> = {
+  learning: { bg: colors.ledgerSoft, fg: colors.ledger },
+  community: { bg: '#e4e6f1', fg: colors.primary },
+  career: { bg: 'rgba(240,169,25,0.25)', fg: colors.primary },
+  account: { bg: 'rgba(232,93,63,0.12)', fg: colors.accent },
+  updates: { bg: colors.muted, fg: colors.mutedForeground },
+};
 
 function relativeTime(value: string) {
   const date = new Date(value);
@@ -29,8 +38,10 @@ function relativeTime(value: string) {
   return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
 }
 
-// Port of pages/notifications.tsx. The browser-alert switch has no meaning in the app, and the
-// superadmin announcement form arrives with the superadmin screens (phase 6).
+type View_ = 'all' | 'unread' | NotificationGroup;
+
+// Port of pages/notifications.tsx. Updates are grouped by the area of the app they are about (shared with the web).
+// The browser-alert switch has no meaning in the app, and the superadmin announcement form stays on the website.
 export default function Notifications() {
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -41,6 +52,7 @@ export default function Notifications() {
   const update = useUpdateNotificationPreferences();
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [view, setView] = useState<View_>('all');
   const refresh = () => qc.invalidateQueries({ queryKey: getListNotificationsQueryKey() });
   const reset = () => { setError(''); setMessage(''); };
 
@@ -49,32 +61,77 @@ export default function Notifications() {
     onError: (e) => setError(errMsg(e)),
   });
 
+  const items = inbox.data?.items ?? [];
+  const unread = inbox.data?.unreadCount ?? 0;
+  const matches = (i: Notification) => view === 'all' || (view === 'unread' ? !i.readAt : notificationGroup(i) === view);
+  const sections = NOTIFICATION_GROUPS
+    .map((g) => ({ ...g, items: items.filter((i) => notificationGroup(i) === g.key && matches(i)) }))
+    .filter((g) => g.items.length);
   const learner = user && !user.isGuide && !user.isAdmin && !user.isSuperadmin;
+
+  const chips: { id: View_; label: string }[] = [
+    { id: 'all', label: `All ${items.length}` },
+    { id: 'unread', label: `Unread ${items.filter((i) => !i.readAt).length}` },
+    ...NOTIFICATION_GROUPS.filter((g) => items.some((i) => notificationGroup(i) === g.key))
+      .map((g) => ({ id: g.key, label: `${g.label} ${items.filter((i) => notificationGroup(i) === g.key).length}` })),
+  ];
+
+  const renderItem = (item: Notification) => {
+    const isUnread = !item.readAt;
+    const content = (
+      <View style={s.itemBody}>
+        <View style={[s.dot, isUnread ? s.dotUnread : null]}>
+          {isUnread ? <BellRing size={18} color={colors.accent} /> : <Check size={18} color={colors.mutedForeground} />}
+        </View>
+        <View style={s.flex}>
+          <View style={s.titleRow}>
+            <T variant="label" style={s.flex}>{item.title}</T>
+            {isUnread ? <T style={s.unreadTag}>Unread</T> : null}
+          </View>
+          <T variant="small">{item.body}</T>
+          <View style={s.time}><Clock3 size={13} color={colors.mutedForeground} /><T style={s.timeText}>{relativeTime(item.createdAt)}</T></View>
+        </View>
+      </View>
+    );
+    return (
+      <View key={item.id} style={[s.item, isUnread ? s.itemUnread : null]}>
+        {item.href ? (
+          <Pressable
+            style={s.flex}
+            accessibilityRole="link"
+            accessibilityLabel={`${item.title}${isUnread ? ', unread' : ''}. Open update`}
+            onPress={() => { if (isUnread) readOne(item.id); router.push(item.href as Href); }}
+          >{content}</Pressable>
+        ) : <View style={s.flex}>{content}</View>}
+        {isUnread ? (
+          <Pressable
+            accessibilityRole="button" accessibilityLabel={`Mark ${item.title} as read`}
+            disabled={markRead.isPending} hitSlop={4} style={s.check}
+            onPress={() => { reset(); readOne(item.id, () => setMessage('Update marked as read.')); }}
+          ><Check size={16} color={colors.mutedForeground} /></Pressable>
+        ) : null}
+      </View>
+    );
+  };
 
   return (
     <Screen onRefresh={() => void inbox.refetch()} refreshing={inbox.isRefetching}>
-      <BackLink label="Menu" fallback="/more" />
-      <View style={s.hero}>
-        <View style={s.heroKicker}><Bell size={16} color="rgba(255,255,255,0.75)" /><T style={s.heroKickerText}>Your workspace, in the loop</T></View>
-        <T accessibilityRole="header" style={s.heroTitle}>Notifications</T>
-        <T style={s.heroLead}>Important updates about your learning, projects and people supporting your progress.</T>
-        <View style={s.count}>
-          <View style={s.countIcon}><BellRing size={20} color={colors.white} /></View>
-          <View>
-            <T style={s.countNum}>{inbox.data?.unreadCount ?? '—'}</T>
-            <T style={s.countLabel}>unread updates</T>
-          </View>
+      <BackLink label="Back" fallback="/" />
+      <View style={s.head}>
+        <View style={s.flex}>
+          <T variant="kicker">Your activity</T>
+          <T variant="h2" accessibilityRole="header">Notifications</T>
+        </View>
+        <View style={s.unreadPill} accessibilityLabel={`${unread} unread`}>
+          <BellRing size={14} color={colors.accent} />
+          <T style={s.unreadPillText}>{inbox.data ? `${unread} unread` : '…'}</T>
         </View>
       </View>
 
-      <View style={s.sectionHead}>
-        <View style={s.flex}>
-          <T variant="kicker">Your activity</T>
-          <T variant="h2" accessibilityRole="header">Recent updates</T>
-        </View>
+      <View style={s.toolbar}>
         <Button
           variant="outline" size="sm" icon={CheckCheck}
-          disabled={!inbox.data?.unreadCount || markAll.isPending}
+          disabled={!unread || markAll.isPending}
           onPress={() => { reset(); markAll.mutate(undefined, {
             onSuccess: (r) => { setMessage(r.updatedCount ? `${r.updatedCount} updates marked as read.` : 'You are all caught up.'); void refresh(); },
             onError: (e) => setError(errMsg(e)),
@@ -85,49 +142,43 @@ export default function Notifications() {
       {error ? <T accessibilityRole="alert" style={[s.banner, s.bad]}>{error}</T> : null}
       {message ? <T accessibilityLiveRegion="polite" style={[s.banner, s.good]}>{message}</T> : null}
 
-      {inbox.isLoading ? <CardSkeletons n={3} height={96} /> : inbox.isError ? <ErrorPanel error={inbox.error} onRetry={() => void inbox.refetch()} /> : inbox.data?.items.length ? (
-        <View style={s.list}>
-          {inbox.data.items.map((item) => {
-            const unread = !item.readAt;
-            const content = (
-              <View style={s.itemBody}>
-                <View style={[s.dot, unread ? s.dotUnread : null]}>
-                  {unread ? <BellRing size={18} color={colors.accent} /> : <Check size={18} color={colors.mutedForeground} />}
-                </View>
-                <View style={s.flex}>
-                  <View style={s.titleRow}>
-                    <T variant="label">{item.title}</T>
-                    {unread ? <T style={s.unread}>Unread</T> : null}
+      {inbox.isLoading ? <CardSkeletons n={3} height={96} />
+        : inbox.isError ? <ErrorPanel error={inbox.error} onRetry={() => void inbox.refetch()} />
+          : items.length ? (
+            <View style={s.groups}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} accessibilityRole="radiogroup" accessibilityLabel="Show notifications">
+                {chips.map((chip) => {
+                  const on = chip.id === view;
+                  return (
+                    <Pressable key={chip.id} onPress={() => setView(chip.id)} accessibilityRole="radio" accessibilityState={{ checked: on }} style={[s.chip, on && s.chipOn]}>
+                      <T style={[s.chipText, on && s.chipTextOn]}>{chip.label}</T>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+              {sections.length === 0 ? <T variant="small">Nothing in this view.</T> : null}
+              {sections.map((section) => {
+                const Icon = GROUP_ICON[section.key];
+                const tone = GROUP_TONE[section.key];
+                const unreadHere = section.items.filter((i) => !i.readAt).length;
+                return (
+                  <View key={section.key} style={s.section} accessibilityLabel={section.label}>
+                    <View style={s.sectionHead}>
+                      <View style={[s.sectionIcon, { backgroundColor: tone.bg }]}><Icon size={16} color={tone.fg} /></View>
+                      <View style={s.flex}>
+                        <T variant="h3">{section.label}</T>
+                        <T variant="small">{section.hint}</T>
+                      </View>
+                      <T style={s.sectionCount}>{unreadHere ? `${unreadHere} new · ` : ''}{section.items.length}</T>
+                    </View>
+                    <View style={s.list}>{section.items.map(renderItem)}</View>
                   </View>
-                  <T variant="small">{item.body}</T>
-                  <View style={s.time}><Clock3 size={13} color={colors.mutedForeground} /><T style={s.timeText}>{relativeTime(item.createdAt)}</T></View>
-                </View>
-              </View>
-            );
-            return (
-              <View key={item.id} style={[s.item, unread ? s.itemUnread : null]}>
-                {item.href ? (
-                  <Pressable
-                    style={s.flex}
-                    accessibilityRole="link"
-                    accessibilityLabel={`${item.title}${unread ? ', unread' : ''}. Open update`}
-                    onPress={() => { if (unread) readOne(item.id); router.push(item.href as Href); }}
-                  >{content}</Pressable>
-                ) : <View style={s.flex}>{content}</View>}
-                {unread ? (
-                  <Pressable
-                    accessibilityRole="button" accessibilityLabel={`Mark ${item.title} as read`}
-                    disabled={markRead.isPending} hitSlop={4} style={s.check}
-                    onPress={() => { reset(); readOne(item.id, () => setMessage('Update marked as read.')); }}
-                  ><Check size={16} color={colors.mutedForeground} /></Pressable>
-                ) : null}
-              </View>
-            );
-          })}
-        </View>
-      ) : (
-        <Empty title="Nothing new for now" body="Updates about your study books, project work and guidance will appear here when they are ready." />
-      )}
+                );
+              })}
+            </View>
+          ) : (
+            <Empty title="Nothing new for now" body="Updates about your study books, project work and guidance will appear here when they are ready." />
+          )}
 
       {learner ? (
         <Card style={s.pref}>
@@ -160,28 +211,32 @@ export default function Notifications() {
 
 const s = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  hero: { backgroundColor: colors.primary, borderRadius: 24, padding: space.xl, gap: space.sm },
-  heroKicker: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  heroKickerText: { color: 'rgba(255,255,255,0.75)', fontFamily: fonts.bold, fontSize: 14 },
-  heroTitle: { color: colors.white, fontFamily: fonts.black, fontSize: 30 },
-  heroLead: { color: 'rgba(255,255,255,0.8)', fontSize: 14, lineHeight: 22 },
-  count: { flexDirection: 'row', alignItems: 'center', gap: space.md, alignSelf: 'flex-start', marginTop: space.sm, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)', backgroundColor: 'rgba(255,255,255,0.1)', paddingHorizontal: space.lg, paddingVertical: space.md },
-  countIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  countNum: { color: colors.white, fontFamily: fonts.bold, fontSize: 24, lineHeight: 26, fontVariant: ['tabular-nums'] },
-  countLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 12 },
-  sectionHead: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md, flexWrap: 'wrap' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  unreadPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.full, borderWidth: 1, borderColor: 'rgba(232,93,63,0.3)', backgroundColor: 'rgba(232,93,63,0.08)' },
+  unreadPillText: { fontFamily: fonts.bold, fontSize: 12, color: colors.accent },
+  toolbar: { flexDirection: 'row', justifyContent: 'flex-end' },
   banner: { borderRadius: radius.md, borderWidth: 1, paddingHorizontal: space.lg, paddingVertical: space.md, fontSize: 14 },
   bad: { borderColor: 'rgba(220,38,38,0.3)', backgroundColor: 'rgba(220,38,38,0.05)', color: colors.destructive },
   good: { borderColor: 'rgba(13,148,136,0.25)', backgroundColor: 'rgba(13,148,136,0.08)', color: colors.foreground },
-  list: { gap: 10 },
-  item: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: space.md, paddingVertical: space.lg },
+  groups: { gap: space.lg },
+  section: { gap: space.sm },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  sectionIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  sectionCount: { fontFamily: fonts.bold, fontSize: 12, color: colors.mutedForeground },
+  chips: { gap: space.sm, paddingVertical: 2 },
+  chip: { minHeight: touch, justifyContent: 'center', paddingHorizontal: 14, borderRadius: radius.full, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  chipOn: { borderColor: colors.primary, backgroundColor: colors.primary },
+  chipText: { fontFamily: fonts.bold, fontSize: 13, color: colors.foreground },
+  chipTextOn: { color: colors.primaryForeground },
+  list: { gap: 8 },
+  item: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: space.md, paddingVertical: space.md },
   itemUnread: { borderColor: 'rgba(232,93,63,0.3)' },
   itemBody: { flexDirection: 'row', gap: space.md },
-  dot: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
   dotUnread: { backgroundColor: 'rgba(232,93,63,0.1)' },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
-  unread: { color: colors.accent, backgroundColor: 'rgba(232,93,63,0.1)', borderRadius: radius.full, paddingHorizontal: 8, paddingVertical: 2, fontSize: 11, fontFamily: fonts.bold, overflow: 'hidden' },
-  time: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.sm },
+  unreadTag: { color: colors.accent, backgroundColor: 'rgba(232,93,63,0.1)', borderRadius: radius.full, paddingHorizontal: 8, paddingVertical: 2, fontSize: 11, fontFamily: fonts.bold, overflow: 'hidden' },
+  time: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.xs },
   timeText: { fontSize: 12, color: colors.mutedForeground },
   check: { width: touch, height: touch, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   pref: { gap: space.md },
