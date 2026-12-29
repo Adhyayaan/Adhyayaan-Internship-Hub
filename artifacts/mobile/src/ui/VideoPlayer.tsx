@@ -94,7 +94,7 @@ const s = StyleSheet.create({
   cover: { alignItems: 'center', justifyContent: 'center', gap: space.sm, padding: space.lg, backgroundColor: colors.primary },
   title: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 22, color: colors.primaryForeground, textAlign: 'center' },
   meta: { fontSize: 13, lineHeight: 18, color: '#fcf9f3bf', textAlign: 'center' },
-  loading: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  loading: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   cueWrap: { position: 'absolute', left: space.md, right: space.md, bottom: 56, alignItems: 'center' },
   cue: { fontSize: 15, lineHeight: 21, color: '#fff', backgroundColor: '#000000b3', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 4, overflow: 'hidden', textAlign: 'center' },
   cc: { position: 'absolute', top: space.sm, right: space.sm, width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#00000066' },

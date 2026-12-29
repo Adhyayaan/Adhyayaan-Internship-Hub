@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { ArrowLeft, ArrowRight, Check, Search, SlidersHorizontal, X } from 'lucide-react-native';
 import { getGetJobhuntProfileQueryKey, getListJobhuntJobsQueryKey, useGetJobhuntProfile, useListJobhuntJobs } from '@workspace/api-client-react';
@@ -36,7 +36,7 @@ export function JobHuntJobs({ recommended = false }: { recommended?: boolean }) 
   const [view, setView] = useState<View_>(recommended ? 'recommended' : 'all');
   const [page, setPage] = useState(1);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const params = useMemo(() => ({ page, view, ...(search ? { search } : {}), ...(state ? { state } : {}), ...(sector ? { sector } : {}), ...(lifecycle ? { lifecycle } : {}) }), [page, view, search, state, sector, lifecycle]);
   const query = useListJobhuntJobs(params, { query: { queryKey: getListJobhuntJobsQueryKey(params), placeholderData: (previous) => previous } });
   const profile = useGetJobhuntProfile({ query: { queryKey: getGetJobhuntProfileQueryKey() } });

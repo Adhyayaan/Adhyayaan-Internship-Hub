@@ -1,4 +1,5 @@
 import type { Enrollment } from '@workspace/api-client-react';
+import { indiaDateKey } from '../../lib/date-format.ts';
 
 // Pure: shared with the mobile app (artifacts/mobile). No browser, React or UI imports.
 /**
@@ -30,7 +31,7 @@ export function toDateKey(value: unknown): string {
 }
 
 export function indiaToday(now = new Date()) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+  return indiaDateKey(now);
 }
 
 function dayNumber(key: string) {

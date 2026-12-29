@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, type ScrollView } from 'react-native';
+import { Pressable, StyleSheet, View, type ScrollView, type ScrollViewInstance } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, RotateCcw, Sparkles } from 'lucide-react-native';
@@ -30,7 +30,7 @@ export default function Practice() {
   const hist = useListPractice({ query: { enabled: !!user, queryKey: getListPracticeQueryKey() } });
   const start = useStartPractice();
   const qc = useQueryClient();
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const [courseId, setCourseId] = useState('');
   const [lang, setLang] = useState<'en' | 'bn'>('en');
   const [difficulty, setDifficulty] = useState<number | null>(null);

@@ -5,7 +5,9 @@ import { errMsg } from '../shared';
 // Google sign-in with the phone's own Google account picker (Google Play services), not the browser.
 // The SDK gives a one-time server code for the web OAuth client (webClientId, from /auth/providers); the server
 // redeems it with its secret, checks the verified email and signs in exactly as the web's Google flow does.
-// shortcut: Android only; iOS needs the iosUrlScheme config plugin and an iOS OAuth client before an iOS build.
+// iOS also needs its own OAuth client (bundle com.adhyayaan.app); app.json's google-signin plugin registers its reversed id as a URL scheme.
+// A client id is public, not a secret.
+const IOS_CLIENT_ID = '27169338661-kc278u80rnvuubujpi2rgjl8bhhl9oip.apps.googleusercontent.com';
 
 const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 
@@ -13,6 +15,7 @@ const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 async function serverCode(webClientId: string, options: { calendar?: boolean; accountName?: string } = {}): Promise<string | null> {
   GoogleSignin.configure({
     webClientId,
+    iosClientId: IOS_CLIENT_ID,
     offlineAccess: true,
     scopes: options.calendar ? [CALENDAR_SCOPE] : [],
     // A refresh token lets the server create Meet sessions later without the guide present.
@@ -40,7 +43,7 @@ export async function googleSignIn(webClientId: string): Promise<(Session & { se
 export async function forgetGoogleAccount(): Promise<void> {
   try {
     // After an app restart the SDK is unconfigured and signOut would fail; serverCode configures it again before signIn.
-    GoogleSignin.configure();
+    GoogleSignin.configure({ iosClientId: IOS_CLIENT_ID });
     if (GoogleSignin.hasPreviousSignIn()) await GoogleSignin.signOut();
   } catch {
     // Nothing remembered, or Play services missing: there is nothing to forget.

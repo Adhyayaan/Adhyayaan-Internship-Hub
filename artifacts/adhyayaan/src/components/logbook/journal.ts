@@ -5,7 +5,7 @@
 export type JournalLog = { id: string; date: string; hours: number; enrollmentId: string };
 
 /** The learner's local calendar date, as the logbook form has always used. */
-export const localToday = () => new Date().toLocaleDateString('en-CA');
+export const localToday = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** Hours exactly as logged (quarter hours), without trailing zeros: 0.75, 2, 26.5. */
 export const fmtHours = (n: number) => String(Math.round(n * 100) / 100);

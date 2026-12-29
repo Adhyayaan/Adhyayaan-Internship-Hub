@@ -12,7 +12,10 @@
     ],
     "ios": {
       "bundleIdentifier": "com.adhyayaan.app",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "UIViewControllerBasedStatusBarAppearance": false
+      }
     },
     "android": {
       "package": "com.adhyayaan.app",
@@ -47,7 +50,14 @@
           "color": "#202b6f",
           "defaultChannel": "default"
         }
-      ]
+      ],
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.27169338661-kc278u80rnvuubujpi2rgjl8bhhl9oip"
+        }
+      ],
+      "./plugins/with-release-signing"
     ],
     "icon": "./assets/icon.png"
   }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import {
   RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState,
 } from 'expo-audio';
@@ -62,7 +62,7 @@ export function MentorshipComposer({ enrollmentId, viewerId, isGuide, secure, af
       if (message) Alert.alert('Google Calendar', message);
     }
   };
-  const input = useRef<TextInput>(null);
+  const input = useRef<TextInputInstance>(null);
   const room = { kind: 'mentorship' as const, id: enrollmentId };
   const typing = useRef({ active: false, last: 0, timer: null as ReturnType<typeof setTimeout> | null });
 

@@ -194,7 +194,7 @@ const s = StyleSheet.create({
   levelIconOn: { borderColor: colors.primary, backgroundColor: colors.primary },
   levelName: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 18, color: colors.primary },
   suggested: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 17, color: colors.accent },
-  ringCenter: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  ringCenter: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   ringValue: { fontFamily: fonts.black, fontSize: 26, lineHeight: 28, color: colors.primary },
   ringLabel: { fontFamily: fonts.bold, fontSize: 10, lineHeight: 14, color: colors.mutedForeground, marginTop: 2 },
   attemptRing: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },

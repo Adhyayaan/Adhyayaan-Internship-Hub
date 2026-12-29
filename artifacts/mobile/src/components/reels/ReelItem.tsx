@@ -242,7 +242,7 @@ const s = StyleSheet.create({
   speed: { flexDirection: 'row', gap: 4, paddingHorizontal: 10 },
   speedOn: { backgroundColor: colors.primaryForeground },
   speedText: { fontFamily: fonts.bold, fontSize: 13, color: '#fff' },
-  burst: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  burst: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   playBtn: { width: 68, height: 68, borderRadius: 34, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', paddingLeft: 4 },
   statusWrap: { position: 'absolute', left: 0, right: 0, top: '62%', alignItems: 'center' },

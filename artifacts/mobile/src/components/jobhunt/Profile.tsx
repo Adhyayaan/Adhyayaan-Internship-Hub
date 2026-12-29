@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, View, type ScrollViewInstance } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, BellRing, Check, CircleAlert, Mail, MapPin, Plus, ShieldCheck, Sparkles, Target, UserRound, X } from 'lucide-react-native';
@@ -30,7 +30,7 @@ const NATIONALITIES = [{ k: '', l: 'Choose…' }, ...['Indian', 'Nepali', 'Bhuta
 export function JobHuntProfile({ onboarding = false }: { onboarding?: boolean }) {
   const params = useLocalSearchParams<{ step?: string }>();
   const query = useGetJobhuntProfile();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const [step, setStepState] = useState<StepId>(asStep(params.step));
   const [dirty, setDirty] = useState<Record<StepId, boolean>>({ about: false, eligibility: false, qualifications: false, preferences: false });
   const markers = useRef<Partial<Record<StepId, (v: boolean) => void>>>({});

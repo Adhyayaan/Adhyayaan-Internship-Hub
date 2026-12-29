@@ -1,10 +1,10 @@
 import { forwardRef, useState } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { StyleSheet, TextInput, View, type TextInputProps, type TextInputInstance } from 'react-native';
 import { colors, fonts, radius, touch } from '../theme';
 import { T } from './Text';
 
 /** A labelled text field, with an optional hint and error under it. */
-export const Field = forwardRef<TextInput, TextInputProps & { label: string; hint?: string; error?: string | null }>(
+export const Field = forwardRef<TextInputInstance, TextInputProps & { label: string; hint?: string; error?: string | null }>(
   function Field({ label, hint, error, style, multiline, ...props }, ref) {
     const [focused, setFocused] = useState(false);
     return (

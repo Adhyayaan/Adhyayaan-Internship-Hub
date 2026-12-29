@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { BookOpenCheck, Search } from 'lucide-react-native';
 import { getGetJobhuntSavedSyllabusQueryKey, useGetJobhuntSavedSyllabus, type SavedSyllabusItem } from '@workspace/api-client-react';
@@ -25,7 +25,7 @@ export default function JobHuntSyllabus() {
     queryKey: getGetJobhuntSavedSyllabusQueryKey(),
     refetchInterval: (q) => (q.state.data?.preparingCount ?? 0) > 0 ? 5000 : false,
   } });
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const [tab, setTab] = useState<'combined' | 'notice'>(notice ? 'notice' : 'combined');
   const [selected, setSelected] = useState<string | null>(notice ?? null);
   const [topicSearch, setTopicSearch] = useState('');

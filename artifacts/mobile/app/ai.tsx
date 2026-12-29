@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
@@ -261,8 +261,8 @@ function Chat({ conversationId, source, max, firstName, tool, onTool, lang, onLa
   const [settingsOpen, setSettingsOpen] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const stoppedByUser = useRef(false);
-  const box = useRef<TextInput>(null);
-  const scroller = useRef<ScrollView>(null);
+  const box = useRef<TextInputInstance>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
   // Follow new content while the student is at the bottom; never pull them away from older messages.
   const atBottom = useRef(true);
   useEffect(() => () => controller.current?.abort(), []);

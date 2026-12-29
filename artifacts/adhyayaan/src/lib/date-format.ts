@@ -2,7 +2,8 @@ const DATE_ONLY_PATTERN = /^(\d{4}-\d{2}-\d{2})$/;
 const ISO_DATE_PREFIX_PATTERN = /^(\d{4}-\d{2}-\d{2})(?:$|T|\s)/;
 const DATE_UNAVAILABLE = 'Date not available';
 
-function indiaDateKey(date: Date) {
+/** YYYY-MM-DD in India time. formatToParts, not format: iOS Hermes formats en-CA as M/D/YYYY. */
+export function indiaDateKey(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata',
     year: 'numeric',

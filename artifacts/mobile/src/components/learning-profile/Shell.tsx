@@ -1,5 +1,5 @@
 import { useEffect, useState, type MutableRefObject, type ReactNode, type Ref } from 'react';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { RotateCcw } from 'lucide-react-native';
 import { startLearningProfileSitting, type LearningProfileAttempt, type LearningProfileReport } from '@workspace/api-client-react';
 import { FilterSelect } from '../explore/Filters';
@@ -24,7 +24,7 @@ const LANGS = (Object.keys(LANG_NAMES) as Lang[]).map((k) => ({ k, l: LANG_NAMES
 
 /** Focus layout: logo, language and the page's own controls on top, then the compact step label and the page. */
 export function FocusShell({ lang, step, onLang, right, scrollRef, children }: {
-  lang: Lang; step: StepId; onLang: (l: Lang) => void; right?: ReactNode; scrollRef?: Ref<ScrollView>; children: ReactNode;
+  lang: Lang; step: StepId; onLang: (l: Lang) => void; right?: ReactNode; scrollRef?: Ref<ScrollViewInstance>; children: ReactNode;
 }) {
   const at = STEPS.findIndex((st) => st.id === step);
   return (

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { router, usePathname, type Href } from 'expo-router';
 import Svg, { Circle } from 'react-native-svg';
 import {
@@ -55,11 +55,11 @@ function JobHuntNav() {
   );
 }
 
-/** A JobHunt page: back to the menu, the section tabs, then the page. */
-export function PageFrame({ children, onRefresh, refreshing, scrollRef }: { children: ReactNode; onRefresh?: () => void; refreshing?: boolean; scrollRef?: React.Ref<ScrollView> }) {
+/** A JobHunt page: back to the menu, the section tabs, then the page. The home is a tab root, so it has no Back (`back={false}`). */
+export function PageFrame({ children, onRefresh, refreshing, scrollRef, back = true }: { children: ReactNode; onRefresh?: () => void; refreshing?: boolean; scrollRef?: React.Ref<ScrollViewInstance>; back?: boolean }) {
   return (
     <Screen onRefresh={onRefresh} refreshing={refreshing} scrollRef={scrollRef}>
-      <BackLink label="Back" fallback="/" />
+      {back ? <BackLink label="Back" fallback="/" /> : null}
       <JobHuntNav />
       {children}
     </Screen>
@@ -285,7 +285,7 @@ const s = StyleSheet.create({
   outline: { borderWidth: 1, borderColor: colors.border },
   chipText: { fontSize: 12, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
   matchLabel: { borderRadius: radius.full, paddingHorizontal: 10, paddingVertical: 2, overflow: 'hidden', alignSelf: 'flex-start' },
-  ringCenter: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  ringCenter: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   ringScore: { fontFamily: fonts.bold, color: colors.foreground, fontVariant: ['tabular-nums'] },
   cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   initials: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: '#202b6f12', alignItems: 'center', justifyContent: 'center' },

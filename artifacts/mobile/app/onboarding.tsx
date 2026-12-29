@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, type ScrollView } from 'react-native';
+import { Pressable, StyleSheet, View, type ScrollView, type ScrollViewInstance } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Check, Clock, Eye, LogOut, ShieldCheck, Sparkles, Target, Timer } from 'lucide-react-native';
@@ -36,7 +36,7 @@ export default function Onboarding() {
   const [firstLook, setFirstLook] = useState<LearningProfileReport | null>(null);
   const [retaking, setRetaking] = useState(false);
   const pendingRef = useRef(false);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const toTop = useCallback(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), []);
   const required = !!user && user.assessmentRequired && !user.assessmentCompletedAt;
   const { signOut, isPending: signingOut } = useSignOut();

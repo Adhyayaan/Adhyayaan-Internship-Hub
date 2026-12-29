@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { journalSummary, sortNewestFirst, groupByMonth, weekStart, weekDays, maxWeekOffset } from './journal.ts';
+import { journalSummary, sortNewestFirst, groupByMonth, weekStart, weekDays, maxWeekOffset, localToday } from './journal.ts';
 
 const logs = [
   { id: 'a', date: '2026-12-07', hours: 2, enrollmentId: 'e1' },
@@ -49,4 +49,8 @@ test('hours are shown exactly as logged', async () => {
   assert.equal(fmtHours(26), '26');
   assert.equal(fmtHours(26.75), '26.75');
   assert.equal(fmtHours(0.1 + 0.2), '0.3');
+});
+
+test('localToday is the local calendar date as YYYY-MM-DD', () => {
+  assert.equal(localToday(new Date(2026, 0, 5, 23, 30)), '2026-01-05');
 });

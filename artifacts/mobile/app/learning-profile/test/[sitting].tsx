@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ScrollView } from 'react-native';
+import type { ScrollView, ScrollViewInstance } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -21,7 +21,7 @@ export default function ProfileTest() {
   const [lang, setLang] = useState<Lang>('en');
   useEffect(() => { if (q.data) setLang(q.data.language); }, [q.data]);
   const pendingRef = useRef(false);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const toTop = useCallback(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), []);
 
   const changeLang = (l: Lang) => confirmLeave(lang, pendingRef, () => void (async () => {

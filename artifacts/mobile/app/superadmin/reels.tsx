@@ -101,7 +101,7 @@ const s = StyleSheet.create({
   tile: { width: '47.5%', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, overflow: 'hidden', ...inkShadow },
   poster: { aspectRatio: 4 / 5, backgroundColor: colors.primary },
   noPoster: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  dim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(22,27,59,0.45)' },
+  dim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(22,27,59,0.45)' },
   topLeft: { position: 'absolute', top: 8, left: 8 },
   duration: { position: 'absolute', right: 8, bottom: 8, backgroundColor: 'rgba(22,27,59,0.75)', borderRadius: radius.full, paddingHorizontal: 8, paddingVertical: 2 },
   durationText: { fontFamily: fonts.bold, fontSize: 11, color: colors.primaryForeground },

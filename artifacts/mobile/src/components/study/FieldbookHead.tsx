@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { CalendarDays, ChevronDown, Clock3, Target } from 'lucide-react-native';
 import type { CourseStudyBookLesson, StudyOutlineModule } from '@workspace/api-client-react';
 import { lessonLabels, type StudyText } from '../../shared';
@@ -16,7 +16,7 @@ export function FieldbookHead({ lesson, module, sectionLabel, accent, language, 
   targetWeeks?: string; actions: ReactNode; onStep: (lessonId: string) => void;
 }) {
   const [goalsOpen, setGoalsOpen] = useState(false);
-  const steps = useRef<ScrollView>(null);
+  const steps = useRef<ScrollViewInstance>(null);
   const english = language === 'en';
   const videos = lesson.blocks.filter((block) => block.type === 'video' && block.videoUrl).length;
   const first = module.lessons[0]?.id === lesson.id;

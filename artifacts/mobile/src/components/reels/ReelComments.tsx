@@ -132,7 +132,7 @@ export function ReelComments({ reel, open, onClose, onCountChange }: { reel: Ree
             }}
             ListFooterComponent={query.hasNextPage ? (
               <Button variant="ghost" size="sm" onPress={() => void query.fetchNextPage()} loading={query.isFetchingNextPage}>Show more comments</Button>
-            ) : null}
+            ) : undefined}
           />
           <View style={s.form}>
             <View style={s.row}>
@@ -155,7 +155,7 @@ export function ReelComments({ reel, open, onClose, onCountChange }: { reel: Ree
 }
 
 const s = StyleSheet.create({
-  scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.4)' },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheetWrap: { flex: 1, justifyContent: 'flex-end' },
   sheet: { height: '78%', backgroundColor: colors.background, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: 'hidden' },
   grip: { alignSelf: 'center', width: 40, height: 6, borderRadius: 3, backgroundColor: colors.border, marginTop: 8 },

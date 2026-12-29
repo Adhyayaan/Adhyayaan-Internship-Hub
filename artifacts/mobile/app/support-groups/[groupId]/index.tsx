@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { AppState, Linking, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
@@ -130,7 +130,7 @@ export default function GroupChat() {
   const [showJump, setShowJump] = useState(false);
   const [unseen, setUnseen] = useState(0);
   const typingTimeouts = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
   const atBottom = useRef(true);
   const seenCount = useRef(0);
   const offsets = useRef(new Map<string, number>());
