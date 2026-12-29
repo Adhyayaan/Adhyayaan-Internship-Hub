@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Infrastructure metrics for the production host: Prometheus plus exporters for Postgres, Redis and Kafka, and
+# Infrastructure metrics for the production host: Prometheus plus exporters for the host, Postgres, Redis and Kafka, and
 # Tempo's own /metrics, shown in Grafana's "Adhyayaan infrastructure" dashboard. Run as root from a checkout:
 #   sudo bash deploy/monitoring/install.sh
 # Safe to rerun. Everything listens on 127.0.0.1. The only restart of shared infrastructure is Redis, and only
@@ -11,16 +11,21 @@ REPO="$(cd "$HERE/../.." && pwd)"
 KAFKA_EXPORTER_VERSION=1.12.0
 KAFKA_EXPORTER_SHA256=4993aeeeec4626b8460621d32b221d7d5247c570f1943ebb1e66dcb90645dff7
 
-echo "Installing Prometheus and the Postgres and Redis exporters..."
+echo "Installing Prometheus and the host, Postgres and Redis exporters..."
 # Keep the packages from starting on their default 0.0.0.0 addresses before they are configured.
 printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod +x /usr/sbin/policy-rc.d
 trap 'rm -f /usr/sbin/policy-rc.d' EXIT
-DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends prometheus prometheus-postgres-exporter prometheus-redis-exporter
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends prometheus prometheus-node-exporter prometheus-postgres-exporter prometheus-redis-exporter
 rm -f /usr/sbin/policy-rc.d
 
 install -m 644 "$HERE/prometheus.yml" /etc/prometheus/prometheus.yml
 cat > /etc/default/prometheus <<'EOF'
 ARGS="--web.listen-address=127.0.0.1:9090 --storage.tsdb.retention.time=30d"
+EOF
+
+# Host: CPU, memory, swap, disks, load and network (the package's default collectors).
+cat > /etc/default/prometheus-node-exporter <<'EOF'
+ARGS="--web.listen-address=127.0.0.1:9100"
 EOF
 
 echo "Postgres: a read-only monitoring role (pg_monitor), signed in by peer authentication as the prometheus user..."
@@ -67,8 +72,8 @@ install -m 644 "$HERE/kafka-exporter.service" /etc/systemd/system/kafka-exporter
 
 echo "Starting..."
 systemctl daemon-reload
-systemctl enable prometheus prometheus-postgres-exporter prometheus-redis-exporter kafka-exporter
-systemctl restart prometheus prometheus-postgres-exporter prometheus-redis-exporter kafka-exporter
+systemctl enable prometheus prometheus-node-exporter prometheus-postgres-exporter prometheus-redis-exporter kafka-exporter
+systemctl restart prometheus prometheus-node-exporter prometheus-postgres-exporter prometheus-redis-exporter kafka-exporter
 
 echo "Grafana: the Prometheus data source and the infrastructure dashboard..."
 install -m 640 -g grafana "$HERE/grafana-prometheus.yaml" /etc/grafana/provisioning/datasources/prometheus.yaml
