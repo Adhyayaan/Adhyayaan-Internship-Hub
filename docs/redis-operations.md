@@ -1,11 +1,12 @@
-# Redis: rate limits and the AI lock (phase 5)
+# Redis: rate limits, the AI lock and the query cache
 
 ## What Redis holds
 
-Redis is used only to coordinate the processes. It holds two kinds of keys:
+Redis is used only to coordinate the processes. It holds three kinds of keys:
 
 - **Rate-limit counters:** `rl:<limiter>:<key>`.
 - **The one-AI-request-at-a-time lock:** `ai-lock:<learner>`.
+- **The query cache:** `qc:<namespace>:<generation>:<hash>` entries and `qc:gen:<namespace>` generation counters.
 
 All of it can be lost without harm. Nothing is persisted, and a restart only resets the limit windows.
 
@@ -41,6 +42,16 @@ When a strict limiter falls back to Postgres, its window starts again from zero.
 - Redis and Postgres both cut: 503, and the process survives.
 - The `LIMIT_STORE` switch.
 
+## Query cache
+
+`cached()` in `artifacts/api-server/src/lib/query-cache.ts` keeps database reads that are the same for every learner. Today that is the JobHunt public catalogue (namespace `jobhunt-catalogue`): the job listing, single notices and "is anything indexed". Entries live 5 minutes.
+
+- **Freshness.** Every writer of notices, posts and readings calls `invalidateCache("jobhunt-catalogue")`: the superadmin JobHunt routes (any successful change), the source indexer and the AI notice reader. It bumps the generation, so every replica stops reading the old entries at once. If Redis is down while a write happens, learners may see the old catalogue for up to 5 minutes after it returns.
+- **Failure.** It is best effort. A cache that is not connected is skipped without waiting, and a failed command reads the database. A warning is logged at most every 5 minutes.
+- **Never cache** per-learner data or anything an authorisation check reads.
+- **Memory.** Redis has 256 MB and never evicts, and the rate limits share it. Free-text searches are not cached (one entry per search), and results over 2 MB are not stored.
+- **Off switch.** `QUERY_CACHE=off`. `LIMIT_STORE=postgres` also turns it off, because it turns Redis off.
+
 ## Install (production, one instance on the database host's private network)
 
 ```bash
@@ -52,7 +63,7 @@ PASS=$(openssl rand -hex 32)
 HASH=$(printf %s "$PASS" | sha256sum | cut -d' ' -f1)
 sudo tee /etc/redis/users.acl >/dev/null <<EOF
 user default off
-user adhyayaan on #$HASH resetkeys ~rl:* ~ai-lock:* resetchannels -@all +eval +get +set +del +incr +decr +pttl +pexpire +exists +ping +info +quit +select +client|setinfo +client|setname
+user adhyayaan on #$HASH resetkeys ~rl:* ~ai-lock:* ~qc:* resetchannels -@all +eval +get +set +del +incr +decr +pttl +pexpire +exists +ping +info +quit +select +client|setinfo +client|setname
 EOF
 sudo chown redis:redis /etc/redis/users.acl && sudo chmod 600 /etc/redis/users.acl
 sudo systemctl restart redis-server
@@ -60,6 +71,8 @@ sudo systemctl restart redis-server
 # Allow only the application hosts on the private network.
 sudo ufw allow from 10.0.0.0/24 to any port 6379 proto tcp
 ```
+
+Existing installs: add `~qc:*` to the `adhyayaan` user in `/etc/redis/users.acl` and run `redis-cli ACL LOAD` as the admin. Until then the cache is refused (`NOPERM`) and every read goes to the database.
 
 The `adhyayaan` user can reach only its own keys and the commands the limiters use. `tests/limits.test.ts` passes against exactly this ACL (`TEST_REDIS_APP_URL`).
 
