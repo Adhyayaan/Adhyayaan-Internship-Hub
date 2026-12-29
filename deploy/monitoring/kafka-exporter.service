@@ -1,0 +1,18 @@
+[Unit]
+Description=Kafka exporter for Prometheus (topic offsets and consumer group lag)
+After=network-online.target kafka.service
+Wants=network-online.target
+
+[Service]
+User=prometheus
+# The broker's INTERNAL listener on loopback (PLAINTEXT); the exporter only reads metadata and offsets.
+ExecStart=/usr/local/bin/kafka_exporter --kafka.server=127.0.0.1:9092 --kafka.version=3.9.0 --web.listen-address=127.0.0.1:9308
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
