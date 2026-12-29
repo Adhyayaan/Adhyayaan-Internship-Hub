@@ -12,6 +12,7 @@ import {
 import { categoriesForQualifications } from "./jobhunt-categories";
 import { evaluateJobEligibility } from "./jobhunt-eligibility";
 import { matchScore } from "./jobhunt-match";
+import { cached } from "./query-cache";
 import type { PostRules } from "@workspace/db";
 
 export type JoinedJob = {
@@ -91,6 +92,10 @@ export type Lifecycle = "upcoming" | "open" | "closed" | "exam_announced" | "com
 /** Stages a learner can still act on. "unknown" means the dates are not confirmed yet, not that it has closed. */
 export const ACTIONABLE_LIFECYCLES: Lifecycle[] = ["open", "upcoming", "unknown"];
 
+/** Cache namespace for the public catalogue; every writer of notices, posts, exams or readings invalidates it. */
+export const JOBHUNT_CATALOGUE = "jobhunt-catalogue";
+const CATALOGUE_TTL_SECONDS = 300;
+
 const publicNotice = inArray(jobhuntNotices.verificationState, ["verified", "indexed"]);
 
 /** SQL twin of effectiveLifecycle(): the stage as of today in India. */
@@ -142,6 +147,13 @@ export async function listVerifiedJobRecords(input: Parameters<typeof listingWhe
   order?: "deadline" | "recent_close";
   page?: { limit: number; offset: number };
 }): Promise<{ rows: JoinedJob[]; total: number }> {
+  // Free text would make a cache entry per search and fill Redis, which the rate limits share; those go to the database.
+  if (input.search?.trim() || input.sector?.trim()) return loadVerifiedJobRecords(input);
+  // Today is part of the key: the lifecycle filter reads it.
+  return cached(JOBHUNT_CATALOGUE, ["list", todayInIndia(), input], CATALOGUE_TTL_SECONDS, () => loadVerifiedJobRecords(input));
+}
+
+async function loadVerifiedJobRecords(input: Parameters<typeof listVerifiedJobRecords>[0]): Promise<{ rows: JoinedJob[]; total: number }> {
   const where = listingWhere(input);
   const order = input.order === "recent_close"
     ? [sql`${jobhuntNotices.closeDate} desc nulls last`, sql`${jobhuntNotices.publishedAt} desc nulls last`, jobhuntPosts.id]
@@ -167,10 +179,12 @@ export async function listVerifiedJobRecords(input: Parameters<typeof listingWhe
 }
 
 /** True when at least one public notice exists, so the page can tell "no matches" from "nothing indexed yet". */
-export async function catalogueHasNotices() {
-  const [row] = await db.select({ id: jobhuntNotices.id }).from(jobhuntNotices)
-    .where(and(publicNotice, ne(jobhuntNotices.lifecycle, "archived"))).limit(1);
-  return Boolean(row);
+export function catalogueHasNotices() {
+  return cached(JOBHUNT_CATALOGUE, ["any"], CATALOGUE_TTL_SECONDS, async () => {
+    const [row] = await db.select({ id: jobhuntNotices.id }).from(jobhuntNotices)
+      .where(and(publicNotice, ne(jobhuntNotices.lifecycle, "archived"))).limit(1);
+    return Boolean(row);
+  });
 }
 
 /** The stage as of today: an "open" notice whose last date has passed reads as closed, and so on. */
@@ -182,7 +196,11 @@ export function effectiveLifecycle(notice: { lifecycle: Lifecycle; openDate: str
   return notice.lifecycle;
 }
 
-export async function getVerifiedJobRecord(jobId: string): Promise<JoinedJob | null> {
+export function getVerifiedJobRecord(jobId: string): Promise<JoinedJob | null> {
+  return cached(JOBHUNT_CATALOGUE, ["job", jobId], CATALOGUE_TTL_SECONDS, () => loadVerifiedJobRecord(jobId));
+}
+
+async function loadVerifiedJobRecord(jobId: string): Promise<JoinedJob | null> {
   const [row] = await db.select({
     post: jobhuntPosts,
     notice: jobhuntNotices,

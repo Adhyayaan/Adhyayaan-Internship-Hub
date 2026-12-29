@@ -136,7 +136,7 @@ redis_pw="$(cat "$ETC/redis/app.password")"
 redis_hash="$(printf '%s' "$redis_pw" | sha256sum | cut -d' ' -f1)"
 cat > "$ETC/redis/users.acl" <<EOF
 user default off
-user adhyayaan on #$redis_hash resetkeys ~rl:* ~ai-lock:* resetchannels -@all +eval +get +set +del +incr +decr +pttl +pexpire +exists +ping +info +quit +select +client|setinfo +client|setname
+user adhyayaan on #$redis_hash resetkeys ~rl:* ~ai-lock:* ~qc:* resetchannels -@all +eval +get +set +del +incr +decr +pttl +pexpire +exists +ping +info +quit +select +client|setinfo +client|setname
 EOF
 install -m 0640 -o root -g adhyayaan-prod-redis deploy/production/redis.conf "$ETC/redis/redis.conf"
 chown root:adhyayaan-prod-redis "$ETC/redis/users.acl"; chmod 0640 "$ETC/redis/users.acl"

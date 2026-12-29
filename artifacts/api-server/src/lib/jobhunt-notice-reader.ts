@@ -9,6 +9,8 @@ import { fetchPageRespectingRobots } from "./jobhunt-indexer";
 import { checkExtraction, EXTRACTION_SCHEMA, INSTRUCTIONS, lifecycleFromDates, type Extraction } from "./jobhunt-notice-facts";
 import { pageTextAndPdfs } from "./jobhunt-source-parser";
 import { logger } from "./logger";
+import { JOBHUNT_CATALOGUE } from "./jobhunt-data";
+import { invalidateCache } from "./query-cache";
 
 /**
  * The AI notice reader. The indexer only sees a link's title on a portal; this opens the
@@ -252,6 +254,11 @@ export type ReadResult = { noticeId: string; state: "read" | "failed" | "skipped
 export async function readNotice(noticeId: string, { force = false } = {}): Promise<ReadResult> {
   const claimed = await claim(noticeId, force);
   if (!claimed) return { noticeId, state: "busy", error: "This notice is already being read." };
+  // The notice, its posts and its reading state may all change below.
+  return readClaimed(noticeId, claimed).finally(() => invalidateCache(JOBHUNT_CATALOGUE));
+}
+
+async function readClaimed(noticeId: string, claimed: NonNullable<Awaited<ReturnType<typeof claim>>>): Promise<ReadResult> {
   const [notice] = await db.select().from(jobhuntNotices).where(eq(jobhuntNotices.id, noticeId)).limit(1);
   if (!notice) return { noticeId, state: "skipped", error: "Notice not found." };
   const finish = (values: Partial<typeof jobhuntNoticeReadings.$inferInsert>) =>

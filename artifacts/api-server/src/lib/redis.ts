@@ -4,7 +4,7 @@ import { Redis } from "ioredis";
 import { logger } from "./logger";
 
 /**
- * The Redis used for rate limits and the AI lock (phase 5). Redis is a coordinator here, never a system of record:
+ * The Redis used for rate limits, the AI lock (phase 5) and the query cache (query-cache.ts). Redis is a coordinator here, never a system of record:
  * nothing is lost when it restarts. REDIS_URL turns it on; LIMIT_STORE=postgres switches back to the Postgres
  * store without a code change (the phase 5 rollback). Commands fail fast instead of queueing while it is down, so
  * each limiter's failure policy (shared-limits.ts) decides at once what happens.

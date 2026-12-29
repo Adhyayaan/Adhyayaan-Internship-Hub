@@ -17,6 +17,8 @@ import {
   type SourcePageCandidate,
 } from "./jobhunt-source-parser";
 import { logger } from "./logger";
+import { JOBHUNT_CATALOGUE } from "./jobhunt-data";
+import { invalidateCache } from "./query-cache";
 
 const bodyLimit = 2_000_000;
 const sourceLockMs = 5 * 60_000;
@@ -368,6 +370,7 @@ async function archiveIrrelevantIndexedNotices() {
   if (irrelevantIds.length) {
     await db.update(jobhuntNotices).set({ lifecycle: "archived", updatedAt: new Date() })
       .where(inArray(jobhuntNotices.id, irrelevantIds));
+    await invalidateCache(JOBHUNT_CATALOGUE);
     logger.info({ archivedCount: irrelevantIds.length }, "Archived irrelevant JobHunt source records");
   }
 }
@@ -375,7 +378,7 @@ async function archiveIrrelevantIndexedNotices() {
 async function refreshClaimedSource(source: JobhuntSource) {
   try {
     const result = await crawlSource(source);
-    const indexedCount = await saveSourceCandidates(source, result.candidates);
+    const indexedCount = await saveSourceCandidates(source, result.candidates).finally(() => invalidateCache(JOBHUNT_CATALOGUE));
     await setSourceResult(source.id, { httpStatus: result.httpStatus, indexedCount });
     logger.info({ sourceId: source.id, indexedCount }, "JobHunt official source indexed");
     return { sourceId: source.id, indexedCount, error: null };

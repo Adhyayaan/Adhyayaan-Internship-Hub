@@ -26,10 +26,17 @@ import {
 } from "@workspace/api-zod";
 import { requireSuperadmin } from "../lib/auth";
 import { readerConfigured, readNotice } from "../lib/jobhunt-notice-reader";
+import { JOBHUNT_CATALOGUE } from "../lib/jobhunt-data";
+import { invalidateCache } from "../lib/query-cache";
 
 const router: IRouter = Router();
 const pageSize = 20;
 router.use("/superadmin/jobhunt", requireSuperadmin);
+// Any successful change here can alter what learners see in the catalogue.
+router.use("/superadmin/jobhunt", (req, res, next) => {
+  if (req.method !== "GET") res.once("finish", () => { if (res.statusCode < 400) void invalidateCache(JOBHUNT_CATALOGUE); });
+  next();
+});
 
 function isUniqueViolation(error: unknown) {
   return typeof error === "object" && error !== null && "code" in error && error.code === "23505";
