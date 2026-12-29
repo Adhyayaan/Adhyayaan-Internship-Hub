@@ -141,7 +141,8 @@ sudo bash deploy/monitoring/install.sh
 
 | Piece | Listens on | Reads |
 | --- | --- | --- |
-| Prometheus (Ubuntu package, 30 days of data) | 127.0.0.1:9090 | the four targets below, every 30 seconds (`deploy/monitoring/prometheus.yml`) |
+| Prometheus (Ubuntu package, 30 days of data) | 127.0.0.1:9090 | the targets below, every 30 seconds (`deploy/monitoring/prometheus.yml`) |
+| `prometheus-node-exporter` | 127.0.0.1:9100 | the host: CPU, memory, swap, disks, load and network |
 | `prometheus-postgres-exporter` | 127.0.0.1:9187 | Postgres as the `prometheus` role (`pg_monitor`, peer authentication); every database's statistics |
 | `prometheus-redis-exporter` | 127.0.0.1:9121 | Redis as the `metrics_exporter` ACL user: server stats only, no keys. Its password is in `/etc/default/prometheus-redis-exporter` |
 | `kafka-exporter` (v1.12.0, checksum pinned in the script) | 127.0.0.1:9308 | the broker's loopback listener: topic offsets, consumer group lag and members |
@@ -149,7 +150,7 @@ sudo bash deploy/monitoring/install.sh
 
 The script also adds the Grafana data source (`deploy/monitoring/grafana-prometheus.yaml`) and copies the dashboard. The first run restarts Redis once, to load the new user. While Redis is down, strict limits count in Postgres. Later runs restart only the exporters, Prometheus and Grafana.
 
-The dashboard opens with an overview: one "of 5 up" health figure, each component's state and the host panels. Then it shows application health (from Tempo traces), Postgres, Redis, Kafka and observability. Host CPU, RAM, swap, disk, load and network need `node_exporter`, which is not installed. Those panels show "Needs node_exporter" until it is added with a scrape job. Per-statement slow-query statistics need `pg_stat_statements`, and blocked queries need a wait-event query. Until then, slow queries come from the app's traces.
+The dashboard opens with an overview: one "of 5 up" health figure, each component's state and the host panels. Then it shows application health (from Tempo traces), Postgres, Redis, Kafka and observability. Per-statement slow-query statistics need `pg_stat_statements`, and blocked queries need a wait-event query. Until then, slow queries come from the app's traces.
 
 What to watch:
 
