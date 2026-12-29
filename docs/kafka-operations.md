@@ -149,6 +149,8 @@ sudo bash deploy/monitoring/install.sh
 
 The script also adds the Grafana data source (`deploy/monitoring/grafana-prometheus.yaml`) and copies the dashboard. The first run restarts Redis once, to load the new user. While Redis is down, strict limits count in Postgres. Later runs restart only the exporters, Prometheus and Grafana.
 
+The dashboard opens with an overview: one "of 5 up" health figure, each component's state and the host panels. Then it shows application health (from Tempo traces), Postgres, Redis, Kafka and observability. Host CPU, RAM, swap, disk, load and network need `node_exporter`, which is not installed. Those panels show "Needs node_exporter" until it is added with a scrape job. Per-statement slow-query statistics need `pg_stat_statements`, and blocked queries need a wait-event query. Until then, slow queries come from the app's traces.
+
 What to watch:
 
 - **Total consumer lag** should stay near 0. A steady climb means a consumer is stuck or down; check **Consumer group members** for a group at 0.
