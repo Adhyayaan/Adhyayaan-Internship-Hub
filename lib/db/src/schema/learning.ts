@@ -65,6 +65,8 @@ export const enrollments = pgTable("learning_enrollments", {
 }, (t) => [
   uniqueIndex("learning_enrollment_user_course").on(t.userId, t.courseId),
   index("learning_enrollment_guide").on(t.guideId),
+  // Pacing compares a learner with peers on the same course and plan who started the same day.
+  index("learning_enrollment_cohort").on(t.courseId, t.hours, t.createdAt),
 ]);
 export const workLogs = pgTable("learning_work_logs", {
   id: text("id").primaryKey(),
@@ -74,7 +76,11 @@ export const workLogs = pgTable("learning_work_logs", {
   hours: doublePrecision("hours").notNull(),
   activity: text("activity").notNull(),
   learning: text("learning").notNull(),
-});
+}, (t) => [
+  // A student's logbook, newest first (date, then id); a guide's view and enrolment deletes go by enrolment.
+  index("learning_work_logs_user_date").on(t.userId, t.date, t.id),
+  index("learning_work_logs_enrollment_date").on(t.enrollmentId, t.date),
+]);
 /**
  * A guide's short note on a learner's logbook entry. Deleted with the entry. If the guide's account is
  * removed the note stays, without an author.
