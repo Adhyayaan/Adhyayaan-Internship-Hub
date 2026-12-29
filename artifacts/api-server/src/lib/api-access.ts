@@ -19,9 +19,8 @@ export type ApiAccessRequest = {
 
 // Google redirects the browser back to the callback from accounts.google.com, so it is never same-origin;
 // the signed OAuth state cookie protects it instead.
-// The phone app opens Google sign-in in the system browser, and browsers label that visit differently ("none",
-// or "cross-site" with the app as referrer). The start route only sets the sealed OAuth state cookie and sends the
-// person to Google's consent screen for their own account, so it is open like the callback.
+// App builds before 1.0.11 open the start route in the system browser ("none" or "cross-site"); it stays open so they
+// get the update message. It only sets the sealed OAuth state cookie and sends the person to Google's consent screen.
 const OPEN_PATHS = new Set(["/api/healthz", "/api/auth/google/start", "/api/auth/google/callback"]);
 
 function hostOf(url: string | undefined): string | null {

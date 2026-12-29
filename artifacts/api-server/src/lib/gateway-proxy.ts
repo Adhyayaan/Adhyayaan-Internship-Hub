@@ -35,7 +35,8 @@ const IDLE_TIMEOUT_MS = 5 * 60_000;
 function forwardedHeaders(headers: IncomingHttpHeaders, remoteAddress: string | undefined, encrypted: boolean) {
   const out: Record<string, string | string[]> = {};
   for (const [name, value] of Object.entries(headers)) {
-    if (value === undefined || HOP_BY_HOP.has(name) || name === "cookie" || name === ASSERTION_HEADER) continue;
+    // The cookie and the phone app's Bearer token are the session itself; services get only the signed assertion.
+    if (value === undefined || HOP_BY_HOP.has(name) || name === "cookie" || name === "authorization" || name === ASSERTION_HEADER) continue;
     out[name] = value;
   }
   const chain = [headers["x-forwarded-for"]?.toString(), remoteAddress].filter(Boolean).join(", ");

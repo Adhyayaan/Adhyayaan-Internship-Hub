@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
-import { and, eq, gt } from "drizzle-orm";
-import { db, learners, learnerSessions, type Learner } from "@workspace/db";
+import { and, eq, gt, lt } from "drizzle-orm";
+import { db, learners, learnerSessions, passwordResetTokens, signupCodes, type Learner } from "@workspace/db";
 import { emitEvent } from "../events";
 
 /** Session storage. Identity's own code: only the gateway process (which hosts Identity) uses it. */
@@ -77,4 +77,15 @@ export async function getLearnerForSessionDigest(tokenHash: string): Promise<Lea
 /** Postpones the learning assessment for one session. */
 export async function markSessionAssessmentSkipped(tokenHash: string) {
   await db.update(learnerSessions).set({ assessmentSkippedAt: new Date() }).where(eq(learnerSessions.tokenHash, tokenHash));
+}
+
+/**
+ * Deletes expired sign-in records. Reset tokens and signup codes stay a day: the per-account reset cap and the
+ * per-address code cap count the last hour of them.
+ */
+export async function pruneExpiredSignIns(now = new Date()) {
+  const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  await db.delete(learnerSessions).where(lt(learnerSessions.expiresAt, now));
+  await db.delete(passwordResetTokens).where(lt(passwordResetTokens.createdAt, dayAgo));
+  await db.delete(signupCodes).where(lt(signupCodes.lastSentAt, dayAgo));
 }

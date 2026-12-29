@@ -17,7 +17,7 @@ Each limiter has a failure policy in `LIMITER_POLICIES`, in `artifacts/api-serve
 
 | Policy | Limiters | Redis down | Redis and Postgres down |
 | --- | --- | --- | --- |
-| strict | `auth`, `auth-register`, `auth-code` (sign-up OTP emails), `auth-reset`, `ai`, `adhya-agent`, `speech`, `live-start`, `live-report` | Counts in Postgres (`service_rate_limits`), so the limit still holds | Refused: 503 with `Retry-After: 60` |
+| strict | `auth`, `auth-login`, `auth-register`, `auth-code` (sign-up OTP emails), `auth-reset`, `ai`, `adhya-agent`, `speech`, `live-start`, `live-report` | Counts in Postgres (`service_rate_limits`), so the limit still holds | Refused: 503 with `Retry-After: 60` |
 | open | `guide-note`, `study-media`, `study-video`, `reels-like`, `reels-track`, `reels-comment` | Request allowed (logged at warn level) | Request allowed |
 
 The AI lock works the same way as a strict limiter:

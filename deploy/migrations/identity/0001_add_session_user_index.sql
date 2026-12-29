@@ -1,0 +1,1 @@
+CREATE INDEX "learner_sessions_user" ON "learner_sessions" USING btree ("user_id");
