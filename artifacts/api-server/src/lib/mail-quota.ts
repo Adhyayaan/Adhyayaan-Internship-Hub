@@ -5,11 +5,18 @@ export const WELCOME_MAIL_SHARE = 0.8;
 /** Weekly digests stop at half the day's budget; unsent ones wait for a later day that week. */
 export const DIGEST_MAIL_SHARE = 0.5;
 
-export type MailPriority = "account" | "welcome" | "digest";
+/**
+ * Signup codes stop at this share: a code goes to any address without an account, so requests for made-up
+ * addresses could otherwise spend the whole day's budget and block password resets.
+ */
+export const SIGNUP_MAIL_SHARE = 0.6;
+
+export type MailPriority = "account" | "signup" | "welcome" | "digest";
 
 /** How many emails of this kind may go out today, out of the daily limit. */
 export function mailCap(limit: number, priority: MailPriority, welcomeShare = WELCOME_MAIL_SHARE): number {
-  return priority === "account" ? limit : Math.floor(limit * (priority === "welcome" ? welcomeShare : DIGEST_MAIL_SHARE));
+  const share = { account: 1, signup: SIGNUP_MAIL_SHARE, welcome: welcomeShare, digest: DIGEST_MAIL_SHARE }[priority];
+  return Math.floor(limit * share);
 }
 
 /**

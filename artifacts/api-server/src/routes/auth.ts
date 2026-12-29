@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { rateLimit } from "express-rate-limit";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { sharedStore } from "../lib/shared-limits";
 import { randomUUID } from "node:crypto";
 import type { Request, Response } from "express";
@@ -11,7 +11,7 @@ import { clearSession, createSession } from "../lib/identity/sessions";
 import {
   GoogleCodeRejectedError, OAUTH_STATE_COOKIE, OAUTH_STATE_MAX_AGE_MS, createOAuthState, encryptSecret, exchangeGoogleCode, exchangeNativeGoogleCode, fetchGoogleProfile,
   googleAuthorizationUrl, googleConfig, grantedScopes, hasCalendarScope, openOAuthState, safeNextPath, sealOAuthState, stateMatches,
-  validMobileNonce, type GoogleIntent, type GoogleProfile, type GoogleTokens, type OAuthState,
+  type GoogleIntent, type GoogleProfile, type GoogleTokens,
 } from "../lib/google-oauth";
 import { emitEvent, learnerDetails } from "../lib/events";
 import { publishLearnerChange } from "../lib/identity/learner-events";
@@ -28,14 +28,22 @@ import {
 } from "../lib/signup-code";
 
 const router: IRouter = Router();
-const limiter = rateLimit({ store: sharedStore("auth"), windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many attempts. Please try again in 15 minutes." } });
-/** Signup has its own budget, so failed codes cannot lock out sign-in from the same network. */
-const registerLimiter = rateLimit({ store: sharedStore("auth-register"), windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many attempts. Please try again in 15 minutes." } });
-/** Per network; the per-address cap and cooldown live in signup_codes. */
-const codeLimiter = rateLimit({ store: sharedStore("auth-code"), windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many signup codes were requested from this network. Please try again in an hour." } });
-
 const trimmed = (value: unknown) => typeof value === "string" ? value.trim() : value;
 const normalEmail = (email: string) => email.toLowerCase().trim();
+
+// A campus Wi-Fi or a mobile carrier puts a whole class behind one address, so the per-network limits
+// count only failed attempts and leave room for a class signing in together.
+const limiter = rateLimit({ store: sharedStore("auth"), windowMs: 15 * 60 * 1000, limit: 50, skipSuccessfulRequests: true, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many attempts. Please try again in 15 minutes." } });
+/** Per network and email: one student's typos cannot lock out classmates, and one account cannot be guessed at quickly. */
+const loginLimiter = rateLimit({
+  store: sharedStore("auth-login"), windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true,
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? "")}:${normalEmail(String(req.body?.email ?? ""))}`,
+  standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many attempts. Please try again in 15 minutes." },
+});
+/** Signup has its own budget, so failed codes cannot lock out sign-in from the same network. */
+const registerLimiter = rateLimit({ store: sharedStore("auth-register"), windowMs: 15 * 60 * 1000, limit: 50, skipSuccessfulRequests: true, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many attempts. Please try again in 15 minutes." } });
+/** Per network, sized for one class signing up in an hour; the per-address cap and cooldown live in signup_codes. */
+const codeLimiter = rateLimit({ store: sharedStore("auth-code"), windowMs: 60 * 60 * 1000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many signup codes were requested from this network. Please try again in an hour." } });
 
 /** Sends the onboarding email after the reply; a failure never blocks sign-up. */
 function sendWelcomeEmail(user: Learner): void {
@@ -74,7 +82,7 @@ router.post("/auth/register/code", codeLimiter, async (req, res): Promise<void> 
   }).returning({ email: signupCodes.email });
   if (!saved) { wait(Math.ceil(RESEND_COOLDOWN_MS / 1000)); return; }
 
-  const sent = await sendMail({ to: email, ...signupCodeEmail(code, `${origin}/register`) });
+  const sent = await sendMail({ to: email, ...signupCodeEmail(code, `${origin}/register`) }, "signup");
   if (!sent) {
     if (process.env.NODE_ENV === "production") { res.status(503).json({ error: "We could not send the code. Please try again in a few minutes." }); return; }
     // Local development often has no mail service; the code goes to the server log instead.
@@ -121,7 +129,7 @@ router.post("/auth/register", registerLimiter, async (req, res): Promise<void> =
   res.status(201).json(GetSessionResponse.parse({ user: publicUser(user) }));
   sendWelcomeEmail(user);
 });
-router.post("/auth/login", limiter, async (req, res): Promise<void> => {
+router.post("/auth/login", limiter, loginLimiter, async (req, res): Promise<void> => {
   const parsed = LoginBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: "Please enter a valid email and password." }); return; }
   const [user] = await db.select().from(learners).where(eq(learners.email, parsed.data.email.toLowerCase().trim())).limit(1);
@@ -314,17 +322,10 @@ function loginWithError(code: string, next = "/") {
   return `/login?${params.toString()}`;
 }
 
-function startGoogle(req: Request, res: Response, intent: GoogleIntent, next: string, app?: { client: "mobile"; nonce: string }) {
-  const state = { ...createOAuthState(next, intent), ...app };
+function startGoogle(req: Request, res: Response, intent: GoogleIntent, next: string) {
+  const state = createOAuthState(next, intent);
   res.cookie(OAUTH_STATE_COOKIE, sealOAuthState(state), stateCookieOptions(req));
   res.redirect(googleAuthorizationUrl(req, state, { loginHint: intent === "calendar" ? req.learner?.email : undefined }));
-}
-
-/** The phone app's return link: the session token (or the failure) and the nonce the app set when it started. */
-function appReturn(saved: OAuthState, outcome: { token: string } | { error: string }) {
-  const params = new URLSearchParams({ nonce: saved.nonce! });
-  if ("token" in outcome) params.set("token", outcome.token); else params.set("error", outcome.error);
-  return `adhyayaan:///auth/google-done?${params.toString()}`;
 }
 
 /** Where a signed-in user goes after linking: the page they came from, with the outcome for a toast. */
@@ -389,13 +390,8 @@ router.get("/auth/google/start", limiter, (req, res): void => {
   if (!googleConfig()) { res.redirect(loginWithError("unavailable", next)); return; }
   const intent: GoogleIntent = req.query.intent === "calendar" || req.query.intent === "link" ? req.query.intent : "signin";
   if (intent !== "signin" && !req.learner) { res.redirect(loginWithError("signin_required", next)); return; }
-  // The phone app asks for sign-in only; it receives the session through its own link, not the cookie.
-  if (req.query.client === "mobile") {
-    const nonce = validMobileNonce(req.query.nonce);
-    if (!nonce || intent !== "signin") { res.status(400).json({ error: "This sign-in link is not valid." }); return; }
-    startGoogle(req, res, intent, next, { client: "mobile", nonce });
-    return;
-  }
+  // App builds before 1.0.11 signed in here and got the session back in an app link any app could claim; the app now uses Google's SDK.
+  if (req.query.client === "mobile") { res.status(410).type("text/plain").send("Please update the Adhyayaan app to sign in with Google."); return; }
   startGoogle(req, res, intent, next);
 });
 
@@ -403,10 +399,8 @@ router.get("/auth/google/callback", async (req, res): Promise<void> => {
   const saved = openOAuthState(req.cookies?.[OAUTH_STATE_COOKIE]);
   res.clearCookie(OAUTH_STATE_COOKIE, { ...stateCookieOptions(req), maxAge: undefined });
   if (!saved) { res.redirect(loginWithError("expired")); return; }
-  const fromApp = saved.client === "mobile" && !!saved.nonce;
-  const fail = (code: string) => res.redirect(fromApp ? appReturn(saved, { error: code }) : loginWithError(code, saved.next));
+  const fail = (code: string) => res.redirect(loginWithError(code, saved.next));
   if (typeof req.query.error === "string") {
-    if (fromApp) { fail("cancelled"); return; }
     res.redirect(saved.intent === "signin" ? loginWithError("cancelled", saved.next) : linkResult(saved.intent, saved.next, "cancelled"));
     return;
   }
@@ -429,8 +423,7 @@ router.get("/auth/google/callback", async (req, res): Promise<void> => {
 
     const user = await accountForGoogle(profile);
     const scopes = await saveGoogleLink(user.id, profile, tokens);
-    const token = await createSession(req, res, user.id);
-    if (fromApp) { res.redirect(appReturn(saved, { token })); return; }
+    await createSession(req, res, user.id);
     // Guides are asked for Calendar access straight after sign-in, so they can create Meet sessions.
     if (user.role === "guide" && !hasCalendarScope(scopes)) {
       req.learner = user;

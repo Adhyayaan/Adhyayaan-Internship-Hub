@@ -31,3 +31,12 @@ test("weekly digests stop at half the budget, leaving room for welcome and accou
   assert.equal(allow("account", day), true);
   assert.equal(allow("account", day), false);
 });
+
+test("signup codes stop at their share, so made-up addresses cannot spend the password-reset budget", () => {
+  const allow = createMailQuota(10);
+  const day = new Date("2026-12-29T05:00:00Z");
+  for (let i = 0; i < 6; i++) assert.equal(allow("signup", day), true);
+  assert.equal(allow("signup", day), false);
+  for (let i = 0; i < 4; i++) assert.equal(allow("account", day), true);
+  assert.equal(allow("account", day), false);
+});

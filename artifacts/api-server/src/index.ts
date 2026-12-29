@@ -63,9 +63,12 @@ async function startJobhuntSchedulers() {
 
 async function startOwnedSchedulers() {
   if (owns("identity")) {
-    const { pruneRateLimits } = await import("./lib/shared-limits");
+    const [{ pruneRateLimits }, { pruneExpiredSignIns }] = await Promise.all([import("./lib/shared-limits"), import("./lib/identity/sessions")]);
     scheduled("platform-maintenance", () => {
-      const interval = setInterval(() => void pruneRateLimits().catch(() => {}), 60 * 60_000);
+      const interval = setInterval(() => {
+        void pruneRateLimits().catch(() => {});
+        void pruneExpiredSignIns().catch((error) => logger.warn({ err: error instanceof Error ? error.message : String(error) }, "Could not prune expired sign-ins"));
+      }, 60 * 60_000);
       return () => clearInterval(interval);
     });
   }

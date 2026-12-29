@@ -26,7 +26,7 @@ export const learnerSessions = pgTable("learner_sessions", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   /** The student chose "take the assessment later" in this sign-in; a new sign-in asks again. */
   assessmentSkippedAt: timestamp("assessment_skipped_at", { withTimezone: true }),
-});
+}, (t) => [index("learner_sessions_user").on(t.userId)]);
 /**
  * A social sign-in account (currently Google) linked to an Adhyayaan account. Tokens are stored
  * encrypted by the API (see api-server lib/google-oauth.ts); never store them in plain text.

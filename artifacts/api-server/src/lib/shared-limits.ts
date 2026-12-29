@@ -17,6 +17,7 @@ const SIGN_IN_DOWN = "Signing in is briefly unavailable. Please try again in a m
 const AI_DOWN = "AI help is briefly unavailable. Please try again in a minute.";
 export const LIMITER_POLICIES: Record<string, { policy: FailurePolicy; unavailable?: string }> = {
   auth: { policy: "strict", unavailable: SIGN_IN_DOWN },
+  "auth-login": { policy: "strict", unavailable: SIGN_IN_DOWN },
   "auth-register": { policy: "strict", unavailable: SIGN_IN_DOWN },
   "auth-code": { policy: "strict", unavailable: SIGN_IN_DOWN },
   "auth-reset": { policy: "strict", unavailable: SIGN_IN_DOWN },
