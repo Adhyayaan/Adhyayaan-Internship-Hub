@@ -197,20 +197,36 @@ async function saveSourceCandidates(source: JobhuntSource, candidates: SourcePag
   const now = new Date();
   let indexedCount = 0;
   await db.transaction(async (tx) => {
-    for (const candidate of candidates) {
+    // Load what already exists for every candidate up front (at most 100), instead of a few queries per candidate.
+    // Candidates are unique by canonical URL, so rows written in the loop never match a later candidate.
+    const keyed = candidates.map((candidate) => {
       const canonicalUrl = candidateKey(candidate);
-      const sourceFingerprint = fingerprint(source.id, canonicalUrl);
-      const [existing] = await tx.select().from(jobhuntNotices)
-        .where(and(
-          eq(jobhuntNotices.sourceId, source.id),
-          eq(jobhuntNotices.sourceFingerprint, sourceFingerprint),
-        )).limit(1);
+      return { candidate, canonicalUrl, sourceFingerprint: fingerprint(source.id, canonicalUrl) };
+    });
+    const existingRows = keyed.length ? await tx.select().from(jobhuntNotices)
+      .where(and(eq(jobhuntNotices.sourceId, source.id), inArray(jobhuntNotices.sourceFingerprint, keyed.map((k) => k.sourceFingerprint)))) : [];
+    const existingByFingerprint = new Map(existingRows.map((row) => [row.sourceFingerprint, row]));
+    const existingIds = existingRows.map((row) => row.id);
+    const [readings, posts] = existingIds.length ? await Promise.all([
+      tx.select({ noticeId: jobhuntNoticeReadings.noticeId, state: jobhuntNoticeReadings.state }).from(jobhuntNoticeReadings)
+        .where(inArray(jobhuntNoticeReadings.noticeId, existingIds)),
+      tx.select({ id: jobhuntPosts.id, noticeId: jobhuntPosts.noticeId }).from(jobhuntPosts)
+        .where(inArray(jobhuntPosts.noticeId, existingIds)),
+    ]) : [[], []];
+    const readingByNotice = new Map(readings.map((row) => [row.noticeId, row]));
+    const postByNotice = new Map<string, { id: string }>();
+    for (const post of posts) if (!postByNotice.has(post.noticeId)) postByNotice.set(post.noticeId, post);
+    const newUrls = keyed.filter((k) => !existingByFingerprint.has(k.sourceFingerprint)).map((k) => k.canonicalUrl);
+    const manualUrls = new Set(newUrls.length ? (await tx.select({ url: jobhuntNotices.officialNoticeUrl }).from(jobhuntNotices)
+      .where(inArray(jobhuntNotices.officialNoticeUrl, newUrls))).map((row) => row.url) : []);
+
+    for (const { candidate, canonicalUrl, sourceFingerprint } of keyed) {
+      const existing = existingByFingerprint.get(sourceFingerprint);
 
       if (existing) {
         // A notice a superadmin has reviewed, or one the AI reader has filled in, holds better
         // details than this link: only record that the portal still lists it.
-        const [reading] = await tx.select({ state: jobhuntNoticeReadings.state }).from(jobhuntNoticeReadings)
-          .where(eq(jobhuntNoticeReadings.noticeId, existing.id)).limit(1);
+        const reading = readingByNotice.get(existing.id);
         if (existing.verificationState !== "indexed" || reading?.state === "read") {
           await tx.update(jobhuntNotices).set({ lastSeenAt: now }).where(eq(jobhuntNotices.id, existing.id));
           indexedCount += 1;
@@ -231,8 +247,7 @@ async function saveSourceCandidates(source: JobhuntSource, candidates: SourcePag
           lastSeenAt: now,
           updatedAt: now,
         }).where(eq(jobhuntNotices.id, existing.id));
-        const [post] = await tx.select({ id: jobhuntPosts.id }).from(jobhuntPosts)
-          .where(eq(jobhuntPosts.noticeId, existing.id)).limit(1);
+        const post = postByNotice.get(existing.id);
         if (post) {
           await tx.update(jobhuntPosts).set({
             title: candidate.title,
@@ -245,9 +260,7 @@ async function saveSourceCandidates(source: JobhuntSource, candidates: SourcePag
         continue;
       }
 
-      const [manualMatch] = await tx.select({ id: jobhuntNotices.id }).from(jobhuntNotices)
-        .where(eq(jobhuntNotices.officialNoticeUrl, canonicalUrl)).limit(1);
-      if (manualMatch) continue;
+      if (manualUrls.has(canonicalUrl)) continue;
 
       const noticeId = randomUUID();
       await tx.insert(jobhuntNotices).values({

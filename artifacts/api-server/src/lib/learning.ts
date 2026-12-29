@@ -1,5 +1,5 @@
 import { db, enrollmentPortfolioFiles, enrollments, learningLearnerDirectory as learners, workLogNotes, workLogs, type LearningEnrollment } from "@workspace/db";
-import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, or } from "drizzle-orm";
 import { findCourse } from "./catalog";
 import { getProjectFileExtension } from "./project-rules";
 import {
@@ -67,7 +67,7 @@ export function enrollmentView(
 
 type EnrollmentRow = LearningEnrollment;
 
-function cohortKey(row: EnrollmentRow) {
+function cohortKey(row: Pick<EnrollmentRow, "courseId" | "hours" | "createdAt">) {
   return `${row.courseId}:${row.hours}:${indiaCalendarDate(row.createdAt)}`;
 }
 
@@ -98,24 +98,29 @@ export async function enrollmentViews(rows: EnrollmentRow[], logs: { enrollmentI
   ));
   const cohortRows = new Map<string, { course: PacingCourse; scores: number[] }>();
 
-  await Promise.all([...new Map(rows.map((row) => [cohortKey(row), row])).entries()].map(async ([key, row]) => {
+  // Every cohort's peers in one query per 500 cohorts (4 parameters each), not one query per cohort.
+  const cohorts = [...new Map(rows.map((row) => [cohortKey(row), row])).entries()];
+  const peersByKey = new Map<string, string[][]>();
+  for (let i = 0; i < cohorts.length; i += 500) {
+    const peers = await db.select({
+      courseId: enrollments.courseId, hours: enrollments.hours, createdAt: enrollments.createdAt, completedModules: enrollments.completedModules,
+    }).from(enrollments).where(or(...cohorts.slice(i, i + 500).map(([, row]) => {
+      const { start, end } = indiaDateWindow(indiaCalendarDate(row.createdAt));
+      return and(eq(enrollments.courseId, row.courseId), eq(enrollments.hours, row.hours), gte(enrollments.createdAt, start), lt(enrollments.createdAt, end));
+    })));
+    for (const peer of peers) {
+      const key = cohortKey(peer);
+      peersByKey.set(key, [...(peersByKey.get(key) ?? []), peer.completedModules]);
+    }
+  }
+  for (const [key, row] of cohorts) {
     const course = findCourse(row.courseId);
     if (!course) throw new Error("Enrollment refers to an unknown course.");
-    const day = indiaCalendarDate(row.createdAt);
-    const { start, end } = indiaDateWindow(day);
-    const peers = await db.select({ completedModules: enrollments.completedModules })
-      .from(enrollments)
-      .where(and(
-        eq(enrollments.courseId, row.courseId),
-        eq(enrollments.hours, row.hours),
-        gte(enrollments.createdAt, start),
-        lt(enrollments.createdAt, end),
-      ));
     cohortRows.set(key, {
       course,
-      scores: peers.map((peer) => completedHoursFor(course, row.hours, peer.completedModules) / row.hours * 100),
+      scores: (peersByKey.get(key) ?? []).map((modules) => completedHoursFor(course, row.hours, modules) / row.hours * 100),
     });
-  }));
+  }
 
   return rows.map((row, index) => {
     const key = cohortKey(row);
