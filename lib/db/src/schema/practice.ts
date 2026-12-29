@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, integer, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, integer, jsonb, index } from "drizzle-orm/pg-core";
 
 export type PracticeQuestion = {
   id: string;
@@ -23,4 +23,4 @@ export const practiceAttempts = pgTable("learning_practice_attempts", {
   score: integer("score"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   submittedAt: timestamp("submitted_at", { withTimezone: true }),
-});
+}, (t) => [index("learning_practice_attempts_user_created").on(t.userId, t.createdAt)]);

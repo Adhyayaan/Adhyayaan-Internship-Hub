@@ -1,4 +1,4 @@
-import { pgTable, text, boolean, timestamp, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, text, boolean, timestamp, primaryKey, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 
 export const studyProgress = pgTable("learning_study_progress", {
@@ -25,6 +25,6 @@ export const studyTeaching = pgTable("learning_study_teaching", {
   nextPrompt: text("next_prompt").notNull(),
   revisit: text("revisit").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [index("learning_study_teaching_user_course_created").on(t.userId, t.courseId, t.createdAt)]);
 export const insertStudyTeachingSchema = createInsertSchema(studyTeaching);
 export type StudyTeachingRow = typeof studyTeaching.$inferSelect;
