@@ -1,3 +1,4 @@
+import { indiaDateKey } from '../../../../adhyayaan/src/lib/date-format';
 // Deadlines come from the native picker (ui/PickerField) as YYYY-MM-DD; these turn them into what the API stores.
 /** A real calendar date typed as YYYY-MM-DD. */
 export function validDateKey(v: string) {
@@ -12,5 +13,5 @@ export const deadlineIso = (key: string) => new Date(`${key}T23:59:59+05:30`).to
 export function dateForInput(value: string | Date | null | undefined) {
   if (!value) return '';
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  return Number.isNaN(d.getTime()) ? '' : indiaDateKey(d);
 }

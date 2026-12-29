@@ -43,7 +43,7 @@ export default function JobHuntHome() {
   const refresh = () => { void insights.refetch(); void top.refetch(); void saved.refetch(); void profile.refetch(); void syllabus.refetch(); };
 
   return (
-    <PageFrame onRefresh={refresh} refreshing={insights.isRefetching}>
+    <PageFrame back={false} onRefresh={refresh} refreshing={insights.isRefetching}>
       <SectionTitle kicker="JobHunt" title={`Welcome${firstName ? `, ${firstName}` : ''}`} sub="Government jobs that fit you, the last dates to watch and what to study next."
         aside={<><Button variant="outline" icon={BookOpenCheck} onPress={() => go('/jobhunt/syllabus')}>Study map</Button><Button icon={Search} onPress={() => go('/jobhunt/jobs')}>Find jobs</Button></>} />
 

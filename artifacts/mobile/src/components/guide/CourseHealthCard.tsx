@@ -81,7 +81,7 @@ const s = StyleSheet.create({
   badge: { borderRadius: radius.full, paddingHorizontal: 10, paddingVertical: 4 },
   badgeText: { fontFamily: fonts.bold, fontSize: 11 },
   donutRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
-  center: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   big: { fontFamily: fonts.black, fontSize: 22, lineHeight: 26, color: colors.primary },
   legend: { gap: 6 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

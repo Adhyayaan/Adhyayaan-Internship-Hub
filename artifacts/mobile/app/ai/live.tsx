@@ -1,6 +1,6 @@
 import '../../src/lib/webrtc';
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Animated, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Image, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Briefcase, Captions, CaptionsOff, Hand, Headphones, MessagesSquare, Mic, MicOff, PhoneOff, RotateCcw, Settings2 } from 'lucide-react-native';
@@ -256,7 +256,7 @@ function LiveView({ call, setup }: { call: LiveCall | null; setup: Setup }) {
   const [captions, setCaptions] = useState(true);
   const ring = useRef(new Animated.Value(0)).current;
   const [mic, setMic] = useState(0);
-  const captionsRef = useRef<ScrollView>(null);
+  const captionsRef = useRef<ScrollViewInstance>(null);
   const status: LiveStatus = call?.status ?? 'connecting';
   const shown = (call?.lines ?? []).filter((l) => !l.aside && !(l.role === 'user' && l.final && !l.failed && !l.text.trim()));
 

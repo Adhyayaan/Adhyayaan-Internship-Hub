@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
@@ -217,7 +217,7 @@ function Conversation({ enrollmentId }: { enrollmentId: string }) {
   const [atBottomState, setAtBottomState] = useState(true);
   const [active, setActive] = useState(AppState.currentState === 'active');
   const peerTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
   const atBottom = useRef(true);
   const newestSeen = useRef<string | undefined>(undefined);
   const scrollY = useRef(0);

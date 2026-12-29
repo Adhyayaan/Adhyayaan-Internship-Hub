@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import Svg, { Path } from 'react-native-svg';
 import {
   ArrowRight, BookOpen, ChartColumnBig, ChartNoAxesColumnIncreasing, Eye, EyeOff, GraduationCap, Layers, LockKeyhole, Target,
@@ -28,6 +29,8 @@ export function AuthFrame({ children, principles = true }: { children: ReactNode
   return (
     <KeyboardScroll style={styles.page} contentContainerStyle={styles.pageContent}>
         <View style={styles.band}>
+          {/* The band is navy: light clock and icons here; the root's dark style returns when this unmounts. */}
+          <StatusBar style="light" />
           <SafeAreaView edges={['top']}>
             <View style={styles.brand}>
               <View style={styles.logoChip}>

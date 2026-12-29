@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, FlatList, Pressable, StyleSheet, View, type ViewToken } from 'react-native';
+import { AccessibilityInfo, Alert, FlatList, Pressable, StyleSheet, View, type ListViewToken } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useVideoPlayer } from 'expo-video';
@@ -83,7 +83,7 @@ export default function ReelsScreen() {
     if (active >= reels.length - 2 && query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
   }, [active, reels.length, query]);
 
-  const onViewable = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+  const onViewable = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const top = viewableItems.find((v) => v.isViewable);
     if (top?.index != null) setActive(top.index);
   }).current;

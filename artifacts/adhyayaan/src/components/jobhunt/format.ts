@@ -1,4 +1,5 @@
 import type { CareerJob } from '@workspace/api-client-react';
+import { indiaDateKey } from '../../lib/date-format.ts';
 
 // JobHunt labels and dates. Pure, so the mobile app shares them.
 
@@ -7,7 +8,7 @@ export const dateFor = (date?: string | null) => date ? new Date(date).toLocaleD
 export const shortDate = (date: string) => new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 export const textOr = (value?: string | null) => value || 'Not stated';
 
-export const todayInIndia = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+export const todayInIndia = () => indiaDateKey();
 export function daysUntil(date: string, today = todayInIndia()) {
   return Math.round((Date.parse(`${date.slice(0, 10)}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
 }

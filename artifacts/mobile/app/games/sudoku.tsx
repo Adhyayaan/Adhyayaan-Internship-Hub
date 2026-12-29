@@ -345,7 +345,7 @@ const styles = StyleSheet.create({
   note: { width: '33.33%', height: '33.33%', fontSize: 9, lineHeight: 12, textAlign: 'center', color: colors.mutedForeground },
   noteMatch: { backgroundColor: colors.primary, color: colors.primaryForeground, fontFamily: fonts.bold, borderRadius: 3, overflow: 'hidden' },
   hintDot: { position: 'absolute', right: '10%', top: '10%', width: '12%', height: '12%', borderRadius: 99, backgroundColor: colors.turmeric },
-  cover: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', gap: space.sm, backgroundColor: colors.card + 'f2', borderRadius: 10, padding: space.lg },
+  cover: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: space.sm, backgroundColor: colors.card + 'f2', borderRadius: 10, padding: space.lg },
   message: { textAlign: 'center', minHeight: 40, color: colors.foreground },
   actions: { flexDirection: 'row', gap: 6 },
   action: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 2, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: radius.lg },

@@ -1,8 +1,9 @@
+import { indiaDateKey } from './date-format.ts';
 import type { CareerProfile, CareerQualification, CareerQualificationLevel, CareerQualificationStatus } from '@workspace/api-client-react';
 
 // Pure rules of the JobHunt career profile, shared by the web page and the mobile app.
 
-export const indiaToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+export const indiaToday = () => indiaDateKey();
 export const THIS_YEAR = Number(indiaToday().slice(0, 4));
 export function ageOn(dob: string, on = indiaToday()) {
   const [by, bm, bd] = dob.split('-').map(Number);

@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
   gap: { gap: 12 },
   center: { textAlign: 'center' },
   donutRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 20 },
-  donutCenter: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  donutCenter: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   donutPct: { fontFamily: fonts.bold, fontSize: 20, color: colors.primary },
   donutLabel: { fontSize: 11 },
   donutList: { flex: 1, minWidth: 160, gap: 8 },

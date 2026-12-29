@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import {
   RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState,
 } from 'expo-audio';
@@ -33,7 +33,7 @@ export function GroupComposer({ group, canGuide, afterSend, replyingTo, onClearR
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [tool, setTool] = useState<GuideTool | null>(null);
-  const input = useRef<TextInput>(null);
+  const input = useRef<TextInputInstance>(null);
   const room = { kind: 'support-group' as const, id: group.id };
   const typing = useRef({ active: false, last: 0, timer: null as ReturnType<typeof setTimeout> | null });
 

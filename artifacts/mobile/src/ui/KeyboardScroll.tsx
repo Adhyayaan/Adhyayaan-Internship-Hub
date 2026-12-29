@@ -1,6 +1,6 @@
-import { forwardRef } from 'react';
-import type { ScrollView } from 'react-native';
-import { KeyboardAwareScrollView, useWindowDimensions, type KeyboardAwareScrollViewProps } from 'react-native-keyboard-controller';
+import { forwardRef, type Ref } from 'react';
+import type { ScrollViewInstance } from 'react-native';
+import { KeyboardAwareScrollView, useWindowDimensions, type KeyboardAwareScrollViewProps, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import { touch } from '../theme';
 import { keyboardGap } from './keyboard';
 
@@ -14,10 +14,11 @@ const GAP = touch * 3 + 16;
  * (edge-to-edge) and iOS, in screens and inside a Modal. `above`: the height of a bar riding on the keyboard
  * (a KeyboardStickyView footer), so the field is kept above that bar too.
  */
-export const KeyboardScroll = forwardRef<ScrollView, Omit<KeyboardAwareScrollViewProps, 'bottomOffset'> & { above?: number }>(function KeyboardScroll(
+export const KeyboardScroll = forwardRef<ScrollViewInstance, Omit<KeyboardAwareScrollViewProps, 'bottomOffset'> & { above?: number }>(function KeyboardScroll(
   { above = 0, keyboardShouldPersistTaps = 'handled', ...props },
   ref,
 ) {
   const { height } = useWindowDimensions();
-  return <KeyboardAwareScrollView ref={ref} bottomOffset={keyboardGap(height, GAP, above)} keyboardShouldPersistTaps={keyboardShouldPersistTaps} {...props} />;
+  // Its ref is a ScrollView instance plus assureFocusedInputVisible, so callers that only scroll can hold it as a ScrollViewInstance.
+  return <KeyboardAwareScrollView ref={ref as Ref<KeyboardAwareScrollViewRef>} bottomOffset={keyboardGap(height, GAP, above)} keyboardShouldPersistTaps={keyboardShouldPersistTaps} {...props} />;
 });

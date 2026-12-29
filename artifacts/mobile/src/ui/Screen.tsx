@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import { RefreshControl, StyleSheet, View, type ScrollView } from 'react-native';
+import { RefreshControl, StyleSheet, View, type ScrollView, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, space } from '../theme';
 import { KeyboardScroll } from './KeyboardScroll';
@@ -13,7 +13,7 @@ export function Screen({
   children, onRefresh, refreshing = false, scroll = true, edges = ['top'], scrollRef,
 }: {
   children: ReactNode;
-  scrollRef?: Ref<ScrollView>;
+  scrollRef?: Ref<ScrollViewInstance>;
   onRefresh?: () => void;
   refreshing?: boolean;
   scroll?: boolean;

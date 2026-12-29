@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
   tile: { flex: 1, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
   centre: { borderStyle: 'dashed' },
   lit: { backgroundColor: colors.ledger, borderColor: colors.ledger + '40', borderWidth: 3 },
-  cover: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  cover: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   controls: { flexDirection: 'row', gap: space.sm },
   match: { flex: 1, minHeight: 112, alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 2, borderRadius: radius.card, padding: space.md },
   actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm },
