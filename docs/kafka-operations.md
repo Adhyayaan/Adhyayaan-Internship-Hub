@@ -1,4 +1,4 @@
-# Kafka, tracing and Grafana operations
+# Kafka, tracing, metrics and Grafana operations
 
 ## Kafka layout
 
@@ -130,3 +130,28 @@ Across hosts, bind OTLP to the private address and give it TLS (see [mtls.md](mt
 On the application hosts, set `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318`, or `https://tempo.adhyayaan.internal:4318` across hosts. The units start Node with the tracing preload.
 
 For Grafana, install the `grafana` package from Grafana's apt repository. Then copy `deploy/grafana/provisioning/datasources/*` to `/etc/grafana/provisioning/datasources/`. In `/etc/grafana/grafana.ini`, under `[server]`, set `http_addr = 127.0.0.1` and `http_port = 3300`: port 3000 is the gateway's. Restart `grafana-server`, and reach it over an SSH tunnel (`ssh -L 3300:127.0.0.1:3300 <host>`).
+
+## Infrastructure metrics (Prometheus)
+
+The "Adhyayaan infrastructure" dashboard (`deploy/grafana/dashboards/adhyayaan-infrastructure.json`) shows Postgres, Redis, Kafka and Tempo from a Prometheus on the same host. Install or update everything with:
+
+```bash
+sudo bash deploy/monitoring/install.sh
+```
+
+| Piece | Listens on | Reads |
+| --- | --- | --- |
+| Prometheus (Ubuntu package, 30 days of data) | 127.0.0.1:9090 | the four targets below, every 30 seconds (`deploy/monitoring/prometheus.yml`) |
+| `prometheus-postgres-exporter` | 127.0.0.1:9187 | Postgres as the `prometheus` role (`pg_monitor`, peer authentication); every database's statistics |
+| `prometheus-redis-exporter` | 127.0.0.1:9121 | Redis as the `metrics_exporter` ACL user: server stats only, no keys. Its password is in `/etc/default/prometheus-redis-exporter` |
+| `kafka-exporter` (v1.12.0, checksum pinned in the script) | 127.0.0.1:9308 | the broker's loopback listener: topic offsets, consumer group lag and members |
+| Tempo | 127.0.0.1:3200 | its own `/metrics` |
+
+The script also adds the Grafana data source (`deploy/monitoring/grafana-prometheus.yaml`) and copies the dashboard. The first run restarts Redis once, to load the new user. While Redis is down, strict limits count in Postgres. Later runs restart only the exporters, Prometheus and Grafana.
+
+What to watch:
+
+- **Total consumer lag** should stay near 0. A steady climb means a consumer is stuck or down; check **Consumer group members** for a group at 0.
+- **New dead letters**: replay them with `tools/kafka-events.mts`.
+- **Connections used** above 90%: new connections are refused. Each Node process keeps a pool of up to 10.
+- **Longest open transaction**: the app ends queries after 30 seconds and idle transactions after 60, so a long one comes from another client or a tool.
