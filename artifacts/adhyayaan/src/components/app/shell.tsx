@@ -180,7 +180,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="min-h-[100dvh] md:flex">
       {user && <NotificationRealtimeSync />}
       {user && (user.isGuide || (!user.isAdmin && !user.isSuperadmin)) && <MentorshipNotifications />}
-      <aside id="workspace-menu" className={`sticky top-0 hidden h-[100dvh] w-64 shrink-0 flex-col bg-[#111831] px-4 py-5 text-white ${hideMenu ? '' : 'xl:flex'}`}>
+      <aside id="workspace-menu" className={`sticky top-0 hidden h-[100dvh] w-64 shrink-0 flex-col bg-[#111831] px-4 py-5 text-white ${hideMenu ? '' : 'lg:flex'}`}>
         <div className="px-1">
           <Logo light />
           <p className="mt-1.5 pl-0.5 font-mono text-[10px] uppercase tracking-[0.2em] text-white/45">cognitive · adaptive learning</p>
@@ -231,13 +231,13 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className={`sticky top-0 z-30 border-b border-border bg-background/95 px-3 py-2.5 backdrop-blur ${book ? 'xl:pr-10' : 'xl:px-10'}`}>
-          <div className={book ? 'mx-auto max-w-6xl xl:max-w-none' : 'mx-auto max-w-6xl'}>
+        <header className={`sticky top-0 z-30 border-b border-border bg-background/95 px-3 py-2.5 backdrop-blur ${book ? 'lg:pr-10' : 'lg:px-10'}`}>
+          <div className={book ? 'mx-auto max-w-6xl lg:max-w-none' : 'mx-auto max-w-6xl'}>
             <TopBarTools accountHref={user ? '/profile' : authHref('login', here)} initials={initials} signInLabel={!user} brand={<Logo />}>
               {book && <div lang={book.outline.languageCode} className="hidden items-center gap-2 text-primary lg:flex xl:min-w-[18rem]">
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <button type="button" className="vm-toggle hidden h-11 w-11 shrink-0 place-items-center rounded-xl text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:grid"
+                    <button type="button" className="vm-toggle hidden h-11 w-11 shrink-0 place-items-center rounded-xl text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:grid"
                       aria-label={hideMenu ? t.showMenu : t.hideMenu} aria-controls="workspace-menu" aria-expanded={!hideMenu} data-testid="toggle-study-menu"
                       onClick={() => setMenuCollapsed(value => !value)}>
                       <VelocityMenuIcon />
@@ -246,7 +246,7 @@ export function Shell({ children }: { children: ReactNode }) {
                   <TooltipContent side="bottom">{hideMenu ? t.showMenu : t.hideMenu}</TooltipContent>
                 </Tooltip>
                 {book.lesson && <>
-                  <span aria-hidden className="hidden h-6 w-px bg-border xl:block" />
+                  <span aria-hidden className="hidden h-6 w-px bg-border lg:block" />
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <button type="button" className="ed-toggle grid h-11 w-11 shrink-0 place-items-center rounded-xl text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -263,7 +263,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="min-w-0 px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5 xl:px-10 xl:pb-12 xl:pt-10">
+        <main className="min-w-0 px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5 lg:px-10 lg:pb-12 lg:pt-10">
           <div className={`mx-auto ${width}`}>
             <ShareStudy.Provider value={setStudy}>
               <StudyLayout.Provider value={{ hideMenu, hideContents }}>{children}</StudyLayout.Provider>
@@ -274,7 +274,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
       {user && !user.isGuide && !user.isAdmin && !loc.startsWith('/admin') && !loc.startsWith('/mentorship') && !loc.startsWith('/support-groups/') && !loc.startsWith('/profile/reports/') && loc !== '/ai' && !loc.startsWith('/ai/') && <AdhyaGuide study={study} />}
 
-      <nav aria-label="Main navigation" aria-hidden={!showMobileNav} style={{ gridTemplateColumns: `repeat(${navigation.length > 4 ? 5 : Math.max(1, navigation.length)}, minmax(0, 1fr))` }} className={`mobile-bottom-nav fixed inset-x-2 bottom-0 z-40 grid gap-0.5 rounded-t-2xl bg-sidebar px-1.5 pt-1.5 pb-[calc(.4rem+env(safe-area-inset-bottom))] shadow-2xl xl:hidden ${showMobileNav ? '' : 'mobile-bottom-nav-hidden'}`}>
+      <nav aria-label="Main navigation" aria-hidden={!showMobileNav} style={{ gridTemplateColumns: `repeat(${navigation.length > 4 ? 5 : Math.max(1, navigation.length)}, minmax(0, 1fr))` }} className={`mobile-bottom-nav fixed inset-x-2 bottom-0 z-40 grid gap-0.5 rounded-t-2xl bg-sidebar px-1.5 pt-1.5 pb-[calc(.4rem+env(safe-area-inset-bottom))] shadow-2xl lg:hidden ${showMobileNav ? '' : 'mobile-bottom-nav-hidden'}`}>
         {navigation.slice(0, 4).map((n) => (
           <Link key={n.href} href={n.href} data-testid={`link-mnav-${n.href.slice(1) || 'home'}`}
             tabIndex={showMobileNav ? 0 : -1}

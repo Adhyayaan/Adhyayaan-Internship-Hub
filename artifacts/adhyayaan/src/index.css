@@ -596,7 +596,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;op
 .adhya-launcher:hover{transform:translateY(-2px)}
 @keyframes adhya-arrive{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @keyframes adhya-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
-@media(max-width:1279px){
+@media(max-width:1023px){
   .adhya-dock,.adhya-launcher{right:.65rem;bottom:calc(4.6rem + env(safe-area-inset-bottom))}
   .adhya-dock{width:auto;max-width:calc(100vw - 1.3rem)}
   .adhya-dock-open{position:fixed;inset:auto .5rem calc(4.5rem + env(safe-area-inset-bottom));width:auto;max-width:none}
@@ -614,11 +614,11 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;op
 /* The student can move Adhya to any corner (data-corner), so it never sits over what they are reading. */
 :is(.adhya-dock,.adhya-launcher)[data-corner^="t"]{top:4.75rem;bottom:auto}
 :is(.adhya-dock,.adhya-launcher)[data-corner$="l"]{left:1.25rem;right:auto}
-@media(min-width:1280px){:is(.adhya-dock,.adhya-launcher)[data-corner$="l"]{left:17.25rem}}
+@media(min-width:1024px){:is(.adhya-dock,.adhya-launcher)[data-corner$="l"]{left:17.25rem}}
 :is(.adhya-invite,.adhya-launcher){touch-action:none}
 .adhya-dragging{z-index:61;cursor:grabbing;user-select:none}
 .adhya-dragging :is(.adhya-invite,.adhya-launcher),.adhya-launcher.adhya-dragging{cursor:grabbing;transform:none}
-@media(max-width:1279px){
+@media(max-width:1023px){
   :is(.adhya-dock,.adhya-launcher)[data-corner^="t"]{top:calc(4.25rem + env(safe-area-inset-top))}
   :is(.adhya-dock,.adhya-launcher)[data-corner$="l"]{left:.65rem}
   .adhya-dock-open[data-corner]{left:.5rem;right:.5rem}
@@ -646,14 +646,14 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;op
   .prose-ai,.reader-prose,article,section{overflow-wrap:break-word}
   video{max-width:100%}
 }
-@media(max-height:520px) and (max-width:1279px){
+@media(max-height:520px) and (max-width:1023px){
   .adhya-dock-open{inset:auto .5rem calc(3.8rem + env(safe-area-inset-bottom))}
   .adhya-panel{max-height:calc(100dvh - 4.5rem - env(safe-area-inset-bottom))}
   .adhya-panel > div:nth-of-type(2){max-height:none}
 }
 /* Desktop: Adhya rests as a round avatar, opens into the "Adhya is here" card on hover or keyboard focus,
-   and a click opens the panel. Below 1280px the round launcher above already applies. */
-@media(min-width:1280px){
+   and a click opens the panel. Below 1024px the round launcher above already applies. */
+@media(min-width:1024px){
   .adhya-dock:not(.adhya-dock-open){width:auto}
   .adhya-invite,.adhya-launcher{gap:0;border-radius:2.25rem;padding:.3rem;transition:transform .2s ease,box-shadow .2s ease,gap .28s ease,padding .28s ease,border-radius .28s ease}
   .adhya-invite .adhya-avatar,.adhya-launcher .adhya-avatar{height:3.6rem;width:3.6rem}
@@ -665,7 +665,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;op
   .adhya-invite:is(:hover,:focus-visible)>span:nth-child(2),.adhya-launcher:is(:hover,:focus-visible)>span:nth-child(2){max-width:13rem;opacity:1}
   .adhya-invite:is(:hover,:focus-visible)>span:nth-child(3){max-width:2rem;opacity:1}
 }
-@media(min-width:1280px) and (prefers-reduced-motion:reduce){
+@media(min-width:1024px) and (prefers-reduced-motion:reduce){
   .adhya-invite>span:nth-child(2),.adhya-invite>span:nth-child(3),.adhya-launcher>span:nth-child(2){transition:none}
 }
 @media(prefers-reduced-motion:reduce){.adhya-panel,.adhya-avatar{animation:none}.adhya-invite,.adhya-launcher,.mobile-bottom-nav{transition:none}.adhya-invite:hover,.adhya-launcher:hover{transform:none}}
@@ -803,7 +803,7 @@ table {
   }
 }
 
-@media (max-width: 1279px) {
+@media (max-width: 1023px) {
   .guide-editor-footer {
     bottom: calc(4.7rem + env(safe-area-inset-bottom));
   }
@@ -1205,7 +1205,7 @@ a.mm-card:active{transform:translateY(-1px) scale(.98);transition-duration:120ms
 /* Reels: one 9:16 video per screen, snap scrolling. */
 /* Reels: a full-height 9:16 player, actions beside it (inside it on phones), arrows at the far right. */
 .rl-page{--rl-h:calc(100dvh - 10rem);margin-top:-.5rem} /* Fallback; the page measures the real space. */
-@media (min-width:1280px){.rl-page{margin-top:-1.5rem}}
+@media (min-width:1024px){.rl-page{margin-top:-1.5rem}}
 .rl-stage{position:relative;display:flex;justify-content:center;align-items:center}
 .rl-feed{height:max(24rem,var(--rl-h));overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column;gap:1rem;border-radius:1rem}
 .rl-feed::-webkit-scrollbar{display:none}
