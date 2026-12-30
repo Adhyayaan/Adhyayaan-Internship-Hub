@@ -46,7 +46,7 @@ tr.read-along-current > :is(td, th) { background-color: color-mix(in srgb, var(-
   translate: -50% 0;
   animation: read-along-in .25s ease-out;
 }
-@media (min-width: 1280px) { .read-along-bar { bottom: 1.5rem; } }
+@media (min-width: 1024px) { .read-along-bar { bottom: 1.5rem; } }
 @keyframes read-along-in { from { opacity: 0; translate: -50% .75rem; } }
 
 .read-along-info { display: flex; min-width: 0; align-items: center; gap: .7rem; }
