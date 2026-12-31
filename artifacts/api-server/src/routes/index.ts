@@ -21,6 +21,7 @@ import guideLearningRouter from "./guide-learning";
 import guideReportsRouter from "./guide-reports";
 import coursesRouter from "./courses";
 import practiceRouter from "./practice";
+import gamesRouter from "./games";
 import mentorshipRouter from "./mentorship";
 import supportGroupsRouter from "./support-groups";
 import guideSupportReviewRouter from "./guide-support-review";
@@ -43,7 +44,7 @@ export const ROUTERS = {
   profile: profileRouter, adminLearners: adminLearnersRouter, adminGuides: adminGuidesRouter, adminEnrollments: adminEnrollmentsRouter,
   superadminAccounts: superadminAccountsRouter, superadminLearning: superadminLearningRouter, superadminJobhunt: superadminJobhuntRouter,
   superadminJobhuntSources: superadminJobhuntSourcesRouter, notifications: notificationsRouter, guideLearning: guideLearningRouter,
-  guideReports: guideReportsRouter, courses: coursesRouter, practice: practiceRouter,
+  guideReports: guideReportsRouter, courses: coursesRouter, practice: practiceRouter, games: gamesRouter,
   mentorship: mentorshipRouter, supportGroups: supportGroupsRouter, guideSupportReview: guideSupportReviewRouter, projectWork: projectWorkRouter,
   jobhuntProfile: jobhuntProfileRouter, jobhuntJobs: jobhuntJobsRouter, jobhuntApplications: jobhuntApplicationsRouter,
   jobhuntExams: jobhuntExamsRouter, jobhuntStudy: jobhuntStudyRouter, adhya: adhyaRouter, learning: learningRouter,
@@ -61,7 +62,7 @@ const ORDER: (RouterName | typeof PASSWORD_GATE | typeof ASSESSMENT_GATE)[] = [
   "health", "auth", PASSWORD_GATE, "assessment", "learningProfile", "profile", "adminLearners", "adminGuides", "adminEnrollments",
   "superadminAccounts", "superadminLearning", "superadminJobhunt", "superadminJobhuntSources", "superadminAiUsage", "notifications", "guideLearning",
   "guideReports", "mentorship", "supportGroups", "guideSupportReview", "projectWork", ASSESSMENT_GATE,
-  "jobhuntProfile", "jobhuntJobs", "jobhuntApplications", "jobhuntExams", "jobhuntStudy", "adhya", "courses", "learning", "ai", "practice",
+  "jobhuntProfile", "jobhuntJobs", "jobhuntApplications", "jobhuntExams", "jobhuntStudy", "adhya", "courses", "learning", "ai", "practice", "games",
   "speech", "live", "study", "studyBooks", "studyMedia", "reels", "studyImages",
 ];
 

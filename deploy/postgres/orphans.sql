@@ -38,6 +38,8 @@ SELECT 'learning_enrollments.guide_id' AS reference, count(*) AS orphans FROM "l
 UNION ALL
 SELECT 'learning_enrollments.user_id' AS reference, count(*) AS orphans FROM "learning_enrollments" t WHERE t."user_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "learners" r WHERE r.id = t."user_id")
 UNION ALL
+SELECT 'learning_game_results.user_id' AS reference, count(*) AS orphans FROM "learning_game_results" t WHERE t."user_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "learners" r WHERE r.id = t."user_id")
+UNION ALL
 SELECT 'learning_guide_project_assignments.guide_id' AS reference, count(*) AS orphans FROM "learning_guide_project_assignments" t WHERE t."guide_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "learners" r WHERE r.id = t."guide_id")
 UNION ALL
 SELECT 'learning_guide_project_submission_files.uploaded_by' AS reference, count(*) AS orphans FROM "learning_guide_project_submission_files" t WHERE t."uploaded_by" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "learners" r WHERE r.id = t."uploaded_by")

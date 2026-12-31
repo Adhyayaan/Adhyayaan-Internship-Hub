@@ -9,6 +9,7 @@ import {
   getListLogsQueryKey, getListLogsPageQueryKey,
   getListAiMessagesQueryKey,
   getListPracticeQueryKey,
+  getGetGameProgressQueryKey,
   type Session,
 } from '@workspace/api-client-react';
 import { clearSecureChatKeys } from './secure-chat';
@@ -47,7 +48,7 @@ export function useResetForSession() {
     if (previous?.user?.id !== session.user?.id) {
       qc.removeQueries({ predicate: (q) => typeof q.queryKey[0] === 'string' && q.queryKey[0].startsWith('/api/mentorship/') });
     }
-    [getGetDashboardQueryKey(), getListEnrollmentsQueryKey(), getListLogsQueryKey(), getListLogsPageQueryKey(), getListAiMessagesQueryKey(), getListPracticeQueryKey()].forEach(
+    [getGetDashboardQueryKey(), getListEnrollmentsQueryKey(), getListLogsQueryKey(), getListLogsPageQueryKey(), getListAiMessagesQueryKey(), getListPracticeQueryKey(), getGetGameProgressQueryKey()].forEach(
       (k) => qc.removeQueries({ queryKey: k }),
     );
     qc.setQueryData(sessionKey, session);

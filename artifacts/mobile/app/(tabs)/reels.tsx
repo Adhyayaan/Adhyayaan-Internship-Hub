@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, FlatList, Pressable, StyleSheet, View, type ListViewToken } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useVideoPlayer } from 'expo-video';
 import { Bookmark, CircleCheck } from 'lucide-react-native';
@@ -67,13 +67,24 @@ export default function ReelsScreen() {
   useEffect(() => { player.playbackRate = speed; }, [player, speed]);
   // The shared player loads whichever reel is on screen; the previous one's stream is released.
   const current = reels[active];
+  // Tab screens stay mounted when you leave them, so the player must be paused on blur or it keeps playing.
+  const focused = useIsFocused();
+  const focusedRef = useRef(focused);
+  focusedRef.current = focused;
+  const resumeOnFocus = useRef(false);
+  useEffect(() => {
+    if (!focused) { resumeOnFocus.current = player.playing; player.pause(); }
+    else if (resumeOnFocus.current) { resumeOnFocus.current = false; player.play(); }
+  }, [player, focused]);
   useEffect(() => {
     if (!current?.videoUrl) { player.pause(); return; }
     let live = true;
     void player.replaceAsync(reelSource(current)).then(() => {
       if (!live) return;
       player.playbackRate = speed;
-      if (!reducedMotion) player.play();
+      if (reducedMotion) return;
+      // Loaded after the user left: start it when they come back.
+      if (focusedRef.current) player.play(); else resumeOnFocus.current = true;
     });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

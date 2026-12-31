@@ -134,7 +134,7 @@ Each service has its own schema and role. Cross-schema foreign keys to `learners
 | Profile | `learning_profiles`, `learning_profile_attempts`, `learning_admin_report_access`, `learning_guide_report_access`, plus new `profile_details`, `profile_consents`, `profile_activity_events`, `profile_signals` |
 | Courses | `content_documents`, `content_assets`, `learning_study_book_editions`, `learning_study_book_locales` |
 | Reels | `reels`, `reel_likes`, `reel_saves`, `reel_comments`, `reel_interactions`, `reel_events` |
-| Learning | `learning_enrollments`, `learning_enrollment_portfolio_files`, `learning_work_logs`, `learning_work_log_notes`, `learning_practice_attempts`, `learning_assessment_attempts`, `learning_study_progress`, `learning_study_teaching` |
+| Learning | `learning_enrollments`, `learning_enrollment_portfolio_files`, `learning_work_logs`, `learning_work_log_notes`, `learning_practice_attempts`, `learning_game_results`, `learning_assessment_attempts`, `learning_study_progress`, `learning_study_teaching` |
 | Projects | `learning_guide_project_assignments`, `learning_guide_project_targets`, `learning_guide_project_submissions`, `learning_guide_project_submission_files` |
 | Communication | `learning_mentorship_*` (9), `user_chat_keys`, `learning_support_group*` (7), `user_notifications`, `user_notification_preferences` |
 | AI | `learning_ai_conversations`, `learning_ai_messages`, `conversations`, `messages` |

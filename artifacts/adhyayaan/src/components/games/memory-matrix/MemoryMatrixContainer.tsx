@@ -2,11 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Heart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
-  createRound, MODE_LABELS, previewDuration, SEQUENCE_FLASH_MS, SEQUENCE_GAP_MS, STARTING_LIVES, startSession,
+  createRound, LEVELS, MODE_LABELS, previewDuration, SEQUENCE_FLASH_MS, SEQUENCE_GAP_MS, STARTING_LIVES, startSession,
   summarize, updateSession, type Action, type GameOver, type Mode, type Session,
 } from '@/lib/memory-matrix/engine';
+import { DifficultyPicker } from '../DifficultyPicker';
 import { CoachTip, GameTutorial, LearnBar, type TutorialStep } from '../GameTutorial';
 import { useGameTutorial } from '@/lib/games/use-game-tutorial';
+import type { Difficulty } from '@/lib/games/difficulty';
+import { matrixResult } from '@/lib/games/results';
+import { useSaveResult } from '@/lib/games/use-save-result';
 import { MatrixBoard } from './MatrixBoard';
 import { MatrixSummaryModal } from './MatrixSummaryModal';
 import { PhaseIndicatorBar } from './PhaseIndicatorBar';
@@ -17,9 +21,13 @@ const LESSON: TutorialStep[] = [
   { title: 'Level up with a perfect recall', body: <p>Remember every tile to move up. A wrong tap or an incomplete answer costs a heart, then you retry the level with a fresh pattern. You start with three hearts.</p> },
 ];
 const FEEDBACK_MS = 1100;
+const DETAILS = { easy: LEVELS.easy.detail, medium: LEVELS.medium.detail, hard: LEVELS.hard.detail };
 
-export function MemoryMatrixContainer({ onGameOver }: { onGameOver?: (result: GameOver) => void }) {
+export function MemoryMatrixContainer() {
+  const saveResult = useSaveResult();
   const tutorial = useGameTutorial('memory-matrix');
+  const [difficulty, setDifficulty] = useState<Difficulty>('easy'); // the settings are hidden during a round, so this cannot change mid-game
+  const { pace, startLevel } = LEVELS[difficulty];
   const [mode, setMode] = useState<Mode>('classic');
   const [session, setSession] = useState<Session | null>(null);
   const [sequenceTile, setSequenceTile] = useState<number | null>(null);
@@ -27,8 +35,6 @@ export function MemoryMatrixContainer({ onGameOver }: { onGameOver?: (result: Ga
   const [result, setResult] = useState<GameOver | null>(null);
   const startButton = useRef<HTMLButtonElement>(null);
   const startedAt = useRef(0);
-  const onGameOverRef = useRef(onGameOver);
-  useEffect(() => { onGameOverRef.current = onGameOver; }, [onGameOver]);
 
   const dispatch = useCallback((action: Action) => {
     setSession((current) => current ? updateSession(current, action) : current);
@@ -48,18 +54,18 @@ export function MemoryMatrixContainer({ onGameOver }: { onGameOver?: (result: Ga
     const timers: number[] = [];
     if (activeMode === 'sequence') {
       setSequenceTile(round.pattern[0]!);
-      const slot = SEQUENCE_FLASH_MS + SEQUENCE_GAP_MS;
+      const slot = pace * (SEQUENCE_FLASH_MS + SEQUENCE_GAP_MS);
       round.pattern.forEach((tile, index) => {
         if (index > 0) timers.push(window.setTimeout(() => setSequenceTile(tile), index * slot));
-        timers.push(window.setTimeout(() => setSequenceTile(null), index * slot + SEQUENCE_FLASH_MS));
+        timers.push(window.setTimeout(() => setSequenceTile(null), index * slot + pace * SEQUENCE_FLASH_MS));
       });
     }
     timers.push(window.setTimeout(() => {
       setSequenceTile(null);
       dispatch({ type: 'recall', round });
-    }, previewDuration(activeMode, round.pattern.length)));
+    }, previewDuration(activeMode, round.pattern.length, pace)));
     return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, [activeMode, dispatch, phase, round, visible]);
+  }, [activeMode, dispatch, pace, phase, round, visible]);
 
   useEffect(() => {
     if (session?.phase !== 'feedback' || !visible) return;
@@ -73,17 +79,17 @@ export function MemoryMatrixContainer({ onGameOver }: { onGameOver?: (result: Ga
       const summary = summarize(session, elapsed);
       setResult(summary);
       setSession(null);
-      onGameOverRef.current?.(summary);
+      saveResult(matrixResult(summary, difficulty));
     }, FEEDBACK_MS);
     return () => window.clearTimeout(timer);
-  }, [dispatch, session, visible]);
+  }, [difficulty, dispatch, saveResult, session, visible]);
 
   const start = () => {
     if (session || tutorial.open) return;
     startedAt.current = performance.now();
     setResult(null);
     setSequenceTile(null);
-    setSession(startSession(mode, createRound(1)));
+    setSession(startSession(mode, createRound(startLevel)));
   };
   const exit = () => {
     setSession(null);
@@ -123,7 +129,7 @@ export function MemoryMatrixContainer({ onGameOver }: { onGameOver?: (result: Ga
             </div>
           </header>
           <PhaseIndicatorBar key={session.round.level + ':' + session.attempted} phase={session.phase}
-            visible={visible} duration={previewDuration(session.mode, session.round.pattern.length)} message={message} />
+            visible={visible} duration={previewDuration(session.mode, session.round.pattern.length, pace)} message={message} />
           <MatrixBoard size={session.round.size} target={session.round.pattern} preview={preview} selected={session.selected}
             wrongTile={session.wrongTile} phase={session.phase} onSelect={(tile) => dispatch({ type: 'tile', tile })} />
           <div className="game-matrix-actions flex flex-wrap items-center justify-between gap-2">
@@ -143,6 +149,7 @@ export function MemoryMatrixContainer({ onGameOver }: { onGameOver?: (result: Ga
         </section>
       ) : (
         <section className="game-settings ink-card" aria-label="Memory Matrix settings">
+          <DifficultyPicker value={difficulty} onChange={setDifficulty} details={DETAILS} />
           <fieldset className="grid gap-2 sm:grid-cols-2">
             <legend className="mb-2 text-sm font-semibold text-primary">Game mode</legend>
             {(['classic', 'sequence'] as const).map((option) => (

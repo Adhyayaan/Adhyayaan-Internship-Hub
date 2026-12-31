@@ -1,9 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Clock3, Eraser, Lightbulb, Pause, PencilLine, Play, Plus, Redo2, RotateCcw, Settings2, Undo2, XCircle } from 'lucide-react-native';
-import { sudoku as E, sudokuGame as G } from '../../src/components/games/engines';
+import { results, sudoku as E, sudokuGame as G } from '../../src/components/games/engines';
 import { GameScreen, GameTutorial, LearnBar, Sheet, type TutorialStep } from '../../src/components/games/Kit';
-import { gameStore, useGameTutorial } from '../../src/components/games/store';
+import { gameStore, useGameTutorial, useSaveResult } from '../../src/components/games/store';
 import { colors, fonts, radius, space } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
 import { Card } from '../../src/ui/Card';
@@ -58,6 +58,7 @@ const Cell = memo(function Cell({ cell, onSelect }: { cell: CellView; onSelect: 
 });
 
 export default function SudokuScreen() {
+  const saveResult = useSaveResult();
   const tutorial = useGameTutorial('sudoku');
   const [prefs, setPrefs] = useState(() => G.loadPrefs(gameStore));
   useEffect(() => { G.savePrefs(prefs, gameStore); }, [prefs]);
@@ -123,9 +124,11 @@ export default function SudokuScreen() {
   useEffect(() => {
     if (!game || tutorial.open || game.status === 'playing' || reported.current === game.puzzle) return;
     reported.current = game.puzzle;
-    setSummary(G.report({ ...game, elapsedMs: gameRef.current?.elapsedMs ?? game.elapsedMs }));
+    const r = G.report({ ...game, elapsedMs: gameRef.current?.elapsedMs ?? game.elapsedMs });
+    setSummary(r);
+    saveResult(results.sudokuResult(r));
     setSelected(null);
-  }, [game, tutorial.open]);
+  }, [game, saveResult, tutorial.open]);
 
   const values = game?.board.values ?? [];
   const clash = useMemo(() => G.conflicts(values), [values]);

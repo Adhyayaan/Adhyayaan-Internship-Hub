@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createPattern, levelSettings, startSession, summarize, updateSession } from './engine.ts';
+import { createPattern, levelSettings, LEVELS, previewDuration, startSession, summarize, updateSession } from './engine.ts';
 
 const round = { level: 1, size: 3, pattern: [1, 4, 8] };
 const recall = (state) => updateSession(state, { type: 'recall', round: state.round });
@@ -14,6 +14,13 @@ test('levels start at three tiles, then expand all the way to six by six', () =>
   const previous = createPattern(3, 3, [], () => 0);
   assert.equal(new Set(previous).size, 3);
   assert.notDeepEqual(createPattern(3, 3, previous, () => 0).sort(), previous.sort());
+});
+
+test('harder levels show the pattern for less time', () => {
+  for (const mode of ['classic', 'sequence']) {
+    const [easy, medium, hard] = ['easy', 'medium', 'hard'].map((level) => previewDuration(mode, 5, LEVELS[level].pace));
+    assert.ok(easy > medium && medium > hard);
+  }
 });
 
 test('preview input is ignored and Classic advances on a complete pattern in any order', () => {

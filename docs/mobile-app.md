@@ -72,7 +72,7 @@ Status: `todo`, `wip`, `done`.
 | /jobhunt (home, onboarding, profile, jobs, jobs/:id, recommended, saved, applications, syllabus, exams, exams/:id) | 3 | done (dates are typed as YYYY-MM-DD; no West Bengal district suggestions; studied ticks last for the session only; profile rules shared through lib/jobhunt-profile.ts) |
 | /reels | 4 | done (one shared native player; mute instead of a volume slider) |
 | /ai/live | 4 | done: react-native-webrtc runs the web's LiveCall engine unchanged; no keep-awake (not in the APK), no read-aloud of the report; speaker routing untested on a real phone |
-| /games, /games/chess, sudoku, n-back, stroop, memory-matrix, math-sprint | 4 | done (shares the web game engines; chess is tap-to-move with no move sounds and a shorter computer think time; n-back letters play through expo-audio with four volume steps; sudoku puzzles are made on the JS thread behind a spinner; prefs, best times and the sudoku save stay on the device) |
+| /games, /games/chess, sudoku, n-back, stroop, memory-matrix, math-sprint | 4 | done (shares the web game engines; chess is tap-to-move with no move sounds and a shorter computer think time; n-back letters play through expo-audio with four volume steps; sudoku puzzles are made on the JS thread behind a spinner; prefs, best times and the sudoku save stay on the device; finished games are saved to the server through `/games/results`) |
 | /guide | 5 | done |
 | /guide/students, /guide/students/:learnerId | 5 | done |
 | /guide/logbook | 5 | done |

@@ -20,6 +20,7 @@
 export * from "./learning";
 export * from "./guides";
 export * from "./practice";
+export * from "./games";
 export * from "./conversations";
 export * from "./messages";
 export * from "./study";

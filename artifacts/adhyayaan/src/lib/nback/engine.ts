@@ -3,6 +3,8 @@
  * Scoring follows the common Brain Workshop convention: accuracy = hits / (hits + misses + false alarms),
  * so pressing on every trial is not rewarded and correct rejections do not inflate the score.
  */
+import type { Difficulty } from '../games/difficulty.ts';
+
 export type Channel = 'position' | 'audio';
 export type PlayMode = 'dual' | 'position' | 'audio';
 export type FeedbackMode = 'training' | 'exam';
@@ -13,6 +15,11 @@ export type Letter = (typeof LETTERS)[number];
 export const SPEEDS: { id: SpeedId; label: string; ms: number }[] = [
   { id: 'slow', label: 'Slow', ms: 3500 }, { id: 'standard', label: 'Standard', ms: 3000 }, { id: 'fast', label: 'Fast', ms: 2200 },
 ];
+/** What picking a level sets. The settings can still change N and speed one by one. */
+export const LEVELS: Record<Difficulty, { n: number; speed: SpeedId }> = {
+  easy: { n: 1, speed: 'slow' }, medium: { n: 2, speed: 'standard' }, hard: { n: 3, speed: 'fast' },
+};
+export const difficultyOf = (n: number): Difficulty => (n <= 1 ? 'easy' : n === 2 ? 'medium' : 'hard');
 /** How long the square stays lit. */
 export const STIMULUS_MS = 500;
 export const BASE_TRIALS = 20;

@@ -9936,6 +9936,55 @@ export const SubmitPracticeResponse = zod.object({
 })
 
 
+export const saveGameResultBodyScoreMin = 0;
+export const saveGameResultBodyScoreMax = 100000;
+
+export const saveGameResultBodyAccuracyMin = 0;
+export const saveGameResultBodyAccuracyMax = 100;
+
+export const saveGameResultBodyDurationSecondsMin = 0;
+export const saveGameResultBodyDurationSecondsMax = 604800;
+
+
+
+export const SaveGameResultBody = zod.object({
+  "id": zod.string().uuid().describe('Made by the client, so a retried save is stored once'),
+  "game": zod.enum(['chess', 'sudoku', 'nback', 'stroop', 'memory-matrix', 'math-sprint']),
+  "difficulty": zod.enum(['easy', 'medium', 'hard', 'expert']).describe('Only Sudoku has expert'),
+  "mode": zod.union([zod.literal('blitz'),zod.literal('precision'),zod.literal('classic'),zod.literal('sequence'),zod.literal('sprint'),zod.literal('speedrun'),zod.literal('dual'),zod.literal('position'),zod.literal('audio'),zod.literal(null)]).nullable(),
+  "outcome": zod.union([zod.literal('win'),zod.literal('loss'),zod.literal('draw'),zod.literal(null)]).nullable().describe('Null for games that only have a score'),
+  "score": zod.number().int().min(saveGameResultBodyScoreMin).max(saveGameResultBodyScoreMax).nullable(),
+  "accuracy": zod.number().int().min(saveGameResultBodyAccuracyMin).max(saveGameResultBodyAccuracyMax).nullable(),
+  "durationSeconds": zod.number().int().min(saveGameResultBodyDurationSecondsMin).max(saveGameResultBodyDurationSecondsMax)
+})
+
+export const SaveGameResultResponse = zod.void()
+
+
+export const GetGameProgressResponse = zod.object({
+  "levels": zod.array(zod.object({
+  "game": zod.enum(['chess', 'sudoku', 'nback', 'stroop', 'memory-matrix', 'math-sprint']),
+  "difficulty": zod.enum(['easy', 'medium', 'hard', 'expert']).describe('Only Sudoku has expert'),
+  "mode": zod.union([zod.literal('blitz'),zod.literal('precision'),zod.literal('classic'),zod.literal('sequence'),zod.literal('sprint'),zod.literal('speedrun'),zod.literal('dual'),zod.literal('position'),zod.literal('audio'),zod.literal(null)]).nullable(),
+  "played": zod.number().int(),
+  "won": zod.number().int(),
+  "bestScore": zod.number().int().nullable(),
+  "bestSeconds": zod.number().int().nullable().describe('Fastest win')
+})),
+  "recent": zod.array(zod.object({
+  "id": zod.string(),
+  "game": zod.enum(['chess', 'sudoku', 'nback', 'stroop', 'memory-matrix', 'math-sprint']),
+  "difficulty": zod.enum(['easy', 'medium', 'hard', 'expert']).describe('Only Sudoku has expert'),
+  "mode": zod.union([zod.literal('blitz'),zod.literal('precision'),zod.literal('classic'),zod.literal('sequence'),zod.literal('sprint'),zod.literal('speedrun'),zod.literal('dual'),zod.literal('position'),zod.literal('audio'),zod.literal(null)]).nullable(),
+  "outcome": zod.union([zod.literal('win'),zod.literal('loss'),zod.literal('draw'),zod.literal(null)]).nullable().describe('Null for games that only have a score'),
+  "score": zod.number().int().nullable(),
+  "accuracy": zod.number().int().nullable(),
+  "durationSeconds": zod.number().int(),
+  "createdAt": zod.string()
+}))
+})
+
+
 export const listReelsQueryPageMax = 100000;
 
 

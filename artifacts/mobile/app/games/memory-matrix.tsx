@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, AppState, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { Check, Heart, X } from 'lucide-react-native';
-import { matrix as MX } from '../../src/components/games/engines';
+import { DIFFICULTIES, matrix as MX, results, type Difficulty } from '../../src/components/games/engines';
 import { Choice, CoachTip, GameScreen, GameTutorial, LearnBar, ResultSheet, Settings, type TutorialStep } from '../../src/components/games/Kit';
-import { useGameTutorial } from '../../src/components/games/store';
+import { useGameTutorial, useSaveResult } from '../../src/components/games/store';
 import { colors, fonts, radius, space } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
 import { Card } from '../../src/ui/Card';
@@ -37,7 +37,10 @@ function Countdown({ duration }: { duration: number }) {
 }
 
 export default function MemoryMatrixScreen() {
+  const saveResult = useSaveResult();
   const tutorial = useGameTutorial('memory-matrix');
+  const [difficulty, setDifficulty] = useState<Difficulty>('easy'); // the settings are hidden during a round, so this cannot change mid-game
+  const { pace, startLevel } = MX.LEVELS[difficulty];
   const [mode, setMode] = useState<Mode>('classic');
   const [session, setSession] = useState<MX.Session | null>(null);
   const [sequenceTile, setSequenceTile] = useState<number | null>(null);
@@ -59,15 +62,15 @@ export default function MemoryMatrixScreen() {
     const timers: ReturnType<typeof setTimeout>[] = [];
     if (activeMode === 'sequence') {
       setSequenceTile(round.pattern[0]!);
-      const slot = MX.SEQUENCE_FLASH_MS + MX.SEQUENCE_GAP_MS;
+      const slot = pace * (MX.SEQUENCE_FLASH_MS + MX.SEQUENCE_GAP_MS);
       round.pattern.forEach((tile, i) => {
         if (i > 0) timers.push(setTimeout(() => setSequenceTile(tile), i * slot));
-        timers.push(setTimeout(() => setSequenceTile(null), i * slot + MX.SEQUENCE_FLASH_MS));
+        timers.push(setTimeout(() => setSequenceTile(null), i * slot + pace * MX.SEQUENCE_FLASH_MS));
       });
     }
-    timers.push(setTimeout(() => { setSequenceTile(null); dispatch({ type: 'recall', round }); }, MX.previewDuration(activeMode, round.pattern.length)));
+    timers.push(setTimeout(() => { setSequenceTile(null); dispatch({ type: 'recall', round }); }, MX.previewDuration(activeMode, round.pattern.length, pace)));
     return () => timers.forEach(clearTimeout);
-  }, [activeMode, dispatch, phase, round, visible]);
+  }, [activeMode, dispatch, pace, phase, round, visible]);
 
   useEffect(() => {
     if (session?.phase !== 'feedback' || !visible) return;
@@ -78,17 +81,19 @@ export default function MemoryMatrixScreen() {
         dispatch({ type: 'next', previous: session.round, round: MX.createRound(nextLevel, session.round) });
         return;
       }
-      setResult(MX.summarize(session, elapsed));
+      const summary = MX.summarize(session, elapsed);
+      setResult(summary);
+      saveResult(results.matrixResult(summary, difficulty));
       setSession(null);
     }, FEEDBACK_MS);
     return () => clearTimeout(timer);
-  }, [dispatch, session, visible]);
+  }, [difficulty, dispatch, saveResult, session, visible]);
 
   const start = () => {
     if (session || tutorial.open) return;
     startedAt.current = performance.now();
     setResult(null); setSequenceTile(null);
-    setSession(MX.startSession(mode, MX.createRound(1)));
+    setSession(MX.startSession(mode, MX.createRound(startLevel)));
   };
   const exit = () => { setSession(null); setSequenceTile(null); setResult(null); };
 
@@ -127,7 +132,7 @@ export default function MemoryMatrixScreen() {
             <T variant="label" style={{ color: colors.primary, textAlign: 'center' }}>{message}</T>
             <View style={styles.track}>
               {session.phase === 'memorize' && visible
-                ? <Countdown key={`${session.round.level}:${session.attempted}`} duration={MX.previewDuration(session.mode, session.round.pattern.length)} />
+                ? <Countdown key={`${session.round.level}:${session.attempted}`} duration={MX.previewDuration(session.mode, session.round.pattern.length, pace)} />
                 : null}
             </View>
           </View>
@@ -171,6 +176,10 @@ export default function MemoryMatrixScreen() {
         </View>
       ) : (
         <Settings>
+          <T variant="label" style={{ color: colors.primary }}>Difficulty</T>
+          {DIFFICULTIES.map((o) => (
+            <Choice key={o.id} selected={difficulty === o.id} onPress={() => setDifficulty(o.id)} title={o.label} body={MX.LEVELS[o.id].detail} />
+          ))}
           <T variant="label" style={{ color: colors.primary }}>Game mode</T>
           {(['classic', 'sequence'] as const).map((o) => (
             <Choice key={o} selected={mode === o} onPress={() => setMode(o)} title={MX.MODE_LABELS[o]}

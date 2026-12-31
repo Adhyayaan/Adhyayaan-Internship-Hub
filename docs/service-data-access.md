@@ -12,10 +12,10 @@ A router file shared by two services counts for both, so this over-states some a
 | profile | 9 | none |
 | courses | 4 | none |
 | reels | 6 | none |
-| learning | 12 | none |
+| learning | 13 | none |
 | projects | 6 | none |
 | communication | 23 | none |
 | ai | 3 | none |
 | jobhunt | 12 | none |
 
-Totals: 95 tables, 0 cross-service table uses.
+Totals: 96 tables, 0 cross-service table uses.

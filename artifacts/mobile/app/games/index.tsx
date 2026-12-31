@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { ArrowRight } from 'lucide-react-native';
+import { GameProgressPanel } from '../../src/components/games/GameProgressPanel';
 import { Piece } from '../../src/components/games/Piece';
 import { colors, fonts, radius, space } from '../../src/theme';
 import { PageHeader } from '../../src/ui/bits';
@@ -47,7 +48,7 @@ export default function Games() {
           <T style={styles.big}>K</T>
         </View>} />
       <GameCard href="/games/stroop" title="Stroop Color-Word" cta="Play Stroop"
-        body="Pick the ink color under pressure, or switch between color and word meaning."
+        body="Pick the ink color under pressure. On Hard, the rule switches between color and word meaning."
         preview={<View style={[styles.fill, styles.center, { backgroundColor: colors.white }]}><T style={[styles.big, { color: '#1745ad', fontFamily: fonts.black }]}>RED</T></View>} />
       <GameCard href="/games/memory-matrix" title="Memory Matrix" cta="Play Memory Matrix"
         body="Recall a pattern or a sequence of flashes as the grid grows."
@@ -57,6 +58,7 @@ export default function Games() {
       <GameCard href="/games/math-sprint" title="Mental Math Sprint" cta="Play Mental Math"
         body="Race the timer or solve 20 equations to beat your best time."
         preview={<View style={[styles.fill, styles.center, { backgroundColor: colors.secondary + '66' }]}><T style={styles.big}>12 × 7 = ?</T></View>} />
+      <GameProgressPanel />
     </Screen>
   );
 }

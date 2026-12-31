@@ -1,6 +1,7 @@
 import { Link } from 'wouter';
 import { ArrowRight } from 'lucide-react';
 import { PageHeader } from '@/components/app/bits';
+import { GameProgressPanel } from '@/components/games/GameProgressPanel';
 import { Piece } from '@/components/games/chess/pieces';
 import { useTitle } from '@/lib/app';
 
@@ -59,7 +60,7 @@ export default function GamesPage() {
           </div>
           <div>
             <h2 className="font-display text-2xl font-semibold text-primary">Stroop Color-Word</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Pick the ink color under pressure, or switch between color and word meaning.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Pick the ink color under pressure. On Hard, the rule switches between color and word meaning.</p>
           </div>
           <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-semibold text-accent">Play Stroop <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
         </Link>
@@ -90,6 +91,7 @@ export default function GamesPage() {
           <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-semibold text-accent">Play Mental Math <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
         </Link>
       </div>
+      <GameProgressPanel />
     </div>
   );
 }

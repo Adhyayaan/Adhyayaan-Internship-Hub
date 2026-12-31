@@ -87,19 +87,6 @@ export function Choice({ selected, onPress, title, body }: { selected: boolean; 
   );
 }
 
-/** A labelled switch row ("Rule switcher"). */
-export function ToggleRow({ title, body, value, onChange }: { title: string; body?: string; value: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <View style={styles.between}>
-      <View style={{ flex: 1 }}>
-        <T variant="label" style={{ color: colors.primary }}>{title}</T>
-        {body ? <T variant="small">{body}</T> : null}
-      </View>
-      <Switch value={value} onValueChange={onChange} accessibilityLabel={title} trackColor={{ true: colors.primary, false: colors.input }} thumbColor={colors.white} />
-    </View>
-  );
-}
-
 export function Settings({ children }: { children: ReactNode }) {
   return <Card style={{ gap: space.md }}>{children}</Card>;
 }

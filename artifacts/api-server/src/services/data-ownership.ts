@@ -20,7 +20,7 @@ export const TABLE_OWNERS: Readonly<Record<ServiceName | "platform", readonly st
   reels: ["reels", "reel_likes", "reel_saves", "reel_comments", "reel_interactions", "reel_events"],
   learning: [
     "learning_enrollments", "learning_enrollment_portfolio_files", "learning_work_logs", "learning_work_log_notes",
-    "learning_practice_attempts", "learning_assessment_attempts", "learning_study_progress", "learning_study_teaching",
+    "learning_practice_attempts", "learning_game_results", "learning_assessment_attempts", "learning_study_progress", "learning_study_teaching",
     // The assignment pool: Learning assigns guides; Identity decides who is one.
     "learning_internship_guides", "learning_learner_directory",
     // Who opened a learner's assessment report from the admin and guide pages (the reports are Learning's).
