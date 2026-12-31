@@ -30,6 +30,7 @@ export const CROSS_SERVICE_REFERENCES: readonly CrossServiceReference[] = [
   { table: "learning_enrollment_portfolio_files", column: "user_id", references: "learners", onDelete: "cascade" },
   { table: "learning_enrollments", column: "guide_id", references: "learners", onDelete: "set null" },
   { table: "learning_enrollments", column: "user_id", references: "learners", onDelete: "cascade" },
+  { table: "learning_game_results", column: "user_id", references: "learners", onDelete: "cascade" },
   { table: "learning_guide_project_assignments", column: "guide_id", references: "learners", onDelete: "cascade" },
   { table: "learning_guide_project_submission_files", column: "uploaded_by", references: "learners", onDelete: "cascade" },
   { table: "learning_guide_project_targets", column: "enrollment_id", references: "learning_enrollments", onDelete: "cascade" },

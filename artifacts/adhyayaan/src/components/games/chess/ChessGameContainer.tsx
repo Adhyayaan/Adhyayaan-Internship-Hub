@@ -15,6 +15,8 @@ import type { AiReply, AiRequest } from '@/lib/chess/ai.worker';
 import { beginnerTip, explainMove } from '@/lib/chess/coach';
 import { CoachTip, LearnBar } from '../GameTutorial';
 import { useGameTutorial } from '@/lib/games/use-game-tutorial';
+import { chessResult } from '@/lib/games/results';
+import { useSaveResult } from '@/lib/games/use-save-result';
 import { ChessTutorial } from './ChessTutorial';
 import { playSound, type SoundName } from '@/lib/chess/sounds';
 import { ChessBoardView } from './ChessBoardView';
@@ -29,6 +31,8 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}.${String(
 const AI_MIN_DELAY = 350;
 
 export function ChessGameContainer() {
+  const saveResult = useSaveResult();
+  const startedAt = useRef(0);
   const tutorial = useGameTutorial('chess');
   const [hint, setHint] = useState<{ fen: string; explanation: ReturnType<typeof explainMove> } | null>(null);
   const [pendingHint, setPendingHint] = useState<{ id: number; fen: string } | null>(null);
@@ -94,6 +98,7 @@ export function ChessGameContainer() {
     c.setHeader('Result', r.result);
     c.setHeader('Termination', r.reason);
     setResult(r);
+    if (game?.mode === 'ai') saveResult(chessResult(r, game.level, game.player, Date.now() - startedAt.current));
     setPanel(null);
     setEndOpen(true);
     if (turnStart !== null) {
@@ -147,6 +152,7 @@ export function ChessGameContainer() {
     c.setHeader('Black', names.b);
     if (timeMs) c.setHeader('TimeControl', String(timeMs / 1000));
     chessRef.current = c;
+    startedAt.current = Date.now();
     setGame({ mode: setup.mode, level: setup.level, player, timeMs });
     setClocks({ w: timeMs, b: timeMs });
     setTurnStart(null);

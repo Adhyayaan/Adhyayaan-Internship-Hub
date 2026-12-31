@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { stroop } from '../../src/components/games/engines';
-import { Choice, CoachTip, GameScreen, GameTutorial, LearnBar, ResultSheet, Settings, ToggleRow, type TutorialStep } from '../../src/components/games/Kit';
-import { useGameTutorial } from '../../src/components/games/store';
+import { DIFFICULTIES, results, stroop, type Difficulty } from '../../src/components/games/engines';
+import { Choice, CoachTip, GameScreen, GameTutorial, LearnBar, ResultSheet, Settings, type TutorialStep } from '../../src/components/games/Kit';
+import { useGameTutorial, useSaveResult } from '../../src/components/games/store';
 import { colors, fonts, radius, space } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
 import { Card } from '../../src/ui/Card';
@@ -16,16 +16,17 @@ const B = ({ children, color }: { children: string; color?: string }) => <T styl
 const LESSON: TutorialStep[] = [
   { title: 'Choose the ink color', body: <T>If you see <B color="#1745ad">RED</B> printed in blue, choose <B>Blue</B>. If the word and ink match, choose their shared color.</T> },
   { title: 'Answer with a tap', body: <T>Tap a labeled color. Correct answers build your streak. Each mistake costs one second.</T> },
-  { title: 'Watch for the rule switch', body: <T>With <B>Rule switcher</B> on, the badge sometimes says <B>Tap word meaning</B>. Then <B color="#1745ad">RED</B> printed in blue means choose <B>Red</B>.</T> },
+  { title: 'Watch for the rule switch', body: <T>On <B>Hard</B>, the badge sometimes says <B>Tap word meaning</B>. Then <B color="#1745ad">RED</B> printed in blue means choose <B>Red</B>.</T> },
 ];
 const FEEDBACK_MS = 260;
-type Session = { mode: Mode; startedAt: number; shownAt: number | null; nextTrial: () => Trial; answers: stroop.Answer[]; errors: number; streak: number };
+type Session = { difficulty: Difficulty; mode: Mode; startedAt: number; shownAt: number | null; nextTrial: () => Trial; answers: stroop.Answer[]; errors: number; streak: number };
 const timeLabel = (ms: number | null) => (ms === null ? '—' : `${ms} ms`);
 
 export default function StroopScreen() {
+  const saveResult = useSaveResult();
   const tutorial = useGameTutorial('stroop');
   const [mode, setMode] = useState<Mode>('blitz');
-  const [advanced, setAdvanced] = useState(false);
+  const [difficulty, setDifficulty] = useState<Difficulty>('easy');
   const [trial, setTrial] = useState<Trial | null>(null);
   const [feedback, setFeedback] = useState<'correct' | 'wrong' | null>(null);
   const [seconds, setSeconds] = useState(60);
@@ -48,7 +49,8 @@ export default function StroopScreen() {
     setTrial(null);
     setFeedback(null);
     setReport({ ...summary, answered: current.answers.length, elapsedMs: stroop.clockMs('precision', now - current.startedAt, current.errors) });
-  }, []);
+    if (current.answers.length) saveResult(results.stroopResult(summary.result, current.difficulty, now - current.startedAt));
+  }, [saveResult]);
 
   useEffect(() => {
     if (!running) return;
@@ -65,8 +67,8 @@ export default function StroopScreen() {
 
   const start = () => {
     if (session.current || tutorial.open) return;
-    const nextTrial = stroop.createTrialSource(advanced);
-    session.current = { mode, startedAt: performance.now(), shownAt: null, nextTrial, answers: [], errors: 0, streak: 0 };
+    const nextTrial = stroop.createTrialSource(difficulty);
+    session.current = { difficulty, mode, startedAt: performance.now(), shownAt: null, nextTrial, answers: [], errors: 0, streak: 0 };
     setReport(null); setAnswered(0); setStreak(0); setFeedback(null);
     setSeconds(mode === 'blitz' ? stroop.BLITZ_MS / 1000 : 0);
     setTrial(nextTrial());
@@ -137,13 +139,16 @@ export default function StroopScreen() {
         </View>
       ) : (
         <Settings>
+          <T variant="label" style={{ color: colors.primary }}>Difficulty</T>
+          {DIFFICULTIES.map((o) => (
+            <Choice key={o.id} selected={difficulty === o.id} onPress={() => setDifficulty(o.id)} title={o.label} body={stroop.LEVEL_DETAILS[o.id]} />
+          ))}
           <T variant="label" style={{ color: colors.primary }}>Game mode</T>
           {(['blitz', 'precision'] as const).map((o) => (
             <Choice key={o} selected={mode === o} onPress={() => setMode(o)} title={stroop.MODE_LABELS[o]}
               body={o === 'blitz' ? 'Answer as many as you can before time runs out.' : 'Answer all 30 with as few mistakes as possible.'} />
           ))}
-          <ToggleRow title="Rule switcher" body="Advanced mode switches between ink color and word meaning." value={advanced} onChange={setAdvanced} />
-          {tutorial.bar.tips && <CoachTip>For your first round, try Precision with the rule switcher off.</CoachTip>}
+          {tutorial.bar.tips && <CoachTip>For your first round, try Precision on Easy.</CoachTip>}
           <Button onPress={start}>{`Start ${mode === 'blitz' ? 'Blitz' : 'Precision'}`}</Button>
         </Settings>
       )}

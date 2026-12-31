@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Delete } from 'lucide-react-native';
-import { mathSprint as M } from '../../src/components/games/engines';
+import { mathSprint as M, results } from '../../src/components/games/engines';
 import { Choice, CoachTip, GameScreen, GameTutorial, LearnBar, ResultSheet, Settings, type TutorialStep } from '../../src/components/games/Kit';
-import { gameStore, useGameTutorial } from '../../src/components/games/store';
+import { gameStore, useGameTutorial, useSaveResult } from '../../src/components/games/store';
 import { colors, fonts, radius, space } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
 import { Card } from '../../src/ui/Card';
@@ -38,6 +38,7 @@ type Session = {
 };
 
 export default function MathSprintScreen() {
+  const saveResult = useSaveResult();
   const tutorial = useGameTutorial('math-sprint');
   const [difficulty, setDifficulty] = useState<Difficulty>('warm-up');
   const [mode, setMode] = useState<Mode>('sprint');
@@ -71,7 +72,8 @@ export default function MathSprintScreen() {
     if (best) setPersonalBest(elapsedMs);
     setProblem(null);
     setReport({ result, elapsedMs, personalBest: best });
-  }, []);
+    if (attempts.length) saveResult(results.mathResult(result, elapsedMs));
+  }, [saveResult]);
 
   useEffect(() => {
     if (!running) return;
@@ -197,7 +199,7 @@ export default function MathSprintScreen() {
             <Choice key={o} selected={mode === o} onPress={() => setMode(o)} title={M.MODE_LABELS[o]}
               body={o === 'sprint' ? 'Solve as many as you can.' : personalBest === null ? 'Solve 20 against the clock.' : `Personal best ${M.formatClock(personalBest, true)}`} />
           ))}
-          {tutorial.bar.tips && <CoachTip>Start with Warm-Up. Build up your speed once you can answer accurately.</CoachTip>}
+          {tutorial.bar.tips && <CoachTip>Start with Easy. Build up your speed once you can answer accurately.</CoachTip>}
           <Button onPress={start}>{`Start ${mode === 'sprint' ? 'Sprint' : 'Speedrun'}`}</Button>
         </Settings>
       )}

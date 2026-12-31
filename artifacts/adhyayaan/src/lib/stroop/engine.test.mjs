@@ -4,7 +4,7 @@ import { answerColor, clockMs, colorForKey, createTrialSource, summarize } from 
 
 test('30 trials have nine matches and never repeat a word and ink pair', () => {
   for (const random of [() => 0, () => 0.99999, Math.random]) {
-    const next = createTrialSource(false, random);
+    const next = createTrialSource('medium', random);
     const trials = Array.from({ length: 30 }, next);
     assert.equal(trials.filter((trial) => trial.congruent).length, 9);
     for (const [i, trial] of trials.entries()) {
@@ -15,8 +15,14 @@ test('30 trials have nine matches and never repeat a word and ink pair', () => {
   }
 });
 
-test('advanced rounds switch the expected answer after a block of trials', () => {
-  const next = createTrialSource(true, () => 0);
+test('easy has more matching words than medium, and keeps one rule', () => {
+  const trials = Array.from({ length: 30 }, createTrialSource('easy'));
+  assert.equal(trials.filter((trial) => trial.congruent).length, 18);
+  assert.ok(trials.every((trial) => trial.rule === 'ink'));
+});
+
+test('hard rounds switch the expected answer after a block of trials', () => {
+  const next = createTrialSource('hard', () => 0);
   for (let i = 0; i < 4; i++) assert.equal(next().rule, 'ink');
   for (let i = 0; i < 4; i++) {
     const trial = next();

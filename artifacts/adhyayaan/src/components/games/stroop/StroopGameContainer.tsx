@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
 import {
-  answerColor, BLITZ_MS, clockMs, colorForKey, createTrialSource, MODE_LABELS, PRECISION_TRIALS, summarize,
-  type Answer, type Color, type GameOver, type Mode, type Trial,
+  answerColor, BLITZ_MS, clockMs, colorForKey, createTrialSource, LEVEL_DETAILS, MODE_LABELS, PRECISION_TRIALS, summarize,
+  type Answer, type Color, type Mode, type Trial,
 } from '@/lib/stroop/engine';
+import { DifficultyPicker } from '../DifficultyPicker';
 import { CoachTip, GameTutorial, LearnBar, type TutorialStep } from '../GameTutorial';
 import { useGameTutorial } from '@/lib/games/use-game-tutorial';
+import type { Difficulty } from '@/lib/games/difficulty';
+import { stroopResult } from '@/lib/games/results';
+import { useSaveResult } from '@/lib/games/use-save-result';
 import { ColorResponsePad } from './ColorResponsePad';
 import { ComboStreakBadge } from './ComboStreakBadge';
 import { StimulusWordCard } from './StimulusWordCard';
@@ -23,11 +26,12 @@ const LESSON: TutorialStep[] = [
   },
   {
     title: 'Watch for the rule switch',
-    body: <p>With <strong>Rule switcher</strong> on, the badge sometimes says <strong>Tap word meaning</strong>. Then <strong className="text-[#1745ad]">RED</strong> printed in blue means choose <strong>Red</strong>.</p>,
+    body: <p>On <strong>Hard</strong>, the badge sometimes says <strong>Tap word meaning</strong>. Then <strong className="text-[#1745ad]">RED</strong> printed in blue means choose <strong>Red</strong>.</p>,
   },
 ];
 const FEEDBACK_MS = 260;
 type Session = {
+  difficulty: Difficulty;
   mode: Mode;
   startedAt: number;
   shownAt: number | null;
@@ -37,10 +41,11 @@ type Session = {
   streak: number;
 };
 
-export function StroopGameContainer({ onGameOver }: { onGameOver?: (result: GameOver) => void }) {
+export function StroopGameContainer() {
+  const saveResult = useSaveResult();
   const tutorial = useGameTutorial('stroop');
   const [mode, setMode] = useState<Mode>('blitz');
-  const [advanced, setAdvanced] = useState(false);
+  const [difficulty, setDifficulty] = useState<Difficulty>('easy');
   const [trial, setTrial] = useState<Trial | null>(null);
   const [feedback, setFeedback] = useState<'correct' | 'wrong' | null>(null);
   const [seconds, setSeconds] = useState(60);
@@ -72,8 +77,8 @@ export function StroopGameContainer({ onGameOver }: { onGameOver?: (result: Game
       answered: current.answers.length,
       elapsedMs: clockMs('precision', now - current.startedAt, current.errors),
     });
-    onGameOver?.(summary.result);
-  }, [onGameOver]);
+    if (current.answers.length) saveResult(stroopResult(summary.result, current.difficulty, now - current.startedAt));
+  }, [saveResult]);
 
   useEffect(() => {
     if (!running) return;
@@ -90,8 +95,8 @@ export function StroopGameContainer({ onGameOver }: { onGameOver?: (result: Game
 
   const start = () => {
     if (session.current || tutorial.open) return;
-    const nextTrial = createTrialSource(advanced);
-    session.current = { mode, startedAt: performance.now(), shownAt: null, nextTrial, answers: [], errors: 0, streak: 0 };
+    const nextTrial = createTrialSource(difficulty);
+    session.current = { difficulty, mode, startedAt: performance.now(), shownAt: null, nextTrial, answers: [], errors: 0, streak: 0 };
     setReport(null);
     setAnswered(0);
     setStreak(0);
@@ -181,6 +186,7 @@ export function StroopGameContainer({ onGameOver }: { onGameOver?: (result: Game
         </section>
       ) : (
         <section className="game-settings ink-card" aria-label="Stroop settings">
+          <DifficultyPicker value={difficulty} onChange={setDifficulty} details={LEVEL_DETAILS} />
           <fieldset className="grid gap-2 sm:grid-cols-2">
             <legend className="mb-2 text-sm font-semibold text-primary">Game mode</legend>
             {(['blitz', 'precision'] as const).map((option) => (
@@ -192,11 +198,7 @@ export function StroopGameContainer({ onGameOver }: { onGameOver?: (result: Game
               </label>
             ))}
           </fieldset>
-          <label className="flex min-h-11 items-center justify-between gap-3">
-            <span><strong className="block text-sm text-primary">Rule switcher</strong><span className="text-xs text-muted-foreground">Advanced mode switches between ink color and word meaning.</span></span>
-            <Switch checked={advanced} onCheckedChange={setAdvanced} />
-          </label>
-          {tutorial.bar.tips && <CoachTip>For your first round, try Precision with the rule switcher off.</CoachTip>}
+          {tutorial.bar.tips && <CoachTip>For your first round, try Precision on Easy.</CoachTip>}
           <Button ref={startButton} className="min-h-11 w-full sm:w-auto" onClick={start} data-testid="button-stroop-start">Start {mode === 'blitz' ? 'Blitz' : 'Precision'}</Button>
         </section>
       )}

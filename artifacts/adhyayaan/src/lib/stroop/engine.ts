@@ -1,3 +1,5 @@
+import type { Difficulty } from '../games/difficulty.ts';
+
 export const COLORS = [
   { id: 'red', label: 'Red', ink: '#b42318', key: 'r' },
   { id: 'blue', label: 'Blue', ink: '#1745ad', key: 'b' },
@@ -25,21 +27,28 @@ export const PENALTY_MS = 1000;
 export const MODE_LABELS: Record<Mode, string> = { blitz: '60-Second Blitz', precision: '30-Trial Precision' };
 export const RULE_LABELS: Record<Rule, string> = { ink: 'Tap ink color', word: 'Tap word meaning' };
 
+export const LEVEL_DETAILS: Record<Difficulty, string> = {
+  easy: 'Words and ink often match.',
+  medium: 'Words and ink rarely match.',
+  hard: 'The rule also switches between ink color and word meaning.',
+};
+
 const pairs = COLORS.flatMap(({ id: word }) =>
   COLORS.map(({ id: ink }) => ({ word, ink, congruent: word === ink })));
 
-export function createTrialSource(advanced: boolean, random = Math.random) {
+export function createTrialSource(difficulty: Difficulty, random = Math.random) {
   const pick = <T,>(values: readonly T[]) => values[Math.floor(random() * values.length)]!;
+  const matching = difficulty === 'easy' ? 6 : 3;
   let mix: boolean[] = [];
   let previous: Trial | undefined;
   let rule: Rule = 'ink';
   const switchInterval = () => 4 + Math.floor(random() * 4);
-  let untilSwitch = advanced ? switchInterval() : Infinity;
+  let untilSwitch = difficulty === 'hard' ? switchInterval() : Infinity;
 
   return (): Trial => {
     if (mix.length === 0) {
-      // Each shuffled block gives exactly three congruent and seven incongruent trials.
-      mix = [true, true, true, false, false, false, false, false, false, false];
+      // Each shuffled block of ten has a fixed number of congruent trials.
+      mix = Array.from({ length: 10 }, (_, i) => i < matching);
       for (let i = mix.length - 1; i > 0; i--) {
         const j = Math.floor(random() * (i + 1));
         [mix[i], mix[j]] = [mix[j]!, mix[i]!];

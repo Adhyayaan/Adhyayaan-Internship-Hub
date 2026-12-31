@@ -15,6 +15,13 @@
       "when": 1798520563705,
       "tag": "0001_add_learning_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798730682868,
+      "tag": "0002_add_game_results",
+      "breakpoints": true
     }
   ]
 }

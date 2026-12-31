@@ -15,10 +15,11 @@ export const SPEEDRUN_TARGET = 20;
 export const BONUS_EVERY = 5;
 export const BONUS_MS = 2000;
 export const SKIP_COOLDOWN_MS = 1600;
+/** The ids predate the Easy, Medium and Hard names; saved best times use them. */
 export const DIFFICULTIES = {
-  'warm-up': { label: 'Warm-Up', description: 'Grades 4–6 · sums, differences and times tables' },
-  standard: { label: 'Standard', description: 'Grades 7–10 · two-step expressions, percentages and division' },
-  olympiad: { label: 'Olympiad', description: 'Advanced · missing operands, squares, roots and chains' },
+  'warm-up': { level: 'easy', label: 'Easy', description: 'Grades 4–6 · sums, differences and times tables' },
+  standard: { level: 'medium', label: 'Medium', description: 'Grades 7–10 · two-step expressions, percentages and division' },
+  olympiad: { level: 'hard', label: 'Hard', description: 'Advanced · missing operands, squares, roots and chains' },
 } as const;
 export const MODE_LABELS: Record<Mode, string> = { sprint: '2-Minute Sprint', speedrun: '20-Question Speedrun' };
 

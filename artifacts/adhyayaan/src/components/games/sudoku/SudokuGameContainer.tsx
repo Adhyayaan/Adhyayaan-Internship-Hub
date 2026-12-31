@@ -17,6 +17,8 @@ import { SudokuGrid } from './SudokuGrid';
 import type { CellView } from './SudokuCell';
 import { GameTutorial, LearnBar, type TutorialStep } from '../GameTutorial';
 import { useGameTutorial } from '@/lib/games/use-game-tutorial';
+import { sudokuResult } from '@/lib/games/results';
+import { useSaveResult } from '@/lib/games/use-save-result';
 
 const STEPS: TutorialStep[] = [
   { title: 'Fill the empty squares', body: <p>Use the digits <strong>1 to 9</strong> once in every row, every column, and every outlined 3 × 3 box. The printed numbers are your clues and stay in place.</p> },
@@ -24,7 +26,8 @@ const STEPS: TutorialStep[] = [
   { title: 'Use Notes and Hint when stuck', body: <p><strong>Notes</strong> lets you pencil in possible digits. <strong>Hint</strong> fills one square and explains the choice. Try an Easy puzzle first and scan rows or boxes that are nearly full.</p> },
 ];
 
-export function SudokuGameContainer({ onGameOver }: { onGameOver?: (r: GameOverReport) => void }) {
+export function SudokuGameContainer() {
+  const saveResult = useSaveResult();
   const tutorial = useGameTutorial('sudoku');
   const [prefs, setPrefs] = useState(() => loadPrefs());
   useEffect(() => { savePrefs(prefs); }, [prefs]);
@@ -92,8 +95,8 @@ export function SudokuGameContainer({ onGameOver }: { onGameOver?: (r: GameOverR
     setSummary(r);
     setSummaryOpen(true);
     setSelected(null);
-    onGameOver?.(r);
-  }, [game, onGameOver, tutorial.open]);
+    saveResult(sudokuResult(r));
+  }, [game, saveResult, tutorial.open]);
 
   /* ---------------- Actions ---------------- */
   const start = (level: Level, mode: MistakeMode = prefs.mode) => {

@@ -1,6 +1,6 @@
 import { MAX_MANUAL_N, SPEEDS, type FeedbackMode, type PlayMode, type Prefs, type SpeedId } from '@/lib/nback/engine';
 
-function Segmented<T extends string | number>({ label, value, options, onChange, name }: { label: string; name: string; value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
+export function Segmented<T extends string | number>({ label, value, options, onChange, name }: { label: string; name: string; value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
   return (
     <fieldset className="min-w-0">
       <legend className="mb-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</legend>

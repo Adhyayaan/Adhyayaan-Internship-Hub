@@ -3,10 +3,12 @@ import { Button } from '@/components/ui/button';
 import {
   answerState, BONUS_MS, createProblemSource, DIFFICULTIES, earnsBonus, editAnswer, formatClock, loadBest, MODE_LABELS,
   saveBest, SKIP_COOLDOWN_MS, SPEEDRUN_TARGET, sprintRemaining, SPRINT_MS, summarize,
-  type Attempt, type Difficulty, type GameOver, type Mode, type Problem,
+  type Attempt, type Difficulty, type Mode, type Problem,
 } from '@/lib/math-sprint/engine';
 import { CoachTip, GameTutorial, LearnBar, type TutorialStep } from '../GameTutorial';
 import { useGameTutorial } from '@/lib/games/use-game-tutorial';
+import { mathResult } from '@/lib/games/results';
+import { useSaveResult } from '@/lib/games/use-save-result';
 import { EquationDisplay } from './EquationDisplay';
 import { MathReportModal, type MathReport } from './MathReportModal';
 import { NumericKeypad } from './NumericKeypad';
@@ -31,7 +33,8 @@ type Session = {
   attempts: Attempt[]; solved: number; streak: number; bonuses: number;
 };
 
-export function MathSprintContainer({ onGameOver }: { onGameOver?: (result: GameOver) => void }) {
+export function MathSprintContainer() {
+  const saveResult = useSaveResult();
   const tutorial = useGameTutorial('math-sprint');
   const [difficulty, setDifficulty] = useState<Difficulty>('warm-up');
   const [mode, setMode] = useState<Mode>('sprint');
@@ -69,8 +72,8 @@ export function MathSprintContainer({ onGameOver }: { onGameOver?: (result: Game
     if (best) setPersonalBest(elapsedMs);
     setProblem(null);
     setReport({ result, elapsedMs, personalBest: best });
-    onGameOver?.(result);
-  }, [onGameOver]);
+    if (attempts.length) saveResult(mathResult(result, elapsedMs));
+  }, [saveResult]);
 
   const tick = useCallback(() => {
     const current = session.current;
@@ -259,7 +262,7 @@ export function MathSprintContainer({ onGameOver }: { onGameOver?: (result: Game
               </label>
             ))}
           </fieldset>
-          {tutorial.bar.tips && <CoachTip>Start with Warm-Up. Build up your speed once you can answer accurately.</CoachTip>}
+          {tutorial.bar.tips && <CoachTip>Start with Easy. Build up your speed once you can answer accurately.</CoachTip>}
           <Button ref={startButton} className="min-h-11 w-full sm:w-auto" onClick={start} data-testid="button-math-start">Start {mode === 'sprint' ? 'Sprint' : 'Speedrun'}</Button>
         </section>
       )}

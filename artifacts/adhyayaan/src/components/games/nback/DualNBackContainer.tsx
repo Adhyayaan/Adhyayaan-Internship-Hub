@@ -6,15 +6,18 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import {
-  adapt, channelsOf, generateSequence, loadPrefs, outcome, savePrefs, sessionReport, SPEEDS, STIMULUS_MS,
+  adapt, channelsOf, difficultyOf, generateSequence, LEVELS, loadPrefs, outcome, savePrefs, sessionReport, SPEEDS, STIMULUS_MS,
   type Channel, type ChannelScore, type Prefs, type Response, type Sequence, type SessionReport, type Verdict,
 } from '@/lib/nback/engine';
 import { prepareVoice, sayLetter, stopVoice, unlockAudio, type VoiceSource } from '@/lib/nback/voice';
 import { CoachTip, GameTutorial, LearnBar, type TutorialStep } from '../GameTutorial';
 import { useGameTutorial } from '@/lib/games/use-game-tutorial';
+import { DIFFICULTIES, type Difficulty } from '@/lib/games/difficulty';
+import { nbackResult } from '@/lib/games/results';
+import { useSaveResult } from '@/lib/games/use-save-result';
 import { MatchControls, type ButtonState } from './MatchControls';
 import { PerformanceReportModal } from './PerformanceReportModal';
-import { SessionSettingsBar } from './SessionSettingsBar';
+import { Segmented, SessionSettingsBar } from './SessionSettingsBar';
 import { StimulusGrid } from './StimulusGrid';
 
 type Phase = 'idle' | 'ready' | 'running' | 'paused';
@@ -27,7 +30,8 @@ const STEPS: TutorialStep[] = [
   { title: 'Work up to 2-back', body: <p>At 2-back, compare with two trials earlier. In <strong>K, L, K</strong>, the third letter matches the first. Start with the guided settings for slow, position-only 1-back, then try Audio or Dual when you’re ready.</p> },
 ];
 
-export function DualNBackContainer({ onGameOver }: { onGameOver?: (r: SessionReport) => void }) {
+export function DualNBackContainer() {
+  const saveResult = useSaveResult();
   const tutorial = useGameTutorial('nback');
   const [prefs, setPrefs] = useState<Prefs>(() => loadPrefs());
   useEffect(() => { savePrefs(prefs); }, [prefs]);
@@ -77,8 +81,8 @@ export function DualNBackContainer({ onGameOver }: { onGameOver?: (r: SessionRep
     setResult({ ...r, verdict });
     setReportOpen(true);
     session.current = null;
-    onGameOver?.(r.report);
-  }, [onGameOver, speechOk]);
+    saveResult(nbackResult(r.report, m));
+  }, [saveResult, speechOk]);
 
   const runTrial = useCallback((i: number) => {
     const s = session.current;
@@ -266,6 +270,8 @@ export function DualNBackContainer({ onGameOver }: { onGameOver?: (r: SessionRep
           </div>
         </>
       )}
+      {!active && <Segmented label="Difficulty" name="difficulty" value={difficultyOf(prefs.n)} options={DIFFICULTIES}
+        onChange={(d: Difficulty) => setPrefs((p) => ({ ...p, ...LEVELS[d], adaptive: false }))} />}
       {!active && <div className="nb-round-actions flex flex-wrap justify-center gap-2">
         {tutorial.bar.tips && <Button variant="outline" className="min-h-11" onClick={() => setPrefs((p) => ({ ...p, n: 1, speed: 'slow', mode: 'position', adaptive: false, feedback: 'training' }))}>Guided 1-back</Button>}
         <Button className="min-h-11" onClick={start} disabled={voiceLoading} data-testid="button-nback-start"><Play />Start {n}-back</Button>

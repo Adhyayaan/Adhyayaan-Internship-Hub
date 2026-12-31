@@ -2673,6 +2673,30 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PracticeAttempt" }
+  /games/results:
+    post:
+      operationId: saveGameResult
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GameResultInput" }
+      responses:
+        "204": { description: "Saved, or already saved under this id" }
+        "400": { description: Result not valid }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
+  /games/progress:
+    get:
+      operationId: getGameProgress
+      responses:
+        "200":
+          description: This student's totals for each game and level, and the 10 latest results
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GameProgress" }
+        "401": { description: Sign in first }
+        "403": { description: Student access required }
   /reels:
     get:
       operationId: listReels
@@ -6643,6 +6667,56 @@ components:
       properties:
         questionId: { type: string }
         selectedIndex: { type: integer, minimum: 0, maximum: 3 }
+    GameName: { type: string, enum: [chess, sudoku, nback, stroop, memory-matrix, math-sprint] }
+    GameDifficulty: { type: string, enum: [easy, medium, hard, expert], description: "Only Sudoku has expert" }
+    GameMode: { type: [string, "null"], enum: [blitz, precision, classic, sequence, sprint, speedrun, dual, position, audio, null] }
+    GameOutcome: { type: [string, "null"], enum: [win, loss, draw, null], description: "Null for games that only have a score" }
+    GameResultInput:
+      type: object
+      required: [id, game, difficulty, mode, outcome, score, accuracy, durationSeconds]
+      properties:
+        id: { type: string, format: uuid, description: "Made by the client, so a retried save is stored once" }
+        game: { $ref: "#/components/schemas/GameName" }
+        difficulty: { $ref: "#/components/schemas/GameDifficulty" }
+        mode: { $ref: "#/components/schemas/GameMode" }
+        outcome: { $ref: "#/components/schemas/GameOutcome" }
+        score: { type: [integer, "null"], minimum: 0, maximum: 100000 }
+        accuracy: { type: [integer, "null"], minimum: 0, maximum: 100 }
+        durationSeconds: { type: integer, minimum: 0, maximum: 604800 }
+    GameResult:
+      type: object
+      required: [id, game, difficulty, mode, outcome, score, accuracy, durationSeconds, createdAt]
+      properties:
+        id: { type: string }
+        game: { $ref: "#/components/schemas/GameName" }
+        difficulty: { $ref: "#/components/schemas/GameDifficulty" }
+        mode: { $ref: "#/components/schemas/GameMode" }
+        outcome: { $ref: "#/components/schemas/GameOutcome" }
+        score: { type: [integer, "null"] }
+        accuracy: { type: [integer, "null"] }
+        durationSeconds: { type: integer }
+        createdAt: { type: string }
+    GameLevelProgress:
+      type: object
+      required: [game, difficulty, mode, played, won, bestScore, bestSeconds]
+      properties:
+        game: { $ref: "#/components/schemas/GameName" }
+        difficulty: { $ref: "#/components/schemas/GameDifficulty" }
+        mode: { $ref: "#/components/schemas/GameMode" }
+        played: { type: integer }
+        won: { type: integer }
+        bestScore: { type: [integer, "null"] }
+        bestSeconds: { type: [integer, "null"], description: "Fastest win" }
+    GameProgress:
+      type: object
+      required: [levels, recent]
+      properties:
+        levels:
+          type: array
+          items: { $ref: "#/components/schemas/GameLevelProgress" }
+        recent:
+          type: array
+          items: { $ref: "#/components/schemas/GameResult" }
     PracticeQuestion:
       type: object
       required: [id, question, options, concept, cognitiveLevel]

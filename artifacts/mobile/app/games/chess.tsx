@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js';
 import { FlagTriangleRight, Handshake, Lightbulb, ListOrdered, Plus, Repeat2, Settings2, Share2, Timer, Undo2 } from 'lucide-react-native';
-import { chessCoach, chessEngine, chessGame as CG } from '../../src/components/games/engines';
+import { chessCoach, chessEngine, chessGame as CG, results } from '../../src/components/games/engines';
 import { ChessBoard, MiniBoard, PlayerCard } from '../../src/components/games/ChessBoard';
 import { CoachTip, GameScreen, GameTutorial, LearnBar, Segmented, Sheet, type TutorialStep } from '../../src/components/games/Kit';
 import { Piece } from '../../src/components/games/Piece';
-import { gameStore, useGameTutorial } from '../../src/components/games/store';
+import { gameStore, useGameTutorial, useSaveResult } from '../../src/components/games/store';
 import { colors, fonts, radius, space } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
 import { Card } from '../../src/ui/Card';
@@ -57,6 +57,8 @@ function SetupForm({ setup, onChange, onStart }: { setup: CG.Setup; onChange: (s
 }
 
 export default function ChessScreen() {
+  const saveResult = useSaveResult();
+  const startedAt = useRef(0);
   const tutorial = useGameTutorial('chess');
   const { width } = useWindowDimensions();
   const boardSize = Math.min(width - space.lg * 2, 520);
@@ -94,6 +96,7 @@ export default function ChessScreen() {
     c.setHeader('Result', r.result);
     c.setHeader('Termination', r.reason);
     setResult(r); setPanel(null); setEndOpen(true);
+    if (game?.mode === 'ai') saveResult(results.chessResult(r, game.level, game.player, Date.now() - startedAt.current));
     if (turnStart !== null) {
       const elapsed = Date.now() - turnStart;
       const side = c.turn();
@@ -138,6 +141,7 @@ export default function ChessScreen() {
     c.setHeader('Black', names.b);
     if (timeMs) c.setHeader('TimeControl', String(timeMs / 1000));
     chessRef.current = c;
+    startedAt.current = Date.now();
     setGame({ mode: setup.mode, level: setup.level, player, timeMs });
     setClocks({ w: timeMs, b: timeMs });
     setTurnStart(null); setResult(null); setEndOpen(false); setFlipped(false); setPromotion(null);

@@ -5754,6 +5754,122 @@ export interface PracticeAnswers {
   answers: PracticeAnswer[];
 }
 
+export type GameName = typeof GameName[keyof typeof GameName];
+
+
+export const GameName = {
+  chess: 'chess',
+  sudoku: 'sudoku',
+  nback: 'nback',
+  stroop: 'stroop',
+  'memory-matrix': 'memory-matrix',
+  'math-sprint': 'math-sprint',
+} as const;
+
+/**
+ * Only Sudoku has expert
+ */
+export type GameDifficulty = typeof GameDifficulty[keyof typeof GameDifficulty];
+
+
+export const GameDifficulty = {
+  easy: 'easy',
+  medium: 'medium',
+  hard: 'hard',
+  expert: 'expert',
+} as const;
+
+/**
+ * @nullable
+ */
+export type GameMode = typeof GameMode[keyof typeof GameMode] | null;
+
+
+export const GameMode = {
+  blitz: 'blitz',
+  precision: 'precision',
+  classic: 'classic',
+  sequence: 'sequence',
+  sprint: 'sprint',
+  speedrun: 'speedrun',
+  dual: 'dual',
+  position: 'position',
+  audio: 'audio',
+} as const;
+
+/**
+ * Null for games that only have a score
+ * @nullable
+ */
+export type GameOutcome = typeof GameOutcome[keyof typeof GameOutcome] | null;
+
+
+export const GameOutcome = {
+  win: 'win',
+  loss: 'loss',
+  draw: 'draw',
+} as const;
+
+export interface GameResultInput {
+  /** Made by the client, so a retried save is stored once */
+  id: string;
+  game: GameName;
+  difficulty: GameDifficulty;
+  mode: GameMode | null;
+  outcome: GameOutcome | null;
+  /**
+     * @minimum 0
+     * @maximum 100000
+     * @nullable
+     */
+  score: number | null;
+  /**
+     * @minimum 0
+     * @maximum 100
+     * @nullable
+     */
+  accuracy: number | null;
+  /**
+     * @minimum 0
+     * @maximum 604800
+     */
+  durationSeconds: number;
+}
+
+export interface GameResult {
+  id: string;
+  game: GameName;
+  difficulty: GameDifficulty;
+  mode: GameMode | null;
+  outcome: GameOutcome | null;
+  /** @nullable */
+  score: number | null;
+  /** @nullable */
+  accuracy: number | null;
+  durationSeconds: number;
+  createdAt: string;
+}
+
+export interface GameLevelProgress {
+  game: GameName;
+  difficulty: GameDifficulty;
+  mode: GameMode | null;
+  played: number;
+  won: number;
+  /** @nullable */
+  bestScore: number | null;
+  /**
+     * Fastest win
+     * @nullable
+     */
+  bestSeconds: number | null;
+}
+
+export interface GameProgress {
+  levels: GameLevelProgress[];
+  recent: GameResult[];
+}
+
 export type PracticeQuestionCognitiveLevel = typeof PracticeQuestionCognitiveLevel[keyof typeof PracticeQuestionCognitiveLevel];
 
 

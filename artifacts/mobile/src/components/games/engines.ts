@@ -8,4 +8,6 @@ export * as nback from '../../../../adhyayaan/src/lib/nback/engine';
 export * as chessEngine from '../../../../adhyayaan/src/lib/chess/engine';
 export * as chessGame from '../../../../adhyayaan/src/lib/chess/game';
 export * as chessCoach from '../../../../adhyayaan/src/lib/chess/coach';
+export * as results from '../../../../adhyayaan/src/lib/games/results';
+export { DIFFICULTIES, type Difficulty } from '../../../../adhyayaan/src/lib/games/difficulty';
 export { loadOnboarding, saveOnboarding, type GameId } from '../../../../adhyayaan/src/lib/games/onboarding';

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { ArrowDown, ArrowRight, ArrowUp, Ear, Grid3x3, Pause, Play, Settings2, Square, Volume2, VolumeX } from 'lucide-react-native';
-import { nback as N } from '../../src/components/games/engines';
+import { DIFFICULTIES, nback as N, results } from '../../src/components/games/engines';
 import { CoachTip, GameScreen, GameTutorial, LearnBar, Segmented, Sheet, type TutorialStep } from '../../src/components/games/Kit';
-import { gameStore, useGameTutorial } from '../../src/components/games/store';
+import { gameStore, useGameTutorial, useSaveResult } from '../../src/components/games/store';
 import { prepareVoice, releaseVoice, sayLetter, stopVoice } from '../../src/components/games/voice';
 import { colors, fonts, radius, space } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
@@ -32,6 +32,7 @@ const STEPS: TutorialStep[] = [
 ];
 
 export default function NBackScreen() {
+  const saveResult = useSaveResult();
   const tutorial = useGameTutorial('nback');
   const [prefs, setPrefs] = useState<N.Prefs>(() => N.loadPrefs(gameStore));
   useEffect(() => { N.savePrefs(prefs, gameStore); }, [prefs]);
@@ -70,7 +71,8 @@ export default function NBackScreen() {
     setResult({ ...r, verdict });
     setReportOpen(true);
     session.current = null;
-  }, []);
+    saveResult(results.nbackResult(r.report, p.mode));
+  }, [saveResult]);
 
   const runTrial = useCallback((i: number) => {
     const s = session.current;
@@ -208,10 +210,13 @@ export default function NBackScreen() {
           </View>
         </>
       ) : (
+        <>
+        <Segmented label="Difficulty" value={N.difficultyOf(prefs.n)} options={DIFFICULTIES} onChange={(d) => setPrefs((p) => ({ ...p, ...N.LEVELS[d], adaptive: false }))} />
         <View style={styles.actions}>
           {tutorial.bar.tips && <Button variant="outline" onPress={() => setPrefs((p) => ({ ...p, n: 1, speed: 'slow', mode: 'position', adaptive: false, feedback: 'training' }))}>Guided 1-back</Button>}
           <Button icon={Play} onPress={start}>{`Start ${n}-back`}</Button>
         </View>
+        </>
       )}
 
       <Sheet open={settingsOpen} onClose={() => setSettingsOpen(false)}>

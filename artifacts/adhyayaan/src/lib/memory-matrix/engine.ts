@@ -1,3 +1,5 @@
+import type { Difficulty } from '../games/difficulty.ts';
+
 export type Mode = 'classic' | 'sequence';
 export type Round = { level: number; size: number; pattern: number[] };
 export type GameOver = { mode: Mode; maxLevel: number; maxTiles: number; accuracy: number; duration: number };
@@ -7,6 +9,12 @@ export const STARTING_LIVES = 3;
 export const CLASSIC_PREVIEW_MS = 1800;
 export const SEQUENCE_FLASH_MS = 450;
 export const SEQUENCE_GAP_MS = 140;
+/** `pace` stretches or shortens how long the pattern shows. */
+export const LEVELS: Record<Difficulty, { startLevel: number; pace: number; detail: string }> = {
+  easy: { startLevel: 1, pace: 1.5, detail: 'Three tiles to start, and more time to look.' },
+  medium: { startLevel: 1, pace: 1, detail: 'Three tiles to start, at normal speed.' },
+  hard: { startLevel: 3, pace: 0.7, detail: 'Starts with five tiles and a quick look.' },
+};
 
 export function levelSettings(level: number) {
   return { size: Math.min(6, 3 + Math.floor((level - 1) / 2)), tiles: Math.min(12, level + 2) };
@@ -31,8 +39,8 @@ export function createRound(level: number, previous?: Round): Round {
   return { level, size, pattern: createPattern(size, tiles, previous?.size === size ? previous.pattern : []) };
 }
 
-export function previewDuration(mode: Mode, tiles: number) {
-  return mode === 'classic' ? CLASSIC_PREVIEW_MS : tiles * (SEQUENCE_FLASH_MS + SEQUENCE_GAP_MS);
+export function previewDuration(mode: Mode, tiles: number, pace: number) {
+  return pace * (mode === 'classic' ? CLASSIC_PREVIEW_MS : tiles * (SEQUENCE_FLASH_MS + SEQUENCE_GAP_MS));
 }
 
 export function checkTile(mode: Mode, pattern: readonly number[], selected: readonly number[], tile: number) {
